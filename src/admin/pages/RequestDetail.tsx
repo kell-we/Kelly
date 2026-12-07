@@ -11,9 +11,9 @@ import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { me } from "../lib/me";
 import {
-  firstCustomerMessage, isDecided, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
+  accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
 } from "../lib/requests";
-import { hasRealReply, lastRealReply, requests, useRequestsVersion, withLocal } from "../lib/store";
+import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import s from "./RequestDetail.module.css";
 
 /**
@@ -52,6 +52,7 @@ const shortDate = (iso: string) =>
 
 async function load(id: ID): Promise<State> {
   try {
+    await runAutoEscalation(); // a request more than 8 working hours (1 working day) late is already with Ecomdy
     // Everything in one round (each fake api call waits 0.4 s); appeals need one more round for their details.
     const [raw, notes, team, products, targets, all, saved] = await Promise.all([
       api.getConversationForAdmin(me, id),
@@ -62,9 +63,11 @@ async function load(id: ID): Promise<State> {
       api.listConversations(me),
       api.listSavedReplies(me),
     ]);
+    // Appeals of blocks Ecomdy placed go straight to Ecomdy: for this team they don't exist.
+    if (!isShownTo(me, raw)) return { kind: "notFound" };
     const c = withLocal(raw);
     const past = all
-      .filter((x) => x.id !== id && x.customer.email === c.customer.email && x.status !== "bot_answering")
+      .filter((x) => x.id !== id && x.customer.email === c.customer.email && isShownTo(me, x))
       .map(withLocal);
     // Second round only when there are appeals: this one (+ its block) and the ones behind past requests.
     const pastAppealIds = past.flatMap((p) => (p.appealId ? [p.appealId] : []));
@@ -93,7 +96,7 @@ export function RequestDetailRoute() {
 function RequestDetail({ id }: { id: ID }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [busy, setBusy] = useState<"assign" | "solve" | "reopen" | null>(null);
+  const [busy, setBusy] = useState<"assign" | "solve" | null>(null);
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
   const [botOpen, setBotOpen] = useState(false);
@@ -127,7 +130,7 @@ function RequestDetail({ id }: { id: ID }) {
     });
   }
 
-  async function act(kind: "assign" | "solve" | "reopen", run: () => Promise<Conversation>, ok: string) {
+  async function act(kind: "assign" | "solve", run: () => Promise<Conversation>, ok: string) {
     setBusy(kind);
     setNotice(null);
     try {
@@ -166,10 +169,9 @@ function RequestDetail({ id }: { id: ID }) {
 
   const { c, notes, team, products, targets, past, saved, appeal, block, history, pastAppeals } = state.data;
   const row = toRow(me, c, { team, products, targets, appeals: appeal ? new Map([[appeal.id, appeal]]) : undefined });
-  const status = requestStatus(c, appeal);
+  const status = requestStatus(c);
   const mine = canAct(me, c); // this team is handling it
   const isEscalated = c.escalation?.state === "escalated" && c.handledBy !== me.side;
-  const otherSideAppeal = Boolean(c.appealId) && c.handledBy !== me.side;
   const solved = status === "solved";
   const decided = isDecided(appeal);
   // A4: only the team that placed the block decides, and only once.
@@ -183,17 +185,15 @@ function RequestDetail({ id }: { id: ID }) {
   const canAssign = mine && !c.assigneeId && !solved;
   const canEscalate = mine && !solved && status !== "blocked";
   const canSolve = mine && !solved && status !== "blocked";
-  const canReopen = mine && solved && !c.appealId; // appeals are decided, not reopened
+  // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
-  const noReplyReason = otherSideAppeal
-    ? "Ecomdy decides this appeal, so you can't reply. You can add internal notes."
-    : isEscalated
-      ? "Ecomdy is handling this request, so you can't reply. You can add internal notes."
-      : decided
-        ? "This appeal is decided, and the customer has the answer. You can add internal notes."
-        : solved
-          ? "This request is solved. Reopen it to reply to the customer."
-          : undefined;
+  const noReplyReason = isEscalated
+    ? "Ecomdy is handling this request, so you can't reply. You can add internal notes."
+    : decided
+      ? "This appeal is decided, and the customer has the answer. You can add internal notes."
+      : solved
+        ? "This request is solved. If the customer says it isn't, it comes back here."
+        : undefined;
 
   // Suggested chatbot answer after Solve: the customer's question + the latest real reply (never a question).
   const lastStaffReply = lastRealReply(c);
@@ -207,7 +207,7 @@ function RequestDetail({ id }: { id: ID }) {
           <h1 className={s.title}>{row.title}</h1>
           <dl className={s.meta}>
             <div><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
-            <div><dt className="sr-only">Status</dt><dd><StatusPill status={status} /></dd></div>
+            <div><dt className="sr-only">Status</dt><dd><StatusPill status={status} note={accountNote(appeal)} /></dd></div>
             <div><dt>Owner</dt><dd>{owner}</dd></div>
             {!solved && !decided && (
               <div>
@@ -248,12 +248,6 @@ function RequestDetail({ id }: { id: ID }) {
                 <Button onClick={() => setDecision("unblock")}>Unblock</Button>
               </>
             )}
-            {canReopen && (
-              <Button variant="secondary" loading={busy === "reopen"} loadingLabel="Reopening…"
-                onClick={() => act("reopen", () => requests.reopen(c), "Request reopened. It's back with you.")}>
-                Reopen
-              </Button>
-            )}
           </div>
         )}
       </header>
@@ -265,12 +259,12 @@ function RequestDetail({ id }: { id: ID }) {
       )}
 
       {/* Special cases */}
-      {otherSideAppeal && (
-        <Banner title="Ecomdy decides this appeal">
-          Ecomdy placed this block, so Ecomdy decides. You can view the request and add internal notes.
+      {isEscalated && c.escalation!.note === AUTO_LATE_NOTE && (
+        <Banner title="Escalated to Ecomdy">
+          Escalated automatically: more than 1 working day late. Ecomdy now replies in the customer's chat.
         </Banner>
       )}
-      {isEscalated && !otherSideAppeal && (
+      {isEscalated && c.escalation!.note !== AUTO_LATE_NOTE && (
         <Banner title="Escalated to Ecomdy">
           Ecomdy now replies in the customer's chat. Your note: “{c.escalation!.note}”
         </Banner>
@@ -354,7 +348,7 @@ function RequestDetail({ id }: { id: ID }) {
                     <li key={p.id}>
                       <Link to={`/admin/requests/${p.id}`} state={location.state} className={s.pastLink}>
                         <span className={s.pastTitle}>{requestTitle(p)}</span>
-                        <span className={s.pastMeta}>#{p.id} <StatusPill status={requestStatus(p, p.appealId ? pastAppeals.get(p.appealId) : undefined)} /></span>
+                        <span className={s.pastMeta}>#{p.id} <StatusPill status={requestStatus(p)} note={accountNote(p.appealId ? pastAppeals.get(p.appealId) : undefined)} /></span>
                       </Link>
                     </li>
                   ))}
@@ -382,7 +376,8 @@ function RequestDetail({ id }: { id: ID }) {
         onUnblock={async () => {
           show(await requests.unblock(c), { status: "unblocked", decidedBy: me.agentId, decidedAt: new Date().toISOString() });
           setDecision(null);
-          setNotice({ kind: "ok", text: "Account unblocked. The customer got the message in the chat + email." });
+          setNotice({ kind: "ok", text: "Account unblocked and request solved. The customer got the message in the chat + email." });
+          setBotOpen(true); // every solve offers "Add to chatbot answers"
         }}
       />
 
@@ -392,7 +387,8 @@ function RequestDetail({ id }: { id: ID }) {
         onKeep={async (reason) => {
           show(await requests.keepBlock(c, reason), { status: "kept_blocked", decisionReason: reason, decidedBy: me.agentId, decidedAt: new Date().toISOString() });
           setDecision(null);
-          setNotice({ kind: "ok", text: "Block kept. The customer got your reason in the chat + email." });
+          setNotice({ kind: "ok", text: "Block kept and request solved. The customer got your reason in the chat + email." });
+          setBotOpen(true); // every solve offers "Add to chatbot answers"
         }}
       />
 

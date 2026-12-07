@@ -3,19 +3,25 @@
  * Request detail and the sidebar count always show the same thing.
  *
  * - Assign, Ask for more info (→ Waiting), Escalate, Reply, Unblock and Keep block use the fake api, which supports them.
- * - Solve (without sending a reply) and Reopen have no api yet, so the store keeps them here,
- *   on top of the api's data. Kelly's api is not changed.
+ * - Solve (without sending a reply) has no api yet, so the store keeps it here, on top of the api's data,
+ *   until the request moves on (e.g. the customer says it isn't solved). Kelly's api is not changed.
+ * - Auto-escalation: requests more than 8 working hours (1 working day) late go to Ecomdy ("Auto: late").
+ * - Admins don't reopen requests: the customer does, from the chat.
  *
  * Every screen reads requests through withLocal() and re-reads when useRequestsVersion() changes.
  * In memory only, like the fake api: reloading the page resets both.
  */
 import { useSyncExternalStore } from "react";
-import { api, NotAllowedError } from "@shared/api";
-import type { Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
+import { api, NotAllowedError, replyDue } from "@shared/api";
+import type { Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
 import { me } from "./me";
+import { businessHoursBetween } from "./time";
 
-/** Status changes the api can't make yet. */
-const local = new Map<ID, Pick<Conversation, "status">>();
+/**
+ * Status changes the api can't make yet (Solve without a reply). Each remembers the request's
+ * updatedAt: if anything happens after it (e.g. the customer reopens it), the api's status wins again.
+ */
+const local = new Map<ID, { status: Conversation["status"]; at: string }>();
 
 /**
  * Staff messages sent with "Ask for more info". In the data they look like any staff message,
@@ -42,7 +48,7 @@ export function useRequestsVersion(): number {
 /** The request as every admin screen should see it (api data + local status changes). */
 export function withLocal(c: Conversation): Conversation {
   const patch = local.get(c.id);
-  return patch ? { ...c, ...patch } : c;
+  return patch && patch.at === c.updatedAt ? { ...c, status: patch.status } : c;
 }
 
 /** The api just changed the status, so its answer is the truth again. */
@@ -85,9 +91,46 @@ export async function appealsFor(conversations: Conversation[]): Promise<Map<ID,
   return new Map(appeals.map((a) => [a.id, a]));
 }
 
+// ---------- Auto-escalation ----------
+
+export const AUTO_LATE_NOTE = "Auto: late";
+/** More than this many working hours late → escalated to Ecomdy automatically. */
+const AUTO_ESCALATE_AFTER_HOURS = 8; // 1 working day
+
+function tooLate(c: Conversation, targets: ReplyTimeTarget[], now: Date): boolean {
+  const due = replyDue(c, targets, now);
+  return Boolean(due.dueAt && due.overdue && businessHoursBetween(new Date(due.dueAt), now) > AUTO_ESCALATE_AFTER_HOURS);
+}
+
+let autoRun: Promise<void> | null = null;
+let lastAutoRun = 0;
+
+/**
+ * Escalates this team's requests that are more than 8 working hours (1 working day) late (not appeals: the team that
+ * placed the block decides those). Screens await it before loading, so they never show a request
+ * that should already be with Ecomdy. Runs at most once a minute; a failure here never blocks a screen.
+ */
+export function runAutoEscalation(): Promise<void> {
+  if (autoRun) return autoRun;
+  if (Date.now() - lastAutoRun < 60_000) return Promise.resolve();
+  autoRun = (async () => {
+    const [all, targets] = await Promise.all([api.listConversations(me), api.listReplyTimeTargets(me)]);
+    const now = new Date();
+    const late = all
+      .map(withLocal)
+      .filter((c) => c.handledBy === me.side && !c.appealId && c.escalation?.state !== "escalated" && tooLate(c, targets, now));
+    for (const c of late) await api.escalateToEcomdy(me, c.id, AUTO_LATE_NOTE);
+    lastAutoRun = Date.now();
+    if (late.length > 0) changed();
+  })()
+    .catch(() => {})
+    .finally(() => { autoRun = null; });
+  return autoRun;
+}
+
 export const requests = {
   async assignToMe(id: ID): Promise<Conversation> {
-    // Assigning doesn't change the status, so a local status (e.g. Reopened) stays.
+    // Assigning doesn't change the status, so a local status (e.g. Solved) stays.
     const c = await api.assign(me, id, me.agentId);
     changed();
     return withLocal(c);
@@ -115,14 +158,7 @@ export const requests = {
   /** Status → Solved. Only after at least one real reply (a question from "Ask for more info" doesn't count). */
   async solve(c: Conversation): Promise<Conversation> {
     if (!hasRealReply(c)) throw new NotAllowedError("Reply to the customer first.");
-    local.set(c.id, { status: "solved" });
-    changed();
-    return withLocal(c);
-  },
-
-  /** Back to the team, same chat, same owner (admin flow: "Reopened requests return with the same history and the same admin"). */
-  async reopen(c: Conversation): Promise<Conversation> {
-    local.set(c.id, { status: "waiting_for_team" });
+    local.set(c.id, { status: "solved", at: c.updatedAt });
     changed();
     return withLocal(c);
   },

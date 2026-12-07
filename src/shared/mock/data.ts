@@ -267,6 +267,22 @@ export const conversations: Conversation[] = [
       { id: "m-42", conversationId: "c-12", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:04:00Z" },
     ],
   },
+  // Brightway, nobody picked it up: over the auto-escalate limit (8 working hours late), so the admin app
+  // escalates it to Ecomdy on load ("Auto: late", owner "Ecomdy team"). Times are set relative to now below.
+  {
+    id: "c-15", title: "Ads stopped after payment", summary: "Customer's ads stopped running even though their card payment went through.",
+    customer: { email: "quan.vu@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10562" },
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T03:00:00Z", updatedAt: "2026-12-03T03:04:00Z",
+    messages: [
+      { id: "m-54", conversationId: "c-15", from: "customer", text: "My ads stopped running, but my card payment went through.", sentAt: "2026-12-03T03:00:00Z" },
+      { id: "m-55", conversationId: "c-15", from: "bot", text: "Ads can pause while a payment is checked. This usually clears within 1 hour.", sentAt: "2026-12-03T03:01:00Z" },
+      { id: "m-56", conversationId: "c-15", from: "customer", text: "It's been 3 hours and they're still stopped. I still need help.", sentAt: "2026-12-03T03:03:00Z" },
+      { id: "m-57", conversationId: "c-15", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T03:04:00Z" },
+    ],
+  },
   // Appeal of a block BRIGHTWAY placed (b-3, by Mai), so Brightway decides (A4). Second appeal on this block.
   {
     id: "c-13", title: "Appeal: account blocked", summary: "Second appeal: the customer says they own the card and sent their full November statement with their name on it.",
@@ -284,7 +300,7 @@ export const conversations: Conversation[] = [
   },
   // The FIRST appeal on the same block, already decided: Hoa kept the block (appeal history for c-13).
   {
-    id: "c-14", title: "Appeal: account blocked", summary: "First appeal: the customer sent a statement screenshot without the card owner's name. Block kept.",
+    id: "c-14", title: "First appeal: account blocked", summary: "First appeal: the customer sent a statement screenshot without the card owner's name. Block kept.",
     customer: phuong,
     productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "solved",
@@ -393,3 +409,59 @@ export const replyTimeTargets: ReplyTimeTarget[] = [
   ...defaultTargets({ side: "partner", partnerId: "pt-bright" }),
   ...defaultTargets({ side: "partner", partnerId: "pt-nova" }),
 ];
+
+// ---------- Times relative to now ----------
+// Open requests are moved so their reply-due badges look the same on any day you open the app
+// (e.g. c-10 is always ~3 working hours late, never days). Everything in a request moves together,
+// so the chat order and gaps stay the same. Recomputed on every page load.
+
+/** Working hours for the reply clock: same as the fake api's (Mon–Fri 9:00–17:00, UTC+7, TO CONFIRM). */
+const WORK = { startHour: 9, endHour: 17, utcOffsetHours: 7 };
+
+/** The moment that is `hours` working hours before now. */
+function businessHoursAgo(hours: number, now: Date = new Date()): Date {
+  const shift = WORK.utcOffsetHours * 3600_000;
+  let t = new Date(now.getTime() + shift); // "local" time via UTC fields
+  let left = hours * 60;
+  const at = (d: Date, h: number) => { const x = new Date(d); x.setUTCHours(h, 0, 0, 0); return x; };
+  const isWeekend = (d: Date) => d.getUTCDay() === 0 || d.getUTCDay() === 6;
+  while (left > 0) {
+    if (isWeekend(t) || t <= at(t, WORK.startHour)) { t = at(new Date(t.getTime() - 86400_000), WORK.endHour); continue; }
+    if (t > at(t, WORK.endHour)) t = at(t, WORK.endHour);
+    const used = Math.min((t.getTime() - at(t, WORK.startHour).getTime()) / 60000, left);
+    t = new Date(t.getTime() - used * 60000);
+    left -= used;
+  }
+  return new Date(t.getTime() - shift);
+}
+
+/** Moves every time in one request (messages, notes, escalation, appeal) so `anchor` lands at `to`. */
+function moveRequest(id: ID, anchor: "lastCustomer" | "escalation" | "updated", to: Date) {
+  const c = conversations.find((x) => x.id === id);
+  if (!c) return;
+  const from =
+    anchor === "escalation" && c.escalation ? c.escalation.at
+    : anchor === "lastCustomer" ? [...c.messages].reverse().find((m) => m.from === "customer")?.sentAt ?? c.createdAt
+    : c.updatedAt;
+  const delta = to.getTime() - new Date(from).getTime();
+  const move = (iso: string) => new Date(new Date(iso).getTime() + delta).toISOString();
+  c.createdAt = move(c.createdAt);
+  c.updatedAt = move(c.updatedAt);
+  c.messages.forEach((m) => { m.sentAt = move(m.sentAt); });
+  if (c.escalation) c.escalation.at = move(c.escalation.at);
+  appeals.filter((a) => a.conversationId === id).forEach((a) => {
+    a.sentAt = move(a.sentAt);
+    if (a.decidedAt) a.decidedAt = move(a.decidedAt);
+  });
+  internalNotes.filter((n) => n.conversationId === id).forEach((n) => { n.createdAt = move(n.createdAt); });
+}
+
+// Brightway's open work (targets: payment 4 h, ad account / general 8 h, appeals 24 h). Auto-escalate after 8 h late.
+moveRequest("c-10", "lastCustomer", businessHoursAgo(4 + 3));  // Open, ~3 h late
+moveRequest("c-12", "lastCustomer", businessHoursAgo(8 + 2));  // In progress, ~2 h late
+moveRequest("c-11", "lastCustomer", businessHoursAgo(3));      // Open, due in ~5 h
+moveRequest("c-8", "lastCustomer", businessHoursAgo(1));            // Customer wrote 1 h ago: due soon, not late
+moveRequest("c-2", "escalation", businessHoursAgo(2));         // Escalated 2 h ago: due soon, not late
+moveRequest("c-6", "updated", businessHoursAgo(2));            // Asked for info 2 h ago (clock paused)
+moveRequest("c-13", "lastCustomer", businessHoursAgo(6));
+moveRequest("c-15", "lastCustomer", businessHoursAgo(8 + 10)); // Open, ~10 h late: over the 8 h limit, auto-escalated      // Appeal, decide by in ~18 h

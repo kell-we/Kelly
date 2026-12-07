@@ -8,10 +8,13 @@
  *   Waiting      = team asked the customer something; the reply-time clock pauses.
  *   Escalated    = sent up and being handled there; owner shows as "Ecomdy team".
  *   Solved       = done; no reply due; sorted to the bottom.
- *   Blocked      = an account appeal. After "Keep block" it stays Blocked but counts as done
- *                  (leaves Appeals and Mine, not in the sidebar count, sorted with Solved).
+ *   Blocked      = an account appeal waiting for a decision. Unblock and Keep block both end as Solved;
+ *                  a small line under the pill says what happened to the account.
+ * Appeals of blocks the other side placed are never shown (they go straight to that side).
+ * "Late by" / "Due in" count working hours, like the reply-time targets.
  */
 import { canAct, replyDue } from "@shared/api";
+import { businessHoursBetween } from "./time";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 
 export type RequestStatus = "open" | "in_progress" | "waiting" | "escalated" | "solved" | "blocked";
@@ -67,8 +70,10 @@ export interface InboxRow {
   ownerKey: OwnerKey;
   ownerLabel: string;
   isAppeal: boolean;
-  /** Nothing left to do: Solved, or an appeal that's been decided (Unblock / Keep block). */
+  /** Nothing left to do (Solved). */
   done: boolean;
+  /** Under the Solved pill of a decided appeal: "Account unblocked" / "Account stays blocked". */
+  accountNote: string | null;
   /** Only the team handling it can assign; Open rows only. */
   canAssign: boolean;
   dueAt: Date | null;
@@ -79,9 +84,24 @@ export interface InboxRow {
 /** An appeal that's been decided (Unblock or Keep block). */
 export const isDecided = (a: Appeal | null | undefined) => a?.status === "unblocked" || a?.status === "kept_blocked";
 
-/** Pass the request's appeal (if any) so a kept block shows as Blocked, not Solved. */
-export function requestStatus(c: Conversation, appeal?: Appeal | null): RequestStatus {
-  if (appeal?.status === "kept_blocked") return "blocked";
+/** What happened to the account once an appeal is decided (shown under the Solved pill). */
+export function accountNote(appeal: Appeal | null | undefined): string | null {
+  if (appeal?.status === "unblocked") return "Account unblocked";
+  if (appeal?.status === "kept_blocked") return "Account stays blocked";
+  return null;
+}
+
+/**
+ * Should this viewer see the request at all?
+ * - A request only exists once the bot couldn't help.
+ * - Appeals of blocks the other side placed go straight to that side (Bel's admin flow).
+ */
+export function isShownTo(viewer: AdminViewer, c: Conversation): boolean {
+  if (c.status === "bot_answering") return false;
+  return !(c.appealId && c.handledBy !== viewer.side);
+}
+
+export function requestStatus(c: Conversation): RequestStatus {
   if (c.status === "solved" || c.status === "closed") return "solved";
   if (c.appealId) return "blocked";
   if (c.escalation?.state === "escalated" && c.handledBy === "ecomdy") return "escalated";
@@ -116,7 +136,7 @@ type RowData = {
 /** One request as the admin screens show it (status, owner, product, reply due). Pass it through withLocal() first. */
 export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): InboxRow {
   const appeal = c.appealId ? data.appeals?.get(c.appealId) : undefined;
-  const status = requestStatus(c, appeal);
+  const status = requestStatus(c);
   const due = replyDue(c, data.targets);
   const product = data.products.find((p) => p.id === c.productId);
   return {
@@ -131,7 +151,8 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
         ownerKey: ownerKey(viewer, c),
         ownerLabel: ownerLabel(viewer, c, data.team),
         isAppeal: c.appealId !== null,
-        done: status === "solved" || isDecided(appeal),
+        done: status === "solved",
+        accountNote: accountNote(appeal),
         canAssign: status === "open" && canAct(viewer, c),
         dueAt: due.dueAt ? new Date(due.dueAt) : null,
         overdue: due.overdue,
@@ -141,8 +162,7 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
 
 export function toRows(viewer: AdminViewer, conversations: Conversation[], data: RowData): InboxRow[] {
   return conversations
-    // A request only exists once the bot couldn't help.
-    .filter((c) => c.status !== "bot_answering")
+    .filter((c) => isShownTo(viewer, c))
     .map((c) => toRow(viewer, c, data));
 }
 
@@ -155,7 +175,7 @@ export function staffName(viewer: AdminViewer, agentId: ID | undefined, team: Ag
 
 /** "Next action" box on Request detail: whose turn it is, in one line. */
 export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], appeal?: Appeal | null): string {
-  const status = requestStatus(c, appeal);
+  const status = requestStatus(c);
   if (appeal?.status === "kept_blocked") return "Done. The block stays, and the customer has the reason in the chat + email.";
   if (appeal?.status === "unblocked") return "Done. The account is unblocked, and the customer has been told.";
   if (c.handledBy !== viewer.side) {
@@ -163,7 +183,7 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
       ? "Ecomdy decides this appeal. You can view it and add internal notes."
       : "Ecomdy's turn: they reply in the customer's chat. You can add internal notes.";
   }
-  if (status === "solved") return "Done. Reopen it if the customer still needs help.";
+  if (status === "solved") return "Done. If the customer says it isn't solved, it comes back to you.";
   if (status === "open") return "Your turn: assign it to yourself, then reply to the customer.";
   if (status === "waiting") return "Customer's turn: waiting for their answer. The reply clock is paused.";
   const who = c.assigneeId === viewer.agentId ? "Your" : `${team.find((a) => a.id === c.assigneeId)?.firstName ?? "The owner"}'s`;
@@ -215,17 +235,15 @@ export function sortRows(rows: InboxRow[], sort: SortId): InboxRow[] {
 /** Requests still needing work (the count next to Inbox in the sidebar). */
 export const isOpenWork = (r: InboxRow) => !r.done;
 
-function span(ms: number): string {
-  const mins = Math.max(1, Math.round(Math.abs(ms) / 60000));
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+/** Working hours as "45m" or "3h" (no days: a working day is 8 h, so "1d" would mislead). */
+function workSpan(hours: number): string {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m`;
+  return `${Math.floor(hours)}h`;
 }
 
-/** "Late by 3h", "Due in 2h", "Paused" (waiting for the customer) or "—". */
+/** "Late by 3h", "Due in 2h" (working hours), "Paused" (waiting for the customer) or "—". */
 export function replyDueText(row: InboxRow, now: Date = new Date()): string {
   if (!row.dueAt) return row.status === "waiting" ? "Paused" : "—";
-  const ms = row.dueAt.getTime() - now.getTime();
-  return row.overdue ? `Late by ${span(ms)}` : `Due in ${span(ms)}`;
+  const hours = row.overdue ? businessHoursBetween(row.dueAt, now) : businessHoursBetween(now, row.dueAt);
+  return row.overdue ? `Late by ${workSpan(hours)}` : `Due in ${workSpan(hours)}`;
 }

@@ -12,3 +12,6 @@
 .escalated   { color: var(--status-escalated-text); background: var(--status-escalated-bg); }
 .solved      { color: var(--status-solved-text);    background: var(--status-solved-bg); }
 .blocked     { color: var(--status-blocked-text);   background: var(--status-blocked-bg); }
+
+.withNote { display: inline-grid; justify-items: start; gap: 2px; }
+.note { color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 1.3; white-space: nowrap; }

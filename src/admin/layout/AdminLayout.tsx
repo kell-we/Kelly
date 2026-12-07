@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@shared/api";
 import { me } from "../lib/me";
-import { isDecided, requestStatus } from "../lib/requests";
-import { appealsFor, useRequestsVersion, withLocal } from "../lib/store";
+import { isShownTo, requestStatus } from "../lib/requests";
+import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
 import s from "./AdminLayout.module.css";
 
@@ -27,20 +27,17 @@ export function AdminLayout() {
   const [openCount, setOpenCount] = useState<number | null>(null);
   const [myName, setMyName] = useState("");
 
-  // Re-count whenever a request changes (Solve, Reopen…), so the number always matches the Inbox.
+  // Re-count whenever a request changes (Solve, a decision, auto-escalation…), so the number always matches the Inbox.
   const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
-    Promise.all([api.listConversations(me), api.listTeam(me)])
-      .then(async ([conversations, team]) => {
-        const appeals = await appealsFor(conversations);
+    runAutoEscalation()
+      .then(() => Promise.all([api.listConversations(me), api.listTeam(me)]))
+      .then(([conversations, team]) => {
         if (!live) return;
-        // Requests not done yet: not Solved, and not an appeal that's been decided. The bot's own chats don't count.
-        const notDone = conversations.map(withLocal).filter((c) => {
-          const appeal = c.appealId ? appeals.get(c.appealId) : undefined;
-          return c.status !== "bot_answering" && requestStatus(c, appeal) !== "solved" && !isDecided(appeal);
-        });
-        setOpenCount(notDone.length);
+        // Requests this team can see that aren't solved yet (= All minus Solved).
+        const notSolved = conversations.map(withLocal).filter((c) => isShownTo(me, c) && requestStatus(c) !== "solved");
+        setOpenCount(notSolved.length);
         setMyName(team.find((a) => a.id === me.agentId)?.firstName ?? "");
       })
       // The count and name are extras: if they fail, the Inbox shows its own error.

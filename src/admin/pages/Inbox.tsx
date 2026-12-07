@@ -6,7 +6,7 @@ import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "
 import { Dropdown } from "../components/Dropdown";
 import { StatusPill } from "../components/StatusPill";
 import { me } from "../lib/me";
-import { appealsFor, requests, useRequestsVersion, withLocal } from "../lib/store";
+import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
   ESCALATION_OWNER, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel, statusOrder,
   tabs, toRows, type InboxRow, type SortId, type TabId,
@@ -29,7 +29,7 @@ interface Loaded {
   /** Products this partner runs (the filter's options). */
   myProductIds: ID[];
   targets: ReplyTimeTarget[];
-  /** So decided appeals leave the Appeals tab. */
+  /** So decided appeals show "Account unblocked" / "Account stays blocked". */
   appeals: Map<ID, Appeal>;
 }
 
@@ -63,6 +63,7 @@ export function Inbox() {
 
   const load = useCallback(async (): Promise<State> => {
     try {
+      await runAutoEscalation(); // late requests move to Ecomdy before the list is shown
       const [conversations, team, products, partners, targets] = await Promise.all([
         api.listConversations(me),
         api.listTeam(me),
@@ -312,7 +313,7 @@ function Row({ row, now, assigning, backSearch, onAssign, onOpen }: {
         </span>
       </td>
       <td>{row.productName}</td>
-      <td><StatusPill status={row.status} /></td>
+      <td><StatusPill status={row.status} note={row.accountNote} /></td>
       <td>
         <div className={s.ownerCell}>
           <span>{owner}</span>
