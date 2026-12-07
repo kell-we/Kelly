@@ -60,7 +60,7 @@ If you can't find it, go to github.com/kell-we/Kelly. The invite banner shows at
 
 ## 5. Where you work
 
-**You only edit files inside `src/admin/`.** Everything else belongs to Kelly. GitHub asks for her approval on changes outside your folder.
+**You only edit files inside `src/admin/`.** Everything else belongs to Kelly. Every pull request needs one approval from the other person before it can merge.
 
 | Path | What it is |
 |---|---|

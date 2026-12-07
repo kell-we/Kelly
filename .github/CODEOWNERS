@@ -1,12 +1,5 @@
-# Who reviews what. GitHub asks these people to review any pull request that touches the path.
-# Later lines win over earlier ones.
+# Who gets asked to review. GitHub requests these people on every pull request that touches the path
+# (never the author), so the other person is always asked to approve.
+# Who BUILDS what is in README.md: Bel builds src/admin/, Kelly builds everything else.
 
-# Kelly owns everything except the admin view.
-*                         @kell-we
-
-# Bel owns the admin view.
-/src/admin/               @bellllll-png
-
-# The data contract: Bel's screens depend on it, so Bel also reviews changes here.
-/src/shared/types/        @kell-we @bellllll-png
-/src/shared/api/          @kell-we @bellllll-png
+*    @kell-we @bellllll-png
