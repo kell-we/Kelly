@@ -27,6 +27,7 @@ export const agents: Agent[] = [
   { id: "a-linh", firstName: "Linh", team: "ecomdy", partnerId: null },
   { id: "a-minh", firstName: "Minh", team: "ecomdy", partnerId: null },
   { id: "a-hoa", firstName: "Hoa", team: "partner", partnerId: "pt-bright" },
+  { id: "a-mai", firstName: "Mai", team: "partner", partnerId: "pt-bright" },
   { id: "a-tuan", firstName: "Tuan", team: "partner", partnerId: "pt-nova" },
 ];
 
@@ -84,6 +85,9 @@ export const popularArticleIds: ID[] = ["art-1", "art-10", "art-12"];
 
 /** Quick searches next to the D1 ask box. */
 export const popularSearches: string[] = ["Top-up times", "Unblock an ad account", "Pricing", "TikTok ad rules"];
+
+/** Customer with a block Brightway placed (c-13, c-14). */
+const phuong = { email: "phuong.ly@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10549" };
 
 const known = { email: "an.nguyen@example.com", knownAccount: true, productIds: ["p-topup", "p-billing"], accountId: "AC-10284" };
 
@@ -263,6 +267,37 @@ export const conversations: Conversation[] = [
       { id: "m-42", conversationId: "c-12", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:04:00Z" },
     ],
   },
+  // Appeal of a block BRIGHTWAY placed (b-3, by Mai), so Brightway decides (A4). Second appeal on this block.
+  {
+    id: "c-13", title: "Appeal: account blocked", summary: "Second appeal: the customer says they own the card and sent their full November statement with their name on it.",
+    customer: phuong,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
+    assigneeId: "a-hoa", appealId: "ap-4",
+    createdAt: "2026-12-07T01:00:00Z", updatedAt: "2026-12-07T01:06:00Z",
+    messages: [
+      { id: "m-45", conversationId: "c-13", from: "customer", text: "My ads account is still blocked. Why?", sentAt: "2026-12-07T01:00:00Z" },
+      { id: "m-46", conversationId: "c-13", from: "bot", text: "Your account was blocked on 2 Dec because ad spend didn't match your top-ups. If this is a mistake, you can appeal with proof.", sentAt: "2026-12-07T01:01:00Z" },
+      { id: "m-47", conversationId: "c-13", from: "customer", text: "I'm the card owner. Here's my full November card statement with my name on it.", attachments: [{ id: "f-4", fileName: "card-statement-nov.pdf", mimeType: "application/pdf", sizeBytes: 310_000, url: "#" }], sentAt: "2026-12-07T01:05:00Z" },
+      { id: "m-48", conversationId: "c-13", from: "bot", text: "Your appeal is sent. The team will reply here.", sentAt: "2026-12-07T01:06:00Z" },
+    ],
+  },
+  // The FIRST appeal on the same block, already decided: Hoa kept the block (appeal history for c-13).
+  {
+    id: "c-14", title: "Appeal: account blocked", summary: "First appeal: the customer sent a statement screenshot without the card owner's name. Block kept.",
+    customer: phuong,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "account_blocked", status: "solved",
+    assigneeId: "a-hoa", appealId: "ap-3",
+    createdAt: "2026-12-02T03:00:00Z", updatedAt: "2026-12-03T02:00:00Z",
+    messages: [
+      { id: "m-49", conversationId: "c-14", from: "customer", text: "My ads account is blocked. I didn't do anything wrong.", sentAt: "2026-12-02T03:00:00Z" },
+      { id: "m-50", conversationId: "c-14", from: "bot", text: "Your account was blocked because ad spend didn't match your top-ups. If this is a mistake, you can appeal with proof.", sentAt: "2026-12-02T03:01:00Z" },
+      { id: "m-51", conversationId: "c-14", from: "customer", text: "The card is mine. Statement attached.", attachments: [{ id: "f-3", fileName: "statement-screenshot.png", mimeType: "image/png", sizeBytes: 150_000, url: "#" }], sentAt: "2026-12-02T03:04:00Z" },
+      { id: "m-52", conversationId: "c-14", from: "bot", text: "Your appeal is sent. The team will reply here.", sentAt: "2026-12-02T03:05:00Z" },
+      { id: "m-53", conversationId: "c-14", from: "team", agentId: "a-hoa", text: "Your account stays blocked: The statement doesn't show the card owner's name. Send a full statement with your name on it.", sentAt: "2026-12-03T02:00:00Z" },
+    ],
+  },
 ];
 
 export const blocks: AccountBlock[] = [
@@ -277,6 +312,12 @@ export const blocks: AccountBlock[] = [
     reason: "Invoice overdue by more than 14 days.",
     blockedBy: "partner", blockedAt: "2026-12-04T10:00:00Z",
     appealDeadline: "2026-12-18T10:00:00Z",
+  },
+  {
+    id: "b-3", productId: "p-ads", partnerId: "pt-bright", customerEmail: "phuong.ly@example.com",
+    reason: "Ad spend didn't match the top-ups on the account (possible card fraud).",
+    blockedBy: "partner", blockedByAgentId: "a-mai", blockedAt: "2026-12-02T02:00:00Z",
+    appealDeadline: "2026-12-16T02:00:00Z",
   },
 ];
 
@@ -294,6 +335,21 @@ export const appeals: Appeal[] = [
     proof: [{ id: "f-2", fileName: "receipt.png", mimeType: "image/png", sizeBytes: 180_000, url: "#" }],
     status: "sent", decisionReason: null, decidedBy: null,
     sentAt: "2026-12-06T11:05:00Z", decidedAt: null,
+  },
+  // b-3 (Brightway's block): first appeal kept blocked, second waiting for a decision.
+  {
+    id: "ap-3", blockId: "b-3", conversationId: "c-14",
+    explanation: "The card is mine. Statement attached.",
+    proof: [{ id: "f-3", fileName: "statement-screenshot.png", mimeType: "image/png", sizeBytes: 150_000, url: "#" }],
+    status: "kept_blocked", decisionReason: "The statement doesn't show the card owner's name. Send a full statement with your name on it.",
+    decidedBy: "a-hoa", sentAt: "2026-12-02T03:05:00Z", decidedAt: "2026-12-03T02:00:00Z",
+  },
+  {
+    id: "ap-4", blockId: "b-3", conversationId: "c-13",
+    explanation: "I'm the card owner. Here's my full November card statement with my name on it.",
+    proof: [{ id: "f-4", fileName: "card-statement-nov.pdf", mimeType: "application/pdf", sizeBytes: 310_000, url: "#" }],
+    status: "sent", decisionReason: null, decidedBy: null,
+    sentAt: "2026-12-07T01:06:00Z", decidedAt: null,
   },
 ];
 

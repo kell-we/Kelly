@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@shared/api";
 import { me } from "../lib/me";
-import { requestStatus } from "../lib/requests";
-import { useRequestsVersion, withLocal } from "../lib/store";
+import { isDecided, requestStatus } from "../lib/requests";
+import { appealsFor, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
 import s from "./AdminLayout.module.css";
 
@@ -32,10 +32,15 @@ export function AdminLayout() {
   useEffect(() => {
     let live = true;
     Promise.all([api.listConversations(me), api.listTeam(me)])
-      .then(([conversations, team]) => {
+      .then(async ([conversations, team]) => {
+        const appeals = await appealsFor(conversations);
         if (!live) return;
-        // Requests that aren't solved yet (so it's All minus Solved). Requests the bot is still answering don't count.
-        setOpenCount(conversations.map(withLocal).filter((c) => c.status !== "bot_answering" && requestStatus(c) !== "solved").length);
+        // Requests not done yet: not Solved, and not an appeal that's been decided. The bot's own chats don't count.
+        const notDone = conversations.map(withLocal).filter((c) => {
+          const appeal = c.appealId ? appeals.get(c.appealId) : undefined;
+          return c.status !== "bot_answering" && requestStatus(c, appeal) !== "solved" && !isDecided(appeal);
+        });
+        setOpenCount(notDone.length);
         setMyName(team.find((a) => a.id === me.agentId)?.firstName ?? "");
       })
       // The count and name are extras: if they fail, the Inbox shows its own error.

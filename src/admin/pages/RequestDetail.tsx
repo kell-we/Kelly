@@ -5,12 +5,13 @@ import { api, canAct, NotFoundError } from "@shared/api";
 import type {
   AccountBlock, Agent, Appeal, Conversation, ID, InternalNote, Message, Product, ReplyTimeTarget, SavedReply,
 } from "@shared/types";
+import { AppealCard } from "../components/AppealCard";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { me } from "../lib/me";
 import {
-  firstCustomerMessage, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
+  firstCustomerMessage, isDecided, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
 } from "../lib/requests";
 import { hasRealReply, lastRealReply, requests, useRequestsVersion, withLocal } from "../lib/store";
 import s from "./RequestDetail.module.css";
@@ -32,6 +33,10 @@ interface Loaded {
   saved: SavedReply[];
   appeal: Appeal | null;
   block: AccountBlock | null;
+  /** Earlier appeals on the same block, newest first. */
+  history: Appeal[];
+  /** Appeals behind past requests (so their status pills are right). */
+  pastAppeals: Map<ID, Appeal>;
 }
 
 type State =
@@ -58,13 +63,21 @@ async function load(id: ID): Promise<State> {
       api.listSavedReplies(me),
     ]);
     const c = withLocal(raw);
-    const [appeal, block] = c.appealId
-      ? await Promise.all([api.getAppeal(c.appealId), api.getBlockForAppeal(me, c.appealId)])
-      : [null, null];
     const past = all
       .filter((x) => x.id !== id && x.customer.email === c.customer.email && x.status !== "bot_answering")
       .map(withLocal);
-    return { kind: "ready", data: { c, notes, team, products, targets, past, saved, appeal, block } };
+    // Second round only when there are appeals: this one (+ its block) and the ones behind past requests.
+    const pastAppealIds = past.flatMap((p) => (p.appealId ? [p.appealId] : []));
+    const [appeal, block, ...pastList] = await Promise.all([
+      c.appealId ? api.getAppeal(c.appealId) : null,
+      c.appealId ? api.getBlockForAppeal(me, c.appealId) : null,
+      ...pastAppealIds.map((aid) => api.getAppeal(aid)),
+    ]);
+    const pastAppeals = new Map(pastList.flatMap((a) => (a ? [[a.id, a] as const] : [])));
+    const history = appeal
+      ? [...pastAppeals.values()].filter((a) => a.blockId === appeal.blockId).sort((x, y) => y.sentAt.localeCompare(x.sentAt))
+      : [];
+    return { kind: "ready", data: { c, notes, team, products, targets, past, saved, appeal, block, history, pastAppeals } };
   } catch (e) {
     if (e instanceof NotFoundError) return { kind: "notFound" };
     return { kind: "error", message: errorText(e) };
@@ -82,6 +95,7 @@ function RequestDetail({ id }: { id: ID }) {
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState<"assign" | "solve" | "reopen" | null>(null);
   const [escalateOpen, setEscalateOpen] = useState(false);
+  const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
   const [botOpen, setBotOpen] = useState(false);
   const version = useRequestsVersion();
   const location = useLocation();
@@ -105,8 +119,12 @@ function RequestDetail({ id }: { id: ID }) {
   }, [id, version]);
 
   /** Show the result of an action straight away (the quiet refresh follows). */
-  function show(c: Conversation) {
-    setState((prev) => (prev.kind === "ready" ? { ...prev, data: { ...prev.data, c } } : prev));
+  function show(c: Conversation, appealPatch?: Partial<Appeal>) {
+    setState((prev) => {
+      if (prev.kind !== "ready") return prev;
+      const appeal = prev.data.appeal && appealPatch ? { ...prev.data.appeal, ...appealPatch } : prev.data.appeal;
+      return { ...prev, data: { ...prev.data, c, appeal } };
+    });
   }
 
   async function act(kind: "assign" | "solve" | "reopen", run: () => Promise<Conversation>, ok: string) {
@@ -146,13 +164,18 @@ function RequestDetail({ id }: { id: ID }) {
     );
   }
 
-  const { c, notes, team, products, targets, past, saved, appeal, block } = state.data;
-  const row = toRow(me, c, { team, products, targets });
-  const status = requestStatus(c);
+  const { c, notes, team, products, targets, past, saved, appeal, block, history, pastAppeals } = state.data;
+  const row = toRow(me, c, { team, products, targets, appeals: appeal ? new Map([[appeal.id, appeal]]) : undefined });
+  const status = requestStatus(c, appeal);
   const mine = canAct(me, c); // this team is handling it
   const isEscalated = c.escalation?.state === "escalated" && c.handledBy !== me.side;
   const otherSideAppeal = Boolean(c.appealId) && c.handledBy !== me.side;
   const solved = status === "solved";
+  const decided = isDecided(appeal);
+  // A4: only the team that placed the block decides, and only once.
+  const canDecide = mine && Boolean(appeal) && !decided && block?.blockedBy === me.side;
+  const blockedByName = !block ? "—" : block.blockedBy !== me.side ? "Ecomdy" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? "Your team";
+  const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
   const staffReplied = hasRealReply(c); // a question from "Ask for more info" doesn't count
   const dueText = replyDueText(row);
   const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
@@ -160,15 +183,17 @@ function RequestDetail({ id }: { id: ID }) {
   const canAssign = mine && !c.assigneeId && !solved;
   const canEscalate = mine && !solved && status !== "blocked";
   const canSolve = mine && !solved && status !== "blocked";
-  const canReopen = mine && solved;
+  const canReopen = mine && solved && !c.appealId; // appeals are decided, not reopened
 
   const noReplyReason = otherSideAppeal
     ? "Ecomdy decides this appeal, so you can't reply. You can add internal notes."
     : isEscalated
       ? "Ecomdy is handling this request, so you can't reply. You can add internal notes."
-      : solved
-        ? "This request is solved. Reopen it to reply to the customer."
-        : undefined;
+      : decided
+        ? "This appeal is decided, and the customer has the answer. You can add internal notes."
+        : solved
+          ? "This request is solved. Reopen it to reply to the customer."
+          : undefined;
 
   // Suggested chatbot answer after Solve: the customer's question + the latest real reply (never a question).
   const lastStaffReply = lastRealReply(c);
@@ -184,11 +209,15 @@ function RequestDetail({ id }: { id: ID }) {
             <div><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
             <div><dt className="sr-only">Status</dt><dd><StatusPill status={status} /></dd></div>
             <div><dt>Owner</dt><dd>{owner}</dd></div>
-            {!solved && (
+            {!solved && !decided && (
               <div>
                 <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
                 <dd className={row.overdue ? s.late : undefined}>
-                  {row.overdue ? <>⚠ {dueText}<span className="sr-only"> (late)</span></> : dueText}
+                  {c.appealId && row.dueAt ? (
+                    <>{row.overdue && "⚠ Late · "}{decideByDate(row.dueAt)}{row.overdue && <span className="sr-only"> (late)</span>}</>
+                  ) : row.overdue ? (
+                    <>⚠ {dueText}<span className="sr-only"> (late)</span></>
+                  ) : dueText}
                 </dd>
               </div>
             )}
@@ -212,6 +241,12 @@ function RequestDetail({ id }: { id: ID }) {
                   if (await act("solve", () => requests.solve(c), "Request solved.")) setBotOpen(true);
                 }}
               />
+            )}
+            {canDecide && (
+              <>
+                <Button variant="secondary" className="admin-danger" onClick={() => setDecision("keep")}>Keep block</Button>
+                <Button onClick={() => setDecision("unblock")}>Unblock</Button>
+              </>
             )}
             {canReopen && (
               <Button variant="secondary" loading={busy === "reopen"} loadingLabel="Reopening…"
@@ -247,7 +282,7 @@ function RequestDetail({ id }: { id: ID }) {
       <div className={s.columns}>
         {/* ---------- 2. Middle ---------- */}
         <div className={s.main}>
-          {appeal && <AppealCard appeal={appeal} block={block} />}
+          {appeal && <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf} />}
 
           <section className={s.summary} aria-labelledby="summary-title">
             <h2 id="summary-title" className="admin-label">Chatbot summary</h2>
@@ -276,7 +311,8 @@ function RequestDetail({ id }: { id: ID }) {
           </section>
 
           <ReplyBox
-            canReply={mine && !solved}
+            canReply={mine && !solved && !decided}
+            sendVariant={canDecide ? "secondary" : "primary"}
             noReplyReason={noReplyReason}
             savedReplies={saved}
             onReply={async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email." }); }}
@@ -289,7 +325,7 @@ function RequestDetail({ id }: { id: ID }) {
         <aside className={s.side}>
           <section className={s.nextAction} aria-labelledby="next-title">
             <h2 id="next-title" className="admin-label">Next action</h2>
-            <p>{nextAction(me, c, team)}</p>
+            <p>{nextAction(me, c, team, appeal)}</p>
           </section>
 
           <section className="admin-card" aria-labelledby="customer-title">
@@ -318,7 +354,7 @@ function RequestDetail({ id }: { id: ID }) {
                     <li key={p.id}>
                       <Link to={`/admin/requests/${p.id}`} state={location.state} className={s.pastLink}>
                         <span className={s.pastTitle}>{requestTitle(p)}</span>
-                        <span className={s.pastMeta}>#{p.id} <StatusPill status={requestStatus(p)} /></span>
+                        <span className={s.pastMeta}>#{p.id} <StatusPill status={requestStatus(p, p.appealId ? pastAppeals.get(p.appealId) : undefined)} /></span>
                       </Link>
                     </li>
                   ))}
@@ -340,6 +376,26 @@ function RequestDetail({ id }: { id: ID }) {
         }}
       />
 
+      <UnblockModal
+        open={decision === "unblock"}
+        onClose={() => setDecision(null)}
+        onUnblock={async () => {
+          show(await requests.unblock(c), { status: "unblocked", decidedBy: me.agentId, decidedAt: new Date().toISOString() });
+          setDecision(null);
+          setNotice({ kind: "ok", text: "Account unblocked. The customer got the message in the chat + email." });
+        }}
+      />
+
+      <KeepBlockModal
+        open={decision === "keep"}
+        onClose={() => setDecision(null)}
+        onKeep={async (reason) => {
+          show(await requests.keepBlock(c, reason), { status: "kept_blocked", decisionReason: reason, decidedBy: me.agentId, decidedAt: new Date().toISOString() });
+          setDecision(null);
+          setNotice({ kind: "ok", text: "Block kept. The customer got your reason in the chat + email." });
+        }}
+      />
+
       <BotAnswerModal
         open={botOpen}
         question={firstCustomerMessage(c) || requestTitle(c)}
@@ -357,20 +413,74 @@ function RequestDetail({ id }: { id: ID }) {
 
 // ---------- Pieces ----------
 
-/** Appeal details, at the top of the page so the admin sees what's being decided first. */
-function AppealCard({ appeal, block }: { appeal: Appeal; block: AccountBlock | null }) {
+/** "Decide by" for appeals: a real date, e.g. "Wed 9 Dec, 17:00". */
+const decideByDate = (d: Date) => d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+function UnblockModal({ open, onClose, onUnblock }: { open: boolean; onClose: () => void; onUnblock: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function go() {
+    setBusy(true);
+    setError(null);
+    try { await onUnblock(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
   return (
-    <section className={s.appeal} aria-labelledby="appeal-title">
-      <h2 id="appeal-title" className={s.cardTitle}>Appeal</h2>
-      <dl className={s.appealFacts}>
-        {block && <div><dt>Block reason</dt><dd>{block.reason}</dd></div>}
-        {block && <div><dt>Blocked by</dt><dd>{block.blockedBy === me.side ? "Your team" : "Ecomdy"}</dd></div>}
-        <div className={s.wide}><dt>Customer's appeal</dt><dd>{appeal.explanation}</dd></div>
-        {appeal.proof.length > 0 && (
-          <div className={s.wide}><dt>Proof</dt><dd>{appeal.proof.map((f) => `📎 ${f.fileName}`).join("  ")}</dd></div>
-        )}
-      </dl>
-    </section>
+    <Modal
+      open={open}
+      title="Unblock this account?"
+      onClose={() => { setError(null); onClose(); }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
+          <Button loading={busy} loadingLabel="Unblocking…" onClick={go}>Unblock</Button>
+        </>
+      }
+    >
+      <p>The customer can use their account again. They get this in the chat + email:</p>
+      <p className={s.quote}>“Your account is unblocked.”</p>
+      {error && <p className={s.modalError} role="alert">⚠ {error}</p>}
+    </Modal>
+  );
+}
+
+function KeepBlockModal({ open, onClose, onKeep }: { open: boolean; onClose: () => void; onKeep: (reason: string) => Promise<void> }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  async function go() {
+    if (!reason.trim()) { setError("Add the reason the block stays, so the customer knows why."); return; }
+    setBusy(true);
+    setError(null);
+    try { await onKeep(reason.trim()); setReason(""); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <Modal
+      open={open}
+      title="Keep the block?"
+      onClose={() => { setError(null); onClose(); }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
+          <Button variant="secondary" className="admin-danger" loading={busy} loadingLabel="Saving…" onClick={go}>Keep block</Button>
+        </>
+      }
+    >
+      <p>The account stays blocked. Your reason is sent to the customer's chat + email.</p>
+      <label htmlFor={id} className="admin-label">Reason (required)</label>
+      <textarea
+        id={id}
+        className={s.modalText}
+        rows={4}
+        value={reason}
+        onChange={(e) => { setReason(e.target.value); setError(null); }}
+        placeholder="e.g. The statement doesn't show the card owner's name."
+        aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
+        aria-invalid={error ? true : undefined}
+      />
+      <p id={`${id}-hint`} className={s.modalHint}>The customer will see this reason</p>
+      {error && <p id={`${id}-error`} className={s.modalError} role="alert">⚠ {error}</p>}
+    </Modal>
   );
 }
 

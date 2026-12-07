@@ -14,6 +14,8 @@ interface ReplyBoxProps {
   onReply: (text: string) => Promise<void>;
   onAskForInfo: (text: string) => Promise<void>;
   onNote: (text: string) => Promise<void>;
+  /** "secondary" when another button is this screen's primary (e.g. Unblock on an appeal). Default "primary". */
+  sendVariant?: "primary" | "secondary";
 }
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
@@ -23,7 +25,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
  * Reply mode sends to the customer's chat + email; Internal note mode is only for staff (yellow).
  * Typing "/" at the start shows saved replies: ↑ ↓ to move, Enter to insert, Esc to close.
  */
-export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote }: ReplyBoxProps) {
+export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary" }: ReplyBoxProps) {
   const id = useId();
   const [chosenMode, setMode] = useState<Mode>("reply");
   const mode: Mode = canReply ? chosenMode : "note";
@@ -169,7 +171,7 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
               Ask for more info
             </Button>
           )}
-          <Button loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy === "ask"} onClick={() => run("send")}>
+          <Button variant={sendVariant} loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy === "ask"} onClick={() => run("send")}>
             {mode === "reply" ? "Send" : "Add note"}
           </Button>
         </div>

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "@shared/api";
-import type { Agent, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
+import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
 import { StatusPill } from "../components/StatusPill";
 import { me } from "../lib/me";
-import { requests, useRequestsVersion, withLocal } from "../lib/store";
+import { appealsFor, requests, useRequestsVersion, withLocal } from "../lib/store";
 import {
   ESCALATION_OWNER, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel, statusOrder,
   tabs, toRows, type InboxRow, type SortId, type TabId,
@@ -29,6 +29,8 @@ interface Loaded {
   /** Products this partner runs (the filter's options). */
   myProductIds: ID[];
   targets: ReplyTimeTarget[];
+  /** So decided appeals leave the Appeals tab. */
+  appeals: Map<ID, Appeal>;
 }
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
@@ -70,7 +72,8 @@ export function Inbox() {
       ]);
       const myPartner = partners.find((p) => p.id === me.partnerId);
       const myProductIds = myPartner?.productIds ?? [...new Set(conversations.flatMap((c) => (c.productId ? [c.productId] : [])))];
-      return { kind: "ready", data: { conversations, team, products, myProductIds, targets } };
+      const appeals = await appealsFor(conversations);
+      return { kind: "ready", data: { conversations, team, products, myProductIds, targets, appeals } };
     } catch (e) {
       return { kind: "error", message: errorText(e) };
     }

@@ -200,6 +200,11 @@ export interface AccountBlock {
   customerEmail: string;
   reason: string;
   blockedBy: BlockedBy;
+  /**
+   * The staff member who placed the block (admin-only, e.g. "Blocked by Mai").
+   * Optional: TO CONFIRM whether the real backend records it.
+   */
+  blockedByAgentId?: ID;
   blockedAt: ISODate;
   /** Last day to appeal. TO CONFIRM Ecomdy's deadline (unknown). */
   appealDeadline: ISODate | null;

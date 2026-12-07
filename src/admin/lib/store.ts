@@ -2,7 +2,7 @@
  * Admin request store: the ONE place every status change goes through, so the Inbox,
  * Request detail and the sidebar count always show the same thing.
  *
- * - Assign, Ask for more info (→ Waiting), Escalate and Reply use the fake api, which supports them.
+ * - Assign, Ask for more info (→ Waiting), Escalate, Reply, Unblock and Keep block use the fake api, which supports them.
  * - Solve (without sending a reply) and Reopen have no api yet, so the store keeps them here,
  *   on top of the api's data. Kelly's api is not changed.
  *
@@ -11,7 +11,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { api, NotAllowedError } from "@shared/api";
-import type { Conversation, ID, InternalNote, Message } from "@shared/types";
+import type { Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
 import { me } from "./me";
 
 /** Status changes the api can't make yet. */
@@ -78,6 +78,13 @@ async function ensureOwner(c: Conversation) {
   if (!c.assigneeId) await api.assign(me, c.id, me.agentId);
 }
 
+/** The appeals behind these requests, by id (one api call each, in parallel). The Inbox needs them to know which appeals are decided. */
+export async function appealsFor(conversations: Conversation[]): Promise<Map<ID, Appeal>> {
+  const ids = [...new Set(conversations.flatMap((c) => (c.appealId ? [c.appealId] : [])))];
+  const appeals = await Promise.all(ids.map((id) => api.getAppeal(id)));
+  return new Map(appeals.map((a) => [a.id, a]));
+}
+
 export const requests = {
   async assignToMe(id: ID): Promise<Conversation> {
     // Assigning doesn't change the status, so a local status (e.g. Reopened) stays.
@@ -118,6 +125,22 @@ export const requests = {
     local.set(c.id, { status: "waiting_for_team" });
     changed();
     return withLocal(c);
+  },
+
+  /** Unblock: the customer gets "Your account is unblocked." in the chat + email; status → Solved. */
+  async unblock(c: Conversation): Promise<Conversation> {
+    if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
+    await ensureOwner(c);
+    await api.decideAppeal(me, c.appealId, { unblock: true });
+    return statusFromApi(await api.getConversationForAdmin(me, c.id));
+  },
+
+  /** Keep block: the customer gets the reason in the chat + email; it stays Blocked and counts as done. */
+  async keepBlock(c: Conversation, reason: string): Promise<Conversation> {
+    if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
+    await ensureOwner(c);
+    await api.decideAppeal(me, c.appealId, { unblock: false, reason });
+    return statusFromApi(await api.getConversationForAdmin(me, c.id));
   },
 
   async addNote(id: ID, text: string): Promise<InternalNote> {
