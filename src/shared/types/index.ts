@@ -23,6 +23,17 @@ export interface Product {
   name: string;
 }
 
+/**
+ * A white-label partner: a business that resells Ecomdy products under its own brand.
+ * Their customers never see "Ecomdy".
+ */
+export interface Partner {
+  id: ID;
+  /** Partner's brand, shown to their customers. */
+  name: string;
+  productIds: ID[];
+}
+
 /** Where the conversation started (the two confirmed ways in). */
 export type Entry = "product_chat" | "website";
 
@@ -48,10 +59,20 @@ export interface Agent {
   firstName: string;
   /**
    * TO CONFIRM: do partner admins still answer white-label customers,
-   * or only Ecomdy's team?
+   * or only Ecomdy's team? (Bel's admin design has both lanes.)
    */
   team: "ecomdy" | "partner";
+  /** Which partner they work for. null for Ecomdy staff. */
+  partnerId: ID | null;
 }
+
+/**
+ * Who is looking at the admin view. Every admin API call takes one, and the fake API
+ * only returns what that viewer may see (privacy rule, see canSee in src/shared/api).
+ */
+export type AdminViewer =
+  | { side: "partner"; partnerId: ID; agentId: ID }
+  | { side: "ecomdy"; agentId: ID };
 
 // ---------- Conversation (= a support request) ----------
 
@@ -61,10 +82,28 @@ export interface Agent {
  */
 export type ConversationStatus =
   | "bot_answering" // bot is handling it
-  | "waiting_for_team" // bot couldn't help → team pinged
+  | "waiting_for_team" // bot couldn't help → team pinged; or the customer replied
   | "team_replied" // a person replied, waiting on the customer
+  | "waiting_for_customer" // team asked for more info ("Ask for more info"); the reply-time clock pauses
   | "solved" // marked solved (by customer, bot or team)
   | "closed"; // TO CONFIRM: auto-close after 7 days of "solved"?
+
+/**
+ * Which team is handling it right now. Separate from status, and never shown to customers:
+ * they just see the same chat.
+ * "partner" = the partner's own admins; "ecomdy" = Ecomdy's team (direct customers, or escalated).
+ */
+export type HandledBy = "partner" | "ecomdy";
+
+/** The latest escalation step. null if it was never escalated. */
+export interface Escalation {
+  /** "escalated" = partner → Ecomdy. "sent_back" = Ecomdy → partner. */
+  state: "escalated" | "sent_back";
+  /** Partner's reason when escalating, or Ecomdy's note when sending back. Admin-only. */
+  note: string;
+  agentId: ID;
+  at: ISODate;
+}
 
 /** Issue types the customer can pick (chips in A4 / B2). TO CONFIRM final list. */
 export type IssueType = "payment" | "ad_account" | "account_blocked" | "general" | "pre_sales";
@@ -73,6 +112,10 @@ export interface Conversation {
   id: ID;
   customer: Customer;
   productId: ID | null; // null when started on the website without a product
+  /** The white-label partner this customer belongs to. null = Ecomdy's own customer. */
+  partnerId: ID | null;
+  handledBy: HandledBy;
+  escalation: Escalation | null;
   entry: Entry;
   issueType: IssueType | null;
   status: ConversationStatus;
@@ -136,6 +179,8 @@ export type BlockedBy = "partner" | "ecomdy";
 export interface AccountBlock {
   id: ID;
   productId: ID;
+  /** The partner whose customer this is. null = Ecomdy's own customer. */
+  partnerId: ID | null;
   customerEmail: string;
   reason: string;
   blockedBy: BlockedBy;
@@ -199,4 +244,74 @@ export interface ArticleFeedback {
   articleId: ID;
   helpful: boolean;
   sentAt: ISODate;
+}
+
+// ---------- Admin answer library ----------
+
+/** Who can use a saved reply / bot answer: one partner's team, or Ecomdy's team. */
+export type LibraryScope = { side: "partner"; partnerId: ID } | { side: "ecomdy" };
+
+/** Saved reply: a ready-made answer admins insert when replying. Admins only; customers never see it. */
+export interface SavedReply {
+  id: ID;
+  scope: LibraryScope;
+  title: string;
+  body: string;
+  issueType: IssueType | null;
+  updatedAt: ISODate;
+}
+
+/**
+ * Chatbot answer: what the bot says when a customer's question matches.
+ * Separate from help articles (an answer can link to articles).
+ */
+export interface BotAnswer {
+  id: ID;
+  scope: LibraryScope;
+  /** Main question in the customer's words. */
+  question: string;
+  /** Other ways customers ask the same thing. */
+  alsoMatches: string[];
+  answer: string;
+  /** Articles the bot shows under its answer. */
+  articleIds: ID[];
+  issueType: IssueType | null;
+  /** Off = the bot stops using it, without deleting it. */
+  active: boolean;
+  timesUsed: number;
+  updatedAt: ISODate;
+}
+
+/** Most asked: a question customers keep asking, so admins can add an answer to the library. */
+export interface MostAskedItem {
+  id: ID;
+  /** Whose customers asked it. Partners only see their own. */
+  scope: LibraryScope;
+  /** A representative wording of the question. */
+  question: string;
+  issueType: IssueType | null;
+  productId: ID | null;
+  timesAsked: number;
+  lastAskedAt: ISODate;
+  /** Whether the bot already has an answer for it, and which one. */
+  botAnswerId: ID | null;
+}
+
+/**
+ * Reply-time target: how fast the first reply from a person should come, per issue type.
+ * Proposed defaults (CLAUDE.md, TO CONFIRM): payment 4 business hours, others 1 business day,
+ * appeals 3 business days. Each partner sets its own in Settings → Reply time limits.
+ */
+export interface ReplyTimeTarget {
+  scope: LibraryScope;
+  issueType: IssueType;
+  /** Business hours (1 business day = 8). */
+  businessHours: number;
+}
+
+/** Where a conversation stands against its reply-time target (for Inbox badges). */
+export interface ReplyDue {
+  /** null when no reply is owed (solved, waiting for the customer, or bot still answering). */
+  dueAt: ISODate | null;
+  overdue: boolean;
 }
