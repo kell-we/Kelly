@@ -4,6 +4,8 @@ One website for all Ecomdy products, with a **customer view** and an **admin vie
 We build the front end only. The backend and chatbot are built by another team, so
 everything runs on fake data until their API is available.
 
+**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md).**
+
 ## Run it
 
 ```bash
@@ -60,7 +62,7 @@ api.dev.reset()         // restore the fake data
    git push -u origin main
    ```
 2. Settings → Collaborators → invite Bel.
-3. Settings → Branches → add a rule for `main`: require a pull request before merging, require review from Code Owners.
+3. Settings → Branches → rule for `main`: require a pull request before merging, with 1 approval. (Done. "Require review from Code Owners" is left off on purpose: with two people each owning a folder, an author can't approve their own pull request, so it would block merges.)
 4. CODEOWNERS uses `@kell-we` (Kelly) and `@bellllll-png` (Bel).
 
 ## Order of work
