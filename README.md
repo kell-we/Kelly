@@ -4,6 +4,8 @@ One website for all Ecomdy products, with a **customer view** and an **admin vie
 We build the front end only. The backend and chatbot are built by another team, so
 everything runs on fake data until their API is available.
 
+**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md).**
+
 ## Run it
 
 ```bash
@@ -48,7 +50,7 @@ api.dev.reset()         // restore the fake data
 2. Start each piece of work on a branch named after you and the task:
    `git switch -c kelly/chat-email-step` or `git switch -c bel/inbox-tabs`
 3. Commit small, push, open a pull request into `main`.
-4. Reviews follow `.github/CODEOWNERS`: Kelly reviews anything outside `src/admin/`, and Bel also reviews changes to `src/shared/types/` and `src/shared/api/`. GitHub asks the right person automatically.
+4. Every pull request needs 1 approval from the other person. `.github/CODEOWNERS` makes GitHub ask them automatically. Talk to each other before changing `src/shared/types/` or `src/shared/api/`.
 5. Merge, then everyone updates: `git switch main && git pull`.
 6. Merge small and often, at least every couple of days, so conflicts stay small.
 
@@ -60,8 +62,8 @@ api.dev.reset()         // restore the fake data
    git push -u origin main
    ```
 2. Settings → Collaborators → invite Bel.
-3. Settings → Branches → add a rule for `main`: require a pull request before merging, require review from Code Owners.
-4. CODEOWNERS uses `@kell-we` (Kelly) and `@bellllll-png` (Bel).
+3. Settings → Branches → rule for `main`: require a pull request before merging, with 1 approval. (Done. "Require review from Code Owners" is left off on purpose: with two people each owning a folder, an author can't approve their own pull request, so it would block merges.)
+4. CODEOWNERS lists `@kell-we` (Kelly) and `@bellllll-png` (Bel) on everything, so the other person is always asked to review.
 
 ## Order of work
 
