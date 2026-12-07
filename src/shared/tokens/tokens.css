@@ -1,0 +1,43 @@
+/* Shared design tokens (owner: shared, both review).
+   Type and shape come from Bel's style guide (Figma node 754:2).
+   Colours are still the greyscale wireframe values.
+   TODO: swap in the style guide's colours when high-fi starts. */
+:root {
+  --font-heading: "Montserrat", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+
+  --text-h1: 28px;
+  --text-h2: 20px;
+  --text-body: 16px;
+  --text-small: 14px;
+  --text-caption: 12px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius: 8px;
+  --button-height: 40px;
+
+  --color-text: #222222;
+  --color-text-secondary: #6b6b6b;
+  --color-border: #e0e0e0;
+  --color-bg-subtle: #f7f7f7;
+  --color-primary: #333333;
+  --color-bg: #ffffff;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+h1, h2, h3 { font-family: var(--font-heading); }
+h1 { font-size: var(--text-h1); }
+h2 { font-size: var(--text-h2); }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }

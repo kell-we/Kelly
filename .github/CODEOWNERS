@@ -1,0 +1,10 @@
+# Who reviews what. GitHub asks these people to review any pull request that touches the path.
+# Replace the placeholders with your real GitHub usernames (keep the @), then delete this line.
+
+/src/customer/   @KELLY_GITHUB_USERNAME
+/src/admin/      @BEL_GITHUB_USERNAME
+
+# Shared: both of you review
+/src/shared/     @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME
+/src/main.tsx    @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME
+/package.json    @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME
