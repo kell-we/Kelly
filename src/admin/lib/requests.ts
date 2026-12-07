@@ -237,7 +237,9 @@ export const isOpenWork = (r: InboxRow) => !r.done;
 
 /** Working hours as "45m" or "3h" (no days: a working day is 8 h, so "1d" would mislead). */
 function workSpan(hours: number): string {
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m`;
+  const minutes = Math.max(1, Math.round(hours * 60));
+  if (minutes < 60) return `${minutes}m`; // 59.6 min shows as "1h", not "60m"
+  if (hours < 1) return "1h";
   return `${Math.floor(hours)}h`;
 }
 

@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { Button } from "@shared/components";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@shared/api";
+import { Modal } from "../components/Modal";
 import { me } from "../lib/me";
+import { hasUnsaved, setUnsaved } from "../lib/settings";
 import { isShownTo, requestStatus } from "../lib/requests";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
@@ -27,6 +30,8 @@ export function AdminLayout() {
   /** null = still loading (grey placeholder), "failed" = hide it. */
   const [openCount, setOpenCount] = useState<number | null | "failed">(null);
   const [myName, setMyName] = useState<string | null>(null);
+  /** Where to go once "Leave without saving" is confirmed (Settings has unsaved changes). */
+  const [pendingNav, setPendingNav] = useState<string | null>(null);
 
   // The name loads on its own, straight away, whichever admin page opens first (it doesn't wait for the count).
   useEffect(() => {
@@ -62,7 +67,23 @@ export function AdminLayout() {
     if (value) next.set("q", value); else next.delete("q");
     next.delete("page");
     const qs = next.toString();
-    navigate({ pathname: "/admin", search: qs ? `?${qs}` : "" }, { replace: onInbox });
+    const to = `/admin${qs ? `?${qs}` : ""}`;
+    if (!onInbox && hasUnsaved()) { setPendingNav(to); return; }
+    navigate(to, { replace: onInbox });
+  }
+
+  /** Sidebar links ask first when Settings has unsaved changes. */
+  function onNavClick(e: MouseEvent<HTMLAnchorElement>, to: string) {
+    if (!hasUnsaved() || pathname === to) return;
+    e.preventDefault();
+    setPendingNav(to);
+  }
+
+  function leave() {
+    const to = pendingNav;
+    setPendingNav(null);
+    setUnsaved(false);
+    if (to) navigate(to);
   }
 
   return (
@@ -81,6 +102,7 @@ export function AdminLayout() {
                       to={item.to}
                       className={[s.navLink, active && s.active].filter(Boolean).join(" ")}
                       aria-current={active ? "page" : undefined}
+                      onClick={(e) => onNavClick(e, item.to)}
                     >
                       {item.label}
                       {isInboxItem && typeof openCount === "number" && (
@@ -124,6 +146,19 @@ export function AdminLayout() {
           <div className={s.page}>
             <Outlet />
           </div>
+          <Modal
+            open={pendingNav !== null}
+            title="Leave without saving?"
+            onClose={() => setPendingNav(null)}
+            actions={
+              <>
+                <Button variant="secondary" onClick={leave}>Leave without saving</Button>
+                <Button onClick={() => setPendingNav(null)}>Stay</Button>
+              </>
+            }
+          >
+            <p>You changed some settings but didn't save them. If you leave now, those changes are lost.</p>
+          </Modal>
         </div>
       </div>
     </div>

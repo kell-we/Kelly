@@ -31,3 +31,9 @@
 
 .toggle { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 .toggle input { width: 16px; height: 16px; accent-color: var(--color-main); }
+
+/* Radio choices (Settings: role in Invite teammate). */
+.choices { display: grid; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; border: 0; }
+.choices legend { margin-bottom: var(--space-2); padding: 0; }
+.choice { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; }
+.choice input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--color-main); }

@@ -10,9 +10,10 @@ import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { library } from "../lib/library";
+import { getRules, lateLimitText, mayEscalate } from "../lib/settings";
 import { me } from "../lib/me";
 import {
-  accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
+  ESCALATION_OWNER, accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import s from "./RequestDetail.module.css";
@@ -53,7 +54,7 @@ const shortDate = (iso: string) =>
 
 async function load(id: ID): Promise<State> {
   try {
-    await runAutoEscalation(); // a request more than 8 working hours (1 working day) late is already with Ecomdy
+    await runAutoEscalation(); // a request past Settings' late limit is already with Ecomdy
     // Everything in one round (each fake api call waits 0.4 s); appeals need one more round for their details.
     const [raw, notes, team, products, targets, all, saved] = await Promise.all([
       api.getConversationForAdmin(me, id),
@@ -184,7 +185,8 @@ function RequestDetail({ id }: { id: ID }) {
   const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
 
   const canAssign = mine && !c.assigneeId && !solved;
-  const canEscalate = mine && !solved && status !== "blocked";
+  // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
+  const canEscalate = mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
   const canSolve = mine && !solved && status !== "blocked";
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
@@ -208,7 +210,13 @@ function RequestDetail({ id }: { id: ID }) {
           <h1 className={s.title}>{row.title}</h1>
           <dl className={s.meta}>
             <div><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
-            <div><dt className="sr-only">Status</dt><dd><StatusPill status={status} note={accountNote(appeal)} /></dd></div>
+            <div>
+              <dt className="sr-only">Status</dt>
+              <dd><StatusPill status={status} note={accountNote(appeal)} /></dd>
+              {row.ownerLabel === ESCALATION_OWNER && (
+                <dd className={s.handledBy}><span aria-hidden="true">🔒 </span>Handled by Ecomdy · view only</dd>
+              )}
+            </div>
             <div><dt>Owner</dt><dd>{owner}</dd></div>
             {!solved && !decided && (
               <div>
@@ -262,7 +270,7 @@ function RequestDetail({ id }: { id: ID }) {
       {/* Special cases */}
       {isEscalated && c.escalation!.note === AUTO_LATE_NOTE && (
         <Banner title="Escalated to Ecomdy">
-          Escalated automatically: more than 1 working day late. Ecomdy now replies in the customer's chat.
+          Escalated automatically: more than {lateLimitText(getRules().autoEscalateHours)} late. Ecomdy now replies in the customer's chat.
         </Banner>
       )}
       {isEscalated && c.escalation!.note !== AUTO_LATE_NOTE && (

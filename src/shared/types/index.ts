@@ -69,6 +69,12 @@ export interface Agent {
   team: "ecomdy" | "partner";
   /** Which partner they work for. null for Ecomdy staff. */
   partnerId: ID | null;
+  /** Optional (admin Settings, TO CONFIRM with Kelly): work email. */
+  email?: string;
+  /** Optional (admin Settings, TO CONFIRM): Admin can change Settings; Agent answers requests. */
+  role?: "admin" | "agent";
+  /** Optional (admin Settings, TO CONFIRM): "invited" = hasn't joined yet, so can't be assigned. */
+  status?: "active" | "invited";
 }
 
 /**

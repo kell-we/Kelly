@@ -5,7 +5,8 @@
  * - Assign, Ask for more info (→ Waiting), Escalate, Reply, Unblock and Keep block use the fake api, which supports them.
  * - Solve (without sending a reply) has no api yet, so the store keeps it here, on top of the api's data,
  *   until the request moves on (e.g. the customer says it isn't solved). Kelly's api is not changed.
- * - Auto-escalation: requests more than 8 working hours (1 working day) late go to Ecomdy ("Auto: late").
+ * - Auto-escalation: requests more than N working hours late go to Ecomdy ("Auto: late"). N and on/off come
+ *   from Settings (lib/settings, default 8 = 1 working day).
  * - Admins don't reopen requests: the customer does, from the chat.
  *
  * Every screen reads requests through withLocal() and re-reads when useRequestsVersion() changes.
@@ -13,8 +14,9 @@
  */
 import { useSyncExternalStore } from "react";
 import { api, NotAllowedError, replyDue } from "@shared/api";
-import type { Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
+import type { Agent, Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
 import { me } from "./me";
+import { getRules, markRemoved } from "./settings";
 import { businessHoursBetween } from "./time";
 
 /**
@@ -94,25 +96,23 @@ export async function appealsFor(conversations: Conversation[]): Promise<Map<ID,
 // ---------- Auto-escalation ----------
 
 export const AUTO_LATE_NOTE = "Auto: late";
-/** More than this many working hours late → escalated to Ecomdy automatically. */
-const AUTO_ESCALATE_AFTER_HOURS = 8; // 1 working day
-
+/** More than Settings' number of working hours late → escalated to Ecomdy automatically (if it's on). */
 function tooLate(c: Conversation, targets: ReplyTimeTarget[], now: Date): boolean {
   const due = replyDue(c, targets, now);
-  return Boolean(due.dueAt && due.overdue && businessHoursBetween(new Date(due.dueAt), now) > AUTO_ESCALATE_AFTER_HOURS);
+  return Boolean(due.dueAt && due.overdue && businessHoursBetween(new Date(due.dueAt), now) > getRules().autoEscalateHours);
 }
 
 let autoRun: Promise<void> | null = null;
 let lastAutoRun = 0;
 
 /**
- * Escalates this team's requests that are more than 8 working hours (1 working day) late (not appeals: the team that
+ * Escalates this team's requests that are more than N working hours late, if Settings has it on (not appeals: the team that
  * placed the block decides those). Screens await it before loading, so they never show a request
  * that should already be with Ecomdy. Runs at most once a minute; a failure here never blocks a screen.
  */
 export function runAutoEscalation(): Promise<void> {
   if (autoRun) return autoRun;
-  if (Date.now() - lastAutoRun < 60_000) return Promise.resolve();
+  if (!getRules().autoEscalate || Date.now() - lastAutoRun < 60_000) return Promise.resolve();
   autoRun = (async () => {
     const [all, targets] = await Promise.all([api.listConversations(me), api.listReplyTimeTargets(me)]);
     const now = new Date();
@@ -127,6 +127,31 @@ export function runAutoEscalation(): Promise<void> {
     .finally(() => { autoRun = null; });
   return autoRun;
 }
+
+// ---------- Settings (A6) ----------
+
+/** After Settings are saved: re-check auto-escalation now (new limit) and let every screen re-read (new reply times). */
+export function settingsSaved() {
+  lastAutoRun = 0;
+  changed();
+}
+
+/** Open requests a teammate owns: they go back to Unassigned if the teammate is removed. */
+export async function openRequestsOf(agentId: ID): Promise<Conversation[]> {
+  const all = (await api.listConversations(me)).map(withLocal);
+  return all.filter((c) => c.assigneeId === agentId && c.handledBy === me.side && c.status !== "solved" && c.status !== "closed");
+}
+
+export const team = {
+  async remove(agent: Agent): Promise<number> {
+    if (agent.id === me.agentId) throw new Error("You can't remove yourself.");
+    const open = await openRequestsOf(agent.id);
+    for (const c of open) await api.assign(me, c.id, null);
+    markRemoved(agent.id);
+    changed();
+    return open.length;
+  },
+};
 
 export const requests = {
   async assignToMe(id: ID): Promise<Conversation> {

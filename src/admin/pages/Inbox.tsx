@@ -6,6 +6,7 @@ import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "
 import { Dropdown } from "../components/Dropdown";
 import { StatusPill } from "../components/StatusPill";
 import { me } from "../lib/me";
+import { isActiveMember } from "../lib/settings";
 import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
   ESCALATION_OWNER, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel, statusOrder,
@@ -150,7 +151,8 @@ export function Inbox() {
   const shownProducts = data ? data.products.filter((p) => data.myProductIds.includes(p.id) && isShownProduct(p)) : [];
   const productId = shownProducts.some((p) => p.id === productParam) ? productParam : "";
   const status = statusOrder.some((st) => st === statusParam) ? statusParam : "";
-  const others = data ? data.team.filter((a) => a.id !== me.agentId) : [];
+  // Invited (not joined yet) and removed teammates can't own requests, so they aren't owner choices.
+  const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
   const ownerOptions = [
     { value: "", label: "Anyone" },
     { value: me.agentId, label: `${data?.team.find((a) => a.id === me.agentId)?.firstName ?? "Me"} (you)` },
@@ -316,7 +318,11 @@ function Row({ row, now, assigning, backSearch, onAssign, onOpen }: {
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
       <td>
         <div className={s.ownerCell}>
-          <span>{owner}</span>
+          <span>
+            {row.ownerLabel === ESCALATION_OWNER && <span className={s.lock} aria-hidden="true">🔒 </span>}
+            {owner}
+            {row.ownerLabel === ESCALATION_OWNER && <span className="sr-only"> (handled by Ecomdy, view only)</span>}
+          </span>
           {row.canAssign && (
             <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…" onClick={onAssign}>
               Assign to me

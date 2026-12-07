@@ -26,8 +26,10 @@ export const partners: Partner[] = [
 export const agents: Agent[] = [
   { id: "a-linh", firstName: "Linh", team: "ecomdy", partnerId: null },
   { id: "a-minh", firstName: "Minh", team: "ecomdy", partnerId: null },
-  { id: "a-hoa", firstName: "Hoa", team: "partner", partnerId: "pt-bright" },
-  { id: "a-mai", firstName: "Mai", team: "partner", partnerId: "pt-bright" },
+  { id: "a-hoa", firstName: "Hoa", team: "partner", partnerId: "pt-bright", email: "hoa.nguyen@brightway.example", role: "admin", status: "active" },
+  { id: "a-mai", firstName: "Mai", team: "partner", partnerId: "pt-bright", email: "mai.tran@brightway.example", role: "agent", status: "active" },
+  // Invited to Brightway's team, hasn't joined yet (A6 Settings → Team).
+  { id: "a-lan", firstName: "Lan", team: "partner", partnerId: "pt-bright", email: "lan.pham@brightway.example", role: "agent", status: "invited" },
   { id: "a-tuan", firstName: "Tuan", team: "partner", partnerId: "pt-nova" },
 ];
 
