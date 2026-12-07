@@ -1,0 +1,200 @@
+/* A2 Inbox (partner). Colours, sizes and fonts come from ../theme.css (admin style guide). */
+
+.inbox { display: grid; gap: var(--space-4); }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* ---------- Dropdowns ---------- */
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+/* ---------- Tabs ---------- */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-border);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-body) / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab:hover { color: var(--color-text); }
+.tab[aria-selected="true"] { color: var(--color-main); border-bottom-color: var(--color-main); font-weight: 600; }
+.count {
+  min-width: 20px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-border);
+  color: var(--color-text);
+  font: 600 var(--admin-small) / 1.3 var(--font-body);
+  text-align: center;
+}
+.tab[aria-selected="true"] .count { background: var(--color-main); color: #ffffff; }
+
+.panel { display: grid; gap: var(--space-3); }
+
+/* ---------- Table card ---------- */
+.card {
+  overflow: hidden;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--admin-body);
+}
+.table th:nth-child(1) { width: 28%; }
+.table th:nth-child(2) { width: 22%; }
+.table th:nth-child(3) { width: 12%; }
+.table th:nth-child(4) { width: 14%; }
+.table th:nth-child(5) { width: 12%; }
+.table th:nth-child(6) { width: 12%; }
+
+.table th {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-page);
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.table tbody tr:last-child td { border-bottom: 0; }
+
+.row { cursor: pointer; }
+.row td:first-child { border-left: 4px solid transparent; }
+.row:hover td { background: var(--color-main-light); }
+
+/* Late: light red row, red left border, bold red late text. Red is only for late. */
+.late td,
+.late:hover td { background: var(--late-bg); }
+.late td:first-child { border-left-color: var(--late-border); }
+.lateText { color: var(--late-text); font-weight: 700; }
+
+.solvedRow td { color: var(--color-text-secondary); }
+
+.requestCell { overflow: hidden; }
+.requestTitle {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.requestTitle:hover { color: var(--color-main); text-decoration: underline; }
+.meta { display: block; color: var(--color-text-secondary); font-size: var(--admin-small); }
+
+.email {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagVerified, .tagMissing {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+}
+.tagVerified { background: var(--tag-verified-bg); color: var(--tag-verified-text); }
+.tagMissing { background: var(--tag-missing-bg); color: var(--tag-missing-text); }
+
+/* ---------- Status pills: fully round ---------- */
+.pill {
+  display: inline-block;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-round);
+  font: 600 var(--admin-small) / 24px var(--font-body);
+  white-space: nowrap;
+}
+.open        { color: var(--status-open-text);      background: var(--status-open-bg); }
+.in_progress { color: var(--status-progress-text);  background: var(--status-progress-bg); }
+.waiting     { color: var(--status-waiting-text);   background: var(--status-waiting-bg); }
+.escalated   { color: var(--status-escalated-text); background: var(--status-escalated-bg); }
+.solved      { color: var(--status-solved-text);    background: var(--status-solved-bg); }
+.blocked     { color: var(--status-blocked-text);   background: var(--status-blocked-bg); }
+
+.ownerCell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+/* Small button (Assign to me, Previous / Next): keeps rows short. Scoped to beat the shared 40px. */
+.card .small {
+  height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--admin-small);
+}
+
+/* "Due in 3h" stays grey; only late is red. */
+.due { color: var(--color-text-secondary); white-space: nowrap; }
+
+/* ---------- Footer ---------- */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+.pager { display: flex; align-items: center; gap: var(--space-2); }
+
+/* ---------- States ---------- */
+.bar {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--color-border);
+}
+
+.empty, .error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+.empty p, .error p { margin: 0; }
+.empty { border: 1px dashed var(--color-border); color: var(--color-text-secondary); }
+.error { border: 1px solid var(--color-border); color: var(--color-text); }
+
+.noticeOk, .noticeError {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--admin-body);
+}
+.noticeOk { background: var(--color-main-light); color: var(--color-main); }
+.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; }

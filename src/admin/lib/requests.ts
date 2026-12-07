@@ -1,0 +1,184 @@
+/**
+ * Inbox rules in one place: how a conversation from the api becomes a row on screen.
+ * The api speaks "conversation"; the screen always says "Request".
+ *
+ * Admin statuses (design): Open → In progress → Waiting for customer → Escalated → Solved, plus Blocked.
+ *   Open         = no owner.
+ *   In progress  = has an owner.
+ *   Waiting      = team asked the customer something; the reply-time clock pauses.
+ *   Escalated    = sent up and being handled there; owner shows as "Ecomdy team".
+ *   Solved       = done; no reply due; sorted to the bottom.
+ *   Blocked      = an account appeal.
+ */
+import { canAct, replyDue } from "@shared/api";
+import type { AdminViewer, Agent, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
+
+export type RequestStatus = "open" | "in_progress" | "waiting" | "escalated" | "solved" | "blocked";
+
+export const statusLabel: Record<RequestStatus, string> = {
+  open: "Open",
+  in_progress: "In progress",
+  waiting: "Waiting for customer",
+  escalated: "Escalated",
+  solved: "Solved",
+  blocked: "Blocked",
+};
+
+/** Order for the Status dropdown. */
+export const statusOrder: RequestStatus[] = ["open", "in_progress", "waiting", "escalated", "solved", "blocked"];
+
+/**
+ * "White Label" is an internal word: never show it as a product (Bel's rule).
+ * The fake data still uses it, so the Inbox shows "—" and leaves it out of the Product filter.
+ */
+const HIDDEN_PRODUCT_NAMES = ["White Label"];
+export const isShownProduct = (p: Product) => !HIDDEN_PRODUCT_NAMES.includes(p.name);
+
+export type TabId = "unassigned" | "mine" | "waiting" | "escalated" | "appeals" | "all";
+
+export const tabs: { id: TabId; label: string; empty: string }[] = [
+  { id: "unassigned", label: "Unassigned", empty: "No unassigned requests. Every request has an owner." },
+  { id: "mine", label: "Mine", empty: "Nothing is assigned to you right now." },
+  { id: "waiting", label: "Waiting", empty: "No requests are waiting for a customer reply." },
+  { id: "escalated", label: "Escalated", empty: "No escalated requests." },
+  { id: "appeals", label: "Appeals", empty: "No appeals." },
+  { id: "all", label: "All", empty: "No requests yet. When the chatbot can't solve something, it shows up here." },
+];
+
+export const isTabId = (v: string | null): v is TabId => tabs.some((t) => t.id === v);
+
+/** Owner text for requests handled by the team above the partner. Allowed on partner screens (Bel, 7 Dec). */
+export const ESCALATION_OWNER = "Ecomdy team";
+
+/** Who owns it, for the Owner filter: an agent id, "none" (unassigned) or "escalation" (the other team). */
+export type OwnerKey = ID | "none" | "escalation";
+
+export interface InboxRow {
+  id: ID;
+  /** Short title; falls back to the customer's first message when the request has none. */
+  title: string;
+  email: string;
+  emailVerified: boolean;
+  productId: ID | null;
+  productName: string;
+  status: RequestStatus;
+  assigneeId: ID | null;
+  ownerKey: OwnerKey;
+  ownerLabel: string;
+  isAppeal: boolean;
+  /** Only the team handling it can assign; Open rows only. */
+  canAssign: boolean;
+  dueAt: Date | null;
+  overdue: boolean;
+  updatedAt: string;
+}
+
+export function requestStatus(c: Conversation): RequestStatus {
+  if (c.status === "solved" || c.status === "closed") return "solved";
+  if (c.appealId) return "blocked";
+  if (c.escalation?.state === "escalated" && c.handledBy === "ecomdy") return "escalated";
+  if (c.status === "waiting_for_customer") return "waiting";
+  return c.assigneeId ? "in_progress" : "open";
+}
+
+function ownerKey(viewer: AdminViewer, c: Conversation): OwnerKey {
+  if (c.handledBy !== viewer.side) return "escalation";
+  return c.assigneeId ?? "none";
+}
+
+function ownerLabel(viewer: AdminViewer, c: Conversation, team: Agent[]): string {
+  // The other side is handling it: never show their staff names, just the team.
+  if (c.handledBy !== viewer.side) return ESCALATION_OWNER;
+  if (!c.assigneeId) return "—";
+  return team.find((a) => a.id === c.assigneeId)?.firstName ?? "—";
+}
+
+export function toRows(
+  viewer: AdminViewer,
+  conversations: Conversation[],
+  data: { team: Agent[]; products: Product[]; targets: ReplyTimeTarget[] },
+): InboxRow[] {
+  return conversations
+    // A request only exists once the bot couldn't help.
+    .filter((c) => c.status !== "bot_answering")
+    .map((c) => {
+      const status = requestStatus(c);
+      const due = replyDue(c, data.targets);
+      const product = data.products.find((p) => p.id === c.productId);
+      return {
+        id: c.id,
+        title: c.title?.trim() || c.messages.find((m) => m.from === "customer")?.text || "(No message)",
+        email: c.customer.email,
+        emailVerified: c.customer.knownAccount,
+        productId: c.productId,
+        productName: product && isShownProduct(product) ? product.name : "—",
+        status,
+        assigneeId: c.assigneeId,
+        ownerKey: ownerKey(viewer, c),
+        ownerLabel: ownerLabel(viewer, c, data.team),
+        isAppeal: c.appealId !== null,
+        canAssign: status === "open" && canAct(viewer, c),
+        dueAt: due.dueAt ? new Date(due.dueAt) : null,
+        overdue: due.overdue,
+        updatedAt: c.updatedAt,
+      };
+    });
+}
+
+export function inTab(row: InboxRow, tab: TabId, myId: ID): boolean {
+  switch (tab) {
+    case "unassigned": return row.status === "open";
+    case "mine": return row.assigneeId === myId && row.status !== "solved";
+    case "waiting": return row.status === "waiting";
+    case "escalated": return row.status === "escalated";
+    case "appeals": return row.isAppeal;
+    case "all": return true;
+  }
+}
+
+export type SortId = "due" | "newest" | "oldest";
+
+/** Sort dropdown options + the line under the table. Solved always stays at the bottom. */
+export const sorts: { id: SortId; label: string; note: string }[] = [
+  { id: "due", label: "Reply deadline", note: "Sorted by reply deadline · Late first" },
+  { id: "newest", label: "Newest activity", note: "Sorted by newest activity" },
+  { id: "oldest", label: "Oldest activity", note: "Sorted by oldest activity" },
+];
+
+export const isSortId = (v: string | null): v is SortId => sorts.some((x) => x.id === v);
+
+/** Late first (most late on top), then soonest due, then no due time, then Solved at the bottom. */
+export function byReplyDue(a: InboxRow, b: InboxRow): number {
+  const rank = (r: InboxRow) => (r.status === "solved" ? 3 : !r.dueAt ? 2 : r.overdue ? 0 : 1);
+  const diff = rank(a) - rank(b);
+  if (diff !== 0) return diff;
+  if (a.dueAt && b.dueAt) return a.dueAt.getTime() - b.dueAt.getTime();
+  return b.updatedAt.localeCompare(a.updatedAt);
+}
+
+export function sortRows(rows: InboxRow[], sort: SortId): InboxRow[] {
+  if (sort === "due") return [...rows].sort(byReplyDue);
+  const solvedLast = (r: InboxRow) => (r.status === "solved" ? 1 : 0);
+  return [...rows].sort((a, b) =>
+    solvedLast(a) - solvedLast(b) ||
+    (sort === "newest" ? b.updatedAt.localeCompare(a.updatedAt) : a.updatedAt.localeCompare(b.updatedAt)),
+  );
+}
+
+/** Requests still needing work (the count next to Inbox in the sidebar). */
+export const isOpenWork = (r: InboxRow) => r.status !== "solved";
+
+function span(ms: number): string {
+  const mins = Math.max(1, Math.round(Math.abs(ms) / 60000));
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+}
+
+/** "Late by 3h", "Due in 2h", "Paused" (waiting for the customer) or "—". */
+export function replyDueText(row: InboxRow, now: Date = new Date()): string {
+  if (!row.dueAt) return row.status === "waiting" ? "Paused" : "—";
+  const ms = row.dueAt.getTime() - now.getTime();
+  return row.overdue ? `Late by ${span(ms)}` : `Due in ${span(ms)}`;
+}

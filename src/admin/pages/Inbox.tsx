@@ -1,9 +1,338 @@
-// Placeholder for Bel. Replace freely: this file belongs to the admin view.
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Button } from "@shared/components";
+import { api } from "@shared/api";
+import type { Agent, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
+import { Dropdown } from "../components/Dropdown";
+import { me } from "../lib/me";
+import {
+  ESCALATION_OWNER, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel, statusOrder,
+  tabs, toRows, type InboxRow, type SortId, type TabId,
+} from "../lib/requests";
+import s from "./Inbox.module.css";
+
+/**
+ * A2 · Inbox (partner admin). Every request the chatbot couldn't solve lands here.
+ * Tabs are the work queues; rows are sorted by reply deadline, late first, Solved at the bottom.
+ * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2&q=…),
+ * so Back from a request keeps it. The search box is in the header bar (AdminLayout) and sets ?q=.
+ */
+
+const PAGE_SIZE = 10;
+
+interface Loaded {
+  conversations: Conversation[];
+  team: Agent[];
+  products: Product[];
+  /** Products this partner runs (the filter's options). */
+  myProductIds: ID[];
+  targets: ReplyTimeTarget[];
+}
+
+type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
+
+type ParamKey = "tab" | "product" | "status" | "owner" | "sort" | "page";
+
+const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
+
+function matchesSearch(row: InboxRow, q: string): boolean {
+  const words = q.toLowerCase().replace(/#/g, "").split(/\s+/).filter(Boolean);
+  const hay = `${row.id} ${row.title} ${row.email} ${row.productName}`.toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
 export function Inbox() {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [assigning, setAssigning] = useState<ID | null>(null);
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const tab: TabId = isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "unassigned";
+  const sortParam = params.get("sort");
+  const sort: SortId = isSortId(sortParam) ? sortParam : "due";
+  const statusParam = params.get("status") ?? "";
+  const ownerParam = params.get("owner") ?? "";
+  const productParam = params.get("product") ?? "";
+  const query = params.get("q") ?? "";
+
+  const load = useCallback(async (): Promise<State> => {
+    try {
+      const [conversations, team, products, partners, targets] = await Promise.all([
+        api.listConversations(me),
+        api.listTeam(me),
+        api.listProducts(),
+        api.listPartners(),
+        api.listReplyTimeTargets(me),
+      ]);
+      const myPartner = partners.find((p) => p.id === me.partnerId);
+      const myProductIds = myPartner?.productIds ?? [...new Set(conversations.flatMap((c) => (c.productId ? [c.productId] : [])))];
+      return { kind: "ready", data: { conversations, team, products, myProductIds, targets } };
+    } catch (e) {
+      return { kind: "error", message: errorText(e) };
+    }
+  }, []);
+
+  const reload = useCallback(() => {
+    setState({ kind: "loading" });
+    load().then(setState);
+  }, [load]);
+
+  useEffect(() => {
+    let live = true;
+    load().then((next) => { if (live) setState(next); });
+    return () => { live = false; };
+  }, [load]);
+
+  /** Change one part of the address. Any change other than the page goes back to page 1. */
+  function setParam(key: ParamKey, value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    if (key !== "page") next.delete("page");
+    setParams(next, { replace: true });
+    setNotice(null);
+  }
+
+  function clearFilters() {
+    const next = new URLSearchParams(params);
+    ["product", "status", "owner", "q", "page"].forEach((k) => next.delete(k));
+    setParams(next, { replace: true });
+  }
+
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    setParam("tab", next.id);
+    tabRefs.current[next.id]?.focus();
+  }
+
+  async function assignToMe(id: ID) {
+    setAssigning(id);
+    setNotice(null);
+    try {
+      const updated = await api.assign(me, id, me.agentId);
+      setState((st) =>
+        st.kind === "ready"
+          ? { ...st, data: { ...st.data, conversations: st.data.conversations.map((c) => (c.id === id ? updated : c)) } }
+          : st,
+      );
+      setNotice({ kind: "ok", text: `Request #${id} is now yours. Find it in Mine.` });
+    } catch (e) {
+      setNotice({ kind: "error", text: errorText(e) });
+    } finally {
+      setAssigning(null);
+    }
+  }
+
+  function openRow(e: MouseEvent<HTMLTableRowElement>, id: ID) {
+    // Links and buttons inside the row do their own thing.
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    navigate(`/admin/requests/${id}`);
+  }
+
+  // ---------- Derived data (only when loaded) ----------
+  const data = state.kind === "ready" ? state.data : null;
+  const shownProducts = data ? data.products.filter((p) => data.myProductIds.includes(p.id) && isShownProduct(p)) : [];
+  const productId = shownProducts.some((p) => p.id === productParam) ? productParam : "";
+  const status = statusOrder.some((st) => st === statusParam) ? statusParam : "";
+  const others = data ? data.team.filter((a) => a.id !== me.agentId) : [];
+  const ownerOptions = [
+    { value: "", label: "Anyone" },
+    { value: me.agentId, label: `${data?.team.find((a) => a.id === me.agentId)?.firstName ?? "Me"} (you)` },
+    ...others.map((a) => ({ value: a.id, label: a.firstName })),
+    { value: "none", label: "Unassigned" },
+    { value: "escalation", label: ESCALATION_OWNER },
+  ];
+  const owner = ownerOptions.some((o) => o.value === ownerParam) ? ownerParam : "";
+  const filtersOn = Boolean(productId || status || owner || query);
+
+  const allRows = data ? toRows(me, data.conversations, data) : [];
+  // Counts on the tabs follow the same filters as the table, so they always match the rows.
+  const filtered = allRows.filter((r) =>
+    (!productId || r.productId === productId) &&
+    (!status || r.status === status) &&
+    (!owner || r.ownerKey === owner) &&
+    (!query || matchesSearch(r, query)),
+  );
+  const counts = Object.fromEntries(tabs.map((t) => [t.id, filtered.filter((r) => inTab(r, t.id, me.agentId)).length])) as Record<TabId, number>;
+  const rows = sortRows(filtered.filter((r) => inTab(r, tab, me.agentId)), sort);
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(pageCount, Math.max(1, Number(params.get("page")) || 1));
+  const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const currentTab = tabs.find((t) => t.id === tab)!;
+  const sortNote = sorts.find((x) => x.id === sort)!.note;
+  const now = new Date();
+
   return (
-    <main style={{ padding: "var(--space-8) var(--space-4)" }}>
-      <h1>Inbox</h1>
-      <p>Admin view: to be built by Bel.</p>
+    <main className={s.inbox}>
+      <header className={s.header}>
+        <h1>Inbox</h1>
+        {data && (
+          <div className={s.filters}>
+            <Dropdown label="Product" value={productId} onChange={(v) => setParam("product", v)}
+              options={[{ value: "", label: "All products" }, ...shownProducts.map((p) => ({ value: p.id, label: p.name }))]} />
+            <Dropdown label="Status" value={status} onChange={(v) => setParam("status", v)}
+              options={[{ value: "", label: "All statuses" }, ...statusOrder.map((st) => ({ value: st, label: statusLabel[st] }))]} />
+            <Dropdown label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
+            <Dropdown label="Sort" value={sort} onChange={(v) => setParam("sort", v === "due" ? null : v)}
+              options={sorts.map((x) => ({ value: x.id, label: x.label }))} />
+          </div>
+        )}
+      </header>
+
+      <div className={s.tabs} role="tablist" aria-label="Request queues">
+        {tabs.map((t, i) => (
+          <button
+            key={t.id}
+            ref={(el) => { tabRefs.current[t.id] = el; }}
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="inbox-panel"
+            tabIndex={tab === t.id ? 0 : -1}
+            className={s.tab}
+            onClick={() => setParam("tab", t.id)}
+            onKeyDown={(e) => onTabKey(e, i)}
+          >
+            {t.label}
+            {data && <span className={s.count}>{counts[t.id]}</span>}
+          </button>
+        ))}
+      </div>
+
+      <section id="inbox-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={s.panel}>
+        {notice && (
+          <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
+            {notice.kind === "error" && "⚠ "}{notice.text}
+          </p>
+        )}
+
+        {state.kind === "error" && (
+          <div className={s.error} role="alert">
+            <p>⚠ Couldn't load requests. {state.message}</p>
+            <Button variant="secondary" onClick={reload}>Retry</Button>
+          </div>
+        )}
+
+        {state.kind === "loading" && <LoadingTable />}
+
+        {data && rows.length === 0 && (
+          <div className={s.empty}>
+            <p>{filtersOn ? "No requests match these filters." : currentTab.empty}</p>
+            {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
+          </div>
+        )}
+
+        {data && rows.length > 0 && (
+          <div className={s.card}>
+            <table className={s.table}>
+              <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
+              <Head />
+              <tbody>
+                {pageRows.map((r) => (
+                  <Row
+                    key={r.id}
+                    row={r}
+                    now={now}
+                    assigning={assigning === r.id}
+                    onAssign={() => assignToMe(r.id)}
+                    onOpen={(e) => openRow(e, r.id)}
+                  />
+                ))}
+              </tbody>
+            </table>
+            <footer className={s.footer}>
+              <span>{sortNote}</span>
+              <nav className={s.pager} aria-label="Pages">
+                <span aria-live="polite">Showing {pageRows.length} of {rows.length}</span>
+                <Button variant="secondary" className={s.small} disabled={page <= 1} onClick={() => setParam("page", String(page - 1))}>
+                  Previous
+                </Button>
+                <Button variant="secondary" className={s.small} disabled={page >= pageCount} onClick={() => setParam("page", String(page + 1))}>
+                  Next
+                </Button>
+              </nav>
+            </footer>
+          </div>
+        )}
+      </section>
     </main>
+  );
+}
+
+function Head() {
+  return (
+    <thead>
+      <tr>
+        <th scope="col">Request</th>
+        <th scope="col">Customer email</th>
+        <th scope="col">Product</th>
+        <th scope="col">Status</th>
+        <th scope="col">Owner</th>
+        <th scope="col">Reply due</th>
+      </tr>
+    </thead>
+  );
+}
+
+function Row({ row, now, assigning, onAssign, onOpen }: {
+  row: InboxRow; now: Date; assigning: boolean; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+}) {
+  const dueText = replyDueText(row, now);
+  const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
+  return (
+    <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+      <td className={s.requestCell}>
+        {/* Short title (falls back to the customer's first message), cut to one line. */}
+        <Link to={`/admin/requests/${row.id}`} className={s.requestTitle} title={row.title}>{row.title}</Link>
+        <span className={s.meta}>#{row.id}</span>
+      </td>
+      <td>
+        <span className={s.email}>{row.email}</span>
+        <span className={row.emailVerified ? s.tagVerified : s.tagMissing}>
+          {row.emailVerified ? "Email ✓ verified" : "not found"}
+        </span>
+      </td>
+      <td>{row.productName}</td>
+      <td><span className={`${s.pill} ${s[row.status]}`}>{statusLabel[row.status]}</span></td>
+      <td>
+        <div className={s.ownerCell}>
+          <span>{owner}</span>
+          {row.canAssign && (
+            <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…" onClick={onAssign}>
+              Assign to me
+            </Button>
+          )}
+        </div>
+      </td>
+      <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
+        {row.overdue ? <strong className={s.lateText}>⚠ {dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+      </td>
+    </tr>
+  );
+}
+
+function LoadingTable() {
+  return (
+    <div className={s.card}>
+      <table className={s.table} aria-busy="true">
+        <caption className="sr-only">Loading requests…</caption>
+        <Head />
+        <tbody aria-hidden="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <tr key={i}>
+              {Array.from({ length: 6 }, (_, j) => (
+                <td key={j}><span className={s.bar} /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <span className="sr-only" role="status">Loading requests…</span>
+    </div>
   );
 }

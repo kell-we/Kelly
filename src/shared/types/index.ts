@@ -110,6 +110,12 @@ export type IssueType = "payment" | "ad_account" | "account_blocked" | "general"
 
 export interface Conversation {
   id: ID;
+  /**
+   * Short title for the admin Inbox, e.g. "Card top-up declined". Admin-only, never shown to the customer.
+   * Optional: conversations the customer starts don't have one yet (TO CONFIRM: who/what writes it, e.g. the bot's summary).
+   * The admin view falls back to the customer's first message.
+   */
+  title?: string;
   customer: Customer;
   productId: ID | null; // null when started on the website without a product
   /** The white-label partner this customer belongs to. null = Ecomdy's own customer. */

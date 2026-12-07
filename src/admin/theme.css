@@ -1,0 +1,91 @@
+/*
+ * Admin style guide (Bel, Figma page 03 frame 754:2). Loaded only by the admin layout.
+ * Everything sits under .admin-theme, so the customer view (/help) never picks it up,
+ * even after visiting /admin in the same tab.
+ *
+ * It also re-points the shared colour tokens (tokens.css) inside the admin view,
+ * so shared components (Button, Chip, Input…) follow the admin colours without editing src/shared/.
+ * Fonts (Inter 400–700, Montserrat 600–700) are already loaded in index.html.
+ */
+.admin-theme {
+  /* --- Colours --- */
+  --color-main: #2f2bc6;
+  --color-main-hover: #2521a3;
+  --color-main-light: #eeeefc; /* selected row, hover */
+  --color-page: #f9fafb;
+  --color-card: #ffffff;
+  --color-danger: #b91c1c;
+  --color-option-hover: #f3f4f6; /* dropdown option: hover + selected (grey, not blue) */
+  --focus-ring: 0 0 0 2px rgb(47 43 198 / 0.3); /* soft main-colour ring, keyboard focus */
+
+  /* Shared tokens, admin values */
+  --color-primary: var(--color-main);
+  --color-primary-hover: var(--color-main-hover);
+  --color-on-primary: #ffffff;
+  --color-text: #1f2937;
+  --color-text-secondary: #6b7280;
+  --color-border: #e5e7eb;
+  --color-bg: var(--color-card);
+  --color-bg-subtle: var(--color-page);
+  --color-disabled-bg: #e5e7eb;
+
+  /* Status pills: text / background */
+  --status-open-text: #1d4ed8;        --status-open-bg: #dbeafe;
+  --status-progress-text: #0e7490;    --status-progress-bg: #cffafe;
+  --status-waiting-text: #b45309;     --status-waiting-bg: #fef3c7;
+  --status-escalated-text: #c2410c;   --status-escalated-bg: #ffedd5;
+  --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
+  --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
+
+  /* Email tags: verified = green, not found = amber */
+  --tag-verified-text: var(--status-solved-text);  --tag-verified-bg: var(--status-solved-bg);
+  --tag-missing-text: var(--status-waiting-text);  --tag-missing-bg: var(--status-waiting-bg);
+
+  /* Red is ONLY for late. */
+  --late-text: #b91c1c;
+  --late-border: #b91c1c;
+  --late-bg: #fef2f2;
+
+  /* --- Type: only these sizes --- */
+  --admin-title: 28px;   /* Montserrat Bold: page title */
+  --admin-section: 20px; /* Montserrat SemiBold: section */
+  --admin-card: 16px;    /* Inter SemiBold: card title */
+  --admin-body: 14px;
+  --admin-small: 12px;   /* also label: Inter Medium, uppercase */
+
+  /* --- Shape (spacing uses --space-1…8 from tokens.css: 4/8/12/16/24/32) --- */
+  --radius-card: 12px;
+  --radius-round: 999px;
+
+  min-height: 100vh;
+  background: var(--color-page);
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 1.5 var(--font-body);
+}
+
+.admin-theme h1 { margin: 0; font: 700 var(--admin-title) / 1.2 var(--font-heading); }
+.admin-theme h2 { margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); }
+.admin-theme h3 { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
+
+/* Label: 12 Inter Medium, uppercase */
+.admin-theme .admin-label {
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Danger button: add className="admin-danger" to a secondary Button (e.g. Keep block). */
+.admin-theme .admin-danger,
+.admin-theme .admin-danger:hover {
+  background: var(--color-card);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* Card: white, border, 12px corners. */
+.admin-theme .admin-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}

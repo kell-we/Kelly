@@ -11,11 +11,15 @@ import type {
 export const products: Product[] = [
   { id: "p-wl", name: "White Label" },
   { id: "p-tta", name: "TikTok Ads agency account" },
+  // Partner products with real names (Brightway's new requests use these).
+  { id: "p-topup", name: "Top-up" },
+  { id: "p-ads", name: "Ads account" },
+  { id: "p-billing", name: "Billing" },
 ];
 
 /** Two made-up white-label partners, so the privacy rule can be tested. */
 export const partners: Partner[] = [
-  { id: "pt-bright", name: "Brightway Ads", productIds: ["p-wl"] },
+  { id: "pt-bright", name: "Brightway Ads", productIds: ["p-wl", "p-topup", "p-ads", "p-billing"] },
   { id: "pt-nova", name: "Nova Growth", productIds: ["p-wl"] },
 ];
 
@@ -81,23 +85,24 @@ export const popularArticleIds: ID[] = ["art-1", "art-10", "art-12"];
 /** Quick searches next to the D1 ask box. */
 export const popularSearches: string[] = ["Top-up times", "Unblock an ad account", "Pricing", "TikTok ad rules"];
 
-const known = { email: "an.nguyen@example.com", knownAccount: true, productIds: ["p-wl"] };
+const known = { email: "an.nguyen@example.com", knownAccount: true, productIds: ["p-topup", "p-billing"] };
 
 export const conversations: Conversation[] = [
-  // Solved by the bot (A6)
+  // Bot couldn't help → Hoa replied → the customer confirmed it's solved (A6)
   {
-    id: "c-1", customer: known, productId: "p-wl", partnerId: "pt-bright", handledBy: "partner", escalation: null, entry: "product_chat",
-    issueType: "payment", status: "solved", assigneeId: null, appealId: null,
+    id: "c-1", title: "Top-up not reflected", customer: known, productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null, entry: "product_chat",
+    issueType: "payment", status: "solved", assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-05T02:00:00Z", updatedAt: "2026-12-05T02:03:00Z",
     messages: [
       { id: "m-1", conversationId: "c-1", from: "customer", text: "My top-up isn't showing.", sentAt: "2026-12-05T02:00:00Z" },
-      { id: "m-2", conversationId: "c-1", from: "bot", text: "Bank transfers can take up to 1 business day. This article shows how to check:", articleIds: ["art-1"], sentAt: "2026-12-05T02:00:05Z" },
+      { id: "m-2", conversationId: "c-1", from: "bot", text: "I can't answer this right now. Your question is saved and the team will reply here.", sentAt: "2026-12-05T02:00:05Z" },
+      { id: "m-28", conversationId: "c-1", from: "team", agentId: "a-hoa", text: "Hi, I found your top-up. It's in your balance now: you can see it in Balance → History.", sentAt: "2026-12-05T02:02:00Z" },
       { id: "m-3", conversationId: "c-1", from: "customer", text: "Found it, thanks!", sentAt: "2026-12-05T02:03:00Z" },
     ],
   },
   // Bot couldn't help (A7); Brightway's admin escalated it to Ecomdy. Shows in Ecomdy's Escalated tab.
   {
-    id: "c-2", customer: known, productId: "p-wl", partnerId: "pt-bright", handledBy: "ecomdy",
+    id: "c-2", title: "Charged twice for a top-up", customer: known, productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
     escalation: { state: "escalated", note: "Double charge on one top-up: needs Ecomdy billing to check.", agentId: "a-hoa", at: "2026-12-06T09:30:00Z" },
     entry: "product_chat",
     issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
@@ -109,7 +114,7 @@ export const conversations: Conversation[] = [
   },
   // A person replied (A8)
   {
-    id: "c-3", customer: { email: "binh.tran@example.com", knownAccount: true, productIds: ["p-tta"] },
+    id: "c-3", title: "Ad account stuck in review", customer: { email: "binh.tran@example.com", knownAccount: true, productIds: ["p-tta"] },
     productId: "p-tta", partnerId: null, handledBy: "ecomdy", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "team_replied",
     assigneeId: "a-linh", appealId: null,
@@ -122,7 +127,7 @@ export const conversations: Conversation[] = [
   },
   // Pre-sales question from the website, unknown email
   {
-    id: "c-4", customer: { email: "new.shop@example.com", knownAccount: false, productIds: [] },
+    id: "c-4", title: "Which service to start with", customer: { email: "new.shop@example.com", knownAccount: false, productIds: [] },
     productId: null, partnerId: null, handledBy: "ecomdy", escalation: null,
     entry: "website", issueType: "pre_sales", status: "bot_answering",
     assigneeId: null, appealId: null,
@@ -134,8 +139,8 @@ export const conversations: Conversation[] = [
   },
   // Account appeal (C2–C4). Ecomdy placed the block, so Ecomdy decides (Ecomdy Appeals tab).
   {
-    id: "c-5", customer: { email: "chi.le@example.com", knownAccount: true, productIds: ["p-wl"] },
-    productId: "p-wl", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    id: "c-5", title: "Appeal: account blocked", customer: { email: "chi.le@example.com", knownAccount: true, productIds: ["p-ads"] },
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
     assigneeId: null, appealId: "ap-1",
     createdAt: "2026-12-06T07:00:00Z", updatedAt: "2026-12-06T07:05:00Z",
@@ -146,8 +151,8 @@ export const conversations: Conversation[] = [
   },
   // Team asked for more info → waiting for the customer (reply-time clock paused).
   {
-    id: "c-6", customer: { email: "dung.pham@example.com", knownAccount: true, productIds: ["p-wl"] },
-    productId: "p-wl", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    id: "c-6", title: "Card top-up failed", customer: { email: "dung.pham@example.com", knownAccount: true, productIds: ["p-topup"] },
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "waiting_for_customer",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-06T02:00:00Z", updatedAt: "2026-12-06T03:00:00Z",
@@ -159,7 +164,7 @@ export const conversations: Conversation[] = [
   },
   // Another partner's customer. Brightway must NOT see this one.
   {
-    id: "c-7", customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-wl"] },
+    id: "c-7", title: "Add a teammate to an ad account", customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-wl"] },
     productId: "p-wl", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
@@ -171,8 +176,8 @@ export const conversations: Conversation[] = [
   },
   // Escalated, then Ecomdy sent it back to the partner with a note.
   {
-    id: "c-8", customer: { email: "giang.ho@example.com", knownAccount: true, productIds: ["p-wl"] },
-    productId: "p-wl", partnerId: "pt-bright", handledBy: "partner",
+    id: "c-8", title: "Card top-up declined", customer: { email: "giang.ho@example.com", knownAccount: true, productIds: ["p-topup"] },
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner",
     escalation: { state: "sent_back", note: "Not a billing problem: the customer needs to re-verify their card in your portal.", agentId: "a-minh", at: "2026-12-06T10:00:00Z" },
     entry: "product_chat", issueType: "payment", status: "waiting_for_team",
     assigneeId: "a-hoa", appealId: null,
@@ -184,7 +189,7 @@ export const conversations: Conversation[] = [
   },
   // Appeal of a block the PARTNER placed, so the partner decides (partner Appeals tab).
   {
-    id: "c-9", customer: { email: "hai.do@example.com", knownAccount: true, productIds: ["p-wl"] },
+    id: "c-9", title: "Appeal: account blocked", customer: { email: "hai.do@example.com", knownAccount: true, productIds: ["p-wl"] },
     productId: "p-wl", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
     assigneeId: null, appealId: "ap-2",
@@ -194,11 +199,47 @@ export const conversations: Conversation[] = [
       { id: "m-21", conversationId: "c-9", from: "bot", text: "Your appeal is sent. The team will reply here.", sentAt: "2026-12-06T11:05:00Z" },
     ],
   },
+  // Brightway, Open (no owner) and late: payment target is 4 business hours, waiting since 3 Dec.
+  {
+    id: "c-10", title: "Bank transfer top-up missing", customer: { email: "khanh.bui@example.com", knownAccount: true, productIds: ["p-topup"] },
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:00:05Z",
+    messages: [
+      { id: "m-22", conversationId: "c-10", from: "customer", text: "I sent a bank transfer top-up this morning and it still isn't in my balance.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-23", conversationId: "c-10", from: "bot", text: "I can't answer this right now. Your question is saved and the team will reply here.", sentAt: "2026-12-03T02:00:05Z" },
+    ],
+  },
+  // Brightway, Open (no owner), email not found.
+  {
+    id: "c-11", title: "Change ad account time zone", customer: { email: "linh.mai@example.com", knownAccount: false, productIds: [] },
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-07T02:30:00Z", updatedAt: "2026-12-07T02:30:05Z",
+    messages: [
+      { id: "m-24", conversationId: "c-11", from: "customer", text: "How do I change the time zone on my ads account?", sentAt: "2026-12-07T02:30:00Z" },
+      { id: "m-25", conversationId: "c-11", from: "bot", text: "I can't answer this right now. Your question is saved and the team will reply here.", sentAt: "2026-12-07T02:30:05Z" },
+    ],
+  },
+  // Brightway, In progress (Hoa) and late: general target is 1 business day, waiting since 4 Dec.
+  {
+    id: "c-12", title: "Invoice request", customer: { email: "nam.trinh@example.com", knownAccount: true, productIds: ["p-billing"] },
+    productId: "p-billing", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "general", status: "waiting_for_team",
+    assigneeId: "a-hoa", appealId: null,
+    createdAt: "2026-12-04T03:00:00Z", updatedAt: "2026-12-04T03:00:05Z",
+    messages: [
+      { id: "m-26", conversationId: "c-12", from: "customer", text: "I need an invoice with my company's tax number on it.", sentAt: "2026-12-04T03:00:00Z" },
+      { id: "m-27", conversationId: "c-12", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:00:05Z" },
+    ],
+  },
 ];
 
 export const blocks: AccountBlock[] = [
   {
-    id: "b-1", productId: "p-wl", partnerId: "pt-bright", customerEmail: "chi.le@example.com",
+    id: "b-1", productId: "p-ads", partnerId: "pt-bright", customerEmail: "chi.le@example.com",
     reason: "Payment method did not match the account owner.",
     blockedBy: "ecomdy", blockedAt: "2026-12-05T10:00:00Z",
     appealDeadline: null, // TO CONFIRM
