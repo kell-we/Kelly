@@ -160,7 +160,7 @@
 .page .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); white-space: nowrap; }
 
 /* ---------- Read-only view (technical answer) ---------- */
-.view { display: grid; gap: var(--space-2); min-width: min(480px, 80vw); }
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .view p { margin: 0; }
 .view .tag { justify-self: start; }
 .quote { padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); }
