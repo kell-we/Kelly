@@ -3,7 +3,7 @@
  * When the backend team's real API is available, rewrite this one file
  * (keep the same function names and return types); the screens don't change.
  *
- * Owner: shared. Both review changes.
+ * Owner: Kelly. Bel also reviews changes, because the admin screens call these functions.
  *
  * Dev helpers (try them in the browser console or a test):
  *   api.dev.setDelay(2000)    // slow network → test loading states

@@ -1,10 +1,13 @@
 # Who reviews what. GitHub asks these people to review any pull request that touches the path.
 # Replace the placeholders with your real GitHub usernames (keep the @), then delete this line.
+# Later lines win over earlier ones.
 
-/src/customer/   @KELLY_GITHUB_USERNAME
-/src/admin/      @BEL_GITHUB_USERNAME
+# Kelly owns everything except the admin view.
+*                         @KELLY_GITHUB_USERNAME
 
-# Shared: both of you review
-/src/shared/     @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME
-/src/main.tsx    @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME
-/package.json    @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME
+# Bel owns the admin view.
+/src/admin/               @BEL_GITHUB_USERNAME
+
+# The data contract: Bel's screens depend on it, so Bel also reviews changes here.
+/src/shared/types/        @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME
+/src/shared/api/          @KELLY_GITHUB_USERNAME @BEL_GITHUB_USERNAME

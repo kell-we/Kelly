@@ -14,18 +14,21 @@ npm run typecheck  # run before every pull request
 
 ## Who owns what
 
+**Bel builds the admin view. Kelly builds everything else**: the customer view (help home, articles, chat, appeal), the shared parts and the app shell.
+
 | Folder | Owner | Rule |
 |---|---|---|
-| `src/customer/` | Kelly | Only Kelly edits |
 | `src/admin/` | Bel | Only Bel edits |
-| `src/shared/` | Both | Change by pull request; the other person reviews |
+| `src/customer/` | Kelly | Only Kelly edits |
+| `src/shared/` | Kelly | Kelly edits; Bel also reviews changes to `types/` and `api/` |
+| `src/main.tsx`, config files | Kelly | |
 
 `src/shared/` holds:
-- `types/`: the data shapes both views use (conversation, message, appeal, article…). **Agree on changes here before coding against them.**
+- `types/`: the data shapes both views use (conversation, message, appeal, article…). Bel's screens depend on these, so **agree changes with Bel before merging**.
 - `mock/`: fake data that covers every status.
-- `api/`: the only way screens get data. When the real API arrives, only this file changes.
-- `tokens/`: fonts, sizes, spacing, colours.
-- `components/`: Button, Input, Chat message, etc.
+- `api/`: the only way screens get data. When the real API arrives, only this file changes. Bel reviews changes because the admin screens call it.
+- `tokens/`: fonts, sizes, spacing, colours. Bel uses them as they are.
+- `components/`: Button, Input, Chat message, etc. Bel uses them; if the admin view needs a new shared component or a change, Bel asks Kelly (or opens a pull request Kelly reviews).
 
 Items marked `TO CONFIRM` in the types are open questions in the design (see CLAUDE.md one folder up).
 
@@ -45,7 +48,7 @@ api.dev.reset()         // restore the fake data
 2. Start each piece of work on a branch named after you and the task:
    `git switch -c kelly/chat-email-step` or `git switch -c bel/inbox-tabs`
 3. Commit small, push, open a pull request into `main`.
-4. The other person reviews any pull request that touches `src/shared/` (GitHub asks them automatically through `.github/CODEOWNERS`).
+4. Reviews follow `.github/CODEOWNERS`: Kelly reviews anything outside `src/admin/`, and Bel also reviews changes to `src/shared/types/` and `src/shared/api/`. GitHub asks the right person automatically.
 5. Merge, then everyone updates: `git switch main && git pull`.
 6. Merge small and often, at least every couple of days, so conflicts stay small.
 
@@ -62,6 +65,6 @@ api.dev.reset()         // restore the fake data
 
 ## Order of work
 
-1. Together: agree `src/shared/types`, then build the shared components and tokens.
-2. Separately: customer pages (Kelly) and admin pages (Bel), both using `api`.
+1. Kelly: walk Bel through `src/shared/types` and agree it, then build the shared components and tokens.
+2. In parallel: customer pages (Kelly) and admin pages (Bel), both using `api` and the shared components.
 3. Together: the chat thread. A reply sent from the admin view (`api.sendTeamReply`) must appear in the customer chat (`api.watchConversation`).

@@ -1,7 +1,8 @@
 /**
  * Shared data shapes: the contract between the customer view and the admin view.
  *
- * Owner: shared. Changing this file needs a review from BOTH Kelly and Bel.
+ * Owner: Kelly. The admin view (Bel) depends on these shapes, so agree changes with Bel
+ * before merging (CODEOWNERS asks Bel to review).
  * The real backend + chatbot are built by another team. Until we get their API,
  * these shapes describe what our screens need. When their API arrives, map it
  * onto these types in src/shared/api (one place) instead of changing every screen.
