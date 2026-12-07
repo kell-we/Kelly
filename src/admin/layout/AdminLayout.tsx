@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-r
 import { api } from "@shared/api";
 import { me } from "../lib/me";
 import { requestStatus } from "../lib/requests";
+import { useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
 import s from "./AdminLayout.module.css";
 
@@ -26,19 +27,21 @@ export function AdminLayout() {
   const [openCount, setOpenCount] = useState<number | null>(null);
   const [myName, setMyName] = useState("");
 
+  // Re-count whenever a request changes (Solve, Reopen…), so the number always matches the Inbox.
+  const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
     Promise.all([api.listConversations(me), api.listTeam(me)])
       .then(([conversations, team]) => {
         if (!live) return;
         // Requests that aren't solved yet (so it's All minus Solved). Requests the bot is still answering don't count.
-        setOpenCount(conversations.filter((c) => c.status !== "bot_answering" && requestStatus(c) !== "solved").length);
+        setOpenCount(conversations.map(withLocal).filter((c) => c.status !== "bot_answering" && requestStatus(c) !== "solved").length);
         setMyName(team.find((a) => a.id === me.agentId)?.firstName ?? "");
       })
       // The count and name are extras: if they fail, the Inbox shows its own error.
       .catch(() => {});
     return () => { live = false; };
-  }, []);
+  }, [version]);
 
   // Search lives in the header but filters the Inbox (?q=…). Typing on another page opens the Inbox.
   const onInbox = isInbox(pathname);

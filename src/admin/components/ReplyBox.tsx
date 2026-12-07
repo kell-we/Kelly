@@ -1,0 +1,179 @@
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { Button } from "@shared/components";
+import type { SavedReply } from "@shared/types";
+import s from "./ReplyBox.module.css";
+
+type Mode = "reply" | "note";
+
+interface ReplyBoxProps {
+  /** false = only internal notes (view-only request, or solved). */
+  canReply: boolean;
+  /** Why replying is off, shown above the box. */
+  noReplyReason?: string;
+  savedReplies: SavedReply[];
+  onReply: (text: string) => Promise<void>;
+  onAskForInfo: (text: string) => Promise<void>;
+  onNote: (text: string) => Promise<void>;
+}
+
+const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
+
+/**
+ * Reply box at the bottom of Request detail.
+ * Reply mode sends to the customer's chat + email; Internal note mode is only for staff (yellow).
+ * Typing "/" at the start shows saved replies: ↑ ↓ to move, Enter to insert, Esc to close.
+ */
+export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote }: ReplyBoxProps) {
+  const id = useId();
+  const [chosenMode, setMode] = useState<Mode>("reply");
+  const mode: Mode = canReply ? chosenMode : "note";
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState<"send" | "ask" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const [menuClosed, setMenuClosed] = useState(false);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+
+  // Saved replies: only in Reply mode, while the text is "/" + an optional search word.
+  const slash = mode === "reply" && /^\/[^\n]*$/.test(text) ? text.slice(1).trim().toLowerCase() : null;
+  const matches = slash === null ? [] : savedReplies.filter((r) => `${r.title} ${r.body}`.toLowerCase().includes(slash));
+  const menuOpen = slash !== null && !menuClosed;
+  const menuId = `${id}-saved`;
+  const optionId = (i: number) => `${id}-saved-${i}`;
+
+  function change(value: string) {
+    setText(value);
+    setError(null);
+    setActive(0);
+    if (!value.startsWith("/")) setMenuClosed(false);
+  }
+
+  function insert(reply: SavedReply) {
+    setText(reply.body);
+    setMenuClosed(false);
+    requestAnimationFrame(() => {
+      const box = boxRef.current;
+      if (!box) return;
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+    });
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (!menuOpen || matches.length === 0) {
+      if (menuOpen && e.key === "Escape") { e.preventDefault(); setMenuClosed(true); }
+      return;
+    }
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % matches.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a - 1 + matches.length) % matches.length); }
+    else if (e.key === "Enter") { e.preventDefault(); insert(matches[Math.min(active, matches.length - 1)]); }
+    else if (e.key === "Escape") { e.preventDefault(); setMenuClosed(true); }
+  }
+
+  async function run(kind: "send" | "ask") {
+    const value = text.trim();
+    if (!value || (mode === "reply" && value.startsWith("/") && slash !== null)) {
+      setError(kind === "ask" ? "Write your question in the box first." : mode === "reply" ? "Write a reply first." : "Write a note first.");
+      boxRef.current?.focus();
+      return;
+    }
+    setBusy(kind);
+    setError(null);
+    try {
+      if (kind === "ask") await onAskForInfo(value);
+      else if (mode === "reply") await onReply(value);
+      else await onNote(value);
+      setText("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+
+  return (
+    <section className={[s.box, mode === "note" && s.noteMode].filter(Boolean).join(" ")} aria-label="Reply">
+      {canReply ? (
+        <div className={s.toggle} role="group" aria-label="Write a">
+          <button type="button" className={s.toggleButton} aria-pressed={mode === "reply"} onClick={() => { setMode("reply"); setError(null); }}>
+            Reply
+          </button>
+          <button type="button" className={s.toggleButton} aria-pressed={mode === "note"} onClick={() => { setMode("note"); setError(null); }}>
+            Internal note
+          </button>
+        </div>
+      ) : (
+        noReplyReason && <p className={s.reason}>{noReplyReason}</p>
+      )}
+
+      <div className={s.field}>
+        <label htmlFor={`${id}-text`} className="sr-only">{mode === "reply" ? "Reply to the customer" : "Internal note"}</label>
+        <textarea
+          ref={boxRef}
+          id={`${id}-text`}
+          className={s.textarea}
+          rows={3}
+          value={text}
+          placeholder={mode === "reply" ? "Write a reply… Type / for saved replies" : "Write an internal note…"}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={onKeyDown}
+          aria-describedby={`${hintId}${error ? ` ${errorId}` : ""}`}
+          aria-invalid={error ? true : undefined}
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-activedescendant={menuOpen && matches.length > 0 ? optionId(Math.min(active, matches.length - 1)) : undefined}
+        />
+
+        {menuOpen && (
+          <div className={s.menu}>
+            <p className={s.menuTitle} aria-hidden="true">Saved replies</p>
+            {matches.length > 0 ? (
+              <ul id={menuId} role="listbox" aria-label="Saved replies" className={s.menuList}>
+                {matches.map((r, i) => (
+                  <li
+                    key={r.id}
+                    id={optionId(i)}
+                    role="option"
+                    aria-selected={i === active}
+                    className={[s.option, i === active && s.active].filter(Boolean).join(" ")}
+                    onMouseMove={() => setActive(i)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => insert(r)}
+                  >
+                    <span className={s.optionTitle}>{r.title}</span>
+                    <span className={s.optionBody}>{r.body}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={s.menuEmpty}>No saved replies match “{slash}”.</p>
+            )}
+            <p className="sr-only" role="status">
+              {matches.length > 0 ? `${matches.length} saved replies. Up and down arrows to move, Enter to insert.` : "No saved replies match."}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {error && <p id={errorId} className={s.error} role="alert">⚠ {error}</p>}
+
+      <div className={s.footer}>
+        <p id={hintId} className={s.hint}>
+          {mode === "reply" ? "Sends to the customer's chat + email" : "Internal note · only staff see this"}
+        </p>
+        <div className={s.buttons}>
+          {mode === "reply" && (
+            <Button variant="secondary" loading={busy === "ask"} loadingLabel="Sending…" disabled={busy === "send"} onClick={() => run("ask")}>
+              Ask for more info
+            </Button>
+          )}
+          <Button loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy === "ask"} onClick={() => run("send")}>
+            {mode === "reply" ? "Send" : "Add note"}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}

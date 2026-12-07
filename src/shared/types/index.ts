@@ -49,6 +49,11 @@ export interface Customer {
   knownAccount: boolean;
   /** Products this email is signed up to (empty if unknown). */
   productIds: ID[];
+  /**
+   * Account ID shown to admins, e.g. "AC-10284". Admin-only.
+   * Optional: only known accounts have one (TO CONFIRM where it comes from in the real backend).
+   */
+  accountId?: string;
 }
 
 // ---------- People who answer ----------
@@ -116,6 +121,11 @@ export interface Conversation {
    * The admin view falls back to the customer's first message.
    */
   title?: string;
+  /**
+   * Chatbot summary for admins: what the customer wants, in 1–2 lines. Admin-only, never shown to the customer.
+   * Optional (TO CONFIRM: written by the bot when it hands over). The admin view falls back to the title + first message.
+   */
+  summary?: string;
   customer: Customer;
   productId: ID | null; // null when started on the website without a product
   /** The white-label partner this customer belongs to. null = Ecomdy's own customer. */

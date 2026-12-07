@@ -1,0 +1,128 @@
+/**
+ * Admin request store: the ONE place every status change goes through, so the Inbox,
+ * Request detail and the sidebar count always show the same thing.
+ *
+ * - Assign, Ask for more info (→ Waiting), Escalate and Reply use the fake api, which supports them.
+ * - Solve (without sending a reply) and Reopen have no api yet, so the store keeps them here,
+ *   on top of the api's data. Kelly's api is not changed.
+ *
+ * Every screen reads requests through withLocal() and re-reads when useRequestsVersion() changes.
+ * In memory only, like the fake api: reloading the page resets both.
+ */
+import { useSyncExternalStore } from "react";
+import { api, NotAllowedError } from "@shared/api";
+import type { Conversation, ID, InternalNote, Message } from "@shared/types";
+import { me } from "./me";
+
+/** Status changes the api can't make yet. */
+const local = new Map<ID, Pick<Conversation, "status">>();
+
+/**
+ * Staff messages sent with "Ask for more info". In the data they look like any staff message,
+ * so the store remembers them: a question doesn't solve anything.
+ */
+const questionIds = new Set<ID>();
+
+let version = 0;
+const listeners = new Set<() => void>();
+function changed() {
+  version++;
+  listeners.forEach((fn) => fn());
+}
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+/** Changes whenever a request changes. Use it as an effect dependency to re-read data. */
+export function useRequestsVersion(): number {
+  return useSyncExternalStore(subscribe, () => version);
+}
+
+/** The request as every admin screen should see it (api data + local status changes). */
+export function withLocal(c: Conversation): Conversation {
+  const patch = local.get(c.id);
+  return patch ? { ...c, ...patch } : c;
+}
+
+/** The api just changed the status, so its answer is the truth again. */
+function statusFromApi(c: Conversation): Conversation {
+  local.delete(c.id);
+  changed();
+  return c;
+}
+
+/**
+ * Was this staff message a question ("Ask for more info") rather than a real reply?
+ * Either the store saw it being asked, or (fake data) it's the latest staff message while the
+ * request is still Waiting for customer: that's the question they haven't answered yet.
+ */
+export function isQuestion(c: Conversation, m: Message): boolean {
+  if (m.from !== "team") return false;
+  if (questionIds.has(m.id)) return true;
+  const lastStaff = [...c.messages].reverse().find((x) => x.from === "team");
+  return c.status === "waiting_for_customer" && lastStaff?.id === m.id;
+}
+
+/** Staff replies that answer the customer (questions don't count). */
+const realReplies = (c: Conversation) => c.messages.filter((m) => m.from === "team" && !isQuestion(c, m));
+
+/** Solve unlocks only after a real reply (Send). */
+export const hasRealReply = (c: Conversation) => realReplies(c).length > 0;
+
+/** The latest real reply, e.g. to suggest as a chatbot answer. "" if none. */
+export const lastRealReply = (c: Conversation) => realReplies(c).at(-1)?.text ?? "";
+
+/** One owner per request: replying or asking for info takes ownership if nobody owns it yet. */
+async function ensureOwner(c: Conversation) {
+  if (!c.assigneeId) await api.assign(me, c.id, me.agentId);
+}
+
+export const requests = {
+  async assignToMe(id: ID): Promise<Conversation> {
+    // Assigning doesn't change the status, so a local status (e.g. Reopened) stays.
+    const c = await api.assign(me, id, me.agentId);
+    changed();
+    return withLocal(c);
+  },
+
+  async reply(c: Conversation, text: string): Promise<Conversation> {
+    await ensureOwner(c);
+    return statusFromApi(await api.sendTeamReply(me, c.id, text));
+  },
+
+  /** Sends the question to the customer's chat; status → Waiting for customer. */
+  async askForMoreInfo(c: Conversation, question: string): Promise<Conversation> {
+    await ensureOwner(c);
+    const updated = await api.askForMoreInfo(me, c.id, question);
+    const asked = [...updated.messages].reverse().find((m) => m.from === "team");
+    if (asked) questionIds.add(asked.id);
+    return statusFromApi(updated);
+  },
+
+  /** Status → Escalated; owner → the escalation team. The partner can still view it and add notes. */
+  async escalate(id: ID, note: string): Promise<Conversation> {
+    return statusFromApi(await api.escalateToEcomdy(me, id, note));
+  },
+
+  /** Status → Solved. Only after at least one real reply (a question from "Ask for more info" doesn't count). */
+  async solve(c: Conversation): Promise<Conversation> {
+    if (!hasRealReply(c)) throw new NotAllowedError("Reply to the customer first.");
+    local.set(c.id, { status: "solved" });
+    changed();
+    return withLocal(c);
+  },
+
+  /** Back to the team, same chat, same owner (admin flow: "Reopened requests return with the same history and the same admin"). */
+  async reopen(c: Conversation): Promise<Conversation> {
+    local.set(c.id, { status: "waiting_for_team" });
+    changed();
+    return withLocal(c);
+  },
+
+  async addNote(id: ID, text: string): Promise<InternalNote> {
+    const note = await api.addInternalNote(me, id, text);
+    changed();
+    return note;
+  },
+};

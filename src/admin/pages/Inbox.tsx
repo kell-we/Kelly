@@ -4,7 +4,9 @@ import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
+import { StatusPill } from "../components/StatusPill";
 import { me } from "../lib/me";
+import { requests, useRequestsVersion, withLocal } from "../lib/store";
 import {
   ESCALATION_OWNER, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel, statusOrder,
   tabs, toRows, type InboxRow, type SortId, type TabId,
@@ -79,11 +81,17 @@ export function Inbox() {
     load().then(setState);
   }, [load]);
 
+  // Load, and re-read quietly whenever a request changes (lib/store), so the Inbox always agrees with Request detail.
+  const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
-    load().then((next) => { if (live) setState(next); });
+    load().then((next) => {
+      if (!live) return;
+      // A failed quiet refresh keeps what's on screen.
+      setState((prev) => (next.kind === "error" && prev.kind === "ready" ? prev : next));
+    });
     return () => { live = false; };
-  }, [load]);
+  }, [load, version]);
 
   /** Change one part of the address. Any change other than the page goes back to page 1. */
   function setParam(key: ParamKey, value: string | null) {
@@ -113,7 +121,7 @@ export function Inbox() {
     setAssigning(id);
     setNotice(null);
     try {
-      const updated = await api.assign(me, id, me.agentId);
+      const updated = await requests.assignToMe(id);
       setState((st) =>
         st.kind === "ready"
           ? { ...st, data: { ...st.data, conversations: st.data.conversations.map((c) => (c.id === id ? updated : c)) } }
@@ -130,7 +138,7 @@ export function Inbox() {
   function openRow(e: MouseEvent<HTMLTableRowElement>, id: ID) {
     // Links and buttons inside the row do their own thing.
     if ((e.target as HTMLElement).closest("a, button")) return;
-    navigate(`/admin/requests/${id}`);
+    navigate(`/admin/requests/${id}`, { state: { from: backSearch } });
   }
 
   // ---------- Derived data (only when loaded) ----------
@@ -149,7 +157,9 @@ export function Inbox() {
   const owner = ownerOptions.some((o) => o.value === ownerParam) ? ownerParam : "";
   const filtersOn = Boolean(productId || status || owner || query);
 
-  const allRows = data ? toRows(me, data.conversations, data) : [];
+  const allRows = data ? toRows(me, data.conversations.map(withLocal), data) : [];
+  // Request detail's "← Inbox" comes back to this same tab and filters.
+  const backSearch = params.toString() ? `?${params}` : "";
   // Counts on the tabs follow the same filters as the table, so they always match the rows.
   const filtered = allRows.filter((r) =>
     (!productId || r.productId === productId) &&
@@ -239,6 +249,7 @@ export function Inbox() {
                     row={r}
                     now={now}
                     assigning={assigning === r.id}
+                    backSearch={backSearch}
                     onAssign={() => assignToMe(r.id)}
                     onOpen={(e) => openRow(e, r.id)}
                   />
@@ -279,8 +290,8 @@ function Head() {
   );
 }
 
-function Row({ row, now, assigning, onAssign, onOpen }: {
-  row: InboxRow; now: Date; assigning: boolean; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+function Row({ row, now, assigning, backSearch, onAssign, onOpen }: {
+  row: InboxRow; now: Date; assigning: boolean; backSearch: string; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   const dueText = replyDueText(row, now);
   const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
@@ -288,7 +299,7 @@ function Row({ row, now, assigning, onAssign, onOpen }: {
     <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
       <td className={s.requestCell}>
         {/* Short title (falls back to the customer's first message), cut to one line. */}
-        <Link to={`/admin/requests/${row.id}`} className={s.requestTitle} title={row.title}>{row.title}</Link>
+        <Link to={`/admin/requests/${row.id}`} state={{ from: backSearch }} className={s.requestTitle} title={row.title}>{row.title}</Link>
         <span className={s.meta}>#{row.id}</span>
       </td>
       <td>
@@ -298,7 +309,7 @@ function Row({ row, now, assigning, onAssign, onOpen }: {
         </span>
       </td>
       <td>{row.productName}</td>
-      <td><span className={`${s.pill} ${s[row.status]}`}>{statusLabel[row.status]}</span></td>
+      <td><StatusPill status={row.status} /></td>
       <td>
         <div className={s.ownerCell}>
           <span>{owner}</span>

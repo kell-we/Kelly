@@ -85,36 +85,43 @@ export const popularArticleIds: ID[] = ["art-1", "art-10", "art-12"];
 /** Quick searches next to the D1 ask box. */
 export const popularSearches: string[] = ["Top-up times", "Unblock an ad account", "Pricing", "TikTok ad rules"];
 
-const known = { email: "an.nguyen@example.com", knownAccount: true, productIds: ["p-topup", "p-billing"] };
+const known = { email: "an.nguyen@example.com", knownAccount: true, productIds: ["p-topup", "p-billing"], accountId: "AC-10284" };
 
 export const conversations: Conversation[] = [
   // Bot couldn't help → Hoa replied → the customer confirmed it's solved (A6)
   {
-    id: "c-1", title: "Top-up not reflected", customer: known, productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null, entry: "product_chat",
+    id: "c-1", title: "Top-up not reflected", summary: "Customer's top-up wasn't showing in their balance. Hoa confirmed it arrived.",
+    customer: known, productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null, entry: "product_chat",
     issueType: "payment", status: "solved", assigneeId: "a-hoa", appealId: null,
-    createdAt: "2026-12-05T02:00:00Z", updatedAt: "2026-12-05T02:03:00Z",
+    createdAt: "2026-12-05T02:00:00Z", updatedAt: "2026-12-05T02:08:00Z",
     messages: [
       { id: "m-1", conversationId: "c-1", from: "customer", text: "My top-up isn't showing.", sentAt: "2026-12-05T02:00:00Z" },
-      { id: "m-2", conversationId: "c-1", from: "bot", text: "I can't answer this right now. Your question is saved and the team will reply here.", sentAt: "2026-12-05T02:00:05Z" },
-      { id: "m-28", conversationId: "c-1", from: "team", agentId: "a-hoa", text: "Hi, I found your top-up. It's in your balance now: you can see it in Balance → History.", sentAt: "2026-12-05T02:02:00Z" },
-      { id: "m-3", conversationId: "c-1", from: "customer", text: "Found it, thanks!", sentAt: "2026-12-05T02:03:00Z" },
+      { id: "m-2", conversationId: "c-1", from: "bot", text: "Card top-ups show straight away; bank transfers can take up to 1 working day. You can check Balance → History.", sentAt: "2026-12-05T02:01:00Z" },
+      { id: "m-29", conversationId: "c-1", from: "customer", text: "It's not there yet. I still need help.", sentAt: "2026-12-05T02:03:00Z" },
+      { id: "m-30", conversationId: "c-1", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-05T02:04:00Z" },
+      { id: "m-28", conversationId: "c-1", from: "team", agentId: "a-hoa", text: "Hi, I found your top-up. It's in your balance now: you can see it in Balance → History.", sentAt: "2026-12-05T02:06:00Z" },
+      { id: "m-3", conversationId: "c-1", from: "customer", text: "Found it, thanks!", sentAt: "2026-12-05T02:08:00Z" },
     ],
   },
   // Bot couldn't help (A7); Brightway's admin escalated it to Ecomdy. Shows in Ecomdy's Escalated tab.
   {
-    id: "c-2", title: "Charged twice for a top-up", customer: known, productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
+    id: "c-2", title: "Charged twice for a top-up", summary: "Customer was charged twice for one top-up and wants the extra charge refunded.",
+    customer: known, productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
     escalation: { state: "escalated", note: "Double charge on one top-up: needs Ecomdy billing to check.", agentId: "a-hoa", at: "2026-12-06T09:30:00Z" },
     entry: "product_chat",
     issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
-    createdAt: "2026-12-06T09:00:00Z", updatedAt: "2026-12-06T09:01:00Z",
+    createdAt: "2026-12-06T09:00:00Z", updatedAt: "2026-12-06T09:04:00Z",
     messages: [
       { id: "m-4", conversationId: "c-2", from: "customer", text: "I was charged twice for the same top-up.", sentAt: "2026-12-06T09:00:00Z" },
-      { id: "m-5", conversationId: "c-2", from: "bot", text: "I can't answer this right now. Your question is saved and the team will reply here.", sentAt: "2026-12-06T09:00:05Z" },
+      { id: "m-5", conversationId: "c-2", from: "bot", text: "A second charge is often a pending hold that drops off in 3–5 working days. Balance → History shows which ones went through.", sentAt: "2026-12-06T09:01:00Z" },
+      { id: "m-31", conversationId: "c-2", from: "customer", text: "Both went through. I still need help.", sentAt: "2026-12-06T09:03:00Z" },
+      { id: "m-32", conversationId: "c-2", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-06T09:04:00Z" },
     ],
   },
   // A person replied (A8)
   {
-    id: "c-3", title: "Ad account stuck in review", customer: { email: "binh.tran@example.com", knownAccount: true, productIds: ["p-tta"] },
+    id: "c-3", title: "Ad account stuck in review", summary: "Customer's new ad account has been in review for 3 days and they can't spend yet.",
+    customer: { email: "binh.tran@example.com", knownAccount: true, productIds: ["p-tta"], accountId: "AC-10311" },
     productId: "p-tta", partnerId: null, handledBy: "ecomdy", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "team_replied",
     assigneeId: "a-linh", appealId: null,
@@ -127,7 +134,8 @@ export const conversations: Conversation[] = [
   },
   // Pre-sales question from the website, unknown email
   {
-    id: "c-4", title: "Which service to start with", customer: { email: "new.shop@example.com", knownAccount: false, productIds: [] },
+    id: "c-4", title: "Which service to start with", summary: "New customer asking which service to start with.",
+    customer: { email: "new.shop@example.com", knownAccount: false, productIds: [] },
     productId: null, partnerId: null, handledBy: "ecomdy", escalation: null,
     entry: "website", issueType: "pre_sales", status: "bot_answering",
     assigneeId: null, appealId: null,
@@ -139,32 +147,39 @@ export const conversations: Conversation[] = [
   },
   // Account appeal (C2–C4). Ecomdy placed the block, so Ecomdy decides (Ecomdy Appeals tab).
   {
-    id: "c-5", title: "Appeal: account blocked", customer: { email: "chi.le@example.com", knownAccount: true, productIds: ["p-ads"] },
+    id: "c-5", title: "Appeal: account blocked", summary: "Customer is appealing a block on their account. Says the card belongs to their company and sent the business registration.",
+    customer: { email: "chi.le@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10357" },
     productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
     assigneeId: null, appealId: "ap-1",
     createdAt: "2026-12-06T07:00:00Z", updatedAt: "2026-12-06T07:05:00Z",
     messages: [
       { id: "m-11", conversationId: "c-5", from: "customer", text: "My account was blocked. I'd like to appeal.", sentAt: "2026-12-06T07:00:00Z" },
+      { id: "m-43", conversationId: "c-5", from: "bot", text: "Your account is blocked because the payment method didn't match the account owner. If the card is yours, you can appeal with proof.", sentAt: "2026-12-06T07:01:00Z" },
+      { id: "m-44", conversationId: "c-5", from: "customer", text: "The card belongs to my company. I've attached the business registration.", attachments: [{ id: "f-1", fileName: "business-registration.pdf", mimeType: "application/pdf", sizeBytes: 240_000, url: "#" }], sentAt: "2026-12-06T07:04:00Z" },
       { id: "m-12", conversationId: "c-5", from: "bot", text: "Your appeal is sent. The team will reply here.", sentAt: "2026-12-06T07:05:00Z" },
     ],
   },
   // Team asked for more info → waiting for the customer (reply-time clock paused).
   {
-    id: "c-6", title: "Card top-up failed", customer: { email: "dung.pham@example.com", knownAccount: true, productIds: ["p-topup"] },
+    id: "c-6", title: "Card top-up failed", summary: "Card top-up failed but the money left the customer's bank. Waiting for their bank statement.",
+    customer: { email: "dung.pham@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10402" },
     productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "waiting_for_customer",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-06T02:00:00Z", updatedAt: "2026-12-06T03:00:00Z",
     messages: [
       { id: "m-13", conversationId: "c-6", from: "customer", text: "My card top-up failed but money left my bank.", sentAt: "2026-12-06T02:00:00Z" },
-      { id: "m-14", conversationId: "c-6", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-06T02:00:05Z" },
+      { id: "m-14", conversationId: "c-6", from: "bot", text: "When a card top-up fails, your bank usually returns the money within 3–5 working days.", sentAt: "2026-12-06T02:01:00Z" },
+      { id: "m-33", conversationId: "c-6", from: "customer", text: "It's been a day already. I still need help.", sentAt: "2026-12-06T02:03:00Z" },
+      { id: "m-34", conversationId: "c-6", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-06T02:04:00Z" },
       { id: "m-15", conversationId: "c-6", from: "team", agentId: "a-hoa", text: "Could you send a screenshot of the bank statement line? Then I can trace it.", sentAt: "2026-12-06T03:00:00Z" },
     ],
   },
   // Another partner's customer. Brightway must NOT see this one.
   {
-    id: "c-7", title: "Add a teammate to an ad account", customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-wl"] },
+    id: "c-7", title: "Add a teammate to an ad account", summary: "Customer wants to add a teammate to their ad account.",
+    customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-wl"], accountId: "AC-10419" },
     productId: "p-wl", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
@@ -176,7 +191,8 @@ export const conversations: Conversation[] = [
   },
   // Escalated, then Ecomdy sent it back to the partner with a note.
   {
-    id: "c-8", title: "Card top-up declined", customer: { email: "giang.ho@example.com", knownAccount: true, productIds: ["p-topup"] },
+    id: "c-8", title: "Card top-up declined", summary: "Every card top-up gets declined. The customer needs to verify their card again.",
+    customer: { email: "giang.ho@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10466" },
     productId: "p-topup", partnerId: "pt-bright", handledBy: "partner",
     escalation: { state: "sent_back", note: "Not a billing problem: the customer needs to re-verify their card in your portal.", agentId: "a-minh", at: "2026-12-06T10:00:00Z" },
     entry: "product_chat", issueType: "payment", status: "waiting_for_team",
@@ -184,12 +200,15 @@ export const conversations: Conversation[] = [
     createdAt: "2026-12-05T08:00:00Z", updatedAt: "2026-12-06T10:00:00Z",
     messages: [
       { id: "m-18", conversationId: "c-8", from: "customer", text: "Every card top-up gets declined.", sentAt: "2026-12-05T08:00:00Z" },
-      { id: "m-19", conversationId: "c-8", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-05T08:00:05Z" },
+      { id: "m-19", conversationId: "c-8", from: "bot", text: "Banks often decline online or overseas payments. Ask your bank to allow them, or try another card.", sentAt: "2026-12-05T08:01:00Z" },
+      { id: "m-35", conversationId: "c-8", from: "customer", text: "My bank says the card is fine. I still need help.", sentAt: "2026-12-05T08:03:00Z" },
+      { id: "m-36", conversationId: "c-8", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-05T08:04:00Z" },
     ],
   },
   // Appeal of a block the PARTNER placed, so the partner decides (partner Appeals tab).
   {
-    id: "c-9", title: "Appeal: account blocked", customer: { email: "hai.do@example.com", knownAccount: true, productIds: ["p-wl"] },
+    id: "c-9", title: "Appeal: account blocked", summary: "Customer paid the overdue invoice and is asking to be unblocked.",
+    customer: { email: "hai.do@example.com", knownAccount: true, productIds: ["p-wl"], accountId: "AC-10473" },
     productId: "p-wl", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
     assigneeId: null, appealId: "ap-2",
@@ -201,38 +220,47 @@ export const conversations: Conversation[] = [
   },
   // Brightway, Open (no owner) and late: payment target is 4 business hours, waiting since 3 Dec.
   {
-    id: "c-10", title: "Bank transfer top-up missing", customer: { email: "khanh.bui@example.com", knownAccount: true, productIds: ["p-topup"] },
+    id: "c-10", title: "Bank transfer top-up missing", summary: "Customer's bank transfer top-up from this morning isn't in their balance yet.",
+    customer: { email: "khanh.bui@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10508" },
     productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "waiting_for_team",
     assigneeId: null, appealId: null,
-    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:00:05Z",
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:04:00Z",
     messages: [
       { id: "m-22", conversationId: "c-10", from: "customer", text: "I sent a bank transfer top-up this morning and it still isn't in my balance.", sentAt: "2026-12-03T02:00:00Z" },
-      { id: "m-23", conversationId: "c-10", from: "bot", text: "I can't answer this right now. Your question is saved and the team will reply here.", sentAt: "2026-12-03T02:00:05Z" },
+      { id: "m-23", conversationId: "c-10", from: "bot", text: "Bank transfers take 1–2 working days to show up. Make sure you added the payment reference.", sentAt: "2026-12-03T02:01:00Z" },
+      { id: "m-37", conversationId: "c-10", from: "customer", text: "I added the reference. I still need help.", sentAt: "2026-12-03T02:03:00Z" },
+      { id: "m-38", conversationId: "c-10", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:04:00Z" },
     ],
   },
   // Brightway, Open (no owner), email not found.
   {
-    id: "c-11", title: "Change ad account time zone", customer: { email: "linh.mai@example.com", knownAccount: false, productIds: [] },
+    id: "c-11", title: "Change ad account time zone", summary: "Customer wants to change the time zone on their ads account.",
+    customer: { email: "linh.mai@example.com", knownAccount: false, productIds: [] },
     productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
-    createdAt: "2026-12-07T02:30:00Z", updatedAt: "2026-12-07T02:30:05Z",
+    createdAt: "2026-12-07T02:30:00Z", updatedAt: "2026-12-07T02:34:00Z",
     messages: [
       { id: "m-24", conversationId: "c-11", from: "customer", text: "How do I change the time zone on my ads account?", sentAt: "2026-12-07T02:30:00Z" },
-      { id: "m-25", conversationId: "c-11", from: "bot", text: "I can't answer this right now. Your question is saved and the team will reply here.", sentAt: "2026-12-07T02:30:05Z" },
+      { id: "m-25", conversationId: "c-11", from: "bot", text: "The time zone is set when the ad account is created. You can see it in Ads account → Settings.", sentAt: "2026-12-07T02:31:00Z" },
+      { id: "m-39", conversationId: "c-11", from: "customer", text: "I need to change it, not just see it. I still need help.", sentAt: "2026-12-07T02:33:00Z" },
+      { id: "m-40", conversationId: "c-11", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-07T02:34:00Z" },
     ],
   },
   // Brightway, In progress (Hoa) and late: general target is 1 business day, waiting since 4 Dec.
   {
-    id: "c-12", title: "Invoice request", customer: { email: "nam.trinh@example.com", knownAccount: true, productIds: ["p-billing"] },
+    id: "c-12", title: "Invoice request", summary: "Customer needs an invoice that shows their company's tax number.",
+    customer: { email: "nam.trinh@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10531" },
     productId: "p-billing", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "general", status: "waiting_for_team",
     assigneeId: "a-hoa", appealId: null,
-    createdAt: "2026-12-04T03:00:00Z", updatedAt: "2026-12-04T03:00:05Z",
+    createdAt: "2026-12-04T03:00:00Z", updatedAt: "2026-12-04T03:04:00Z",
     messages: [
       { id: "m-26", conversationId: "c-12", from: "customer", text: "I need an invoice with my company's tax number on it.", sentAt: "2026-12-04T03:00:00Z" },
-      { id: "m-27", conversationId: "c-12", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:00:05Z" },
+      { id: "m-27", conversationId: "c-12", from: "bot", text: "You can download invoices in Billing → Invoices. They use the company details on your account.", sentAt: "2026-12-04T03:01:00Z" },
+      { id: "m-41", conversationId: "c-12", from: "customer", text: "My invoice has no tax number. I still need help.", sentAt: "2026-12-04T03:03:00Z" },
+      { id: "m-42", conversationId: "c-12", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:04:00Z" },
     ],
   },
 ];

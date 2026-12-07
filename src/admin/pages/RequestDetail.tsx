@@ -1,0 +1,564 @@
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { Button, ChatLog } from "@shared/components";
+import { api, canAct, NotFoundError } from "@shared/api";
+import type {
+  AccountBlock, Agent, Appeal, Conversation, ID, InternalNote, Message, Product, ReplyTimeTarget, SavedReply,
+} from "@shared/types";
+import { Modal } from "../components/Modal";
+import { ReplyBox } from "../components/ReplyBox";
+import { StatusPill } from "../components/StatusPill";
+import { me } from "../lib/me";
+import {
+  firstCustomerMessage, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
+} from "../lib/requests";
+import { hasRealReply, lastRealReply, requests, useRequestsVersion, withLocal } from "../lib/store";
+import s from "./RequestDetail.module.css";
+
+/**
+ * A3 · Request detail (partner admin). Where the admin solves the request without leaving the page.
+ * Top bar (title, status, owner, reply due, actions) · chat + reply box · right panel (next action, customer).
+ * Every status change goes through lib/store, so the Inbox and the sidebar count show the same thing.
+ */
+
+interface Loaded {
+  c: Conversation;
+  notes: InternalNote[];
+  team: Agent[];
+  products: Product[];
+  targets: ReplyTimeTarget[];
+  /** Other requests from the same customer that this team can see. */
+  past: Conversation[];
+  saved: SavedReply[];
+  appeal: Appeal | null;
+  block: AccountBlock | null;
+}
+
+type State =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "notFound" }
+  | { kind: "ready"; data: Loaded };
+
+const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+async function load(id: ID): Promise<State> {
+  try {
+    // Everything in one round (each fake api call waits 0.4 s); appeals need one more round for their details.
+    const [raw, notes, team, products, targets, all, saved] = await Promise.all([
+      api.getConversationForAdmin(me, id),
+      api.listInternalNotes(me, id),
+      api.listTeam(me),
+      api.listProducts(),
+      api.listReplyTimeTargets(me),
+      api.listConversations(me),
+      api.listSavedReplies(me),
+    ]);
+    const c = withLocal(raw);
+    const [appeal, block] = c.appealId
+      ? await Promise.all([api.getAppeal(c.appealId), api.getBlockForAppeal(me, c.appealId)])
+      : [null, null];
+    const past = all
+      .filter((x) => x.id !== id && x.customer.email === c.customer.email && x.status !== "bot_answering")
+      .map(withLocal);
+    return { kind: "ready", data: { c, notes, team, products, targets, past, saved, appeal, block } };
+  } catch (e) {
+    if (e instanceof NotFoundError) return { kind: "notFound" };
+    return { kind: "error", message: errorText(e) };
+  }
+}
+
+/** Route wrapper: a new id starts a fresh page (no leftover state from the last request). */
+export function RequestDetailRoute() {
+  const { id = "" } = useParams();
+  return <RequestDetail key={id} id={id} />;
+}
+
+function RequestDetail({ id }: { id: ID }) {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [busy, setBusy] = useState<"assign" | "solve" | "reopen" | null>(null);
+  const [escalateOpen, setEscalateOpen] = useState(false);
+  const [botOpen, setBotOpen] = useState(false);
+  const version = useRequestsVersion();
+  const location = useLocation();
+  // Back to the Inbox with the same tab and filters the admin came from.
+  const backTo = `/admin${(location.state as { from?: string } | null)?.from ?? ""}`;
+
+  const reload = useCallback(() => {
+    setState({ kind: "loading" });
+    load(id).then(setState);
+  }, [id]);
+
+  // Load, and re-read quietly whenever any request changes (e.g. after Send or Solve).
+  useEffect(() => {
+    let live = true;
+    load(id).then((next) => {
+      if (!live) return;
+      // A failed quiet refresh keeps what's on screen.
+      setState((prev) => (next.kind === "error" && prev.kind === "ready" ? prev : next));
+    });
+    return () => { live = false; };
+  }, [id, version]);
+
+  /** Show the result of an action straight away (the quiet refresh follows). */
+  function show(c: Conversation) {
+    setState((prev) => (prev.kind === "ready" ? { ...prev, data: { ...prev.data, c } } : prev));
+  }
+
+  async function act(kind: "assign" | "solve" | "reopen", run: () => Promise<Conversation>, ok: string) {
+    setBusy(kind);
+    setNotice(null);
+    try {
+      show(await run());
+      setNotice({ kind: "ok", text: ok });
+      return true;
+    } catch (e) {
+      setNotice({ kind: "error", text: errorText(e) });
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (state.kind === "loading") return <Loading backTo={backTo} />;
+  if (state.kind === "notFound") {
+    return (
+      <main className={s.state}>
+        <BackLink to={backTo} />
+        <h1>Request not found</h1>
+        <p>We couldn't find request #{id}. It may have been removed, or it belongs to another team.</p>
+        <Button variant="secondary" href={backTo}>Back to Inbox</Button>
+      </main>
+    );
+  }
+  if (state.kind === "error") {
+    return (
+      <main className={s.state} role="alert">
+        <BackLink to={backTo} />
+        <h1>Couldn't load this request</h1>
+        <p>⚠ {state.message}</p>
+        <Button variant="secondary" onClick={reload}>Retry</Button>
+      </main>
+    );
+  }
+
+  const { c, notes, team, products, targets, past, saved, appeal, block } = state.data;
+  const row = toRow(me, c, { team, products, targets });
+  const status = requestStatus(c);
+  const mine = canAct(me, c); // this team is handling it
+  const isEscalated = c.escalation?.state === "escalated" && c.handledBy !== me.side;
+  const otherSideAppeal = Boolean(c.appealId) && c.handledBy !== me.side;
+  const solved = status === "solved";
+  const staffReplied = hasRealReply(c); // a question from "Ask for more info" doesn't count
+  const dueText = replyDueText(row);
+  const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
+
+  const canAssign = mine && !c.assigneeId && !solved;
+  const canEscalate = mine && !solved && status !== "blocked";
+  const canSolve = mine && !solved && status !== "blocked";
+  const canReopen = mine && solved;
+
+  const noReplyReason = otherSideAppeal
+    ? "Ecomdy decides this appeal, so you can't reply. You can add internal notes."
+    : isEscalated
+      ? "Ecomdy is handling this request, so you can't reply. You can add internal notes."
+      : solved
+        ? "This request is solved. Reopen it to reply to the customer."
+        : undefined;
+
+  // Suggested chatbot answer after Solve: the customer's question + the latest real reply (never a question).
+  const lastStaffReply = lastRealReply(c);
+
+  return (
+    <main className={s.page}>
+      {/* ---------- 1. Top bar ---------- */}
+      <header className={s.topbar}>
+        <div className={s.heading}>
+          <BackLink to={backTo} />
+          <h1 className={s.title}>{row.title}</h1>
+          <dl className={s.meta}>
+            <div><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
+            <div><dt className="sr-only">Status</dt><dd><StatusPill status={status} /></dd></div>
+            <div><dt>Owner</dt><dd>{owner}</dd></div>
+            {!solved && (
+              <div>
+                <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
+                <dd className={row.overdue ? s.late : undefined}>
+                  {row.overdue ? <>⚠ {dueText}<span className="sr-only"> (late)</span></> : dueText}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+
+        {mine && (
+          <div className={s.actions}>
+            {canAssign && (
+              <Button variant="secondary" loading={busy === "assign"} loadingLabel="Assigning…"
+                onClick={() => act("assign", () => requests.assignToMe(c.id), "Assigned to you.")}>
+                Assign to me
+              </Button>
+            )}
+            {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
+            {canSolve && (
+              <SolveButton
+                disabled={!staffReplied}
+                loading={busy === "solve"}
+                onSolve={async () => {
+                  if (await act("solve", () => requests.solve(c), "Request solved.")) setBotOpen(true);
+                }}
+              />
+            )}
+            {canReopen && (
+              <Button variant="secondary" loading={busy === "reopen"} loadingLabel="Reopening…"
+                onClick={() => act("reopen", () => requests.reopen(c), "Request reopened. It's back with you.")}>
+                Reopen
+              </Button>
+            )}
+          </div>
+        )}
+      </header>
+
+      {notice && (
+        <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
+          {notice.kind === "error" && "⚠ "}{notice.text}
+        </p>
+      )}
+
+      {/* Special cases */}
+      {otherSideAppeal && (
+        <Banner title="Ecomdy decides this appeal">
+          Ecomdy placed this block, so Ecomdy decides. You can view the request and add internal notes.
+        </Banner>
+      )}
+      {isEscalated && !otherSideAppeal && (
+        <Banner title="Escalated to Ecomdy">
+          Ecomdy now replies in the customer's chat. Your note: “{c.escalation!.note}”
+        </Banner>
+      )}
+      {c.escalation?.state === "sent_back" && mine && (
+        <Banner title="Sent back to your team">“{c.escalation.note}”</Banner>
+      )}
+
+      <div className={s.columns}>
+        {/* ---------- 2. Middle ---------- */}
+        <div className={s.main}>
+          {appeal && <AppealCard appeal={appeal} block={block} />}
+
+          <section className={s.summary} aria-labelledby="summary-title">
+            <h2 id="summary-title" className="admin-label">Chatbot summary</h2>
+            {c.summary ? (
+              <p>{c.summary}</p>
+            ) : (
+              <p><strong>{requestTitle(c)}</strong>{firstCustomerMessage(c) && <> · “{firstCustomerMessage(c)}”</>}</p>
+            )}
+          </section>
+
+          <section className={s.chat} aria-labelledby="chat-title">
+            <h2 id="chat-title" className={s.sectionTitle}>Chat</h2>
+            <ChatLog label="Chat with the customer">
+              {timeline(c.messages, notes).map((item) =>
+                item.kind === "note" ? (
+                  <article key={item.note.id} className={s.note}>
+                    <p className={s.noteLabel}>Internal note · only staff see this</p>
+                    <p className={s.noteText}>{item.note.text}</p>
+                    <p className={s.noteMeta}>{staffName(me, item.note.agentId, team)} · <time dateTime={item.note.createdAt}>{shortDate(item.note.createdAt)}</time></p>
+                  </article>
+                ) : (
+                  <Bubble key={item.message.id} message={item.message} sender={senderName(item.message, team)} />
+                ),
+              )}
+            </ChatLog>
+          </section>
+
+          <ReplyBox
+            canReply={mine && !solved}
+            noReplyReason={noReplyReason}
+            savedReplies={saved}
+            onReply={async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email." }); }}
+            onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: "Question sent. Status: Waiting for customer." }); }}
+            onNote={async (text) => { await requests.addNote(c.id, text); setNotice({ kind: "ok", text: "Internal note added." }); }}
+          />
+        </div>
+
+        {/* ---------- 3. Right panel ---------- */}
+        <aside className={s.side}>
+          <section className={s.nextAction} aria-labelledby="next-title">
+            <h2 id="next-title" className="admin-label">Next action</h2>
+            <p>{nextAction(me, c, team)}</p>
+          </section>
+
+          <section className="admin-card" aria-labelledby="customer-title">
+            <div className={s.card}>
+              <h2 id="customer-title" className={s.cardTitle}>Customer</h2>
+              <dl className={s.facts}>
+                <div>
+                  <dt>Email</dt>
+                  <dd>
+                    <span className={s.email}>{c.customer.email}</span>
+                    <span className={c.customer.knownAccount ? s.tagVerified : s.tagMissing}>
+                      {c.customer.knownAccount ? "Email ✓ verified" : "not found"}
+                    </span>
+                  </dd>
+                </div>
+                <div><dt>Product</dt><dd>{row.productName}</dd></div>
+                <div><dt>Account ID</dt><dd>{c.customer.accountId ?? "—"}</dd></div>
+              </dl>
+
+              <h3 className={s.factLabel}>Past requests</h3>
+              {past.length === 0 ? (
+                <p className={s.muted}>No other requests from this customer.</p>
+              ) : (
+                <ul className={s.past}>
+                  {past.map((p) => (
+                    <li key={p.id}>
+                      <Link to={`/admin/requests/${p.id}`} state={location.state} className={s.pastLink}>
+                        <span className={s.pastTitle}>{requestTitle(p)}</span>
+                        <span className={s.pastMeta}>#{p.id} <StatusPill status={requestStatus(p)} /></span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+        </aside>
+      </div>
+
+      <EscalateModal
+        open={escalateOpen}
+        onClose={() => setEscalateOpen(false)}
+        onEscalate={async (note) => {
+          show(await requests.escalate(c.id, note));
+          setEscalateOpen(false);
+          setNotice({ kind: "ok", text: "Escalated. Ecomdy will reply in the customer's chat." });
+        }}
+      />
+
+      <BotAnswerModal
+        open={botOpen}
+        question={firstCustomerMessage(c) || requestTitle(c)}
+        answer={lastStaffReply}
+        onClose={() => setBotOpen(false)}
+        onAdd={async ({ question, answer }) => {
+          await api.createBotAnswer(me, { question, alsoMatches: [], answer, articleIds: [], issueType: c.issueType });
+          setBotOpen(false);
+          setNotice({ kind: "ok", text: "Added to chatbot answers. The chatbot can use it from now on." });
+        }}
+      />
+    </main>
+  );
+}
+
+// ---------- Pieces ----------
+
+/** Appeal details, at the top of the page so the admin sees what's being decided first. */
+function AppealCard({ appeal, block }: { appeal: Appeal; block: AccountBlock | null }) {
+  return (
+    <section className={s.appeal} aria-labelledby="appeal-title">
+      <h2 id="appeal-title" className={s.cardTitle}>Appeal</h2>
+      <dl className={s.appealFacts}>
+        {block && <div><dt>Block reason</dt><dd>{block.reason}</dd></div>}
+        {block && <div><dt>Blocked by</dt><dd>{block.blockedBy === me.side ? "Your team" : "Ecomdy"}</dd></div>}
+        <div className={s.wide}><dt>Customer's appeal</dt><dd>{appeal.explanation}</dd></div>
+        {appeal.proof.length > 0 && (
+          <div className={s.wide}><dt>Proof</dt><dd>{appeal.proof.map((f) => `📎 ${f.fileName}`).join("  ")}</dd></div>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+function BackLink({ to }: { to: string }) {
+  return <Link to={to} className={s.back}>← Inbox</Link>;
+}
+
+function Banner({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={s.banner} role="note">
+      <strong>{title}</strong>
+      <span>{children}</span>
+    </section>
+  );
+}
+
+/** Solve is off until someone has replied to the customer; the hint says why. */
+function SolveButton({ disabled, loading, onSolve }: { disabled: boolean; loading: boolean; onSolve: () => void }) {
+  const hintId = useId();
+  return (
+    <span className={s.solve}>
+      <Button variant="secondary" disabled={disabled} loading={loading} loadingLabel="Solving…" onClick={onSolve}
+        aria-describedby={disabled ? hintId : undefined}>
+        Solve
+      </Button>
+      {disabled && <span id={hintId} className={s.solveHint}>Reply to the customer first</span>}
+    </span>
+  );
+}
+
+type TimelineItem = { kind: "message"; at: string; message: Message } | { kind: "note"; at: string; note: InternalNote };
+
+/** Chat messages and internal notes, in time order. */
+function timeline(messages: Message[], notes: InternalNote[]): TimelineItem[] {
+  return [
+    ...messages.map((m): TimelineItem => ({ kind: "message", at: m.sentAt, message: m })),
+    ...notes.map((n): TimelineItem => ({ kind: "note", at: n.createdAt, note: n })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+function senderName(m: Message, team: Agent[]): string {
+  if (m.from === "customer") return "Customer";
+  if (m.from === "bot") return "Chatbot";
+  return staffName(me, m.agentId, team);
+}
+
+/** Admin view of a chat message: customer and chatbot on the left, staff on the right. */
+function Bubble({ message, sender }: { message: Message; sender: string }) {
+  return (
+    <article className={[s.message, s[message.from]].join(" ")}>
+      <p className={s.sender}>{sender}</p>
+      <div className={s.bubble}>
+        {message.text}
+        {message.attachments && message.attachments.length > 0 && (
+          <ul className={s.files}>
+            {message.attachments.map((f) => <li key={f.id}>📎 {f.fileName}</li>)}
+          </ul>
+        )}
+      </div>
+      <time className={s.time} dateTime={message.sentAt}>{shortDate(message.sentAt)}</time>
+    </article>
+  );
+}
+
+function EscalateModal({ open, onClose, onEscalate }: { open: boolean; onClose: () => void; onEscalate: (note: string) => Promise<void> }) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+
+  async function submit() {
+    if (!note.trim()) { setError("Add a note so Ecomdy knows what to check."); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await onEscalate(note.trim());
+      setNote("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="Escalate to Ecomdy"
+      onClose={() => { setError(null); onClose(); }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
+          <Button loading={busy} loadingLabel="Escalating…" onClick={submit}>Escalate</Button>
+        </>
+      }
+    >
+      <p>Ecomdy takes over and replies in the customer's chat. You can still view the request and add internal notes.</p>
+      <label htmlFor={id} className="admin-label">Note for Ecomdy (required)</label>
+      <textarea
+        id={id}
+        className={s.modalText}
+        rows={4}
+        value={note}
+        onChange={(e) => { setNote(e.target.value); setError(null); }}
+        placeholder="What's the problem, and what have you already checked?"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error && <p id={`${id}-error`} className={s.modalError} role="alert">⚠ {error}</p>}
+    </Modal>
+  );
+}
+
+/**
+ * After Solve: "Add this answer to the chatbot?" Both boxes are editable and pre-filled
+ * (the customer's question + the latest real reply), so the admin can make it work for any customer.
+ */
+function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
+  open: boolean; question: string; answer: string; onClose: () => void;
+  onAdd: (values: { question: string; answer: string }) => Promise<void>;
+}) {
+  const [q, setQ] = useState(question);
+  const [a, setA] = useState(answer);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+
+  // Fill the boxes again each time the modal opens.
+  useEffect(() => {
+    if (!open) return;
+    setQ(question);
+    setA(answer);
+    setError(null);
+  }, [open, question, answer]);
+
+  async function add() {
+    if (!q.trim()) { setError("Add the question customers ask."); return; }
+    if (!a.trim()) { setError("Write the answer the chatbot should give."); return; }
+    setBusy(true);
+    setError(null);
+    try { await onAdd({ question: q.trim(), answer: a.trim() }); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="Add this answer to the chatbot?"
+      onClose={onClose}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose}>Not now</Button>
+          <Button loading={busy} loadingLabel="Adding…" onClick={add}>Add to chatbot answers</Button>
+        </>
+      }
+    >
+      <p>Next time a customer asks this, the chatbot can answer it straight away.</p>
+      <label htmlFor={`${id}-q`} className="admin-label">Customer asks</label>
+      <textarea id={`${id}-q`} className={s.modalText} rows={2} value={q}
+        onChange={(e) => { setQ(e.target.value); setError(null); }} />
+      <label htmlFor={`${id}-a`} className="admin-label">Chatbot answers</label>
+      <textarea id={`${id}-a`} className={s.modalText} rows={4} value={a}
+        onChange={(e) => { setA(e.target.value); setError(null); }}
+        aria-describedby={`${id}-hint`} />
+      <p id={`${id}-hint`} className={s.modalHint}>Write it so it works for any customer</p>
+      {error && <p className={s.modalError} role="alert">⚠ {error}</p>}
+    </Modal>
+  );
+}
+
+function Loading({ backTo }: { backTo: string }) {
+  return (
+    <main className={s.page} aria-busy="true">
+      <BackLink to={backTo} />
+      <div className={s.skeleton} aria-hidden="true">
+        <span className={s.bar} style={{ width: "40%", height: 28 }} />
+        <span className={s.bar} style={{ width: "60%" }} />
+        <div className={s.columns}>
+          <div className={s.main}>
+            <span className={s.bar} style={{ height: 64 }} />
+            <span className={s.bar} style={{ height: 240 }} />
+          </div>
+          <div className={s.side}>
+            <span className={s.bar} style={{ height: 80 }} />
+            <span className={s.bar} style={{ height: 200 }} />
+          </div>
+        </div>
+      </div>
+      <p className="sr-only" role="status">Loading request…</p>
+    </main>
+  );
+}

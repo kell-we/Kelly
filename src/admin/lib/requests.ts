@@ -93,21 +93,22 @@ function ownerLabel(viewer: AdminViewer, c: Conversation, team: Agent[]): string
   return team.find((a) => a.id === c.assigneeId)?.firstName ?? "—";
 }
 
-export function toRows(
-  viewer: AdminViewer,
-  conversations: Conversation[],
-  data: { team: Agent[]; products: Product[]; targets: ReplyTimeTarget[] },
-): InboxRow[] {
-  return conversations
-    // A request only exists once the bot couldn't help.
-    .filter((c) => c.status !== "bot_answering")
-    .map((c) => {
-      const status = requestStatus(c);
-      const due = replyDue(c, data.targets);
-      const product = data.products.find((p) => p.id === c.productId);
-      return {
+/** The customer's first message (what they asked the bot). */
+export const firstCustomerMessage = (c: Conversation) => c.messages.find((m) => m.from === "customer")?.text ?? "";
+
+/** Short title; falls back to the customer's first message when the request has none. */
+export const requestTitle = (c: Conversation) => c.title?.trim() || firstCustomerMessage(c) || "(No message)";
+
+type RowData = { team: Agent[]; products: Product[]; targets: ReplyTimeTarget[] };
+
+/** One request as the admin screens show it (status, owner, product, reply due). Pass it through withLocal() first. */
+export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): InboxRow {
+  const status = requestStatus(c);
+  const due = replyDue(c, data.targets);
+  const product = data.products.find((p) => p.id === c.productId);
+  return {
         id: c.id,
-        title: c.title?.trim() || c.messages.find((m) => m.from === "customer")?.text || "(No message)",
+        title: requestTitle(c),
         email: c.customer.email,
         emailVerified: c.customer.knownAccount,
         productId: c.productId,
@@ -121,8 +122,38 @@ export function toRows(
         dueAt: due.dueAt ? new Date(due.dueAt) : null,
         overdue: due.overdue,
         updatedAt: c.updatedAt,
-      };
-    });
+  };
+}
+
+export function toRows(viewer: AdminViewer, conversations: Conversation[], data: RowData): InboxRow[] {
+  return conversations
+    // A request only exists once the bot couldn't help.
+    .filter((c) => c.status !== "bot_answering")
+    .map((c) => toRow(viewer, c, data));
+}
+
+/** Name on a staff message: a first name for your own team, the team name for the other side. */
+export function staffName(viewer: AdminViewer, agentId: ID | undefined, team: Agent[]): string {
+  const agent = team.find((a) => a.id === agentId);
+  if (!agent) return ESCALATION_OWNER;
+  return agent.id === viewer.agentId ? `${agent.firstName} (you)` : agent.firstName;
+}
+
+/** "Next action" box on Request detail: whose turn it is, in one line. */
+export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[]): string {
+  const status = requestStatus(c);
+  if (c.handledBy !== viewer.side) {
+    return c.appealId
+      ? "Ecomdy decides this appeal. You can view it and add internal notes."
+      : "Ecomdy's turn: they reply in the customer's chat. You can add internal notes.";
+  }
+  if (status === "solved") return "Done. Reopen it if the customer still needs help.";
+  if (status === "open") return "Your turn: assign it to yourself, then reply to the customer.";
+  if (status === "waiting") return "Customer's turn: waiting for their answer. The reply clock is paused.";
+  const who = c.assigneeId === viewer.agentId ? "Your" : `${team.find((a) => a.id === c.assigneeId)?.firstName ?? "The owner"}'s`;
+  if (status === "blocked") return `${who} turn: decide this appeal.`;
+  if (c.status === "team_replied") return "Customer's turn: waiting to hear if the reply solved it.";
+  return `${who} turn: reply to the customer.`;
 }
 
 export function inTab(row: InboxRow, tab: TabId, myId: ID): boolean {
