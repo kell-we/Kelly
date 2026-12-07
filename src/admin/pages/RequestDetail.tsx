@@ -9,6 +9,7 @@ import { AppealCard } from "../components/AppealCard";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
+import { library } from "../lib/library";
 import { me } from "../lib/me";
 import {
   accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
@@ -398,9 +399,10 @@ function RequestDetail({ id }: { id: ID }) {
         answer={lastStaffReply}
         onClose={() => setBotOpen(false)}
         onAdd={async ({ question, answer }) => {
-          await api.createBotAnswer(me, { question, alsoMatches: [], answer, articleIds: [], issueType: c.issueType });
+          // Shows in Answer library → Chatbot answers as "From request #c-…".
+          await library.createAnswer(me, { question, alsoMatches: [], answer, issueType: c.issueType, productId: c.productId, fromConversationId: c.id });
           setBotOpen(false);
-          setNotice({ kind: "ok", text: "Added to chatbot answers. The chatbot can use it from now on." });
+          setNotice({ kind: "ok", text: "Added to chatbot answers. Find it in Answer library." });
         }}
       />
     </main>

@@ -64,6 +64,11 @@
 }
 .active .navCount { background: #ffffff; }
 
+/* Grey placeholders while the count and the name load. */
+.countLoading { width: 24px; height: 20px; border-radius: var(--radius-round); background: var(--color-border); }
+.nameLoading { display: block; width: 56px; height: 12px; margin: 3px 0 2px; border-radius: 4px; background: var(--color-border); }
+.avatar.avatarLoading { background: var(--color-border); }
+
 /* ---------- Header bar ---------- */
 .main { display: flex; flex-direction: column; min-width: 0; }
 

@@ -1,0 +1,446 @@
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@shared/components";
+import { api } from "@shared/api";
+import type { BotAnswer, ID, IssueType, MostAskedItem, Product, SavedReply } from "@shared/types";
+import { AnswerModal } from "../components/AnswerModal";
+import { Dropdown } from "../components/Dropdown";
+import { Modal } from "../components/Modal";
+import { SavedReplyModal } from "../components/SavedReplyModal";
+import { me } from "../lib/me";
+import { isShownProduct } from "../lib/requests";
+import { useRequestsVersion } from "../lib/store";
+import {
+  TECHNICAL_LABEL, isLibraryTab, isTechnical, issueLabel, library, libraryTabs, matchesProduct, matchesSearch,
+  notUsedLately, productLabel, shortDate, unansweredThisWeek, type AnswerInput, type LibraryTabId,
+} from "../lib/library";
+import s from "./Library.module.css";
+
+/**
+ * A5 · Answer library. The chatbot is only as good as its answers: this is where the team feeds it.
+ * Tab, product and search live in the address (?tab=most-asked&product=…&q=…), so Back keeps them.
+ */
+
+interface Loaded {
+  answers: BotAnswer[];
+  replies: SavedReply[];
+  mostAsked: MostAskedItem[];
+  /** All products, for names. */
+  products: Product[];
+  /** Products this team runs (filter and form options). */
+  myProducts: Product[];
+}
+
+type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
+
+/** What the answer form is doing: editing one, or adding one (maybe from a Most asked question). */
+type AnswerForm =
+  | { mode: "edit"; answer: BotAnswer }
+  | { mode: "new"; start?: { question: string; productId: ID | null; issueType: IssueType | null }; fromMostAskedId?: ID };
+
+const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
+
+async function load(): Promise<State> {
+  try {
+    const [answers, replies, mostAsked, products, partners] = await Promise.all([
+      api.listBotAnswers(me),
+      api.listSavedReplies(me),
+      api.listMostAsked(me),
+      api.listProducts(),
+      api.listPartners(),
+    ]);
+    const mine = partners.find((p) => p.id === me.partnerId)?.productIds ?? [];
+    const myProducts = products.filter((p) => mine.includes(p.id) && isShownProduct(p));
+    return { kind: "ready", data: { answers, replies, mostAsked, products, myProducts } };
+  } catch (e) {
+    return { kind: "error", message: errorText(e) };
+  }
+}
+
+export function Library() {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [params, setParams] = useSearchParams();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [answerForm, setAnswerForm] = useState<AnswerForm | null>(null);
+  const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
+  const [viewing, setViewing] = useState<BotAnswer | null>(null);
+  const [toggling, setToggling] = useState<ID | null>(null);
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const tabParam = params.get("tab");
+  const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot";
+  const query = params.get("q") ?? "";
+
+  const reload = useCallback(() => {
+    setState({ kind: "loading" });
+    load().then(setState);
+  }, []);
+
+  // Load, and re-read quietly after any save (here or "Add to chatbot answers" in Request detail).
+  const version = useRequestsVersion();
+  useEffect(() => {
+    let live = true;
+    load().then((next) => {
+      if (live) setState((prev) => (next.kind === "error" && prev.kind === "ready" ? prev : next));
+    });
+    return () => { live = false; };
+  }, [version]);
+
+  function setParam(key: "tab" | "product" | "q", value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: true });
+    if (key === "tab") setNotice(null);
+  }
+
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = libraryTabs[(index + step + libraryTabs.length) % libraryTabs.length];
+    setParam("tab", next.id);
+    tabRefs.current[next.id]?.focus();
+  }
+
+  // ---------- Saving ----------
+  async function saveAnswer(values: AnswerInput) {
+    if (!answerForm) return;
+    if (answerForm.mode === "edit") {
+      await library.updateAnswer(me, answerForm.answer.id, values);
+      setNotice({ kind: "ok", text: values.active ? "Answer saved. The chatbot uses it from now on." : "Answer saved and turned off. The chatbot won't use it." });
+    } else {
+      await library.createAnswer(me, { ...values, fromMostAskedId: answerForm.fromMostAskedId });
+      setNotice({ kind: "ok", text: "Answer added. The chatbot can use it from now on." });
+      if (tab !== "most-asked") setParam("tab", "chatbot");
+    }
+    setAnswerForm(null);
+  }
+
+  async function toggle(b: BotAnswer) {
+    setToggling(b.id);
+    setNotice(null);
+    try {
+      await library.setActive(me, b.id, !b.active);
+      setNotice({ kind: "ok", text: b.active ? `Turned off: “${b.question}”. The chatbot won't use it.` : `Turned on: “${b.question}”.` });
+    } catch (e) {
+      setNotice({ kind: "error", text: errorText(e) });
+    } finally {
+      setToggling(null);
+    }
+  }
+
+  async function saveReply(values: Pick<SavedReply, "title" | "body" | "issueType">) {
+    if (!replyForm) return;
+    if (replyForm.reply) await library.updateReply(me, replyForm.reply.id, values);
+    else await library.createReply(me, values);
+    setNotice({ kind: "ok", text: `Saved reply ${replyForm.reply ? "updated" : "added"}. Type / in a reply to use it.` });
+    setReplyForm(null);
+  }
+
+  function writeAnswerFor(m: MostAskedItem) {
+    setNotice(null);
+    setAnswerForm({ mode: "new", start: { question: m.question, productId: m.productId, issueType: m.issueType }, fromMostAskedId: m.id });
+  }
+
+  // ---------- Derived ----------
+  const data = state.kind === "ready" ? state.data : null;
+  const currentTab = libraryTabs.find((t) => t.id === tab)!;
+  const productParam = params.get("product") ?? "";
+  const productId = data?.myProducts.some((p) => p.id === productParam) ? productParam : "";
+  const product = currentTab.hasProduct ? productId : "";
+  const now = new Date();
+
+  const own = data ? data.answers.filter((b) => !isTechnical(me, b)) : [];
+  const technical = data ? data.answers.filter((b) => isTechnical(me, b)) : [];
+  const byUse = (a: BotAnswer, b: BotAnswer) => Number(b.active) - Number(a.active) || b.timesUsed - a.timesUsed;
+  const answerMatch = (b: BotAnswer, p: string) => matchesProduct(b.productId, p) && matchesSearch(query, b.question, b.answer, ...b.alsoMatches);
+  const lists = {
+    chatbot: own.filter((b) => answerMatch(b, productId)).sort(byUse),
+    technical: technical.filter((b) => answerMatch(b, productId)).sort(byUse),
+    saved: data ? data.replies.filter((r) => matchesSearch(query, r.title, r.body)).sort((a, b) => a.title.localeCompare(b.title)) : [],
+    "most-asked": data ? data.mostAsked.filter((m) => (!productId || m.productId === productId) && matchesSearch(query, m.question)) : [],
+  };
+  const gaps = data ? unansweredThisWeek(data.mostAsked) : [];
+  const filtersOn = Boolean(query || product);
+
+  return (
+    <main className={s.page}>
+      <header className={s.header}>
+        <div>
+          <h1>Answer library</h1>
+          <p className={s.lead}>The chatbot is only as good as its answers. Add what your customers keep asking.</p>
+        </div>
+        <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
+      </header>
+
+      {data && <GapsBanner gaps={gaps} products={data.products} open={reviewOpen} onToggle={() => setReviewOpen((o) => !o)} onWrite={writeAnswerFor} />}
+
+      <div className={s.toolbar}>
+        <div className={s.searchWrap}>
+          <label htmlFor="library-search" className="admin-label">Search</label>
+          <input id="library-search" type="search" className={s.search} value={query}
+            placeholder={tab === "saved" ? "Search titles and reply text" : "Search questions and answers"}
+            onChange={(e) => setParam("q", e.target.value || null)} />
+        </div>
+        {data && currentTab.hasProduct && (
+          <Dropdown label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
+            options={[{ value: "", label: "All products" }, ...data.myProducts.map((p) => ({ value: p.id, label: p.name }))]} />
+        )}
+      </div>
+
+      <div className={s.tabs} role="tablist" aria-label="Answer library">
+        {libraryTabs.map((t, i) => (
+          <button
+            key={t.id}
+            ref={(el) => { tabRefs.current[t.id] = el; }}
+            type="button"
+            role="tab"
+            id={`library-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="library-panel"
+            tabIndex={tab === t.id ? 0 : -1}
+            className={s.tab}
+            onClick={() => setParam("tab", t.id)}
+            onKeyDown={(e) => onTabKey(e, i)}
+          >
+            {t.label}
+            {data && <span className={s.count}>{lists[t.id].length}</span>}
+          </button>
+        ))}
+      </div>
+
+      <section id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${tab}`} className={s.panel}>
+        {tab === "saved" && data && (
+          <div className={s.panelBar}>
+            <p className={s.panelNote}>Only your team sees these. Type / in a reply to insert one.</p>
+            <Button variant="secondary" className={s.small} onClick={() => { setNotice(null); setReplyForm({ reply: null }); }}>New saved reply</Button>
+          </div>
+        )}
+        {tab === "technical" && data && (
+          <p className={s.panelNote}>Facts from the dev team that the chatbot uses. You can read them, not change them.</p>
+        )}
+        {tab === "most-asked" && data && (
+          <p className={s.panelNote}>Your customers' top questions this month, and whether the chatbot answers them.</p>
+        )}
+
+        {notice && (
+          <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
+            {notice.kind === "error" && "⚠ "}{notice.text}
+          </p>
+        )}
+
+        {state.kind === "error" && (
+          <div className={s.error} role="alert">
+            <p>⚠ Couldn't load the answer library. {state.message}</p>
+            <Button variant="secondary" onClick={reload}>Try again</Button>
+          </div>
+        )}
+
+        {state.kind === "loading" && <LoadingTable />}
+
+        {data && lists[tab].length === 0 && (
+          <div className={s.empty}>
+            <p>{filtersOn ? "Nothing matches your search." : currentTab.empty}</p>
+            {filtersOn && (
+              <Button variant="link" onClick={() => { const n = new URLSearchParams(params); n.delete("q"); n.delete("product"); setParams(n, { replace: true }); }}>
+                Clear search
+              </Button>
+            )}
+          </div>
+        )}
+
+        {data && lists[tab].length > 0 && (
+          <div className={s.card}>
+            {tab === "chatbot" && (
+              <Table head={["Question", "Answer", "Product", "Used", "Updated", ""]} widths={["28%", "28%", "12%", "9%", "11%", "12%"]} caption="Chatbot answers. Click a row to edit it.">
+                {lists.chatbot.map((b) => (
+                  <tr key={b.id} className={[s.row, !b.active && s.offRow].filter(Boolean).join(" ")} onClick={(e) => clickRow(e, () => setAnswerForm({ mode: "edit", answer: b }))}>
+                    <td>
+                      <button type="button" className={s.rowTitle} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
+                      <Tags>
+                        {!b.active && <span className={s.tag}>Off</span>}
+                        {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
+                        {b.fromConversationId && <Link to={`/admin/requests/${b.fromConversationId}`} className={s.tagLink}>From request #{b.fromConversationId}</Link>}
+                      </Tags>
+                    </td>
+                    <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
+                    <td>{productLabel(data.products, b.productId)}</td>
+                    <td>{b.timesUsed}×</td>
+                    <td className={s.muted}>{shortDate(b.updatedAt)}</td>
+                    <td className={s.actionCell}>
+                      <Button variant="secondary" className={s.small} loading={toggling === b.id} loadingLabel="Saving…" onClick={() => toggle(b)}>
+                        {b.active ? "Turn off" : "Turn on"}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+
+            {tab === "technical" && (
+              <Table head={["Question", "Answer", "Product", "Used", "Updated"]} widths={["32%", "36%", "12%", "9%", "11%"]} caption="Technical answers from the dev team. Read only.">
+                {lists.technical.map((b) => (
+                  <tr key={b.id} className={s.row} onClick={(e) => clickRow(e, () => setViewing(b))}>
+                    <td>
+                      <button type="button" className={s.rowTitle} onClick={() => setViewing(b)}>{b.question}</button>
+                      <Tags>
+                        <span className={s.tag}>{TECHNICAL_LABEL}</span>
+                        {notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
+                      </Tags>
+                    </td>
+                    <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
+                    <td>{productLabel(data.products, b.productId)}</td>
+                    <td>{b.timesUsed}×</td>
+                    <td className={s.muted}>{shortDate(b.updatedAt)}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+
+            {tab === "saved" && (
+              <Table head={["Title", "Reply text", "Topic", "Updated"]} widths={["26%", "48%", "13%", "13%"]} caption="Saved replies. Click a row to edit it.">
+                {lists.saved.map((r) => (
+                  <tr key={r.id} className={s.row} onClick={(e) => clickRow(e, () => setReplyForm({ reply: r }))}>
+                    <td><button type="button" className={s.rowTitle} onClick={() => setReplyForm({ reply: r })}>{r.title}</button></td>
+                    <td><span className={s.preview} title={r.body}>{r.body}</span></td>
+                    <td>{r.issueType ? issueLabel[r.issueType] : "Any topic"}</td>
+                    <td className={s.muted}>{shortDate(r.updatedAt)}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+
+            {tab === "most-asked" && (
+              <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} widths={["38%", "16%", "14%", "16%", "16%"]} caption="Most asked questions this month.">
+                {lists["most-asked"].map((m) => (
+                  <tr key={m.id}>
+                    <td className={s.strong}>{m.question}</td>
+                    <td>{productLabel(data.products, m.productId)}</td>
+                    <td>{m.timesAsked}×</td>
+                    <td>
+                      {m.botAnswerId
+                        ? <span className={s.yes}>✓<span className="sr-only"> Yes</span></span>
+                        : <span className={s.no}>✕<span className="sr-only"> No answer yet</span></span>}
+                    </td>
+                    <td className={s.actionCell}>
+                      {!m.botAnswerId && (
+                        <Button variant="secondary" className={s.small} onClick={() => writeAnswerFor(m)}>Write an answer</Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </div>
+        )}
+      </section>
+
+      {data && (
+        <>
+          <AnswerModal
+            open={answerForm !== null}
+            answer={answerForm?.mode === "edit" ? answerForm.answer : null}
+            start={answerForm?.mode === "new" ? answerForm.start : undefined}
+            products={data.myProducts}
+            onClose={() => setAnswerForm(null)}
+            onSave={saveAnswer}
+          />
+          <SavedReplyModal open={replyForm !== null} reply={replyForm?.reply} onClose={() => setReplyForm(null)} onSave={saveReply} />
+          <Modal
+            open={viewing !== null}
+            title="Technical answer"
+            onClose={() => setViewing(null)}
+            actions={<Button variant="secondary" onClick={() => setViewing(null)}>Close</Button>}
+          >
+            {viewing && (
+              <div className={s.view}>
+                <span className={s.tag}>{TECHNICAL_LABEL}</span>
+                <span className="admin-label">Customer asks</span>
+                <p>{viewing.question}</p>
+                {viewing.alsoMatches.length > 0 && <p className={s.muted}>Also: {viewing.alsoMatches.join(", ")}</p>}
+                <span className="admin-label">Chatbot answers</span>
+                <p className={s.quote}>{viewing.answer}</p>
+                <p className={s.muted}>Used {viewing.timesUsed}× · Updated {shortDate(viewing.updatedAt)}. Only the dev team can change it.</p>
+              </div>
+            )}
+          </Modal>
+        </>
+      )}
+    </main>
+  );
+}
+
+/** Rows open on click, but buttons and links inside them do their own thing. */
+function clickRow(e: MouseEvent<HTMLTableRowElement>, open: () => void) {
+  if ((e.target as HTMLElement).closest("a, button")) return;
+  open();
+}
+
+function GapsBanner({ gaps, products, open, onToggle, onWrite }: {
+  gaps: MostAskedItem[]; products: Product[]; open: boolean; onToggle: () => void; onWrite: (m: MostAskedItem) => void;
+}) {
+  if (gaps.length === 0) {
+    return <section className={s.banner} role="note"><strong>The chatbot answered every question this week.</strong></section>;
+  }
+  return (
+    <section className={s.banner} aria-labelledby="gaps-title">
+      <div className={s.bannerRow}>
+        <strong id="gaps-title">
+          {gaps.length} {gaps.length === 1 ? "question" : "questions"} the chatbot couldn't answer this week
+        </strong>
+        <Button variant="link" aria-expanded={open} aria-controls="gaps-list" onClick={onToggle}>
+          {open ? "Hide" : "Review →"}
+        </Button>
+      </div>
+      {open && (
+        <ul id="gaps-list" className={s.gaps}>
+          {gaps.map((m) => (
+            <li key={m.id} className={s.gap}>
+              <span>
+                <span className={s.strong}>{m.question}</span>
+                <span className={s.muted}> · {productLabel(products, m.productId)} · asked {m.timesThisWeek}× this week</span>
+              </span>
+              <Button variant="secondary" className={s.small} onClick={() => onWrite(m)}>Write an answer</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Tags({ children }: { children: ReactNode }) {
+  return <span className={s.tags}>{children}</span>;
+}
+
+function Table({ head, widths, caption, children }: { head: string[]; widths: string[]; caption: string; children: ReactNode }) {
+  return (
+    <table className={s.table}>
+      <caption className="sr-only">{caption}</caption>
+      <colgroup>{widths.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+      <thead>
+        <tr>{head.map((h, i) => <th key={i} scope="col">{h || <span className="sr-only">Actions</span>}</th>)}</tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  );
+}
+
+function LoadingTable() {
+  return (
+    <div className={s.card}>
+      <table className={s.table} aria-busy="true">
+        <caption className="sr-only">Loading the answer library…</caption>
+        <tbody aria-hidden="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <tr key={i}>
+              {Array.from({ length: 5 }, (_, j) => <td key={j}><span className={s.bar} /></td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <span className="sr-only" role="status">Loading the answer library…</span>
+    </div>
+  );
+}

@@ -301,6 +301,12 @@ export interface BotAnswer {
   active: boolean;
   timesUsed: number;
   updatedAt: ISODate;
+  /** Optional (admin only, TO CONFIRM with Kelly): the product it's about; empty = all products. */
+  productId?: ID | null;
+  /** Optional (admin only, TO CONFIRM): the request it was written from ("From request #c-1"). */
+  fromConversationId?: ID | null;
+  /** Optional (admin only, TO CONFIRM): last time the bot used it, for "Not used lately" (30+ days). */
+  lastUsedAt?: ISODate | null;
 }
 
 /** Most asked: a question customers keep asking, so admins can add an answer to the library. */
@@ -313,6 +319,8 @@ export interface MostAskedItem {
   issueType: IssueType | null;
   productId: ID | null;
   timesAsked: number;
+  /** Optional (admin only, TO CONFIRM with Kelly): how many of those were in the last 7 days. */
+  timesThisWeek?: number;
   lastAskedAt: ISODate;
   /** Whether the bot already has an answer for it, and which one. */
   botAnswerId: ID | null;

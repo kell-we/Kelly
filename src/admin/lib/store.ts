@@ -31,7 +31,7 @@ const questionIds = new Set<ID>();
 
 let version = 0;
 const listeners = new Set<() => void>();
-function changed() {
+export function changed() {
   version++;
   listeners.forEach((fn) => fn());
 }

@@ -24,24 +24,33 @@ export function AdminLayout() {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [openCount, setOpenCount] = useState<number | null>(null);
-  const [myName, setMyName] = useState("");
+  /** null = still loading (grey placeholder), "failed" = hide it. */
+  const [openCount, setOpenCount] = useState<number | null | "failed">(null);
+  const [myName, setMyName] = useState<string | null>(null);
+
+  // The name loads on its own, straight away, whichever admin page opens first (it doesn't wait for the count).
+  useEffect(() => {
+    let live = true;
+    api.listTeam(me)
+      .then((team) => { if (live) setMyName(team.find((a) => a.id === me.agentId)?.firstName ?? ""); })
+      .catch(() => { if (live) setMyName(""); });
+    return () => { live = false; };
+  }, []);
 
   // Re-count whenever a request changes (Solve, a decision, auto-escalation…), so the number always matches the Inbox.
   const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
     runAutoEscalation()
-      .then(() => Promise.all([api.listConversations(me), api.listTeam(me)]))
-      .then(([conversations, team]) => {
+      .then(() => api.listConversations(me))
+      .then((conversations) => {
         if (!live) return;
         // Requests this team can see that aren't solved yet (= All minus Solved).
         const notSolved = conversations.map(withLocal).filter((c) => isShownTo(me, c) && requestStatus(c) !== "solved");
         setOpenCount(notSolved.length);
-        setMyName(team.find((a) => a.id === me.agentId)?.firstName ?? "");
       })
-      // The count and name are extras: if they fail, the Inbox shows its own error.
-      .catch(() => {});
+      // The count is an extra: if it fails, it's hidden (a quiet re-count keeps the last number).
+      .catch(() => { if (live) setOpenCount((n) => (typeof n === "number" ? n : "failed")); });
     return () => { live = false; };
   }, [version]);
 
@@ -65,7 +74,7 @@ export function AdminLayout() {
             <ul className={s.navList}>
               {nav.map((item) => {
                 const active = item.match(pathname);
-                const count = item.to === "/admin" ? openCount : null;
+                const isInboxItem = item.to === "/admin";
                 return (
                   <li key={item.to}>
                     <Link
@@ -74,11 +83,12 @@ export function AdminLayout() {
                       aria-current={active ? "page" : undefined}
                     >
                       {item.label}
-                      {count !== null && (
+                      {isInboxItem && typeof openCount === "number" && (
                         <span className={s.navCount} title="Not solved yet">
-                          {count}<span className="sr-only"> not solved yet</span>
+                          {openCount}<span className="sr-only"> not solved yet</span>
                         </span>
                       )}
+                      {isInboxItem && openCount === null && <span className={s.countLoading} aria-hidden="true" />}
                     </Link>
                   </li>
                 );
@@ -102,9 +112,11 @@ export function AdminLayout() {
               />
             </form>
             <div className={s.user}>
-              <span className={s.avatar} aria-hidden="true">{myName.charAt(0)}</span>
+              <span className={[s.avatar, myName === null && s.avatarLoading].filter(Boolean).join(" ")} aria-hidden="true">{myName?.charAt(0)}</span>
               <span className={s.userText}>
-                <span className={s.userName}>{myName || " "}</span>
+                {myName === null
+                  ? <span className={s.nameLoading} aria-hidden="true" />
+                  : <span className={s.userName}>{myName || " "}</span>}
                 <span className={s.userRole}>Partner admin</span>
               </span>
             </div>

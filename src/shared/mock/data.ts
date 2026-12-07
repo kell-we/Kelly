@@ -379,6 +379,8 @@ export const savedReplies: SavedReply[] = [
   { id: "sr-1", scope: { side: "partner", partnerId: "pt-bright" }, title: "Ask for bank statement", body: "Could you send a screenshot of the bank statement line for this payment? Then I can trace it.", issueType: "payment", updatedAt: "2026-12-01T08:00:00Z" },
   { id: "sr-2", scope: { side: "partner", partnerId: "pt-bright" }, title: "Top-up arrived", body: "Good news: your top-up is now in your balance. Anything else I can help with?", issueType: "payment", updatedAt: "2026-12-01T08:00:00Z" },
   { id: "sr-3", scope: { side: "partner", partnerId: "pt-nova" }, title: "Add a teammate", body: "Go to Ad accounts → Members → Invite, and enter their email.", issueType: "ad_account", updatedAt: "2026-12-02T08:00:00Z" },
+  { id: "sr-5", scope: { side: "partner", partnerId: "pt-bright" }, title: "Invoice with tax number", body: "Add your company's tax number in Billing → Company details. New invoices will show it; I can reissue this one for you.", issueType: "general", updatedAt: "2026-12-02T08:00:00Z" },
+  { id: "sr-6", scope: { side: "partner", partnerId: "pt-bright" }, title: "Ask for the ad account ID", body: "Could you send me the ad account ID? You'll find it in Ads account → Settings.", issueType: "ad_account", updatedAt: "2026-11-28T08:00:00Z" },
   { id: "sr-4", scope: { side: "ecomdy" }, title: "Review sped up", body: "I've asked TikTok to speed up the review. I'll update you here within 1 business day.", issueType: "ad_account", updatedAt: "2026-12-03T08:00:00Z" },
 ];
 
@@ -386,13 +388,27 @@ export const botAnswers: BotAnswer[] = [
   { id: "ba-1", scope: { side: "ecomdy" }, question: "How long does a top-up take?", alsoMatches: ["top-up not showing", "when will my money arrive"], answer: "Card top-ups show straight away. Bank transfers usually take up to 2 hours on working days.", articleIds: ["art-1", "art-4"], issueType: "payment", active: true, timesUsed: 214, updatedAt: "2026-12-01T08:00:00Z" },
   { id: "ba-2", scope: { side: "ecomdy" }, question: "Why is my ad account under review?", alsoMatches: ["account in review", "can't spend yet"], answer: "New ad accounts are reviewed before they can spend. Reviews usually finish within 24 hours.", articleIds: ["art-2"], issueType: "ad_account", active: true, timesUsed: 96, updatedAt: "2026-11-30T08:00:00Z" },
   { id: "ba-3", scope: { side: "partner", partnerId: "pt-bright" }, question: "What are your support hours?", alsoMatches: ["when are you open"], answer: "Our team replies Monday to Friday, 9:00 to 17:00.", articleIds: [], issueType: "general", active: false, timesUsed: 12, updatedAt: "2026-11-25T08:00:00Z" },
+  // Brightway's own chatbot answers (dates set relative to now at the bottom).
+  { id: "ba-5", scope: { side: "partner", partnerId: "pt-bright" }, productId: "p-topup", question: "My bank transfer top-up isn't showing", alsoMatches: ["transfer missing", "money not in balance"], answer: "Bank transfers take 1–2 working days. Check you added the payment reference, then look in Balance → History.", articleIds: [], issueType: "payment", active: true, timesUsed: 58, updatedAt: "2026-11-20T08:00:00Z" },
+  { id: "ba-6", scope: { side: "partner", partnerId: "pt-bright" }, productId: "p-billing", question: "How do I download an invoice?", alsoMatches: ["get my invoice", "receipt"], answer: "Go to Billing → Invoices and click Download next to the month you need.", articleIds: [], issueType: "general", active: true, timesUsed: 41, updatedAt: "2026-11-18T08:00:00Z" },
+  { id: "ba-7", scope: { side: "partner", partnerId: "pt-bright" }, productId: "p-ads", question: "How do I rename my ad account?", alsoMatches: ["change account name"], answer: "Go to Ads account → Settings, click the name, type the new one and save.", articleIds: [], issueType: "ad_account", active: true, timesUsed: 3, updatedAt: "2026-10-10T08:00:00Z" },
+  { id: "ba-8", scope: { side: "partner", partnerId: "pt-bright" }, productId: "p-topup", fromConversationId: "c-1", question: "My top-up isn't showing", alsoMatches: [], answer: "Your top-up may already be in your balance. Check Balance → History; if it's not there after 1 working day, reply here and we'll trace it.", articleIds: [], issueType: "payment", active: true, timesUsed: 9, updatedAt: "2026-12-05T02:10:00Z" },
+  // Shared by the dev team: facts, read only for partners ("Technical answers").
+  { id: "ba-9", scope: { side: "ecomdy" }, question: "Can I change my ad account's time zone?", alsoMatches: ["wrong time zone"], answer: "No. The time zone is fixed when the ad account is created. To use another time zone, open a new ad account.", articleIds: [], issueType: "ad_account", active: true, timesUsed: 33, updatedAt: "2026-11-28T08:00:00Z" },
 ];
 
 /** Questions customers keep asking. Items with botAnswerId null are gaps to fill. */
 export const mostAsked: MostAskedItem[] = [
   { id: "ma-1", scope: { side: "ecomdy" }, question: "How long does a top-up take?", issueType: "payment", productId: "p-wl", timesAsked: 214, lastAskedAt: "2026-12-07T01:10:00Z", botAnswerId: "ba-1" },
-  { id: "ma-2", scope: { side: "partner", partnerId: "pt-bright" }, question: "I was charged twice", issueType: "payment", productId: "p-wl", timesAsked: 37, lastAskedAt: "2026-12-06T09:00:00Z", botAnswerId: null },
+  { id: "ma-2", scope: { side: "partner", partnerId: "pt-bright" }, question: "I was charged twice", issueType: "payment", productId: "p-billing", timesAsked: 37, timesThisWeek: 8, lastAskedAt: "2026-12-06T09:00:00Z", botAnswerId: null },
   { id: "ma-3", scope: { side: "partner", partnerId: "pt-nova" }, question: "How do I add a teammate to my ad account?", issueType: "ad_account", productId: "p-wl", timesAsked: 29, lastAskedAt: "2026-12-07T00:30:00Z", botAnswerId: null },
+  // Brightway's customers. timesAsked = this month; timesThisWeek = the last 7 days (dates set relative to now below).
+  { id: "ma-5", scope: { side: "partner", partnerId: "pt-bright" }, question: "My bank transfer top-up isn't showing", issueType: "payment", productId: "p-topup", timesAsked: 58, timesThisWeek: 14, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: "ba-5" },
+  { id: "ma-6", scope: { side: "partner", partnerId: "pt-bright" }, question: "How do I download an invoice?", issueType: "general", productId: "p-billing", timesAsked: 41, timesThisWeek: 9, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: "ba-6" },
+  { id: "ma-7", scope: { side: "partner", partnerId: "pt-bright" }, question: "Invoice without our tax number", issueType: "general", productId: "p-billing", timesAsked: 18, timesThisWeek: 6, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: null },
+  { id: "ma-8", scope: { side: "partner", partnerId: "pt-bright" }, question: "Ads stopped after a card payment", issueType: "ad_account", productId: "p-ads", timesAsked: 15, timesThisWeek: 5, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: null },
+  { id: "ma-9", scope: { side: "partner", partnerId: "pt-bright" }, question: "Change the ad account time zone", issueType: "ad_account", productId: "p-ads", timesAsked: 7, timesThisWeek: 3, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: null },
+  { id: "ma-10", scope: { side: "partner", partnerId: "pt-bright" }, question: "My top-up isn't showing", issueType: "payment", productId: "p-topup", timesAsked: 9, timesThisWeek: 0, lastAskedAt: "2026-12-01T01:00:00Z", botAnswerId: "ba-8" },
   { id: "ma-4", scope: { side: "ecomdy" }, question: "Why is my ad account under review?", issueType: "ad_account", productId: "p-tta", timesAsked: 96, lastAskedAt: "2026-12-04T03:00:00Z", botAnswerId: "ba-2" },
 ];
 
@@ -465,3 +481,9 @@ moveRequest("c-2", "escalation", businessHoursAgo(2));         // Escalated 2 h 
 moveRequest("c-6", "updated", businessHoursAgo(2));            // Asked for info 2 h ago (clock paused)
 moveRequest("c-13", "lastCustomer", businessHoursAgo(6));
 moveRequest("c-15", "lastCustomer", businessHoursAgo(8 + 10)); // Open, ~10 h late: over the 8 h limit, auto-escalated      // Appeal, decide by in ~18 h
+
+// Answer library: "last used" and "last asked" stay fresh on any day (ba-7 and ba-3 are the old ones).
+const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();
+const lastUsed: Record<ID, number> = { "ba-1": 0, "ba-2": 1, "ba-3": 45, "ba-5": 0, "ba-6": 2, "ba-7": 38, "ba-8": 6, "ba-9": 3 };
+botAnswers.forEach((b) => { if (b.id in lastUsed) b.lastUsedAt = daysAgo(lastUsed[b.id]); });
+mostAsked.forEach((m) => { if (m.scope.side === "partner") m.lastAskedAt = daysAgo(m.timesThisWeek ? 0 : 6); });
