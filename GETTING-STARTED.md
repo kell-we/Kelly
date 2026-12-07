@@ -24,19 +24,55 @@ You don't need any files sent to you. Everything is in this GitHub repo.
 Check the email linked to your GitHub account (`bellllll-png`) for an invite to **kell-we/Kelly** and click **Accept**.
 If you can't find it, go to github.com/kell-we/Kelly. The invite banner shows at the top.
 
-## 2. Install three free apps
+## Two ways to work: pick one
+
+- **A. In the browser (Codespaces), recommended.** Nothing to install. Follow **section 1, then "A. Browser setup"** just below, then skip to section 5.
+- **B. On your computer.** Install apps once. Follow sections 1 to 4.
+
+## A. Browser setup (Codespaces)
+
+Codespaces is VS Code running in a browser tab, on a computer GitHub provides.
+It's free for about 60 hours a month on your own GitHub account.
+
+**First time (about 3 minutes)**
+1. Go to **github.com/kell-we/Kelly** → green **Code** button → **Codespaces** tab → **Create codespace on main**.
+2. Wait 2–3 minutes. It sets everything up by itself (installs packages, starts the site).
+3. When it's ready, the site opens in a new browser tab. Add **`/admin`** to the end of the address, e.g. `https://…-5173.app.github.dev/admin`.
+   - If no tab opens: click the **Ports** tab at the bottom → hover over **5173** → click the 🌐 globe icon.
+   - If your browser blocked the pop-up, allow pop-ups for github.dev.
+
+✅ If you see the Inbox placeholder, you're set up.
+
+**Every time after that**
+- Open **github.com/codespaces** and click your codespace. The site starts again by itself.
+- It keeps your files and your branch between visits.
+- When you finish for the day: **github.com/codespaces** → **⋯** next to it → **Stop codespace** (it also stops by itself after 30 minutes idle). Stopped codespaces don't use your free hours.
+
+**How the routine (section 6) looks in Codespaces**
+| Step | In Codespaces |
+|---|---|
+| Get the latest `main` | Click the branch name at the **bottom-left** → choose **main** → click **Sync Changes** (🔄 next to it). |
+| Make a branch | Bottom-left branch name → **Create new branch…** → type `bel/<task>` → Enter. |
+| Commit and push | **Source Control** icon on the left (three dots joined by lines) → write a summary → **Commit** (say **Yes** to staging all changes) → **Publish Branch** the first time, **Sync Changes** after. |
+| Open a pull request | Go to github.com/kell-we/Kelly → yellow banner **Compare & pull request** → **Create pull request**. |
+
+Tip: pressing **.** on the GitHub page opens a lighter editor (github.dev). It **can't run the site**, so use Codespaces instead.
+
+---
+
+## 2. Install three free apps (way B only)
 
 1. **Node.js**: runs the project. Get the **LTS** version from nodejs.org and install it like any app.
 2. **GitHub Desktop**: moves code between your computer and GitHub without typing commands. Get it from desktop.github.com, open it, and **sign in as `bellllll-png`**.
 3. **VS Code**: where you write code. Get it from code.visualstudio.com.
 
-## 3. Download the project
+## 3. Download the project (way B only)
 
 1. In GitHub Desktop: **File → Clone repository → URL**.
 2. Paste `https://github.com/kell-we/Kelly`, choose where to save it, then click **Clone**.
 3. Click **Repository → Open in Visual Studio Code**. If VS Code asks whether you trust the folder, click **Yes**.
 
-## 4. Run it
+## 4. Run it (way B only)
 
 1. In VS Code: **View → Terminal**. A text box opens at the bottom.
 2. Type each line and press Enter:
@@ -180,3 +216,6 @@ Once approved: **Merge pull request → Confirm merge → Delete branch**. Then 
 | `Port 5173 is in use` | The site is already running in another terminal. Use that one, or close it with Ctrl + C. |
 | Changes from Kelly don't show | Switch to `main`, **Fetch origin**, **Pull origin**, then run `npm install` again. |
 | Can't push | Make sure you accepted the invite (step 1) and are signed in to GitHub Desktop as `bellllll-png`. |
+| Codespaces: the site tab never opened | Bottom panel → **Ports** → hover **5173** → 🌐. If 5173 isn't listed, click **Terminal** → **+** → type `npm run dev`. |
+| Codespaces: the page doesn't update after saving | Refresh the site tab. |
+| Codespaces: "You've used your free hours" | Stop codespaces you aren't using (github.com/codespaces). Hours reset monthly. |

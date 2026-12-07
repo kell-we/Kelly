@@ -4,7 +4,7 @@ One website for all Ecomdy products, with a **customer view** and an **admin vie
 We build the front end only. The backend and chatbot are built by another team, so
 everything runs on fake data until their API is available.
 
-**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md).**
+**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md).** No installs needed: open it in **GitHub Codespaces** (Code → Codespaces → Create codespace on main) and the site starts by itself.
 
 ## Run it
 
