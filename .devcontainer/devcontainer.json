@@ -1,0 +1,26 @@
+{
+  // GitHub Codespaces setup: work in the browser with nothing to install.
+  // On first start it installs packages; every time you open it, it starts the site
+  // and opens it in a new browser tab.
+  "name": "Support Center",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm ci",
+  "postAttachCommand": {
+    "site": "npm run dev"
+  },
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {
+      "label": "Support Center site",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["GETTING-STARTED.md"]
+    }
+  },
+  "hostRequirements": {
+    "cpus": 2
+  }
+}
