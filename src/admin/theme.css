@@ -31,17 +31,17 @@
   --color-bg-subtle: var(--color-page);
   --color-disabled-bg: #e5e7eb;
 
-  /* Status pills: text / background */
-  --status-open-text: #1d4ed8;        --status-open-bg: #dbeafe;
-  --status-progress-text: #0e7490;    --status-progress-bg: #cffafe;
-  --status-waiting-text: #b45309;     --status-waiting-bg: #fef3c7;
-  --status-escalated-text: #c2410c;   --status-escalated-bg: #ffedd5;
+  /* Status pills: text / background (fully round). Waiting is an outline, so it differs from Open. */
+  --status-open-text: #374151;        --status-open-bg: #f3f4f6;
+  --status-progress-text: #1d4ed8;    --status-progress-bg: #dbeafe;
+  --status-waiting-text: #374151;     --status-waiting-bg: #ffffff;   --status-waiting-border: #d1d5db;
+  --status-escalated-text: #b45309;   --status-escalated-bg: #fef3c7;
   --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
   --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
 
-  /* Email tags: verified = green, not found = amber */
-  --tag-verified-text: var(--status-solved-text);  --tag-verified-bg: var(--status-solved-bg);
-  --tag-missing-text: var(--status-waiting-text);  --tag-missing-bg: var(--status-waiting-bg);
+  /* Email tags (unchanged): verified = green, not found = amber */
+  --tag-verified-text: #15803d;  --tag-verified-bg: #dcfce7;
+  --tag-missing-text: #b45309;   --tag-missing-bg: #fef3c7;
 
   /* Red is ONLY for late. */
   --late-text: #b91c1c;
