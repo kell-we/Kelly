@@ -20,6 +20,8 @@
   --space-8: 32px;
 
   --radius: 8px;
+  --radius-bubble: 12px;
+  --radius-pill: 16px;
   --button-height: 40px;
 
   --color-text: #222222;
@@ -28,6 +30,9 @@
   --color-bg-subtle: #f7f7f7;
   --color-primary: #333333;
   --color-bg: #ffffff;
+  --color-on-primary: #ffffff;
+  --color-primary-hover: #000000;
+  --color-disabled-bg: #e0e0e0;
 }
 
 body {

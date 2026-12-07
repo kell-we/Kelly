@@ -8,7 +8,7 @@ everything runs on fake data until their API is available.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173/help  and  /admin
+npm run dev        # http://localhost:5173/help, /admin, and /components (all shared components)
 npm run typecheck  # run before every pull request
 ```
 
@@ -28,7 +28,7 @@ npm run typecheck  # run before every pull request
 - `mock/`: fake data that covers every status.
 - `api/`: the only way screens get data. When the real API arrives, only this file changes. Bel reviews changes because the admin screens call it.
 - `tokens/`: fonts, sizes, spacing, colours. Bel uses them as they are.
-- `components/`: Button, Input, Chat message, etc. Bel uses them; if the admin view needs a new shared component or a change, Bel asks Kelly (or opens a pull request Kelly reviews).
+- `components/`: Button, Input, Chip, ChatMessage + ChatLog, ArticleCard (import from `@shared/components`; see them at `/components`). Bel uses them; if the admin view needs a new shared component or a change, Bel asks Kelly (or opens a pull request Kelly reviews).
 
 Items marked `TO CONFIRM` in the types are open questions in the design (see CLAUDE.md one folder up).
 

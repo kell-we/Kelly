@@ -1,0 +1,22 @@
+/* WF/Chat message (Figma 830:43): sender Inter Medium 12, bubble 10/12 padding, 12px corners, text 14 */
+.log { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.message { display: flex; flex-direction: column; gap: var(--space-1); max-width: min(80%, 520px); }
+.customer { align-self: flex-end; align-items: flex-end; }
+
+.sender { font: 500 var(--text-caption) / 1.2 var(--font-body); color: var(--color-text-secondary); }
+.team .sender { font-weight: 600; color: var(--color-primary); }
+
+.bubble {
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-bubble);
+  font: 400 var(--text-small) / 1.45 var(--font-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.bot .bubble { background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); }
+.customer .bubble { background: var(--color-primary); color: var(--color-on-primary); }
+.team .bubble { background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-primary); }
+
+.time { font: 400 var(--text-caption) / 1.2 var(--font-body); color: var(--color-text-secondary); }
+.extra { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-1); }
