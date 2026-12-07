@@ -61,7 +61,7 @@ api.dev.reset()         // restore the fake data
    ```
 2. Settings → Collaborators → invite Bel.
 3. Settings → Branches → add a rule for `main`: require a pull request before merging, require review from Code Owners.
-4. Put your real GitHub usernames in `.github/CODEOWNERS`.
+4. CODEOWNERS uses `@kell-we` (Kelly) and `@bellllll-png` (Bel).
 
 ## Order of work
 
