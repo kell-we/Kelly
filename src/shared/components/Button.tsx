@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import { Link } from "react-router-dom";
 import s from "./Button.module.css";
 
 export type ButtonVariant = "primary" | "secondary" | "link";
@@ -27,10 +28,12 @@ export function Button(props: AsButton | AsLink) {
   const label = loading ? loadingLabel : children;
 
   if (rest.href !== undefined) {
-    return (
-      <a {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)} className={cls}>
-        {label}
-      </a>
+    const { href, ...linkRest } = rest as AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
+    // Internal pages go through the router (no full reload); outside links stay plain <a>.
+    return href.startsWith("/") ? (
+      <Link {...linkRest} to={href} className={cls}>{label}</Link>
+    ) : (
+      <a {...linkRest} href={href} className={cls}>{label}</a>
     );
   }
 

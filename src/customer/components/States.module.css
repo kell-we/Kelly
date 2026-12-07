@@ -1,0 +1,15 @@
+.skeleton { display: grid; gap: var(--space-3); }
+.bar { border-radius: 4px; background: var(--color-border); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+
+.error {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4); border: 2px solid var(--color-primary); border-radius: var(--radius);
+  font: 500 var(--text-small) / 1.4 var(--font-body);
+}
+.empty {
+  display: grid; justify-items: start; gap: var(--space-3);
+  padding: var(--space-6); border: 1px dashed var(--color-border); border-radius: var(--radius); background: var(--color-bg-subtle);
+}
+.empty p { margin: 0; font-size: var(--text-small); }

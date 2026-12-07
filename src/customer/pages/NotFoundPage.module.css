@@ -1,0 +1,5 @@
+.page { max-width: 680px; margin: 0 auto; padding: 72px var(--space-4) 96px; }
+.h1 { margin: 0; font-size: var(--text-h1); }
+.lead { margin: var(--space-2) 0 var(--space-6); color: var(--color-text-secondary); }
+.links { margin-top: var(--space-4); }
+@media (max-width: 767px) { .page { padding-top: var(--space-8); } .h1 { font-size: var(--text-h2); } }

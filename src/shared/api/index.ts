@@ -12,22 +12,28 @@
  */
 import * as seed from "../mock/data";
 import type {
-  AccountBlock, Agent, Appeal, Article, Conversation, ConversationStatus,
-  Customer, ID, InternalNote, IssueType, Message, Product,
+  AccountBlock, Agent, Appeal, Article, ArticleFeedback, Conversation, ConversationStatus,
+  Customer, HelpService, ID, InternalNote, IssueType, Message, Product,
 } from "../types";
 
 // ---------- In-memory store (copied so reset() works) ----------
 
 const clone = <T,>(v: T): T => structuredClone(v);
-let db = {
+const fresh = () => ({
   products: clone(seed.products),
   agents: clone(seed.agents),
+  helpServices: clone(seed.helpServices),
   articles: clone(seed.articles),
+  articleFeedback: [] as ArticleFeedback[],
   conversations: clone(seed.conversations),
   blocks: clone(seed.blocks),
   appeals: clone(seed.appeals),
   internalNotes: clone(seed.internalNotes),
-};
+});
+let db = fresh();
+
+/** Thrown when something doesn't exist (e.g. an article was removed). Screens show "moved" states for this. */
+export class NotFoundError extends Error {}
 
 let delayMs = 400;
 let failNext = false;
@@ -46,7 +52,7 @@ async function respond<T>(fn: () => T): Promise<T> {
 
 function mustFind<T extends { id: ID }>(list: T[], id: ID, what: string): T {
   const item = list.find((x) => x.id === id);
-  if (!item) throw new Error(`${what} not found`);
+  if (!item) throw new NotFoundError(`${what} not found`);
   return item;
 }
 
@@ -67,6 +73,29 @@ function addMessage(c: Conversation, m: Omit<Message, "id" | "conversationId" | 
   return msg;
 }
 
+// ---------- Search ----------
+
+const STOP = new Set(["the", "and", "for", "how", "can", "does", "what", "why", "was", "are", "you", "your", "my", "is", "do", "an", "a", "i", "to", "of", "in", "it", "on"]);
+const words = (t: string) => t.toLowerCase().match(/[a-z0-9-]+/g)?.filter((w) => w.length > 1 && !STOP.has(w)) ?? [];
+
+function searchLocal(query: string, serviceId?: ID): Article[] {
+  const q = words(query);
+  if (q.length === 0) return [];
+  return db.articles
+    .filter((a) => !serviceId || a.serviceId === serviceId)
+    .map((a) => {
+      const service = db.helpServices.find((sv) => sv.id === a.serviceId)?.name ?? "";
+      const title = words(a.title);
+      const rest = words(`${a.summary} ${service}`);
+      const hit = (w: string, list: string[]) => list.some((x) => x.startsWith(w) || w.startsWith(x));
+      const score = q.reduce((n, w) => n + (hit(w, title) ? 2 : hit(w, rest) ? 1 : 0), 0);
+      return { a, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((x, y) => y.score - x.score)
+    .map((x) => x.a);
+}
+
 // ---------- API ----------
 
 export const api = {
@@ -82,22 +111,52 @@ export const api = {
     return () => listeners.get(id)?.delete(fn);
   },
 
-  // --- Help articles (customer website + bot answers) ---
-  listArticles: (productId?: ID | null) =>
-    respond<Article[]>(() =>
-      productId === undefined ? db.articles : db.articles.filter((a) => a.productId === productId),
-    ),
+  // --- Help center (customer website + bot answers) ---
+  listHelpServices: () => respond<HelpService[]>(() => db.helpServices),
+  getHelpService: (slug: string) =>
+    respond<HelpService>(() => {
+      const sv = db.helpServices.find((x) => x.slug === slug);
+      if (!sv) throw new NotFoundError("Service not found");
+      return sv;
+    }),
+
+  /** All articles, or only one service's. */
+  listArticles: (filter: { serviceId?: ID } = {}) =>
+    respond<Article[]>(() => db.articles.filter((a) => !filter.serviceId || a.serviceId === filter.serviceId)),
+
   getArticle: (slug: string) =>
     respond<Article>(() => {
       const a = db.articles.find((x) => x.slug === slug);
-      if (!a) throw new Error("Article not found");
+      if (!a) throw new NotFoundError("Article not found");
       return a;
     }),
-  searchArticles: (query: string) =>
+
+  /** Other articles in the same service (D3 "Related"). */
+  listRelatedArticles: (articleId: ID, limit = 2) =>
     respond<Article[]>(() => {
-      const q = query.trim().toLowerCase();
-      if (!q) return [];
-      return db.articles.filter((a) => `${a.title} ${a.summary}`.toLowerCase().includes(q));
+      const a = mustFind(db.articles, articleId, "Article");
+      return db.articles.filter((x) => x.serviceId === a.serviceId && x.id !== a.id).slice(0, limit);
+    }),
+
+  /**
+   * Word search over title, summary and service name, best matches first.
+   * The real backend will probably use AI search; keep the same signature.
+   */
+  searchArticles: (query: string, filter: { serviceId?: ID } = {}) =>
+    respond<Article[]>(() => searchLocal(query, filter.serviceId)),
+
+  listPopularArticles: () =>
+    respond<Article[]>(() => seed.popularArticleIds.map((id) => mustFind(db.articles, id, "Article"))),
+
+  listPopularSearches: () => respond<string[]>(() => seed.popularSearches),
+
+  /** "Did this answer your question?" Yes / No. */
+  sendArticleFeedback: (articleId: ID, helpful: boolean) =>
+    respond<ArticleFeedback>(() => {
+      mustFind(db.articles, articleId, "Article");
+      const f: ArticleFeedback = { articleId, helpful, sentAt: now() };
+      db.articleFeedback.push(f);
+      return f;
     }),
 
   // --- Customer view ---
@@ -227,13 +286,7 @@ export const api = {
   dev: {
     setDelay: (ms: number) => { delayMs = ms; },
     failNext: () => { failNext = true; },
-    reset: () => {
-      db = {
-        products: clone(seed.products), agents: clone(seed.agents), articles: clone(seed.articles),
-        conversations: clone(seed.conversations), blocks: clone(seed.blocks),
-        appeals: clone(seed.appeals), internalNotes: clone(seed.internalNotes),
-      };
-    },
+    reset: () => { db = fresh(); },
   },
 };
 

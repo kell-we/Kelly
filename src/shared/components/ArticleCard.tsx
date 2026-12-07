@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import s from "./ArticleCard.module.css";
 
 export interface ArticleCardProps {
@@ -13,9 +14,9 @@ export interface ArticleCardProps {
 export function ArticleCard({ title, summary, href, headingLevel = 3 }: ArticleCardProps) {
   const H = `h${headingLevel}` as const;
   return (
-    <a className={s.card} href={href}>
+    <Link className={s.card} to={href}>
       <H className={s.title}>{title}</H>
       <p className={s.summary}>{summary}</p>
-    </a>
+    </Link>
   );
 }

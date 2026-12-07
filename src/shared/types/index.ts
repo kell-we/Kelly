@@ -163,15 +163,40 @@ export interface Appeal {
 
 // ---------- Help articles (Instant answers) ----------
 
+/**
+ * A help topic on the website ("Help by service", D1/D2), e.g. "Top-up & payments".
+ * Not the same as a Product: one product has several help topics.
+ */
+export interface HelpService {
+  id: ID;
+  /** Used in the URL: /help/services/:slug */
+  slug: string;
+  name: string;
+  description: string;
+  /**
+   * "help" = shown in the Help by service grid.
+   * "new_customer" = the "New to Ecomdy?" pre-sales articles (what we do, which service, pricing).
+   */
+  group: "help" | "new_customer";
+}
+
 export interface Article {
   id: ID;
   /** Used in the URL: /help/articles/:slug */
   slug: string;
+  /** Written as the customer's question, e.g. "How long does a top-up take?" */
   title: string;
+  /** First line of the article: the answer in one sentence. */
   summary: string;
-  /** Markdown body. */
+  /** Markdown body (## headings, lists, **bold**). */
   body: string;
-  /** "Help by service" grouping (D2). */
-  productId: ID | null;
+  serviceId: ID;
   updatedAt: ISODate;
+}
+
+/** "Did this answer your question?" on an article (D3). Feeds the admin "Most asked" list. */
+export interface ArticleFeedback {
+  articleId: ID;
+  helpful: boolean;
+  sentAt: ISODate;
 }
