@@ -75,24 +75,52 @@ Using shared parts in your files:
 
 ```tsx
 import { Button, Input, ChatLog, ChatMessage } from "@shared/components";
-import { api } from "@shared/api";
-import type { Conversation } from "@shared/types";
+import { api, adminStatusLabel, replyDue } from "@shared/api";
+import type { AdminViewer, Conversation } from "@shared/types";
 ```
 
 ### Fake API functions for the admin screens
 
+> These are the versions from pull request #2 ("Fake API for the admin screens"). They work once that pull request is merged.
+
+**Every admin call starts with "who is looking" (the viewer).** The fake API only returns what that person is allowed to see. While building, pick one of the made-up people:
+
+```ts
+// A partner admin (Brightway Ads). Use pt-nova / a-tuan for the other partner.
+const me: AdminViewer = { side: "partner", partnerId: "pt-bright", agentId: "a-hoa" };
+// …or, to see the Ecomdy view, use this line instead:
+// const me: AdminViewer = { side: "ecomdy", agentId: "a-linh" };
+```
+
 | Screen (admin sitemap) | Functions |
 |---|---|
-| Inbox + tabs | `api.listConversations({ status, assigneeId, appealsOnly })` |
-| Request detail | `api.getConversation(id)`, `api.assign(id, agentId)`, `api.sendTeamReply(id, agentId, text, solve)` |
-| Internal notes | `api.listInternalNotes(id)`, `api.addInternalNote(id, agentId, text)` |
-| Appeals tab → Unblock / Keep block | `api.getAppeal(id)`, `api.decideAppeal(appealId, agentId, { unblock: true })` or `{ unblock: false, reason }` |
-| Answer library (Instant answers) | `api.listHelpServices()`, `api.listArticles()`, `api.searchArticles(q)` |
-| Team members | `api.listAgents()` |
+| Inbox + tabs | `api.listConversations(me, { status, assigneeId, productId, partnerId, handledBy, escalated, appealsOnly })`. Every filter is optional; `assigneeId: null` = Unassigned. |
+| Inbox badges | `replyDue(conversation, targets)` → `{ dueAt, overdue }` (get `targets` from `api.listReplyTimeTargets(me)`); `adminStatusLabel[conversation.status]` → "Needs reply", "Waiting for customer"… |
+| Request detail | `api.getConversationForAdmin(me, id)`, `api.assign(me, id, agentId)`, `api.listTeam(me)` (who you can assign) |
+| Reply / Reply & solve | `api.sendTeamReply(me, id, text, solve)` |
+| Ask for more info | `api.askForMoreInfo(me, id, question)` → status "Waiting for customer" |
+| Escalate to Ecomdy (partner) | `api.escalateToEcomdy(me, id, reason)` |
+| Send back to partner (Ecomdy) | `api.sendBackToPartner(me, id, note)` |
+| Internal notes | `api.listInternalNotes(me, id)`, `api.addInternalNote(me, id, text)` |
+| Appeals tab → Unblock / Keep block | `api.getAppeal(appealId)`, `api.getBlockForAppeal(me, appealId)`, `api.decideAppeal(me, appealId, { unblock: true })` or `{ unblock: false, reason }` |
+| Answer library · Saved replies | `api.listSavedReplies(me)`, `createSavedReply`, `updateSavedReply`, `deleteSavedReply` |
+| Answer library · Chatbot answers | `api.listBotAnswers(me)`, `createBotAnswer`, `updateBotAnswer` (e.g. `{ active: false }` to switch one off), `deleteBotAnswer` |
+| Answer library · Most asked | `api.listMostAsked(me, { productId, unansweredOnly })`; answer a gap with `api.createBotAnswer(me, { …, fromMostAskedId })` |
+| Answer library · Instant answers (help articles) | `api.listHelpServices()`, `api.listArticles()`, `api.searchArticles(q)` |
+| Settings → Reply time limits | `api.listReplyTimeTargets(me)`, `api.updateReplyTimeTarget(me, issueType, businessHours)` |
+| Filters | `api.listProducts()`, `api.listPartners()` |
+
+**The privacy rule, in short:**
+- A partner sees only its own customers' conversations.
+- Ecomdy sees its own customers, plus partner conversations escalated to it, plus appeals of blocks Ecomdy placed.
+- Only the team handling a conversation can reply, assign, ask for info or decide. When a partner escalates, it can still read the conversation but not reply.
+- Opening a conversation you can't see throws `NotFoundError`: show a "not found" state. Doing something you're not allowed to throws `NotAllowedError`, and its message is written for people (e.g. "Ecomdy is handling this conversation now."), so you can show it as it is.
+
+**Fake data to try:** conversations `c-1` to `c-9`. `c-2` is escalated, `c-8` was sent back, `c-6` is waiting for the customer, `c-7` belongs to the other partner, `c-5` and `c-9` are appeals.
 
 A reply sent with `api.sendTeamReply` appears straight away in the customer's chat. That's the "same chat thread" link between our two sides.
 
-**Missing something?** For example Saved replies, Most asked or reply-time limits aren't in the fake API yet. Don't add them yourself in `src/shared/`. Tell Kelly what you need, and she'll add it (or open a pull request she reviews).
+**Missing something?** Don't add it yourself in `src/shared/`. Tell Kelly what you need, and she'll add it (or open a pull request she reviews).
 
 ### Testing loading and error states
 
