@@ -108,3 +108,6 @@
   .card { grid-template-columns: 1fr; min-height: 0; padding: var(--space-4); }
   .panel { display: none; }
 }
+
+/* Ecomdy door: sign-in icon before "Continue with Lark". */
+.withIcon { display: inline-flex; align-items: center; gap: var(--space-2); }
