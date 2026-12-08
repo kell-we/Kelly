@@ -1,15 +1,18 @@
 import { Navigate } from "react-router-dom";
+import { isEscalatedToEcomdy, requestStatus } from "../lib/requests";
 import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, useSession } from "../lib/session";
 import { Shell, type NavItem } from "./Shell";
 
 const B = ECOMDY_HOME_PATH; // "/admin/ecomdy"
 const under = (path: string) => (p: string) => p === path || p.startsWith(`${path}/`);
 
-/** Ecomdy sidebar (sitemap v2). Only Inbox is real for now; the rest are placeholders. */
+/** Ecomdy sidebar (sitemap v2). Inbox and Escalated are real; the rest are placeholders. */
 const nav: NavItem[] = [
   // Inbox stays active on request detail, which belongs to it.
   { to: B, label: "Inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`) },
-  { to: `${B}/escalated`, label: "Escalated", match: under(`${B}/escalated`) },
+  // Count: escalated partner requests not solved yet (same as the Escalated page's open rows).
+  { to: `${B}/escalated`, label: "Escalated", match: under(`${B}/escalated`),
+    count: (all) => all.filter((c) => isEscalatedToEcomdy(c) && requestStatus(c) !== "solved").length },
   { to: `${B}/appeals`, label: "Appeals", match: under(`${B}/appeals`) },
   { to: `${B}/common-issues`, label: "Common issues", match: under(`${B}/common-issues`) },
   { to: `${B}/library`, label: "Answer library", match: under(`${B}/library`) },

@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, ChatLog } from "@shared/components";
 import { api, canAct, NotFoundError } from "@shared/api";
 import type {
-  AccountBlock, Agent, Appeal, Conversation, ID, InternalNote, Message, Product, ReplyTimeTarget, SavedReply,
+  AccountBlock, Agent, Appeal, Conversation, ID, InternalNote, Message, Partner, Product, ReplyTimeTarget, SavedReply,
 } from "@shared/types";
 import { AppealCard } from "../components/AppealCard";
+import { Dropdown } from "../components/Dropdown";
+import { SendBackModal } from "../components/SendBackModal";
+import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { library } from "../lib/library";
-import { getRules, lateLimitText, mayEscalate } from "../lib/settings";
+import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, me } from "../lib/me";
 import {
-  ESCALATION_OWNER, accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
+  ESCALATION_OWNER, accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, replyDueText, requestPath, requestStatus,
+  requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import s from "./RequestDetail.module.css";
@@ -22,12 +26,20 @@ import s from "./RequestDetail.module.css";
  * A3 · Request detail (partner admin). Where the admin solves the request without leaving the page.
  * Top bar (title, status, owner, reply due, actions) · chat + reply box · right panel (next action, customer).
  * Every status change goes through lib/store, so the Inbox and the sidebar count show the same thing.
+ *
+ * A7b · Escalated request (Ecomdy, /admin/ecomdy/escalated/:id): the same page for a partner request escalated to
+ * Ecomdy. Adds "Why it came up" + "What the partner tried", the FULL history (partner staff as "Hoa · Brightway Ads",
+ * partner notes in their own colour), Assign to teammate, Reply & solve and Send back to partner.
+ * Ecomdy's own internal notes never show on the partner side.
  */
 
 interface Loaded {
   c: Conversation;
   notes: InternalNote[];
   team: Agent[];
+  /** Everyone, both sides: names partner staff on Ecomdy's screens, and tells whose notes are whose. */
+  agents: Agent[];
+  partners: Partner[];
   products: Product[];
   targets: ReplyTimeTarget[];
   /** Other requests from the same customer that this team can see. */
@@ -56,20 +68,27 @@ async function load(id: ID): Promise<State> {
   try {
     await runAutoEscalation(); // a request past Settings' late limit is already with Ecomdy
     // Everything in one round (each fake api call waits 0.4 s); appeals need one more round for their details.
-    const [raw, notes, team, products, targets, all, saved] = await Promise.all([
+    const [raw, allNotes, team, agents, partners, products, targets, all, saved] = await Promise.all([
       api.getConversationForAdmin(me, id),
       api.listInternalNotes(me, id),
       api.listTeam(me),
+      api.listAgents(),
+      api.listPartners(),
       api.listProducts(),
       api.listReplyTimeTargets(me),
       api.listConversations(me),
       api.listSavedReplies(me),
     ]);
     // Appeals of blocks Ecomdy placed go straight to Ecomdy: for this team they don't exist.
+    // Ecomdy: a partner request only while it's escalated (privacy rule).
     if (!isShownTo(me, raw)) return { kind: "notFound" };
     const c = withLocal(raw);
+    // Ecomdy's internal notes stay hidden from the partner. (The api returns every note.)
+    const notes = me.side === "partner" ? allNotes.filter((n) => agents.find((a) => a.id === n.agentId)?.team !== "ecomdy") : allNotes;
+    // Same customer, same place (a partner, or Ecomdy's own), and only what this side may see:
+    // on an escalated request Ecomdy sees the customer's past ESCALATED requests, never their other partner requests.
     const past = all
-      .filter((x) => x.id !== id && x.customer.email === c.customer.email && isShownTo(me, x))
+      .filter((x) => x.id !== id && x.customer.email === c.customer.email && x.partnerId === c.partnerId && isShownTo(me, x))
       .map(withLocal);
     // Second round only when there are appeals: this one (+ its block) and the ones behind past requests.
     const pastAppealIds = past.flatMap((p) => (p.appealId ? [p.appealId] : []));
@@ -82,7 +101,7 @@ async function load(id: ID): Promise<State> {
     const history = appeal
       ? [...pastAppeals.values()].filter((a) => a.blockId === appeal.blockId).sort((x, y) => y.sentAt.localeCompare(x.sentAt))
       : [];
-    return { kind: "ready", data: { c, notes, team, products, targets, past, saved, appeal, block, history, pastAppeals } };
+    return { kind: "ready", data: { c, notes, team, agents, partners, products, targets, past, saved, appeal, block, history, pastAppeals } };
   } catch (e) {
     if (e instanceof NotFoundError) return { kind: "notFound" };
     return { kind: "error", message: errorText(e) };
@@ -102,10 +121,16 @@ function RequestDetail({ id }: { id: ID }) {
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
   const [botOpen, setBotOpen] = useState(false);
+  const [sendBackOpen, setSendBackOpen] = useState(false);
   const version = useRequestsVersion();
   const location = useLocation();
-  // Back to the Inbox with the same tab and filters the admin came from.
-  const backTo = `${basePath()}${(location.state as { from?: string } | null)?.from ?? ""}`;
+  const navigate = useNavigate();
+  // Ecomdy opens partner requests from Escalated (A7b); everything else belongs to the Inbox.
+  const onEscalatedPage = location.pathname.includes("/escalated/");
+  const listPath = onEscalatedPage ? `${basePath()}/escalated` : basePath();
+  const listName = onEscalatedPage ? "Escalated" : "Inbox";
+  // Back to the list with the same tab and filters the admin came from.
+  const backTo = `${listPath}${(location.state as { from?: string } | null)?.from ?? ""}`;
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });
@@ -147,21 +172,21 @@ function RequestDetail({ id }: { id: ID }) {
     }
   }
 
-  if (state.kind === "loading") return <Loading backTo={backTo} />;
+  if (state.kind === "loading") return <Loading backTo={backTo} listName={listName} />;
   if (state.kind === "notFound") {
     return (
       <main className={s.state}>
-        <BackLink to={backTo} />
+        <BackLink to={backTo} label={listName} />
         <h1>Request not found</h1>
         <p>We couldn't find request #{id}. It may have been removed, or it belongs to another team.</p>
-        <Button variant="secondary" href={backTo}>Back to Inbox</Button>
+        <Button variant="secondary" href={backTo}>Back to {listName}</Button>
       </main>
     );
   }
   if (state.kind === "error") {
     return (
       <main className={s.state} role="alert">
-        <BackLink to={backTo} />
+        <BackLink to={backTo} label={listName} />
         <h1>Couldn't load this request</h1>
         <p>⚠ {state.message}</p>
         <Button variant="secondary" onClick={reload}>Retry</Button>
@@ -169,7 +194,11 @@ function RequestDetail({ id }: { id: ID }) {
     );
   }
 
-  const { c, notes, team, products, targets, past, saved, appeal, block, history, pastAppeals } = state.data;
+  const { c, notes, team, agents, partners, products, targets, past, saved, appeal, block, history, pastAppeals } = state.data;
+  // A7b: Ecomdy on a partner's escalated request. Keep it on its own address (the Escalated page).
+  const escalatedView = me.side === "ecomdy" && c.partnerId !== null;
+  if (escalatedView !== onEscalatedPage) return <Navigate to={requestPath(me, c)} replace state={location.state} />;
+  const partnerName = partners.find((p) => p.id === c.partnerId)?.name ?? "Partner";
   const row = toRow(me, c, { team, products, targets, appeals: appeal ? new Map([[appeal.id, appeal]]) : undefined });
   const status = requestStatus(c);
   const mine = canAct(me, c); // this team is handling it
@@ -184,11 +213,16 @@ function RequestDetail({ id }: { id: ID }) {
   const dueText = replyDueText(row);
   const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
 
-  const canAssign = mine && !c.assigneeId && !solved;
+  const canAssign = mine && !c.assigneeId && !solved && !escalatedView;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
-  const canSolve = mine && !solved && status !== "blocked";
+  const canSolve = mine && !solved && status !== "blocked" && !escalatedView; // Ecomdy uses Reply & solve
+  // A7b: Linh / Minh (joined teammates only).
+  const assignOptions = [
+    { value: "", label: "Unassigned" },
+    ...team.filter(isActiveMember).map((a) => ({ value: a.id, label: a.id === me.agentId ? `${a.firstName} (you)` : a.firstName })),
+  ];
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
   const noReplyReason = isEscalated
@@ -207,7 +241,7 @@ function RequestDetail({ id }: { id: ID }) {
       {/* ---------- 1. Top bar ---------- */}
       <header className={s.topbar}>
         <div className={s.heading}>
-          <BackLink to={backTo} />
+          <BackLink to={backTo} label={listName} />
           <h1 className={s.title}>{row.title}</h1>
           <dl className={s.meta}>
             <div><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
@@ -243,6 +277,20 @@ function RequestDetail({ id }: { id: ID }) {
               </Button>
             )}
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
+            {escalatedView && !solved && (
+              <div className={s.escalatedActions}>
+                <Dropdown
+                  label="Assign to teammate"
+                  value={c.assigneeId ?? ""}
+                  options={assignOptions}
+                  onChange={(v) => {
+                    const who = assignOptions.find((o) => o.value === v)?.label ?? "";
+                    act("assign", () => requests.assignTo(c.id, v || null), v ? `Assigned to ${who}.` : "Nobody owns it now.");
+                  }}
+                />
+                <Button variant="secondary" onClick={() => setSendBackOpen(true)}>Send back to partner</Button>
+              </div>
+            )}
             {canSolve && (
               <SolveButton
                 disabled={!staffReplied}
@@ -269,15 +317,34 @@ function RequestDetail({ id }: { id: ID }) {
       )}
 
       {/* Special cases */}
-      {isEscalated && c.escalation!.note === AUTO_LATE_NOTE && (
+      {isEscalated && solved && (
+        <Banner title="Escalated to Ecomdy">Ecomdy replied in the customer's chat and solved it.</Banner>
+      )}
+      {isEscalated && !solved && c.escalation!.note === AUTO_LATE_NOTE && (
         <Banner title="Escalated to Ecomdy">
           Escalated automatically: nobody on your team replied within {lateLimitText(getRules().autoEscalateHours)}. Ecomdy now replies in the customer's chat.
         </Banner>
       )}
-      {isEscalated && c.escalation!.note !== AUTO_LATE_NOTE && (
+      {isEscalated && !solved && c.escalation!.note !== AUTO_LATE_NOTE && (
         <Banner title="Escalated to Ecomdy">
           Ecomdy now replies in the customer's chat. Your note: “{c.escalation!.note}”
         </Banner>
+      )}
+      {escalatedView && c.escalation && (
+        <section className={s.whyCard} aria-labelledby="why-title">
+          <h2 id="why-title" className="admin-label">Why it came up</h2>
+          <p className={s.whyMeta}>
+            <WhyPill c={c} />
+            <span>
+              {partnerName} · {whyEscalated(c) === "auto"
+                ? "Escalated automatically"
+                : `Escalated by ${agents.find((a) => a.id === c.escalation!.agentId)?.firstName ?? "the partner team"}`}
+              {" · "}<time dateTime={c.escalation.at}>{shortDate(c.escalation.at)}</time>
+            </span>
+          </p>
+          {whyEscalated(c) === "partner" && <p className={s.whyNote}>“{c.escalation.note}”</p>}
+          <p className={s.whyTried}><strong>What the partner tried:</strong> {partnerTried(c, notes, agents)}</p>
+        </section>
       )}
       {c.escalation?.state === "sent_back" && mine && (
         <Banner title="Sent back to your team">“{c.escalation.note}”</Banner>
@@ -300,26 +367,45 @@ function RequestDetail({ id }: { id: ID }) {
           <section className={s.chat} aria-labelledby="chat-title">
             <h2 id="chat-title" className={s.sectionTitle}>Chat</h2>
             <ChatLog label="Chat with the customer">
-              {timeline(c.messages, notes).map((item) =>
-                item.kind === "note" ? (
-                  <article key={item.note.id} className={s.note}>
-                    <p className={s.noteLabel}>Internal note · only staff see this</p>
+              {timeline(c.messages, notes).map((item) => {
+                if (item.kind === "message") {
+                  const sender = escalatedView && item.message.from === "team"
+                    ? staffLabelForEcomdy(me, item.message.agentId, agents, partners)
+                    : senderName(item.message, team);
+                  return <Bubble key={item.message.id} message={item.message} sender={sender} />;
+                }
+                const author = agents.find((a) => a.id === item.note.agentId);
+                const partnerNote = escalatedView && author?.team === "partner";
+                const label = !escalatedView
+                  ? "Internal note · only staff see this"
+                  : partnerNote ? `${partnerName} note · ${author?.firstName ?? "Staff"}` : "Ecomdy note · the partner doesn't see this";
+                return (
+                  <article key={item.note.id} className={partnerNote ? s.partnerNote : s.note}>
+                    <p className={s.noteLabel}>{label}</p>
                     <p className={s.noteText}>{item.note.text}</p>
-                    <p className={s.noteMeta}>{staffName(me, item.note.agentId, team)} · <time dateTime={item.note.createdAt}>{shortDate(item.note.createdAt)}</time></p>
+                    <p className={s.noteMeta}>
+                      {escalatedView ? staffLabelForEcomdy(me, item.note.agentId, agents, partners) : staffName(me, item.note.agentId, team)}
+                      {" · "}<time dateTime={item.note.createdAt}>{shortDate(item.note.createdAt)}</time>
+                    </p>
                   </article>
-                ) : (
-                  <Bubble key={item.message.id} message={item.message} sender={senderName(item.message, team)} />
-                ),
-              )}
+                );
+              })}
             </ChatLog>
           </section>
 
+          {escalatedView && mine && !solved && (
+            <p className={s.customerSees}>Customer sees: Support team (your name and Ecomdy stay hidden)</p>
+          )}
           <ReplyBox
             canReply={mine && !solved && !decided}
             sendVariant={canDecide ? "secondary" : "primary"}
             noReplyReason={noReplyReason}
             savedReplies={saved}
-            onReply={async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email." }); }}
+            sendLabel={escalatedView ? "Reply & solve" : undefined}
+            replyHint={escalatedView ? "Sends to the customer's chat + email, and solves the request" : undefined}
+            onReply={escalatedView
+              ? async (text) => { show(await requests.replyAndSolve(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email. Request solved." }); }
+              : async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email." }); }}
             onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: "Question sent. Status: Waiting for customer." }); }}
             onNote={async (text) => { await requests.addNote(c.id, text); setNotice({ kind: "ok", text: "Internal note added." }); }}
           />
@@ -345,18 +431,19 @@ function RequestDetail({ id }: { id: ID }) {
                     </span>
                   </dd>
                 </div>
+                {escalatedView && <div><dt>Partner</dt><dd>{partnerName}</dd></div>}
                 <div><dt>Product</dt><dd>{row.productName}</dd></div>
                 <div><dt>Account ID</dt><dd>{c.customer.accountId ?? "—"}</dd></div>
               </dl>
 
               <h3 className={s.factLabel}>Past requests</h3>
               {past.length === 0 ? (
-                <p className={s.muted}>No other requests from this customer.</p>
+                <p className={s.muted}>{escalatedView ? "No other escalated requests from this customer." : "No other requests from this customer."}</p>
               ) : (
                 <ul className={s.past}>
                   {past.map((p) => (
                     <li key={p.id}>
-                      <Link to={`${basePath()}/requests/${p.id}`} state={location.state} className={s.pastLink}>
+                      <Link to={requestPath(me, p)} state={location.state} className={s.pastLink}>
                         <span className={s.pastTitle}>{requestTitle(p)}</span>
                         <span className={s.pastMeta}>#{p.id} <StatusPill status={requestStatus(p)} note={accountNote(p.appealId ? pastAppeals.get(p.appealId) : undefined)} /></span>
                       </Link>
@@ -377,6 +464,18 @@ function RequestDetail({ id }: { id: ID }) {
           show(await requests.escalate(c.id, note));
           setEscalateOpen(false);
           setNotice({ kind: "ok", text: "Escalated. Ecomdy will reply in the customer's chat." });
+        }}
+      />
+
+      <SendBackModal
+        open={sendBackOpen}
+        partnerName={partnerName}
+        onClose={() => setSendBackOpen(false)}
+        onSendBack={async (reason) => {
+          await requests.sendBack(c, reason);
+          setSendBackOpen(false);
+          // Ecomdy can't see it any more (privacy rule), so back to the list with the result.
+          navigate(`${basePath()}/escalated`, { replace: true, state: { notice: `Request #${c.id} sent back to ${partnerName}. Their team sees your reason.` } });
         }}
       />
 
@@ -491,8 +590,8 @@ function KeepBlockModal({ open, onClose, onKeep }: { open: boolean; onClose: () 
   );
 }
 
-function BackLink({ to }: { to: string }) {
-  return <Link to={to} className={s.back}>← Inbox</Link>;
+function BackLink({ to, label = "Inbox" }: { to: string; label?: string }) {
+  return <Link to={to} className={s.back}>← {label}</Link>;
 }
 
 function Banner({ title, children }: { title: string; children: ReactNode }) {
@@ -657,10 +756,10 @@ function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
   );
 }
 
-function Loading({ backTo }: { backTo: string }) {
+function Loading({ backTo, listName }: { backTo: string; listName: string }) {
   return (
     <main className={s.page} aria-busy="true">
-      <BackLink to={backTo} />
+      <BackLink to={backTo} label={listName} />
       <div className={s.skeleton} aria-hidden="true">
         <span className={s.bar} style={{ width: "40%", height: 28 }} />
         <span className={s.bar} style={{ width: "60%" }} />

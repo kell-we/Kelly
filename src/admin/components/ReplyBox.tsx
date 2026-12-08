@@ -16,6 +16,10 @@ interface ReplyBoxProps {
   onNote: (text: string) => Promise<void>;
   /** "secondary" when another button is this screen's primary (e.g. Unblock on an appeal). Default "primary". */
   sendVariant?: "primary" | "secondary";
+  /** Reply-mode send button, e.g. "Reply & solve" on Ecomdy's escalated requests. Default "Send". */
+  sendLabel?: string;
+  /** Reply-mode hint under the box. Default "Sends to the customer's chat + email". */
+  replyHint?: string;
 }
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
@@ -25,7 +29,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
  * Reply mode sends to the customer's chat + email; Internal note mode is only for staff (yellow).
  * Typing "/" at the start shows saved replies: ↑ ↓ to move, Enter to insert, Esc to close.
  */
-export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary" }: ReplyBoxProps) {
+export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send", replyHint = "Sends to the customer's chat + email" }: ReplyBoxProps) {
   const id = useId();
   const [chosenMode, setMode] = useState<Mode>("reply");
   const mode: Mode = canReply ? chosenMode : "note";
@@ -163,7 +167,7 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
 
       <div className={s.footer}>
         <p id={hintId} className={s.hint}>
-          {mode === "reply" ? "Sends to the customer's chat + email" : "Internal note · only staff see this"}
+          {mode === "reply" ? replyHint : "Internal note · only staff see this"}
         </p>
         <div className={s.buttons}>
           {mode === "reply" && (
@@ -172,7 +176,7 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
             </Button>
           )}
           <Button variant={sendVariant} loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy === "ask"} onClick={() => run("send")}>
-            {mode === "reply" ? "Send" : "Add note"}
+            {mode === "reply" ? sendLabel : "Add note"}
           </Button>
         </div>
       </div>

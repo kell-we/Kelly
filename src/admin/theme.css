@@ -17,6 +17,8 @@
   --color-danger: #b91c1c;
   --color-note: #fef9c3; /* internal notes (only staff see them) */
   --color-note-border: #fde68a;
+  --color-partner-note: #f1f0fd; /* Ecomdy screens: a partner's internal note (not Ecomdy's own yellow) */
+  --color-partner-note-border: #c9c7f3;
   --color-option-hover: #f3f4f6; /* dropdown option: hover + selected (grey, not blue) */
   --focus-ring: 0 0 0 2px rgb(47 43 198 / 0.3); /* soft main-colour ring, keyboard focus */
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@shared/api";
+import type { Conversation } from "@shared/types";
 import { Modal } from "../components/Modal";
 import { UserMenu } from "../components/UserMenu";
 import { me } from "../lib/me";
@@ -19,6 +20,8 @@ export interface NavItem {
   match: (pathname: string) => boolean;
   /** Hidden from Agents (e.g. Settings). */
   adminsOnly?: boolean;
+  /** A count next to the link (besides the Inbox's own), e.g. Ecomdy's open escalated requests. */
+  count?: (conversations: Conversation[]) => number;
 }
 
 interface ShellProps {
@@ -45,6 +48,8 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   const navigate = useNavigate();
   /** null = still loading (grey placeholder), "failed" = hide it. */
   const [openCount, setOpenCount] = useState<number | null | "failed">(null);
+  /** Counts for other links (NavItem.count), by link. */
+  const [linkCounts, setLinkCounts] = useState<Record<string, number>>({});
   /** Where to go once "Leave without saving" is confirmed (Settings has unsaved changes). */
   const [pendingNav, setPendingNav] = useState<string | null>(null);
 
@@ -63,11 +68,13 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
         // Requests in this side's Inbox that aren't solved yet (= All minus Solved). Ecomdy: its own customers only.
         const notSolved = conversations.map(withLocal).filter((c) => inInbox(me, c) && requestStatus(c) !== "solved");
         setOpenCount(notSolved.length);
+        const all = conversations.map(withLocal);
+        setLinkCounts(Object.fromEntries(nav.flatMap((item) => (item.count ? [[item.to, item.count(all)]] : []))));
       })
       // The count is an extra: if it fails, it's hidden (a quiet re-count keeps the last number).
       .catch(() => { if (live) setOpenCount((n) => (typeof n === "number" ? n : "failed")); });
     return () => { live = false; };
-  }, [version]);
+  }, [version, nav]);
 
   // Search lives in the header but filters the Inbox (?q=…). Typing on another page opens the Inbox.
   const onInbox = isInbox(pathname);
@@ -135,6 +142,11 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
                         </span>
                       )}
                       {isInboxItem && openCount === null && <span className={s.countLoading} aria-hidden="true" />}
+                      {!isInboxItem && item.to in linkCounts && (
+                        <span className={s.navCount} title="Not solved yet">
+                          {linkCounts[item.to]}<span className="sr-only"> not solved yet</span>
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

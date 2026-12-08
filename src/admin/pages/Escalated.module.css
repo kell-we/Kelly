@@ -1,0 +1,13 @@
+/* A7a Escalated (Ecomdy). The table, filters and states come from Inbox.module.css; this adds 7 columns + the privacy note. */
+
+/* table.table beats the Inbox's 6-column widths. */
+table.table th:nth-child(1) { width: 24%; }
+table.table th:nth-child(2) { width: 12%; }
+table.table th:nth-child(3) { width: 20%; }
+table.table th:nth-child(4) { width: 10%; }
+table.table th:nth-child(5) { width: 13%; }
+table.table th:nth-child(6) { width: 9%; }
+table.table th:nth-child(7) { width: 12%; }
+
+/* Small grey note under the table. */
+.privacy { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }

@@ -13,11 +13,14 @@
  * Appeals of blocks the other side placed are never shown (they go straight to that side).
  * Ecomdy Inbox (A7d): only Ecomdy's own customers, never a partner's request, and no appeals
  * (those go to Ecomdy Appeals). Tabs: Unassigned, Mine, Waiting, All.
+ * Ecomdy Escalated (A7a/A7b): partner requests escalated to Ecomdy, Ecomdy's ONLY window into partner requests.
+ * Privacy rule (Bel): Ecomdy sees a partner request only if it's escalated, or it's an appeal of a block Ecomdy
+ * placed (Ecomdy Appeals, A7e, not built yet: until then those stay "not found" here).
  * "Late by" / "Due in" count working hours, like the reply-time targets.
  */
 import { canAct, replyDue } from "@shared/api";
 import { businessHoursBetween } from "./time";
-import type { AdminViewer, Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
+import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Partner, Product, ReplyTimeTarget } from "@shared/types";
 
 export type RequestStatus = "open" | "in_progress" | "waiting" | "escalated" | "solved" | "blocked";
 
@@ -112,20 +115,31 @@ export function accountNote(appeal: Appeal | null | undefined): string | null {
  */
 export function isShownTo(viewer: AdminViewer, c: Conversation): boolean {
   if (c.status === "bot_answering") return false;
-  // Ecomdy: its own customers only. Partner requests it handles get their own pages (Escalated, Appeals).
-  if (viewer.side === "ecomdy") return c.partnerId === null;
+  // Ecomdy: its own customers, and partner requests escalated to it (Escalated page).
+  // Appeals of Ecomdy's blocks on partner customers wait for Ecomdy Appeals (A7e).
+  if (viewer.side === "ecomdy") return c.partnerId === null || isEscalatedToEcomdy(c);
   return !(c.appealId && c.handledBy !== viewer.side);
 }
 
-/** In this side's Inbox (rows, tab counts, the sidebar count). Ecomdy's appeals live on Ecomdy Appeals. */
+/** In this side's Inbox (rows, tab counts, the sidebar count). Ecomdy: own customers only, no appeals. */
 export function inInbox(viewer: AdminViewer, c: Conversation): boolean {
-  return isShownTo(viewer, c) && !(viewer.side === "ecomdy" && c.appealId);
+  if (viewer.side === "ecomdy") return isShownTo(viewer, c) && c.partnerId === null && !c.appealId;
+  return isShownTo(viewer, c);
 }
+
+/** A partner request that is with Ecomdy because it was escalated (by a person or automatically). Stays so once solved. */
+export const isEscalatedToEcomdy = (c: Conversation) =>
+  c.partnerId !== null && c.handledBy === "ecomdy" && c.escalation?.state === "escalated";
+
+/** Where a request opens: Ecomdy opens partner requests from Escalated. */
+export const requestPath = (viewer: AdminViewer, c: Conversation) =>
+  viewer.side === "ecomdy" && c.partnerId !== null ? `/admin/ecomdy/escalated/${c.id}` : `${viewer.side === "ecomdy" ? "/admin/ecomdy" : "/admin"}/requests/${c.id}`;
 
 export function requestStatus(c: Conversation): RequestStatus {
   if (c.status === "solved" || c.status === "closed") return "solved";
   if (c.appealId) return "blocked";
-  if (c.escalation?.state === "escalated" && c.handledBy === "ecomdy") return "escalated";
+  // Both sides see "Escalated" (Bel): on Ecomdy's side the Owner ("—" or a name) shows whether someone picked it up.
+  if (isEscalatedToEcomdy(c)) return "escalated";
   if (c.status === "waiting_for_customer") return "waiting";
   return c.assigneeId ? "in_progress" : "open";
 }
@@ -207,8 +221,9 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
       : "Ecomdy's turn: they reply in the customer's chat. You can add internal notes.";
   }
   if (status === "solved") return "Done. If the customer says it isn't solved, it comes back to you.";
-  if (status === "open") return "Your turn: assign it to yourself, then reply to the customer.";
-  if (status === "waiting") return "Customer's turn: waiting for their answer. The reply clock is paused.";
+  // Ecomdy on an escalated request: the pill says "Escalated", so go by the owner and the api status.
+  if (status === "open" || (status === "escalated" && !c.assigneeId)) return "Your turn: assign it to yourself, then reply to the customer.";
+  if (status === "waiting" || c.status === "waiting_for_customer") return "Customer's turn: waiting for their answer. The reply clock is paused.";
   const who = c.assigneeId === viewer.agentId ? "Your" : `${team.find((a) => a.id === c.assigneeId)?.firstName ?? "The owner"}'s`;
   if (status === "blocked") return `${who} turn: decide this appeal (Unblock or Keep block).`;
   if (c.status === "team_replied") return "Customer's turn: waiting to hear if the reply solved it.";
@@ -271,4 +286,40 @@ export function replyDueText(row: InboxRow, now: Date = new Date()): string {
   if (!row.dueAt) return row.status === "waiting" ? "Paused" : "—";
   const hours = row.overdue ? businessHoursBetween(row.dueAt, now) : businessHoursBetween(now, row.dueAt);
   return row.overdue ? `Late by ${workSpan(hours)}` : `Due in ${workSpan(hours)}`;
+}
+
+// ---------- Ecomdy Escalated (A7a / A7b) ----------
+
+/** The "Why escalated" pill. Auto ones never name the partner admin the rule ran as. */
+export type WhyEscalated = "auto" | "partner";
+export const whyLabel: Record<WhyEscalated, string> = { auto: "Auto: late", partner: "Partner escalated" };
+export const AUTO_ESCALATION_NOTE = "Auto: late"; // the note lib/store writes on auto-escalation
+export const whyEscalated = (c: Conversation): WhyEscalated => (c.escalation?.note === AUTO_ESCALATION_NOTE ? "auto" : "partner");
+
+/** Partner staff on Ecomdy's screens: "Hoa · Brightway Ads". Ecomdy's own staff: first name ("Linh (you)"). */
+export function staffLabelForEcomdy(viewer: AdminViewer, agentId: ID | undefined, agents: Agent[], partners: Partner[]): string {
+  const a = agents.find((x) => x.id === agentId);
+  if (!a) return "Staff";
+  if (a.team === "ecomdy") return a.id === viewer.agentId ? `${a.firstName} (you)` : a.firstName;
+  return `${a.firstName} · ${partners.find((p) => p.id === a.partnerId)?.name ?? "Partner"}`;
+}
+
+const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+const joinNames = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * "What the partner tried", e.g. "Hoa replied once and added 1 note before escalating."
+ * Counts the partner team's replies and notes up to the moment it was escalated.
+ */
+export function partnerTried(c: Conversation, notes: InternalNote[], agents: Agent[]): string {
+  if (!c.escalation || whyEscalated(c) === "auto") return "Nobody on the partner team replied in time.";
+  const at = c.escalation.at;
+  const isPartner = (id: ID | undefined) => agents.some((a) => a.id === id && a.team === "partner");
+  const replies = c.messages.filter((m) => m.from === "team" && isPartner(m.agentId) && m.sentAt <= at);
+  const partnerNotes = notes.filter((n) => isPartner(n.agentId) && n.createdAt <= at);
+  const name = (id: ID | undefined) => agents.find((a) => a.id === id)?.firstName ?? "Someone";
+  const who = joinNames([...new Set([...replies.map((m) => m.agentId), ...partnerNotes.map((n) => n.agentId), c.escalation.agentId].map(name))]);
+  const noteText = partnerNotes.length ? `added ${partnerNotes.length} note${partnerNotes.length === 1 ? "" : "s"}` : "";
+  if (!replies.length) return `${who} didn't reply to the customer${noteText ? ` but ${noteText}` : ""} before escalating.`;
+  return `${who} replied ${times(replies.length)}${noteText ? ` and ${noteText}` : ""} before escalating.`;
 }

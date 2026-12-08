@@ -117,6 +117,25 @@ export const conversations: Conversation[] = [
       { id: "m-3", conversationId: "c-1", from: "customer", text: "Found it, thanks!", sentAt: "2026-12-05T02:08:00Z" },
     ],
   },
+  // An's earlier request: Hoa escalated it, Linh (Ecomdy) solved it. A past ESCALATED request, so Ecomdy sees it under
+  // An's past requests on c-2 (c-1 stays hidden from Ecomdy: never escalated).
+  {
+    id: "c-28", title: "Refund went to an expired card", summary: "Customer's refund was sent to a card that had expired. Ecomdy billing moved it to their new card.",
+    customer: known, productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
+    escalation: { state: "escalated", note: "Refund bounced off an expired card. We can't resend refunds: needs Ecomdy billing.", agentId: "a-hoa", at: "2026-11-18T03:08:00Z" },
+    entry: "product_chat",
+    issueType: "payment", status: "solved", assigneeId: "a-linh", appealId: null,
+    createdAt: "2026-11-18T03:00:00Z", updatedAt: "2026-11-18T03:14:00Z",
+    messages: [
+      { id: "m-113", conversationId: "c-28", from: "customer", text: "My refund was sent to a card that expired last month.", sentAt: "2026-11-18T03:00:00Z" },
+      { id: "m-114", conversationId: "c-28", from: "bot", text: "Refunds to an expired card usually come back to us within 5 working days, then we send them again.", sentAt: "2026-11-18T03:01:00Z" },
+      { id: "m-115", conversationId: "c-28", from: "customer", text: "It's been two weeks. I still need help.", sentAt: "2026-11-18T03:03:00Z" },
+      { id: "m-116", conversationId: "c-28", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-11-18T03:04:00Z" },
+      { id: "m-117", conversationId: "c-28", from: "team", agentId: "a-hoa", text: "Hi An, I can see the refund came back. Sending it again needs our specialist team, so I've passed it on. They'll reply here in this chat.", sentAt: "2026-11-18T03:06:00Z" },
+      { id: "m-118", conversationId: "c-28", from: "team", agentId: "a-linh", text: "Hi An, I've sent the refund to your new card ending 4821. It shows in 3–5 working days.", sentAt: "2026-11-18T03:12:00Z" },
+      { id: "m-119", conversationId: "c-28", from: "customer", text: "It's on my new card now. Thank you!", sentAt: "2026-11-18T03:14:00Z" },
+    ],
+  },
   // Bot couldn't help (A7); Brightway's admin escalated it to Ecomdy. Shows in Ecomdy's Escalated tab.
   {
     id: "c-2", title: "Charged twice for a top-up", summary: "Customer was charged twice for one top-up and wants the extra charge refunded.",
@@ -590,6 +609,8 @@ export const internalNotes: InternalNote[] = [
   { id: "n-2", conversationId: "c-23", agentId: "a-mai", text: "We have no TikTok contact to ask about suspensions, and our admin shows no reason. Ecomdy can ask TikTok directly.", createdAt: "2026-12-03T02:07:00Z" },
   { id: "n-3", conversationId: "c-24", agentId: "a-vy", text: "Reissuing past invoices needs billing access we don't have: they're locked for us. New invoices are already fixed.", createdAt: "2026-12-03T02:08:00Z" },
   { id: "n-4", conversationId: "c-25", agentId: "a-tuan", text: "We can't see the payment provider's side: the payment shows as authorised but never settled. Ecomdy can check with the provider.", createdAt: "2026-12-03T02:07:00Z" },
+  { id: "n-6", conversationId: "c-28", agentId: "a-hoa", text: "Refunds need billing access we don't have, and we can't resend one. Ecomdy billing has to send it again.", createdAt: "2026-11-18T03:07:00Z" },
+  { id: "n-7", conversationId: "c-28", agentId: "a-linh", text: "Resent via the payment provider to the card ending 4821.", createdAt: "2026-11-18T03:11:00Z" },
 ];
 
 // ---------- Admin answer library ----------

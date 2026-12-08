@@ -1,0 +1,10 @@
+/* "Why escalated" pill (Ecomdy Escalated). Same shape as the status pills; never red (red is only for late). */
+.pill {
+  display: inline-block;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-round);
+  font: 600 var(--admin-small) / 24px var(--font-body);
+  white-space: nowrap;
+}
+.partner { background: var(--status-escalated-bg); color: var(--status-escalated-text); }
+.auto { background: var(--status-open-bg); color: var(--status-open-text); }

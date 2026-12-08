@@ -6,7 +6,9 @@
  * - Solve (without sending a reply) has no api yet, so the store keeps it here, on top of the api's data,
  *   until the request moves on (e.g. the customer says it isn't solved). Kelly's api is not changed.
  * - Auto-escalation: requests more than N working hours late go to Ecomdy ("Auto: late"). N and on/off come
- *   from Settings (lib/settings, default 8 = 1 working day).
+ *   from Settings (lib/settings, default 8 = 1 working day). It runs for EVERY partner when the app loads
+ *   (and at most once a minute after), whoever is signed in, so Ecomdy staff see late requests arrive too.
+ * - Ecomdy on escalated requests: Reply & solve, Send back to partner (back to the person who escalated it).
  * - Admins don't reopen requests: the customer does, from the chat.
  *
  * Every screen reads requests through withLocal() and re-reads when useRequestsVersion() changes.
@@ -14,7 +16,8 @@
  */
 import { useSyncExternalStore } from "react";
 import { api, NotAllowedError, replyDue } from "@shared/api";
-import type { Agent, Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
+import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
+import { AUTO_ESCALATION_NOTE } from "./requests";
 import { me } from "./me";
 import { getRules, markRemoved } from "./settings";
 import { businessHoursBetween } from "./time";
@@ -95,7 +98,7 @@ export async function appealsFor(conversations: Conversation[]): Promise<Map<ID,
 
 // ---------- Auto-escalation ----------
 
-export const AUTO_LATE_NOTE = "Auto: late";
+export const AUTO_LATE_NOTE = AUTO_ESCALATION_NOTE;
 /** More than Settings' number of working hours late → escalated to Ecomdy automatically (if it's on). */
 function tooLate(c: Conversation, targets: ReplyTimeTarget[], now: Date): boolean {
   const due = replyDue(c, targets, now);
@@ -106,23 +109,35 @@ let autoRun: Promise<void> | null = null;
 let lastAutoRun = 0;
 
 /**
- * Escalates this team's requests that are more than N working hours late, if Settings has it on (not appeals: the team that
- * placed the block decides those). Screens await it before loading, so they never show a request
- * that should already be with Ecomdy. Runs at most once a minute; a failure here never blocks a screen.
+ * Escalates every partner's requests that are more than N working hours late, if Settings has it on.
+ * Not appeals (the team that placed the block decides those), and never twice: a request Ecomdy sent back
+ * stays with the partner. Runs for all partners, whoever is signed in (Ecomdy staff included), because in the
+ * real product it's a server job. Screens await it before loading, so they never show a request that should
+ * already be with Ecomdy. At most once a minute; a failure here never blocks a screen.
+ *
+ * The prototype has one set of Settings rules, so every partner uses them. The escalation is made as the
+ * partner's first admin (the api needs a person); screens never show that name for auto ones.
  */
 export function runAutoEscalation(): Promise<void> {
   if (autoRun) return autoRun;
-  // Only partner teams escalate to Ecomdy; Ecomdy staff have no one to escalate to.
-  if (me.side !== "partner" || !getRules().autoEscalate || Date.now() - lastAutoRun < 60_000) return Promise.resolve();
+  if (!getRules().autoEscalate || Date.now() - lastAutoRun < 60_000) return Promise.resolve();
   autoRun = (async () => {
-    const [all, targets] = await Promise.all([api.listConversations(me), api.listReplyTimeTargets(me)]);
+    const [partners, agents] = await Promise.all([api.listPartners(), api.listAgents()]);
     const now = new Date();
-    const late = all
-      .map(withLocal)
-      .filter((c) => c.handledBy === me.side && !c.appealId && c.escalation?.state !== "escalated" && tooLate(c, targets, now));
-    for (const c of late) await api.escalateToEcomdy(me, c.id, AUTO_LATE_NOTE);
+    let moved = 0;
+    for (const partner of partners) {
+      const actor = agents.find((a) => a.partnerId === partner.id && a.role === "admin") ?? agents.find((a) => a.partnerId === partner.id);
+      if (!actor) continue;
+      const asPartner: AdminViewer = { side: "partner", partnerId: partner.id, agentId: actor.id };
+      const [all, targets] = await Promise.all([api.listConversations(asPartner), api.listReplyTimeTargets(asPartner)]);
+      const late = all
+        .map(withLocal)
+        .filter((c) => c.handledBy === "partner" && !c.appealId && !c.escalation && tooLate(c, targets, now));
+      for (const c of late) await api.escalateToEcomdy(asPartner, c.id, AUTO_LATE_NOTE);
+      moved += late.length;
+    }
     lastAutoRun = Date.now();
-    if (late.length > 0) changed();
+    if (moved > 0) changed();
   })()
     .catch(() => {})
     .finally(() => { autoRun = null; });
@@ -203,6 +218,38 @@ export const requests = {
     await ensureOwner(c);
     await api.decideAppeal(me, c.appealId, { unblock: false, reason });
     return statusFromApi(await api.getConversationForAdmin(me, c.id));
+  },
+
+  /** Assign to a teammate (or nobody). Ecomdy's Escalated request uses it for Linh / Minh. */
+  async assignTo(id: ID, agentId: ID | null): Promise<Conversation> {
+    const c = await api.assign(me, id, agentId);
+    changed();
+    return withLocal(c);
+  },
+
+  /** Ecomdy on an escalated request: the reply goes to the customer's chat + email, status → Solved. Takes ownership if nobody has it. */
+  async replyAndSolve(c: Conversation, text: string): Promise<Conversation> {
+    await ensureOwner(c);
+    return statusFromApi(await api.sendTeamReply(me, c.id, text, true));
+  },
+
+  /**
+   * Ecomdy → partner, with a reason the partner team sees ("Sent back to your team" banner).
+   * The api leaves it unassigned, so it goes back to the person who escalated it (In progress).
+   * Auto-escalated ones had no owner, so they go back unassigned (Open).
+   * Ecomdy can't see it any more afterwards (privacy rule).
+   */
+  async sendBack(c: Conversation, reason: string): Promise<void> {
+    const auto = c.escalation?.note === AUTO_LATE_NOTE;
+    const escalatedBy = c.escalation?.agentId;
+    const partnerId = c.partnerId;
+    await api.sendBackToPartner(me, c.id, reason);
+    if (!auto && escalatedBy && partnerId) {
+      // The partner's own action in the real product; the prototype makes it as that person.
+      await api.assign({ side: "partner", partnerId, agentId: escalatedBy }, c.id, escalatedBy);
+    }
+    local.delete(c.id);
+    changed();
   },
 
   async addNote(id: ID, text: string): Promise<InternalNote> {
