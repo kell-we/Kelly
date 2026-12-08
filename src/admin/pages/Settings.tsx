@@ -6,7 +6,7 @@ import { InviteModal } from "../components/InviteModal";
 import { RemoveTeammateModal } from "../components/RemoveTeammateModal";
 import { me } from "../lib/me";
 import {
-  addInvite, getRules, lateLimitText, pingLabels, replyTopics, saveRules, setUnsaved, teamWithLocal, type PingKey, type Rules,
+  addInvite, getRules, lateLimitText, pingLabelsFor, replyTopics, saveRules, setUnsaved, teamWithLocal, type PingKey, type Rules,
 } from "../lib/settings";
 import { useSession } from "../lib/session";
 import { openRequestsOf, settingsSaved, team as teamActions, useRequestsVersion } from "../lib/store";
@@ -17,6 +17,9 @@ import s from "./Settings.module.css";
  * Four cards on one page. Reply times, pings and escalation rules are saved together: when something
  * changed, a bar sticks to the bottom of the screen with Discard and the one primary button, "Save changes".
  * Team changes (invite, remove) happen straight away in their own modals.
+ *
+ * Ecomdy Settings (/admin/ecomdy/settings): the same page with Ecomdy's team, reply times and its own pings.
+ * Three cards: no Escalation rules (Ecomdy can't escalate to itself). Agents on both sides get the admins-only note.
  */
 
 interface Loaded {
@@ -49,7 +52,7 @@ const sameRules = (a: Rules, b: Rules) => JSON.stringify(a) === JSON.stringify(b
 /** Agents don't change Settings: they get a short note instead (the sidebar hides the link too). */
 export function Settings() {
   const session = useSession();
-  if (session?.side === "partner" && session.role !== "admin") return <AdminsOnly />;
+  if (session && session.role !== "admin") return <AdminsOnly />;
   return <SettingsForm />;
 }
 
@@ -68,17 +71,20 @@ function AdminsOnly() {
       <h1>Settings</h1>
       <div className={s.card} role="note">
         <p className={s.strong}>Only admins can change settings.</p>
-        <p className={s.cardNote}>{admins === null ? "\u00a0" : `Ask ${who} if a reply time, ping or escalation rule should change.`}</p>
+        <p className={s.cardNote}>{admins === null ? "\u00a0" : `Ask ${who} if ${me.side === "partner" ? "a reply time, ping or escalation rule" : "a reply time or ping"} should change.`}</p>
       </div>
     </main>
   );
 }
 
 function SettingsForm() {
+  // Each side keeps its own rules: Ecomdy's pings never change a partner's.
+  const side = me.side;
+  const isEcomdy = side === "ecomdy";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [hours, setHours] = useState<Hours | null>(null);
-  const [rules, setRules] = useState<Rules>(getRules);
-  const [lateHours, setLateHours] = useState(String(getRules().autoEscalateHours));
+  const [rules, setRules] = useState<Rules>(() => getRules(side));
+  const [lateHours, setLateHours] = useState(String(getRules(side).autoEscalateHours));
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -112,7 +118,7 @@ function SettingsForm() {
   const savedHours = data ? hoursFrom(data.targets) : null;
   const draftRules: Rules = { ...rules, autoEscalateHours: validHours(lateHours) ? Number(lateHours) : rules.autoEscalateHours };
   const hoursChanged = Boolean(hours && savedHours && replyTopics.some((t) => hours[t.issueType].trim() !== savedHours[t.issueType]));
-  const dirty = hoursChanged || !sameRules(draftRules, getRules()) || lateHours.trim() !== String(getRules().autoEscalateHours);
+  const dirty = hoursChanged || !sameRules(draftRules, getRules(side)) || lateHours.trim() !== String(getRules(side).autoEscalateHours);
   const hourErrors = hours ? replyTopics.filter((t) => !validHours(hours[t.issueType])).map((t) => t.issueType) : [];
   const lateError = rules.autoEscalate && !validHours(lateHours);
 
@@ -139,15 +145,15 @@ function SettingsForm() {
       for (const t of replyTopics) {
         if (hours[t.issueType].trim() !== savedHours[t.issueType]) await api.updateReplyTimeTarget(me, t.issueType, Number(hours[t.issueType]));
       }
-      saveRules(draftRules);
-      setRules(getRules());
-      setLateHours(String(getRules().autoEscalateHours));
+      saveRules(draftRules, side);
+      setRules(getRules(side));
+      setLateHours(String(getRules(side).autoEscalateHours));
       const targets = await api.listReplyTimeTargets(me);
       setState((st) => (st.kind === "ready" ? { kind: "ready", data: { ...st.data, targets } } : st));
       setHours(hoursFrom(targets));
       setShowErrors(false);
       settingsSaved(); // Inbox and Request detail re-read reply times; auto-escalation re-checks now
-      setNotice({ kind: "ok", text: "Saved. Reply due times and the auto-escalate rule now use these settings." });
+      setNotice({ kind: "ok", text: isEcomdy ? "Saved. Reply due times and pings now use these settings." : "Saved. Reply due times and the auto-escalate rule now use these settings." });
     } catch (e) {
       setNotice({ kind: "error", text: `Couldn't save. ${errorText(e)}` });
     } finally {
@@ -158,8 +164,8 @@ function SettingsForm() {
   /** Back to what's saved. */
   function discard() {
     if (savedHours) setHours(savedHours);
-    setRules(getRules());
-    setLateHours(String(getRules().autoEscalateHours));
+    setRules(getRules(side));
+    setLateHours(String(getRules(side).autoEscalateHours));
     setShowErrors(false);
     setNotice(null);
   }
@@ -189,14 +195,14 @@ function SettingsForm() {
     });
   }
 
-  const team = data ? teamWithLocal(data.team) : [];
+  const team = data ? teamWithLocal(data.team, me) : [];
 
   return (
     <main className={s.page}>
       <header className={s.header}>
         <div>
           <h1>Settings</h1>
-          <p className={s.lead}>Your team, your rules. Changes apply to your team only.</p>
+          <p className={s.lead}>{isEcomdy ? "Ecomdy's team and rules. Partners keep their own." : "Your team, your rules. Changes apply to your team only."}</p>
         </div>
       </header>
 
@@ -277,7 +283,7 @@ function SettingsForm() {
               <p className={s.cardNote}>Choose what's worth a ping, and who gets it.</p>
             </div>
             <div className={s.rows}>
-              {pingLabels.map((p) => (
+              {pingLabelsFor(side).map((p) => (
                 <Toggle
                   key={p.key}
                   label={p.label}
@@ -298,8 +304,8 @@ function SettingsForm() {
             />
           </section>
 
-          {/* 4. Escalation rules */}
-          <section className={s.card} aria-labelledby="esc-title">
+          {/* 4. Escalation rules (partners only: Ecomdy can't escalate to itself) */}
+          {!isEcomdy && <section className={s.card} aria-labelledby="esc-title">
             <div>
               <h2 id="esc-title">Escalation rules</h2>
               <p className={s.cardNote}>When a request goes to Ecomdy, and who can send it.</p>
@@ -329,14 +335,14 @@ function SettingsForm() {
               ]}
               onChange={(v) => { setRules({ ...rules, whoCanEscalate: v }); setNotice(null); }}
             />
-          </section>
+          </section>}
 
           <InviteModal
             open={inviteOpen}
             takenEmails={team.flatMap((a) => (a.email ? [a.email.toLowerCase()] : []))}
             onClose={() => setInviteOpen(false)}
             onInvite={async (v) => {
-              if (me.side === "partner") addInvite(v, me.partnerId);
+              addInvite(v, me);
               setTeamTick((n) => n + 1);
               setInviteOpen(false);
               setNotice({ kind: "ok", text: `Invite sent to ${v.email}. They show as Invited until they join.` });

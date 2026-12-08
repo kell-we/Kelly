@@ -109,7 +109,8 @@ const doorKey = (door: PartnerDoor) => Object.keys(partnerDoors).find((k) => par
 /** Partner door: any active teammate's email at this partner + any password. */
 export async function signInPartner(door: PartnerDoor, email: string): Promise<Session> {
   // Includes people invited in Settings, so they get the "invite not accepted" message too.
-  const team = teamWithLocal(await api.listTeam({ side: "partner", partnerId: door.partnerId, agentId: "" }));
+  const viewer = { side: "partner", partnerId: door.partnerId, agentId: "" } as const;
+  const team = teamWithLocal(await api.listTeam(viewer), viewer);
   const person = team.find((a) => a.email?.toLowerCase() === email.trim().toLowerCase());
   if (!person || isRemoved(person.id)) {
     throw new SignInError("unknown", "We couldn't find that email. Check it, or ask your team admin.");

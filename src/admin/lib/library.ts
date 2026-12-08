@@ -2,7 +2,9 @@
  * A5 Answer library: the rules behind the page, kept out of the components.
  *
  * - Chatbot answers  = this team's own answers: what the bot tells customers. Add, edit, turn off.
- * - Technical answers = answers shared by the dev team (scope "ecomdy"). Facts, read only for the partner.
+ * - Technical answers = Ecomdy answers marked technical: product facts every partner sees read only
+ *   ("From the dev team"). Ecomdy writes and edits them (here, or from Common issues); turned off = hidden from partners.
+ *   Ecomdy's other answers are its own chatbot answers, which partners never see.
  * - Saved replies     = the "/" replies in the reply box. Staff only; customers never see them directly.
  * - Most asked        = this team's customers' top questions this month, and whether the bot answers them.
  */
@@ -26,7 +28,9 @@ export const TECHNICAL_LABEL = "From the dev team";
 export const NOT_USED_DAYS = 30;
 
 /** Shared by the dev team (read only), not written by this team. */
-export const isTechnical = (viewer: AdminViewer, b: BotAnswer) => b.scope.side !== viewer.side;
+export const isTechnical = (b: BotAnswer) => b.scope.side === "ecomdy" && b.technical === true;
+/** Ecomdy writes technical answers, so only Ecomdy can change them. */
+export const canEditTechnical = (viewer: AdminViewer) => viewer.side === "ecomdy";
 
 /** "Not used lately": the bot hasn't used it in 30+ days (or never, if it's older than that). */
 export function notUsedLately(b: BotAnswer, now: Date = new Date()): boolean {
@@ -82,9 +86,13 @@ type CreateInput = Parameters<typeof api.createBotAnswer>[1];
 type UpdatePatch = Parameters<typeof api.updateBotAnswer>[2];
 
 export const library = {
-  async createAnswer(viewer: AdminViewer, input: Omit<AnswerInput, "active"> & { fromConversationId?: ID; fromMostAskedId?: ID }): Promise<BotAnswer> {
-    const { productId, fromConversationId, ...rest } = input;
-    const body: CreateInput & Pick<BotAnswer, "productId" | "fromConversationId"> = { ...rest, articleIds: [], productId, fromConversationId: fromConversationId ?? null };
+  /** technical: Ecomdy only, e.g. from Common issues. */
+  async createAnswer(viewer: AdminViewer, input: Omit<AnswerInput, "active"> & { fromConversationId?: ID; fromMostAskedId?: ID; technical?: boolean }): Promise<BotAnswer> {
+    const { productId, fromConversationId, technical, ...rest } = input;
+    const body: CreateInput & Pick<BotAnswer, "productId" | "fromConversationId" | "technical"> = {
+      ...rest, articleIds: [], productId, fromConversationId: fromConversationId ?? null,
+      ...(technical && viewer.side === "ecomdy" ? { technical: true } : {}),
+    };
     const b = await api.createBotAnswer(viewer, body);
     changed();
     return b;

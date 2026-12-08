@@ -6,7 +6,7 @@ import { Shell, type NavItem } from "./Shell";
 const B = ECOMDY_HOME_PATH; // "/admin/ecomdy"
 const under = (path: string) => (p: string) => p === path || p.startsWith(`${path}/`);
 
-/** Ecomdy sidebar (sitemap v2). Inbox, Escalated, Appeals and Common issues are real; the rest are placeholders. */
+/** Ecomdy sidebar (sitemap v2). Every page is real; Answer library and Settings reuse the partner pages. */
 const nav: NavItem[] = [
   // Inbox stays active on request detail, which belongs to it.
   { to: B, label: "Inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`) },
@@ -15,7 +15,7 @@ const nav: NavItem[] = [
     count: (all) => all.filter((c) => isEscalatedToEcomdy(c) && requestStatus(c) !== "solved").length },
   // Count: appeals of Ecomdy's blocks still waiting for a decision (the Appeals page's "To decide" tab).
   { to: `${B}/appeals`, label: "Appeals", match: under(`${B}/appeals`),
-    count: (all) => all.filter((c) => isEcomdyAppeal(c) && requestStatus(c) !== "solved").length },
+    count: (all) => all.filter((c) => isEcomdyAppeal(c) && requestStatus(c) !== "solved").length, countLabel: "to decide" },
   { to: `${B}/common-issues`, label: "Common issues", match: under(`${B}/common-issues`) },
   { to: `${B}/library`, label: "Answer library", match: under(`${B}/library`) },
   { to: `${B}/settings`, label: "Settings", match: under(`${B}/settings`), adminsOnly: true },

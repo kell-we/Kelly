@@ -56,7 +56,8 @@ const issues: CommonIssue[] = [
     week: { requests: 15, partnersAsking: 1, botRate: 0.2 }, month: { requests: 52, partnersAsking: 1, botRate: 0.18 } },
   { id: "ci-5", topic: "Card top-up declined", product: "Top-up", issueType: "payment",
     week: { requests: 14, partnersAsking: 2, botRate: 0.4 }, month: { requests: 49, partnersAsking: 2, botRate: 0.45 } },
-  { id: "ci-6", topic: "Charged twice for a top-up", product: "Top-up", issueType: "payment",
+  // Billing, like c-2 (the request it comes from is a Billing one).
+  { id: "ci-6", topic: "Charged twice for a top-up", product: "Billing", issueType: "payment",
     week: { requests: 12, partnersAsking: 2, botRate: 0.15 }, month: { requests: 46, partnersAsking: 2, botRate: 0.2 } },
   { id: "ci-7", topic: "Invoice missing tax number", product: "Billing", issueType: "general",
     week: { requests: 9, partnersAsking: 1, botRate: 0.1 }, month: { requests: 27, partnersAsking: 2, botRate: 0.12 } },

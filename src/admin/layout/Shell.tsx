@@ -22,6 +22,8 @@ export interface NavItem {
   adminsOnly?: boolean;
   /** A count next to the link (besides the Inbox's own), e.g. Ecomdy's open escalated requests. */
   count?: (conversations: Conversation[]) => number;
+  /** What the count means, for its tooltip and screen readers. Default "not solved yet". */
+  countLabel?: string;
 }
 
 interface ShellProps {
@@ -143,8 +145,8 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
                       )}
                       {isInboxItem && openCount === null && <span className={s.countLoading} aria-hidden="true" />}
                       {!isInboxItem && item.to in linkCounts && (
-                        <span className={s.navCount} title="Not solved yet">
-                          {linkCounts[item.to]}<span className="sr-only"> not solved yet</span>
+                        <span className={s.navCount} title={item.countLabel ? item.countLabel.charAt(0).toUpperCase() + item.countLabel.slice(1) : "Not solved yet"}>
+                          {linkCounts[item.to]}<span className="sr-only"> {item.countLabel ?? "not solved yet"}</span>
                         </span>
                       )}
                     </Link>

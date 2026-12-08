@@ -70,7 +70,7 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
   return (
     <Modal
       open={open}
-      title={technical ? "New technical answer" : editing ? "Edit chatbot answer" : "New chatbot answer"}
+      title={technical ? (editing ? "Edit technical answer" : "New technical answer") : editing ? "Edit chatbot answer" : "New chatbot answer"}
       onClose={onClose}
       actions={
         <>
@@ -114,7 +114,9 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
         {editing && (
           <label className={s.toggle}>
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-            Chatbot uses this answer (untick to turn it off without deleting it)
+            {technical
+              ? "Partners see this answer (untick to turn it off: partners and the chatbot stop using it)"
+              : "Chatbot uses this answer (untick to turn it off without deleting it)"}
           </label>
         )}
 

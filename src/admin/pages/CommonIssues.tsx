@@ -180,7 +180,7 @@ export function CommonIssues() {
         onClose={() => setWriting(null)}
         onSave={async (values) => {
           // Saved with Ecomdy's scope = a technical answer every partner sees read-only. All products.
-          await library.createAnswer(me, { ...values, productId: null });
+          await library.createAnswer(me, { ...values, productId: null, technical: true });
           if (writing?.missedId) { markAnswered(writing.missedId); changed(); }
           setWriting(null);
           setNotice("Technical answer added. Every partner sees it under Answer library → Technical answers.");

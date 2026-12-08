@@ -4,8 +4,11 @@
  * Reply-time targets live in the fake api (updateReplyTimeTarget), so the Inbox and Request detail
  * read them. Kelly's api has nothing yet for invites, removals, pings or escalation rules, so those
  * live here, in memory (they reset on refresh, like all fake data). lib/store reads the escalation rules.
+ *
+ * Ecomdy Settings (A7) uses the same page with its own set of rules: saving Ecomdy's pings never changes
+ * a partner's. Ecomdy has no escalation rules (it can't escalate to itself). Invites stay on the inviter's team.
  */
-import type { Agent, ID, IssueType } from "@shared/types";
+import type { AdminViewer, Agent, ID, IssueType } from "@shared/types";
 
 // ---------- Reply-time topics ----------
 
@@ -20,14 +23,22 @@ export const replyTopics: { issueType: IssueType; label: string; example: string
 
 // ---------- Pings and escalation ----------
 
-export type PingKey = "newRequest" | "almostLate" | "late" | "customerReplied" | "sentBack";
+export type PingKey = "newRequest" | "almostLate" | "late" | "customerReplied" | "sentBack" | "escalatedIn";
+type Side = AdminViewer["side"];
 
-export const pingLabels: { key: PingKey; label: string; hint: string }[] = [
+const commonPings: { key: PingKey; label: string; hint: string }[] = [
   { key: "newRequest", label: "New request", hint: "The chatbot passed a request to the team." },
   { key: "almostLate", label: "Almost late", hint: "1 working hour before the reply is due." },
   { key: "late", label: "Late", hint: "The reply is past its due time." },
   { key: "customerReplied", label: "Customer replied", hint: "The customer wrote again on a request." },
-  { key: "sentBack", label: "Request escalated back", hint: "Ecomdy sent an escalated request back to the team." },
+];
+
+/** Partners hear when Ecomdy sends a request back; Ecomdy hears when a partner request arrives. */
+export const pingLabelsFor = (side: Side): { key: PingKey; label: string; hint: string }[] => [
+  ...commonPings,
+  side === "ecomdy"
+    ? { key: "escalatedIn", label: "Escalated request arrives", hint: "A partner escalated a request, or it went up automatically." }
+    : { key: "sentBack", label: "Request escalated back", hint: "Ecomdy sent an escalated request back to the team." },
 ];
 
 export interface Rules {
@@ -39,17 +50,25 @@ export interface Rules {
   whoCanEscalate: "admins" | "everyone";
 }
 
+const allPingsOn: Record<PingKey, boolean> = { newRequest: true, almostLate: true, late: true, customerReplied: true, sentBack: true, escalatedIn: true };
+
+/** The partner set. The prototype has one for every partner; lib/store's auto-escalation reads it. */
 let rules: Rules = {
-  pings: { newRequest: true, almostLate: true, late: true, customerReplied: true, sentBack: true },
+  pings: { ...allPingsOn },
   pingWho: "owner",
   autoEscalate: true,
   autoEscalateHours: 8, // 1 working day
   whoCanEscalate: "everyone",
 };
 
-export const getRules = (): Rules => rules;
-export function saveRules(next: Rules) {
-  rules = { ...next, pings: { ...next.pings } };
+/** Ecomdy's own set: only the pings are used (the escalation fields stay at their defaults). */
+let ecomdyRules: Rules = { ...rules, pings: { ...allPingsOn } };
+
+/** This side's rules. Without a side: the partner set (auto-escalation, Escalate button). */
+export const getRules = (side: Side = "partner"): Rules => (side === "ecomdy" ? ecomdyRules : rules);
+export function saveRules(next: Rules, side: Side = "partner") {
+  const copy = { ...next, pings: { ...next.pings } };
+  if (side === "ecomdy") ecomdyRules = copy; else rules = copy;
 }
 
 /** "1 working day" for 8, else "N working hours". */
@@ -63,21 +82,23 @@ export const mayEscalate = (role: Agent["role"]) => rules.whoCanEscalate === "ev
 const invited: Agent[] = [];
 const removed = new Set<ID>();
 
-/** The team as Settings shows it: the api's team, plus local invites, minus removed people. */
-export function teamWithLocal(team: Agent[]): Agent[] {
-  return [...team, ...invited].filter((a) => !removed.has(a.id));
+/** The team as Settings shows it: the api's team, plus this team's local invites, minus removed people. */
+export function teamWithLocal(team: Agent[], viewer: AdminViewer): Agent[] {
+  const ours = invited.filter((a) => (viewer.side === "ecomdy" ? a.team === "ecomdy" : a.partnerId === viewer.partnerId));
+  return [...team, ...ours].filter((a) => !removed.has(a.id));
 }
 
 /** Can own requests: joined and not removed. Invited people can't be assigned yet. */
 export const isActiveMember = (a: Agent) => a.status !== "invited" && !removed.has(a.id);
 
-export function addInvite(input: { email: string; role: "admin" | "agent" }, partnerId: ID): Agent {
+/** Invites join the inviter's own team: a partner's, or Ecomdy's. */
+export function addInvite(input: { email: string; role: "admin" | "agent" }, viewer: AdminViewer): Agent {
   const name = input.email.split("@")[0].split(/[._-]/)[0];
   const a: Agent = {
     id: `a-local-${invited.length + 1}`,
     firstName: name.charAt(0).toUpperCase() + name.slice(1),
-    team: "partner",
-    partnerId,
+    team: viewer.side === "ecomdy" ? "ecomdy" : "partner",
+    partnerId: viewer.side === "partner" ? viewer.partnerId : null,
     email: input.email,
     role: input.role,
     status: "invited",

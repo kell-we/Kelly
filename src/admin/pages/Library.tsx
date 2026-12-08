@@ -11,7 +11,7 @@ import { basePath, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import {
-  TECHNICAL_LABEL, isLibraryTab, isTechnical, issueLabel, library, libraryTabs, matchesProduct, matchesSearch,
+  TECHNICAL_LABEL, canEditTechnical, isLibraryTab, isTechnical, issueLabel, library, libraryTabs, matchesProduct, matchesSearch,
   notUsedLately, productLabel, shortDate, unansweredThisWeek, type AnswerInput, type LibraryTabId,
 } from "../lib/library";
 import s from "./Library.module.css";
@@ -19,6 +19,10 @@ import s from "./Library.module.css";
 /**
  * A5 · Answer library. The chatbot is only as good as its answers: this is where the team feeds it.
  * Tab, product and search live in the address (?tab=most-asked&product=…&q=…), so Back keeps them.
+ *
+ * Ecomdy Answer library (/admin/ecomdy/library): the same page with Ecomdy's data. Chatbot answers = Ecomdy's own
+ * (its products + website). Technical answers are EDITABLE here (Ecomdy writes them; Common issues adds them too):
+ * editing or turning one off changes what every partner sees. The missed-questions banner = Ecomdy's own customers.
  */
 
 interface Loaded {
@@ -49,7 +53,12 @@ async function load(): Promise<State> {
       api.listProducts(),
       api.listPartners(),
     ]);
-    const mine = partners.find((p) => me.side === "partner" && p.id === me.partnerId)?.productIds ?? [];
+    // Partner: the products it runs. Ecomdy: the products no partner runs (Ads Manager, Ecomdy Media…).
+    const partnerProducts = new Set(partners.flatMap((p) => p.productIds));
+    const viewer = me;
+    const mine = viewer.side === "partner"
+      ? partners.find((p) => p.id === viewer.partnerId)?.productIds ?? []
+      : products.map((p) => p.id).filter((id) => !partnerProducts.has(id));
     const myProducts = products.filter((p) => mine.includes(p.id) && isShownProduct(p));
     return { kind: "ready", data: { answers, replies, mostAsked, products, myProducts } };
   } catch (e) {
@@ -108,7 +117,12 @@ export function Library() {
     if (!answerForm) return;
     if (answerForm.mode === "edit") {
       await library.updateAnswer(me, answerForm.answer.id, values);
-      setNotice({ kind: "ok", text: values.active ? "Answer saved. The chatbot uses it from now on." : "Answer saved and turned off. The chatbot won't use it." });
+      setNotice({
+        kind: "ok",
+        text: isTechnical(answerForm.answer)
+          ? values.active ? "Technical answer saved. Partners see the new version." : "Technical answer saved and turned off. Partners don't see it any more."
+          : values.active ? "Answer saved. The chatbot uses it from now on." : "Answer saved and turned off. The chatbot won't use it.",
+      });
     } else {
       await library.createAnswer(me, { ...values, fromMostAskedId: answerForm.fromMostAskedId });
       setNotice({ kind: "ok", text: "Answer added. The chatbot can use it from now on." });
@@ -122,7 +136,12 @@ export function Library() {
     setNotice(null);
     try {
       await library.setActive(me, b.id, !b.active);
-      setNotice({ kind: "ok", text: b.active ? `Turned off: “${b.question}”. The chatbot won't use it.` : `Turned on: “${b.question}”.` });
+      setNotice({
+        kind: "ok",
+        text: isTechnical(b)
+          ? b.active ? `Turned off: “${b.question}”. Partners don't see it any more.` : `Turned on: “${b.question}”. Partners see it again.`
+          : b.active ? `Turned off: “${b.question}”. The chatbot won't use it.` : `Turned on: “${b.question}”.`,
+      });
     } catch (e) {
       setNotice({ kind: "error", text: errorText(e) });
     } finally {
@@ -151,8 +170,10 @@ export function Library() {
   const product = currentTab.hasProduct ? productId : "";
   const now = new Date();
 
-  const own = data ? data.answers.filter((b) => !isTechnical(me, b)) : [];
-  const technical = data ? data.answers.filter((b) => isTechnical(me, b)) : [];
+  const own = data ? data.answers.filter((b) => !isTechnical(b)) : [];
+  const technical = data ? data.answers.filter((b) => isTechnical(b)) : [];
+  const editTechnical = canEditTechnical(me);
+  const isEcomdy = me.side === "ecomdy";
   const byUse = (a: BotAnswer, b: BotAnswer) => Number(b.active) - Number(a.active) || b.timesUsed - a.timesUsed;
   const answerMatch = (b: BotAnswer, p: string) => matchesProduct(b.productId, p) && matchesSearch(query, b.question, b.answer, ...b.alsoMatches);
   const lists = {
@@ -169,7 +190,11 @@ export function Library() {
       <header className={s.header}>
         <div>
           <h1>Answer library</h1>
-          <p className={s.lead}>The chatbot is only as good as its answers. Add what your customers keep asking.</p>
+          <p className={s.lead}>
+            {isEcomdy
+              ? "The chatbot is only as good as its answers. Add what Ecomdy's customers keep asking."
+              : "The chatbot is only as good as its answers. Add what your customers keep asking."}
+          </p>
         </div>
         <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
       </header>
@@ -218,7 +243,11 @@ export function Library() {
           </div>
         )}
         {tab === "technical" && data && (
-          <p className={s.panelNote}>Facts from the dev team that the chatbot uses. You can read them, not change them.</p>
+          <p className={s.panelNote}>
+            {editTechnical
+              ? "Product facts every partner sees read-only, labelled “From the dev team”. Turn one off and partners stop seeing it."
+              : "Facts from the dev team that the chatbot uses. You can read them, not change them."}
+          </p>
         )}
         {tab === "most-asked" && data && (
           <p className={s.panelNote}>Your customers' top questions this month, and whether the chatbot answers them.</p>
@@ -241,7 +270,7 @@ export function Library() {
 
         {data && lists[tab].length === 0 && (
           <div className={s.empty}>
-            <p>{filtersOn ? "Nothing matches your search." : currentTab.empty}</p>
+            <p>{filtersOn ? "Nothing matches your search." : tab === "technical" && editTechnical ? "No technical answers yet. Write one from Common issues." : currentTab.empty}</p>
             {filtersOn && (
               <Button variant="link" onClick={() => { const n = new URLSearchParams(params); n.delete("q"); n.delete("product"); setParams(n, { replace: true }); }}>
                 Clear search
@@ -279,22 +308,38 @@ export function Library() {
             )}
 
             {tab === "technical" && (
-              <Table head={["Question", "Answer", "Product", "Used", "Updated"]} widths={["32%", "36%", "12%", "9%", "11%"]} caption="Technical answers from the dev team. Read only.">
-                {lists.technical.map((b) => (
-                  <tr key={b.id} className={s.row} onClick={(e) => clickRow(e, () => setViewing(b))}>
-                    <td>
-                      <button type="button" className={s.rowTitle} onClick={() => setViewing(b)}>{b.question}</button>
-                      <Tags>
-                        <span className={s.tag}>{TECHNICAL_LABEL}</span>
-                        {notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
-                      </Tags>
-                    </td>
-                    <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
-                    <td>{productLabel(data.products, b.productId)}</td>
-                    <td>{b.timesUsed}×</td>
-                    <td className={s.muted}>{shortDate(b.updatedAt)}</td>
-                  </tr>
-                ))}
+              <Table
+                head={editTechnical ? ["Question", "Answer", "Product", "Used", "Updated", ""] : ["Question", "Answer", "Product", "Used", "Updated"]}
+                widths={editTechnical ? ["28%", "28%", "12%", "9%", "11%", "12%"] : ["32%", "36%", "12%", "9%", "11%"]}
+                caption={editTechnical ? "Technical answers. Partners see them read only. Click a row to edit it." : "Technical answers from the dev team. Read only."}
+              >
+                {lists.technical.map((b) => {
+                  // Ecomdy edits its technical answers; partners only view them.
+                  const open = () => (editTechnical ? setAnswerForm({ mode: "edit", answer: b }) : setViewing(b));
+                  return (
+                    <tr key={b.id} className={[s.row, !b.active && s.offRow].filter(Boolean).join(" ")} onClick={(e) => clickRow(e, open)}>
+                      <td>
+                        <button type="button" className={s.rowTitle} onClick={open}>{b.question}</button>
+                        <Tags>
+                          <span className={s.tag}>{TECHNICAL_LABEL}</span>
+                          {!b.active && <span className={s.tag}>Off · partners don't see it</span>}
+                          {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
+                        </Tags>
+                      </td>
+                      <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
+                      <td>{productLabel(data.products, b.productId)}</td>
+                      <td>{b.timesUsed}×</td>
+                      <td className={s.muted}>{shortDate(b.updatedAt)}</td>
+                      {editTechnical && (
+                        <td className={s.actionCell}>
+                          <Button variant="secondary" className={s.small} loading={toggling === b.id} loadingLabel="Saving…" onClick={() => toggle(b)}>
+                            {b.active ? "Turn off" : "Turn on"}
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </Table>
             )}
 
@@ -341,6 +386,7 @@ export function Library() {
           <AnswerModal
             open={answerForm !== null}
             answer={answerForm?.mode === "edit" ? answerForm.answer : null}
+            kind={answerForm?.mode === "edit" && isTechnical(answerForm.answer) ? "technical" : "chatbot"}
             start={answerForm?.mode === "new" ? answerForm.start : undefined}
             products={data.myProducts}
             onClose={() => setAnswerForm(null)}
