@@ -1,6 +1,15 @@
 /* A6 Settings. Colours, sizes and fonts come from ../theme.css (admin style guide). */
 
-.page { display: grid; gap: var(--space-4); max-width: 880px; }
+/* Content 1100px, left-aligned like the other pages. The sticky save bar is a child of .page, so it spans the same width. */
+.page { display: grid; gap: var(--space-4); max-width: 1100px; }
+
+/* Under Team: Reply time targets | When to ping the team, then Escalation rules (partner only) on the left.
+   Cards in a row stretch to the same height; their content stays at the top. Below 1000px: 1 column. */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+.grid > .card { align-content: start; }
+@media (max-width: 999px) {
+  .grid { grid-template-columns: 1fr; }
+}
 
 .header {
   display: flex;

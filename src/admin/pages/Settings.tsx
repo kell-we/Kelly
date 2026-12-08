@@ -256,6 +256,8 @@ function SettingsForm() {
             </table>
           </section>
 
+          {/* 2–4 in a 2-column grid: Reply times | Pings, then Escalation rules (partners) */}
+          <div className={s.grid}>
           {/* 2. Reply time targets */}
           <section className={s.card} aria-labelledby="targets-title">
             <div>
@@ -336,6 +338,7 @@ function SettingsForm() {
               onChange={(v) => { setRules({ ...rules, whoCanEscalate: v }); setNotice(null); }}
             />
           </section>}
+          </div>
 
           <InviteModal
             open={inviteOpen}
