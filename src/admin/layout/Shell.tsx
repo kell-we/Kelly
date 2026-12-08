@@ -59,6 +59,8 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   const [pendingNav, setPendingNav] = useState<string | null>(null);
   /** This side's team: the user menu's email and the Switch user list. */
   const [team, setTeam] = useState<Agent[]>([]);
+  /** The signed-in person's organisation: the partner's name, or "Ecomdy" (Ecomdy's own door only). */
+  const [orgName, setOrgName] = useState<string | null>(session.side === "ecomdy" ? "Ecomdy" : null);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   // Name and role come with the sign-in, so they show straight away.
@@ -90,6 +92,16 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     api.listTeam(me).then((t) => { if (live) setTeam(teamWithLocal(t, me)); }).catch(() => { /* the menu just shows no one to switch to */ });
     return () => { live = false; };
   }, [version]);
+
+  // Partner side: the partner's own name (white label: never Ecomdy's).
+  useEffect(() => {
+    if (session.side !== "partner") return;
+    let live = true;
+    const partnerId = session.partnerId;
+    api.listPartners().then((ps) => { if (live) setOrgName(ps.find((p) => p.id === partnerId)?.name ?? null); }).catch(() => { /* falls back to the role */ });
+    return () => { live = false; };
+  }, [session]);
+  const roleWord = session.role === "admin" ? "Admin" : "Agent";
   const self = team.find((a) => a.id === session.agentId);
   const switchable = team
     .filter((a) => a.id !== session.agentId && isActiveMember(a))
@@ -206,6 +218,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               name={session.firstName}
               role={roleLabel}
               email={self?.email}
+              orgLine={orgName ? `${orgName} · ${roleWord}` : undefined}
               away={isAway(session.agentId)}
               onSetAway={(on) => setAway(session.agentId, on)}
               // Ecomdy staff sign in with their work account, so only partners change a password here.

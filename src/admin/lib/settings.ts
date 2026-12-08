@@ -58,7 +58,7 @@ let rules: Rules = {
   pingWho: "owner",
   autoEscalate: true,
   autoEscalateHours: 8, // 1 working day
-  whoCanEscalate: "everyone",
+  whoCanEscalate: "admins", // Agents (like Mai) don't see Escalate until an admin changes it
 };
 
 /** Ecomdy's own set: only the pings are used (the escalation fields stay at their defaults). */

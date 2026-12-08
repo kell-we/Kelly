@@ -13,6 +13,8 @@ interface UserMenuProps {
   name: string;
   role: string;
   email?: string;
+  /** Under the email: "Brightway Ads · Admin" or "Ecomdy · Agent". */
+  orgLine?: string;
   away: boolean;
   onSetAway: (away: boolean) => void;
   /** Partner side only: Ecomdy staff use their work account. */
@@ -29,7 +31,7 @@ interface UserMenuProps {
  * The avatar dot shows the status: green = Available, grey = Away.
  * Keyboard: Enter / Space / ↓ opens it, ↑ ↓ Home End move, Esc closes it, Tab moves on.
  */
-export function UserMenu({ name, role, email, away, onSetAway, onChangePassword, people, onSwitch, onSignOut }: UserMenuProps) {
+export function UserMenu({ name, role, email, orgLine, away, onSetAway, onChangePassword, people, onSwitch, onSignOut }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -102,7 +104,7 @@ export function UserMenu({ name, role, email, away, onSetAway, onChangePassword,
           <div className={s.info} role="none">
             <p className={s.infoName}>{name}</p>
             {email && <p className={s.infoMeta}>{email}</p>}
-            <p className={s.infoMeta}>{role}</p>
+            <p className={s.infoMeta}>{orgLine ?? role}</p>
           </div>
 
           <div className={s.group} role="group" aria-labelledby={`${id}-status`}>
