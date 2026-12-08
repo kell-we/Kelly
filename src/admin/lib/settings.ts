@@ -86,6 +86,9 @@ export function addInvite(input: { email: string; role: "admin" | "agent" }, par
   return a;
 }
 
+/** Removed in Settings: can't sign in any more. */
+export const isRemoved = (id: ID) => removed.has(id);
+
 export function markRemoved(id: ID) {
   removed.add(id);
 }

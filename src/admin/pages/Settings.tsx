@@ -8,6 +8,7 @@ import { me } from "../lib/me";
 import {
   addInvite, getRules, lateLimitText, pingLabels, replyTopics, saveRules, setUnsaved, teamWithLocal, type PingKey, type Rules,
 } from "../lib/settings";
+import { useSession } from "../lib/session";
 import { openRequestsOf, settingsSaved, team as teamActions, useRequestsVersion } from "../lib/store";
 import s from "./Settings.module.css";
 
@@ -45,7 +46,35 @@ const validHours = (v: string) => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Nu
 
 const sameRules = (a: Rules, b: Rules) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Agents don't change Settings: they get a short note instead (the sidebar hides the link too). */
 export function Settings() {
+  const session = useSession();
+  if (session?.side === "partner" && session.role !== "admin") return <AdminsOnly />;
+  return <SettingsForm />;
+}
+
+function AdminsOnly() {
+  const [admins, setAdmins] = useState<string[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.listTeam(me)
+      .then((team) => { if (live) setAdmins(team.filter((a) => a.role === "admin" && a.status !== "invited").map((a) => a.firstName)); })
+      .catch(() => { if (live) setAdmins([]); });
+    return () => { live = false; };
+  }, []);
+  const who = admins && admins.length > 0 ? admins.join(" or ") : "your team admin";
+  return (
+    <main className={s.page}>
+      <h1>Settings</h1>
+      <div className={s.card} role="note">
+        <p className={s.strong}>Only admins can change settings.</p>
+        <p className={s.cardNote}>{admins === null ? "\u00a0" : `Ask ${who} if a reply time, ping or escalation rule should change.`}</p>
+      </div>
+    </main>
+  );
+}
+
+function SettingsForm() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [hours, setHours] = useState<Hours | null>(null);
   const [rules, setRules] = useState<Rules>(getRules);

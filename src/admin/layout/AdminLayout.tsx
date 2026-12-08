@@ -1,11 +1,13 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
-import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@shared/api";
 import { Modal } from "../components/Modal";
+import { UserMenu } from "../components/UserMenu";
 import { me } from "../lib/me";
 import { hasUnsaved, setUnsaved } from "../lib/settings";
 import { isShownTo, requestStatus } from "../lib/requests";
+import { defaultPartnerDoor, ECOMDY_HOME_PATH, partnerDoors, signOut, useSession, type Session } from "../lib/session";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
 import s from "./AdminLayout.module.css";
@@ -16,31 +18,37 @@ const nav = [
   // Inbox stays active on request detail, which belongs to it.
   { to: "/admin", label: "Inbox", match: (p: string) => isInbox(p) || p.startsWith("/admin/requests") },
   { to: "/admin/library", label: "Answer library", match: (p: string) => p.startsWith("/admin/library") },
-  { to: "/admin/settings", label: "Settings", match: (p: string) => p.startsWith("/admin/settings") },
+  { to: "/admin/settings", label: "Settings", match: (p: string) => p.startsWith("/admin/settings"), adminsOnly: true },
 ];
+
+/** Sign-out goes through the same "Leave without saving?" check as links. */
+const SIGN_OUT = "sign-out";
 
 /**
  * Partner admin shell: sidebar + header bar + page. Loads the admin style guide (theme.css).
  * White label: the partner's own logo goes in the box. Never show "Ecomdy" as a brand here.
+ * Signed out → the partner login. Ecomdy staff → their own Inbox.
  */
 export function AdminLayout() {
+  const session = useSession();
+  if (!session) return <Navigate to={defaultPartnerDoor.loginPath} replace />;
+  if (session.side === "ecomdy") return <Navigate to={ECOMDY_HOME_PATH} replace />;
+  // A new person starts a fresh shell (count, menus), so nothing from the last person stays on screen.
+  return <PartnerShell key={session.agentId} session={session} />;
+}
+
+function PartnerShell({ session }: { session: Extract<Session, { side: "partner" }> }) {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   /** null = still loading (grey placeholder), "failed" = hide it. */
   const [openCount, setOpenCount] = useState<number | null | "failed">(null);
-  const [myName, setMyName] = useState<string | null>(null);
   /** Where to go once "Leave without saving" is confirmed (Settings has unsaved changes). */
   const [pendingNav, setPendingNav] = useState<string | null>(null);
 
-  // The name loads on its own, straight away, whichever admin page opens first (it doesn't wait for the count).
-  useEffect(() => {
-    let live = true;
-    api.listTeam(me)
-      .then((team) => { if (live) setMyName(team.find((a) => a.id === me.agentId)?.firstName ?? ""); })
-      .catch(() => { if (live) setMyName(""); });
-    return () => { live = false; };
-  }, []);
+  // Name and role come with the sign-in, so they show straight away.
+  const isAdmin = session.role === "admin";
+  const door = partnerDoors[session.door] ?? defaultPartnerDoor;
 
   // Re-count whenever a request changes (Solve, a decision, auto-escalation…), so the number always matches the Inbox.
   const version = useRequestsVersion();
@@ -79,21 +87,35 @@ export function AdminLayout() {
     setPendingNav(to);
   }
 
+  function doSignOut() {
+    const to = signOut();
+    navigate(to, { replace: true });
+  }
+
+  function askSignOut() {
+    if (hasUnsaved()) { setPendingNav(SIGN_OUT); return; }
+    doSignOut();
+  }
+
   function leave() {
     const to = pendingNav;
     setPendingNav(null);
     setUnsaved(false);
-    if (to) navigate(to);
+    if (to === SIGN_OUT) doSignOut();
+    else if (to) navigate(to);
   }
 
   return (
     <div className="admin-theme">
       <div className={s.shell}>
         <aside className={s.sidebar}>
-          <div className={s.logo} role="img" aria-label="Partner logo">Partner logo</div>
+          {door.logoUrl
+            ? <img className={s.logo} src={door.logoUrl} alt="Partner logo" />
+            : <div className={s.logo} role="img" aria-label="Partner logo">{door.logoLabel}</div>}
           <nav aria-label="Admin">
             <ul className={s.navList}>
-              {nav.map((item) => {
+              {/* Agents don't change Settings, so they don't see it. */}
+              {nav.filter((item) => isAdmin || !item.adminsOnly).map((item) => {
                 const active = item.match(pathname);
                 const isInboxItem = item.to === "/admin";
                 return (
@@ -133,15 +155,7 @@ export function AdminLayout() {
                 onChange={(e) => search(e.target.value)}
               />
             </form>
-            <div className={s.user}>
-              <span className={[s.avatar, myName === null && s.avatarLoading].filter(Boolean).join(" ")} aria-hidden="true">{myName?.charAt(0)}</span>
-              <span className={s.userText}>
-                {myName === null
-                  ? <span className={s.nameLoading} aria-hidden="true" />
-                  : <span className={s.userName}>{myName || " "}</span>}
-                <span className={s.userRole}>Partner admin</span>
-              </span>
-            </div>
+            <UserMenu name={session.firstName} role={isAdmin ? "Admin" : "Agent"} onSignOut={askSignOut} />
           </header>
           <div className={s.page}>
             <Outlet />
@@ -157,7 +171,7 @@ export function AdminLayout() {
               </>
             }
           >
-            <p>You changed some settings but didn't save them. If you leave now, those changes are lost.</p>
+            <p>You changed some settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : "leave"} now, those changes are lost.</p>
           </Modal>
         </div>
       </div>

@@ -1,7 +1,10 @@
 import { Route, Routes } from "react-router-dom";
 import { AdminLayout } from "./layout/AdminLayout";
+import { EcomdyHome } from "./pages/EcomdyHome";
+import { EcomdyLogin } from "./pages/EcomdyLogin";
 import { Inbox } from "./pages/Inbox";
 import { Library } from "./pages/Library";
+import { PartnerLogin } from "./pages/PartnerLogin";
 import { Placeholder } from "./pages/Placeholder";
 import { RequestDetailRoute } from "./pages/RequestDetail";
 import { Settings } from "./pages/Settings";
@@ -12,6 +15,10 @@ import { Settings } from "./pages/Settings";
 export function AdminRoutes() {
   return (
     <Routes>
+      {/* Two doors, same admin view (Sơn's decision). Partners never see Ecomdy's name. */}
+      <Route path="login" element={<PartnerLogin />} />
+      <Route path="ecomdy-login" element={<EcomdyLogin />} />
+      <Route path="ecomdy" element={<EcomdyHome />} />
       <Route element={<AdminLayout />}>
         <Route index element={<Inbox />} />
         <Route path="requests/:id" element={<RequestDetailRoute />} />
