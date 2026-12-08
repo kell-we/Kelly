@@ -647,7 +647,8 @@ export const mostAsked: MostAskedItem[] = [
   { id: "ma-6", scope: { side: "partner", partnerId: "pt-bright" }, question: "How do I download an invoice?", issueType: "general", productId: "p-billing", timesAsked: 41, timesThisWeek: 9, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: "ba-6" },
   { id: "ma-7", scope: { side: "partner", partnerId: "pt-bright" }, question: "Invoice without our tax number", issueType: "general", productId: "p-billing", timesAsked: 18, timesThisWeek: 6, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: null },
   { id: "ma-8", scope: { side: "partner", partnerId: "pt-bright" }, question: "Ads stopped after a card payment", issueType: "ad_account", productId: "p-ads", timesAsked: 15, timesThisWeek: 5, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: null },
-  { id: "ma-9", scope: { side: "partner", partnerId: "pt-bright" }, question: "Change the ad account time zone", issueType: "ad_account", productId: "p-ads", timesAsked: 7, timesThisWeek: 3, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: null },
+  // Answered by the technical answer ba-9 ("Can I change my ad account's time zone?"), so not a gap.
+  { id: "ma-9", scope: { side: "partner", partnerId: "pt-bright" }, question: "Change the ad account time zone", issueType: "ad_account", productId: "p-ads", timesAsked: 7, timesThisWeek: 3, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: "ba-9" },
   { id: "ma-10", scope: { side: "partner", partnerId: "pt-bright" }, question: "My top-up isn't showing", issueType: "payment", productId: "p-topup", timesAsked: 9, timesThisWeek: 0, lastAskedAt: "2026-12-01T01:00:00Z", botAnswerId: "ba-8" },
   { id: "ma-4", scope: { side: "ecomdy" }, question: "Why is my ad account under review?", issueType: "ad_account", productId: "p-tta", timesAsked: 96, lastAskedAt: "2026-12-04T03:00:00Z", botAnswerId: "ba-2" },
   // Ecomdy's own customers: questions the chatbot couldn't answer this week (Ecomdy's Answer library banner).
