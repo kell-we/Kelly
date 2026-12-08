@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Button, Input } from "@shared/components";
+import { LoginLayout } from "../components/LoginLayout";
 import { Modal } from "../components/Modal";
 import { defaultPartnerDoor, ECOMDY_HOME_PATH, signInPartner, SignInError, useSession, type PartnerDoor } from "../lib/session";
-import "../theme.css";
 import s from "./Login.module.css";
 
 /**
  * A1 · Partner login (white label). The partner's own door: their logo, never Ecomdy's name or logo.
  * Clickable prototype: any active teammate's email at this partner + any password signs you in.
+ * Layout: LoginLayout (colour panel from the partner's main colour + the form). No Ecomdy text anywhere.
  */
 export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor }) {
   const session = useSession();
@@ -42,58 +43,59 @@ export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor
   }
 
   return (
-    <div className="admin-theme">
-      <main className={s.page}>
-        <div className={s.card}>
-          {door.logoUrl
-            ? <img className={s.logo} src={door.logoUrl} alt="Partner logo" />
-            : <div className={s.logo} role="img" aria-label="Partner logo">{door.logoLabel}</div>}
+    <LoginLayout panelTitle="Every customer request, in one place." panelLine="Your team, your rules.">
+      {door.logoUrl
+        ? <img className={s.logo} src={door.logoUrl} alt="Partner logo" />
+        : <div className={s.logo} role="img" aria-label="Partner logo">{door.logoLabel}</div>}
 
-          <div className={s.heading}>
-            <h1>Welcome back</h1>
-            <p className={s.lead}>Sign in to answer your customers' requests.</p>
-          </div>
+      <div className={s.heading}>
+        <h1>Welcome back</h1>
+        <p className={s.lead}>Sign in to your Support Center.</p>
+      </div>
 
-          <form className={s.form} onSubmit={submit} noValidate>
-            <Input
-              label="Email"
-              type="email"
-              autoComplete="username"
-              value={email}
-              error={errors.email}
-              onChange={(e) => { setEmail(e.target.value); setErrors((x) => ({ ...x, email: undefined, form: undefined })); }}
-            />
-            <Input
-              label="Password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              error={errors.password}
-              onChange={(e) => { setPassword(e.target.value); setErrors((x) => ({ ...x, password: undefined, form: undefined })); }}
-            />
-            {errors.form && <p className={s.formError} role="alert">⚠ {errors.form}</p>}
-            <Button type="submit" fullWidth loading={busy} loadingLabel="Signing in…">Sign in</Button>
-            <Button variant="link" type="button" className={s.forgot} onClick={() => setForgotOpen(true)}>Forgot password?</Button>
-          </form>
+      <form className={s.form} onSubmit={submit} noValidate>
+        <Input
+          className={s.field}
+          label="Email address"
+          type="email"
+          autoComplete="username"
+          placeholder="name@company.com"
+          value={email}
+          error={errors.email}
+          onChange={(e) => { setEmail(e.target.value); setErrors((x) => ({ ...x, email: undefined, form: undefined })); }}
+        />
+        <Input
+          className={s.field}
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          value={password}
+          error={errors.password}
+          onChange={(e) => { setPassword(e.target.value); setErrors((x) => ({ ...x, password: undefined, form: undefined })); }}
+        />
+        <Button variant="link" type="button" className={s.forgot} onClick={() => setForgotOpen(true)}>Forgot password?</Button>
+        {errors.form && <p className={s.formError} role="alert">⚠ {errors.form}</p>}
+        <Button type="submit" fullWidth loading={busy} loadingLabel="Signing in…">Sign in</Button>
+      </form>
 
-          {/* Prototype only: so testers know which emails work. */}
-          {door.demoHint && (
-            <aside className={s.demo} aria-label="Prototype sign-in help">
-              <span className="admin-label">Prototype</span>
-              <p>{door.demoHint}</p>
-            </aside>
-          )}
-        </div>
+      <p className={s.small}>Authorised staff access only</p>
 
-        <Modal
-          open={forgotOpen}
-          title="Forgot your password?"
-          onClose={() => setForgotOpen(false)}
-          actions={<Button variant="secondary" onClick={() => setForgotOpen(false)}>OK</Button>}
-        >
-          <p>Ask your team admin to reset it. They can do it from Settings → Team.</p>
-        </Modal>
-      </main>
-    </div>
+      {/* Prototype only: so testers know which emails work. */}
+      {door.demoHint && (
+        <p className={s.demo} aria-label="Prototype sign-in help">
+          <span className={s.demoTag}>Prototype</span>{door.demoHint}
+        </p>
+      )}
+
+      <Modal
+        open={forgotOpen}
+        title="Forgot your password?"
+        onClose={() => setForgotOpen(false)}
+        actions={<Button variant="secondary" onClick={() => setForgotOpen(false)}>OK</Button>}
+      >
+        <p>Ask your team admin to reset it. They can do it from Settings → Team.</p>
+      </Modal>
+    </LoginLayout>
   );
 }

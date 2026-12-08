@@ -13,6 +13,7 @@
   --color-main-hover: #2521a3;
   --color-main-light: #eeeefc; /* selected row, hover */
   --color-page: #f9fafb;
+  --color-login-bg: #f0f1f5; /* behind the login card */
   --color-card: #ffffff;
   --color-danger: #b91c1c;
   --color-note: #fef9c3; /* internal notes (only staff see them) */

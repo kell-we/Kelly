@@ -1,4 +1,4 @@
-/* A1 Partner login and A0 Ecomdy staff login. Colours and sizes from ../theme.css. */
+/* A1 Partner login and A0 Ecomdy staff login (LoginLayout). Colours and sizes from ../theme.css. */
 
 .page {
   display: grid;
@@ -6,51 +6,105 @@
   min-height: 100vh;
   padding: var(--space-6) var(--space-4);
   box-sizing: border-box;
+  background: var(--color-login-bg);
 }
 
+/* One white card: colour panel left, form right. */
 .card {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-6);
   box-sizing: border-box;
-  width: min(400px, 100%);
-  padding: var(--space-8) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  width: min(1240px, 100%);
+  min-height: min(712px, calc(100vh - 2 * var(--space-6)));
+  padding: var(--space-6);
+  border-radius: 24px;
   background: var(--color-card);
-  box-shadow: 0 8px 24px rgb(17 24 39 / 0.06);
+  box-shadow: 0 8px 32px rgb(17 24 39 / 0.06);
 }
 
-/* Grey logo box: swap in the real logo file later. */
+/* ---------- Left: colour panel, CSS only. Drawn from --color-main, so each door gets its own colour. ---------- */
+.panel {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 24px;
+  background: linear-gradient(150deg, var(--color-main) 0%, color-mix(in srgb, var(--color-main) 72%, #000) 100%);
+}
+.circle {
+  position: absolute;
+  border-radius: var(--radius-round);
+  background: radial-gradient(circle at 30% 30%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.04) 70%);
+  pointer-events: none;
+}
+.circleA { width: 420px; height: 420px; top: -140px; right: -120px; }
+.circleB { width: 280px; height: 280px; top: 32%; left: -110px; opacity: 0.8; }
+.circleC { width: 200px; height: 200px; bottom: 18%; right: 14%; opacity: 0.6; }
+.panelText { position: relative; display: grid; gap: var(--space-2); padding: var(--space-8); color: #ffffff; }
+.panelText p { margin: 0; }
+.panelTitle { font: 600 var(--admin-section) / 1.3 var(--font-heading); }
+.panelLine { font-size: var(--admin-body); opacity: 0.85; }
+
+/* ---------- Right: the form, centred ---------- */
+.side { display: grid; place-items: center; padding: var(--space-6) var(--space-4); }
+.content { display: grid; gap: var(--space-6); width: min(424px, 100%); }
+
+/* Logo box: swap in the real logo file later. Light main colour, like the style guide's selected state. */
 .logo {
   display: grid;
   place-items: center;
   justify-self: center;
-  width: 160px;
-  height: 48px;
+  min-width: 154px;
+  height: 40px;
+  padding: 0 var(--space-6);
+  box-sizing: border-box;
   border-radius: var(--radius);
-  background: var(--color-border);
-  color: var(--color-text-secondary);
-  font: 600 var(--admin-small) / 1 var(--font-body);
+  background: var(--color-main-light);
+  color: var(--color-main);
+  font: 500 var(--admin-body) / 1 var(--font-body);
   object-fit: contain;
 }
 
-.heading { display: grid; gap: var(--space-1); text-align: center; }
+.heading { display: grid; gap: var(--space-2); text-align: center; }
 .lead { margin: 0; color: var(--color-text-secondary); }
 
 .form { display: grid; gap: var(--space-4); }
-.forgot { justify-self: center; }
+/* Field labels as the style guide's label: 12, uppercase (the shared Input stays as it is). */
+.field label {
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+/* "Forgot password?": a plain link on this page only. .form .forgot beats the shared Button's .link (Kelly's file stays as it is). */
+.form .forgot {
+  justify-self: end;
+  height: auto;
+  min-height: 0;
+  margin-top: calc(-1 * var(--space-2));
+  padding: 0;
+  color: var(--color-main);
+  font-weight: 400;
+  text-decoration: none;
+}
+.form .forgot:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 /* Not red: red is only for late. */
 .formError { margin: 0; font-weight: 600; }
 
 .small { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); text-align: center; }
 
-.demo {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3);
+/* Prototype sign-in help: small and grey, under the form. */
+.demo { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+.demoTag {
+  margin-right: var(--space-1);
+  padding: 1px 6px;
   border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
-  color: var(--color-text-secondary);
-  font-size: var(--admin-small);
+  border-radius: var(--radius-round);
 }
-.demo p { margin: 0; overflow-wrap: anywhere; }
+
+/* Below 900px: form only. */
+@media (max-width: 899px) {
+  .card { grid-template-columns: 1fr; min-height: 0; padding: var(--space-4); }
+  .panel { display: none; }
+}
