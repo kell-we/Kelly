@@ -12,6 +12,7 @@ import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
+import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
 import { withAway } from "../lib/presence";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
@@ -386,12 +387,23 @@ function RequestDetail({ id }: { id: ID }) {
           <section className={s.chat} aria-labelledby="chat-title">
             <h2 id="chat-title" className={s.sectionTitle}>Chat</h2>
             <ChatLog label="Chat with the customer">
-              {timeline(c.messages, notes).map((item) => {
+              {timeline(c.messages, notes, chatEvents(c, notes, appeal, solved)).map((item, i, all) => {
+                const when = chatTime(item.at, all[i - 1]?.at);
+                if (item.kind === "event") {
+                  const text = eventText(item.event, (id) =>
+                    escalatedView ? staffLabelForEcomdy(me, id, agents, partners) : team.some((a) => a.id === id) ? staffName(me, id, team) : null);
+                  if (!text) return null; // e.g. an Ecomdy teammate on the partner side: never named there
+                  return (
+                    <p key={`e-${i}`} className={s.event}>
+                      <span><span className="sr-only">Update: </span>{text} · <time dateTime={item.at}>{when}</time></span>
+                    </p>
+                  );
+                }
                 if (item.kind === "message") {
                   const sender = escalatedView && item.message.from === "team"
                     ? staffLabelForEcomdy(me, item.message.agentId, agents, partners)
                     : senderName(item.message, team);
-                  return <Bubble key={item.message.id} message={item.message} sender={sender} />;
+                  return <Bubble key={item.message.id} message={item.message} sender={sender} when={when} />;
                 }
                 const author = agents.find((a) => a.id === item.note.agentId);
                 const partnerNote = escalatedView && author?.team === "partner";
@@ -637,14 +649,41 @@ function SolveButton({ disabled, loading, onSolve }: { disabled: boolean; loadin
   );
 }
 
-type TimelineItem = { kind: "message"; at: string; message: Message } | { kind: "note"; at: string; note: InternalNote };
+type TimelineItem =
+  | { kind: "message"; at: string; message: Message }
+  | { kind: "note"; at: string; note: InternalNote }
+  | { kind: "event"; at: string; event: ChatEvent };
 
-/** Chat messages and internal notes, in time order. */
-function timeline(messages: Message[], notes: InternalNote[]): TimelineItem[] {
+/** At the same minute: "Assigned" comes before the reply it led to, every other event after the message it follows. */
+const order = (item: TimelineItem) => (item.kind === "event" && item.event.kind === "assigned" ? 0 : item.kind === "event" ? 2 : 1);
+
+/** Chat messages, internal notes and events, in time order. */
+function timeline(messages: Message[], notes: InternalNote[], events: ChatEvent[]): TimelineItem[] {
   return [
     ...messages.map((m): TimelineItem => ({ kind: "message", at: m.sentAt, message: m })),
     ...notes.map((n): TimelineItem => ({ kind: "note", at: n.createdAt, note: n })),
-  ].sort((a, b) => a.at.localeCompare(b.at));
+    ...events.map((e): TimelineItem => ({ kind: "event", at: e.at, event: e })),
+  ].sort((a, b) => a.at.localeCompare(b.at) || order(a) - order(b));
+}
+
+/** "2:15 PM"; with the day ("6 Dec, 2:15 PM") on the first item and whenever the day changes. */
+function chatTime(iso: string, previous?: string): string {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (previous && new Date(previous).toDateString() === d.toDateString()) return time;
+  return `${d.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
+}
+
+/** Divider text. null = don't show it (the viewer may not see who it is). */
+function eventText(e: ChatEvent, nameOf: (agentId: ID) => string | null): string | null {
+  switch (e.kind) {
+    case "passed": return "Passed to the team";
+    case "appeal_sent": return "Appeal sent";
+    case "assigned": { const who = e.agentId ? nameOf(e.agentId) : null; return who ? `Assigned to ${who}` : null; }
+    case "escalated": return "Escalated to Ecomdy";
+    case "sent_back": return "Sent back to partner";
+    case "solved": return "Solved";
+  }
 }
 
 function senderName(m: Message, team: Agent[]): string {
@@ -653,21 +692,53 @@ function senderName(m: Message, team: Agent[]): string {
   return staffName(me, m.agentId, team);
 }
 
-/** Admin view of a chat message: customer and chatbot on the left, staff on the right. */
-function Bubble({ message, sender }: { message: Message; sender: string }) {
+/** Read before each message, so the bubble's colour and side are never the only clue. */
+const srKind: Record<Message["from"], string> = { customer: "Customer message", bot: "Chatbot message", team: "Staff reply" };
+
+/** Admin view of a chat message: the customer on the left; the chatbot and staff on the right. */
+function Bubble({ message, sender, when }: { message: Message; sender: string; when: string }) {
   return (
     <article className={[s.message, s[message.from]].join(" ")}>
-      <p className={s.sender}>{sender}</p>
-      <div className={s.bubble}>
-        {message.text}
-        {message.attachments && message.attachments.length > 0 && (
-          <ul className={s.files}>
-            {message.attachments.map((f) => <li key={f.id}>📎 {f.fileName}</li>)}
-          </ul>
-        )}
+      <div className={s.body}>
+        <p className={s.sender}>
+          <span className="sr-only">{srKind[message.from]}. </span>
+          {sender} · <time dateTime={message.sentAt}>{when}</time>
+        </p>
+        <div className={s.bubble}>
+          {message.text}
+          {message.attachments && message.attachments.length > 0 && (
+            <ul className={s.files} aria-label="Attachments">
+              {message.attachments.map((f) => (
+                <li key={f.id} className={s.file}><DocIcon />{f.fileName}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-      <time className={s.time} dateTime={message.sentAt}>{shortDate(message.sentAt)}</time>
+      {message.from === "bot" && <span className={s.botIcon} aria-hidden="true"><BotIcon /></span>}
+      {message.from === "team" && <span className={s.avatar} aria-hidden="true">{initials(sender)}</span>}
     </article>
+  );
+}
+
+/** "Hoa (you)" → "H", "Hoa · Brightway Ads" → "H". */
+const initials = (label: string) => label.trim().charAt(0).toUpperCase();
+
+function BotIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="8" width="16" height="12" rx="3" />
+      <path d="M12 4v4M9 14h.01M15 14h.01" />
+    </svg>
+  );
+}
+
+function DocIcon() {
+  return (
+    <svg className={s.fileIcon} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+    </svg>
   );
 }
 

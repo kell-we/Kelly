@@ -18,6 +18,7 @@ import { useSyncExternalStore } from "react";
 import { api, NotAllowedError, replyDue } from "@shared/api";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
 import { AUTO_ESCALATION_NOTE } from "./requests";
+import { logEvent } from "./chatEvents";
 import { me } from "./me";
 import { awayMessage, isAway } from "./presence";
 import { getRules, markRemoved } from "./settings";
@@ -87,7 +88,16 @@ export const lastRealReply = (c: Conversation) => realReplies(c).at(-1)?.text ??
 
 /** One owner per request: replying or asking for info takes ownership if nobody owns it yet. */
 async function ensureOwner(c: Conversation) {
-  if (!c.assigneeId) await api.assign(me, c.id, me.agentId);
+  if (!c.assigneeId) {
+    await api.assign(me, c.id, me.agentId);
+    logEvent(c.id, { kind: "assigned", at: new Date().toISOString(), agentId: me.agentId });
+  }
+}
+
+/** Logs "Solved" in the chat (lib/chatEvents) and passes the request through. */
+function solvedNow<T extends { id: ID }>(c: T): T {
+  logEvent(c.id, { kind: "solved", at: new Date().toISOString() });
+  return c;
 }
 
 /** The appeals behind these requests, by id (one api call each, in parallel). The Inbox needs them to know which appeals are decided. */
@@ -174,6 +184,7 @@ export const requests = {
   async assignToMe(id: ID): Promise<Conversation> {
     // Assigning doesn't change the status, so a local status (e.g. Solved) stays.
     const c = await api.assign(me, id, me.agentId);
+    logEvent(id, { kind: "assigned", at: new Date().toISOString(), agentId: me.agentId });
     changed();
     return withLocal(c);
   },
@@ -194,13 +205,16 @@ export const requests = {
 
   /** Status → Escalated; owner → the escalation team. The partner can still view it and add notes. */
   async escalate(id: ID, note: string): Promise<Conversation> {
-    return statusFromApi(await api.escalateToEcomdy(me, id, note));
+    const c = await api.escalateToEcomdy(me, id, note);
+    if (c.escalation) logEvent(id, { kind: "escalated", at: c.escalation.at });
+    return statusFromApi(c);
   },
 
   /** Status → Solved. Only after at least one real reply (a question from "Ask for more info" doesn't count). */
   async solve(c: Conversation): Promise<Conversation> {
     if (!hasRealReply(c)) throw new NotAllowedError("Reply to the customer first.");
     local.set(c.id, { status: "solved", at: c.updatedAt });
+    solvedNow(c);
     changed();
     return withLocal(c);
   },
@@ -210,6 +224,7 @@ export const requests = {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
     await ensureOwner(c);
     await api.decideAppeal(me, c.appealId, { unblock: true });
+    solvedNow(c);
     return statusFromApi(await api.getConversationForAdmin(me, c.id));
   },
 
@@ -228,6 +243,7 @@ export const requests = {
       throw new NotAllowedError(awayMessage(who));
     }
     const c = await api.assign(me, id, agentId);
+    if (agentId) logEvent(id, { kind: "assigned", at: new Date().toISOString(), agentId });
     changed();
     return withLocal(c);
   },
@@ -235,7 +251,7 @@ export const requests = {
   /** Ecomdy on an escalated request: the reply goes to the customer's chat + email, status → Solved. Takes ownership if nobody has it. */
   async replyAndSolve(c: Conversation, text: string): Promise<Conversation> {
     await ensureOwner(c);
-    return statusFromApi(await api.sendTeamReply(me, c.id, text, true));
+    return statusFromApi(solvedNow(await api.sendTeamReply(me, c.id, text, true)));
   },
 
   /**
@@ -248,10 +264,12 @@ export const requests = {
     const auto = c.escalation?.note === AUTO_LATE_NOTE;
     const escalatedBy = c.escalation?.agentId;
     const partnerId = c.partnerId;
-    await api.sendBackToPartner(me, c.id, reason);
+    const back = await api.sendBackToPartner(me, c.id, reason);
+    if (back?.escalation) logEvent(c.id, { kind: "sent_back", at: back.escalation.at });
     if (!auto && escalatedBy && partnerId) {
       // The partner's own action in the real product; the prototype makes it as that person.
       await api.assign({ side: "partner", partnerId, agentId: escalatedBy }, c.id, escalatedBy);
+      logEvent(c.id, { kind: "assigned", at: new Date().toISOString(), agentId: escalatedBy });
     }
     local.delete(c.id);
     changed();
