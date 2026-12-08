@@ -235,3 +235,7 @@
 .whyTried strong { color: var(--color-text); font-weight: 600; }
 /* Above the reply box: what the customer sees as the sender. */
 .customerSees { margin: 0 0 calc(-1 * var(--space-2)); color: var(--color-text-secondary); font-size: var(--admin-small); }
+
+/* A7e: the white-label hint above Unblock / Keep block (partner customers). */
+.actionsWrap { display: grid; justify-items: end; gap: var(--space-1); }
+.customerSeesTop { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }

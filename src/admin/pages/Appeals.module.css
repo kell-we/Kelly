@@ -2,12 +2,12 @@
 
 /* table.table beats the Inbox's 6-column widths. */
 table.table th:nth-child(1) { width: 19%; }
-table.table th:nth-child(2) { width: 11%; }
-table.table th:nth-child(3) { width: 19%; }
+table.table th:nth-child(2) { width: 20%; }
+table.table th:nth-child(3) { width: 12%; }
 table.table th:nth-child(4) { width: 10%; }
-table.table th:nth-child(5) { width: 20%; }
-table.table th:nth-child(6) { width: 8%; }
-table.table th:nth-child(7) { width: 13%; }
+table.table th:nth-child(5) { width: 19%; }
+table.table th:nth-child(6) { width: 9%; }
+table.table th:nth-child(7) { width: 11%; }
 
 /* Block reason: two lines at most, full text on hover. */
 .reason {

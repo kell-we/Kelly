@@ -15,7 +15,7 @@ import a from "./Appeals.module.css";
  * Whoever placed the block decides (Sơn), so appeals of a partner's own blocks never come here.
  * Tabs: To decide (late first) · Decided (the appeal history, newest decision first).
  * Opening a row goes to the appeal page (/admin/ecomdy/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
- * Filters live in the address (?tab=…&customer=…&product=…), so Back from an appeal keeps them.
+ * Filters live in the address (?tab=…&partner=…&product=…), so Back from an appeal keeps them.
  */
 
 interface Loaded {
@@ -43,9 +43,12 @@ const OWN = "own";
 interface AppealRow extends InboxRow {
   appeal: Appeal | null;
   block: AccountBlock | null;
-  /** "Ecomdy" for its own customers, or the partner's name. */
-  customerOf: string;
-  customerKey: string;
+  /** The partner's name, or "Ecomdy customer" for Ecomdy's own. */
+  partnerLabel: string;
+  /** Partner id, or OWN for Ecomdy's own customers (the Partner filter). */
+  partnerKey: string;
+  /** Who placed the block: the Ecomdy staff member, or "Ecomdy team" when the block doesn't name one. */
+  blockedBy: string;
   /** 1 = first appeal on this block, 2 = second… */
   appealNumber: number;
 }
@@ -108,7 +111,7 @@ export function Appeals() {
     return () => { live = false; };
   }, [load, version]);
 
-  function setParam(key: "tab" | "customer" | "product", value: string) {
+  function setParam(key: "tab" | "partner" | "product", value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
@@ -116,7 +119,7 @@ export function Appeals() {
 
   function clearFilters() {
     const next = new URLSearchParams(params);
-    next.delete("customer");
+    next.delete("partner");
     next.delete("product");
     setParams(next, { replace: true });
   }
@@ -143,8 +146,9 @@ export function Appeals() {
           ...toRow(me, c, data),
           appeal,
           block,
-          customerOf: c.partnerId === null ? "Ecomdy" : partner?.name ?? "Partner",
-          customerKey: c.partnerId ?? OWN,
+          partnerLabel: c.partnerId === null ? "Ecomdy customer" : partner?.name ?? "Partner",
+          partnerKey: c.partnerId ?? OWN,
+          blockedBy: data.team.find((x) => x.id === block?.blockedByAgentId)?.firstName ?? "Ecomdy team",
           appealNumber: earlier + 1,
         };
       })
@@ -153,10 +157,10 @@ export function Appeals() {
   const tab: TabId = isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "to_decide";
   const currentTab = tabs.find((t) => t.id === tab)!;
 
-  const customerOptions = data
+  const partnerOptions = data
     ? [
-        ...(allRows.some((r) => r.customerKey === OWN) ? [{ value: OWN, label: "Ecomdy's own customers" }] : []),
-        ...data.partners.filter((p) => allRows.some((r) => r.customerKey === p.id)).map((p) => ({ value: p.id, label: p.name })),
+        ...(allRows.some((r) => r.partnerKey === OWN) ? [{ value: OWN, label: "Ecomdy customers" }] : []),
+        ...data.partners.filter((p) => allRows.some((r) => r.partnerKey === p.id)).map((p) => ({ value: p.id, label: p.name })),
       ]
     : [];
   // Two partners can both have a "Billing": say whose it is.
@@ -169,11 +173,11 @@ export function Appeals() {
           return { value: p.id, label: sameName && owner ? `${p.name} · ${owner.name}` : p.name };
         })
     : [];
-  const customerParam = customerOptions.some((o) => o.value === params.get("customer")) ? params.get("customer")! : "";
+  const partnerParam = partnerOptions.some((o) => o.value === params.get("partner")) ? params.get("partner")! : "";
   const productParam = productOptions.some((o) => o.value === params.get("product")) ? params.get("product")! : "";
-  const filtersOn = Boolean(customerParam || productParam);
+  const filtersOn = Boolean(partnerParam || productParam);
 
-  const filtered = allRows.filter((r) => (!customerParam || r.customerKey === customerParam) && (!productParam || r.productId === productParam));
+  const filtered = allRows.filter((r) => (!partnerParam || r.partnerKey === partnerParam) && (!productParam || r.productId === productParam));
   const decided = (r: AppealRow) => isDecided(r.appeal);
   const counts: Record<TabId, number> = {
     to_decide: filtered.filter((r) => !decided(r)).length,
@@ -196,8 +200,8 @@ export function Appeals() {
         <h1>Appeals</h1>
         {data && (
           <div className={s.filters}>
-            <Dropdown label="Customer of" value={customerParam} onChange={(v) => setParam("customer", v)}
-              options={[{ value: "", label: "Everyone" }, ...customerOptions]} />
+            <Dropdown label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
+              options={[{ value: "", label: "All" }, ...partnerOptions]} />
             <Dropdown label="Product" value={productParam} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...productOptions]} />
           </div>
@@ -277,12 +281,12 @@ function Head({ tab }: { tab: TabId }) {
   return (
     <thead>
       <tr>
-        <th scope="col">Appeal</th>
-        <th scope="col">Customer of</th>
+        <th scope="col">Request</th>
         <th scope="col">Customer email</th>
+        <th scope="col">Partner</th>
         <th scope="col">Product</th>
         <th scope="col">Block reason</th>
-        <th scope="col">Owner</th>
+        <th scope="col">Blocked by</th>
         <th scope="col">{tab === "to_decide" ? "Decide by" : "Decision"}</th>
       </tr>
     </thead>
@@ -293,7 +297,6 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
   row: AppealRow; tab: TabId; base: string; backSearch: string; team: Agent[];
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
-  const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
   const late = tab === "to_decide" && row.overdue;
   const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
   return (
@@ -302,16 +305,16 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
         <Link to={`${base}/appeals/${row.id}`} state={{ from: backSearch }} className={s.requestTitle} title={row.title}>{row.title}</Link>
         <span className={s.meta}>#{row.id} · {ordinal(row.appealNumber)} appeal</span>
       </td>
-      <td>{row.customerOf}</td>
       <td>
         <span className={s.email}>{row.email}</span>
         <span className={row.emailVerified ? s.tagVerified : s.tagMissing}>
           {row.emailVerified ? "Email ✓ verified" : "not found"}
         </span>
       </td>
+      <td>{row.partnerLabel}</td>
       <td>{row.productName}</td>
       <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>
-      <td>{owner}</td>
+      <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
         <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
           {!row.dueAt ? "—" : late

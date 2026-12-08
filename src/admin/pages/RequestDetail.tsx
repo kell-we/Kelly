@@ -205,6 +205,8 @@ function RequestDetail({ id }: { id: ID }) {
   const partnerCustomer = me.side === "ecomdy" && c.partnerId !== null;
   // A7b only: escalation actions, partner staff and partner notes in the history.
   const escalatedView = partnerCustomer && !c.appealId;
+  // A7e: an appeal of Ecomdy's block, on Ecomdy's screen. Decide by sits in the Appeal card.
+  const ecomdyAppeal = me.side === "ecomdy" && Boolean(c.appealId);
   const partnerName = partners.find((p) => p.id === c.partnerId)?.name ?? "Partner";
   const row = toRow(me, c, { team, products, targets, appeals: appeal ? new Map([[appeal.id, appeal]]) : undefined });
   const status = requestStatus(c);
@@ -212,9 +214,11 @@ function RequestDetail({ id }: { id: ID }) {
   const isEscalated = c.escalation?.state === "escalated" && c.handledBy !== me.side;
   const solved = status === "solved";
   const decided = isDecided(appeal);
+  // White-label hint (partner customers): above Unblock / Keep block and above the reply box.
+  const customerSeesHint = partnerCustomer && mine && !solved && !decided;
   // A4: only the team that placed the block decides, and only once.
   const canDecide = mine && Boolean(appeal) && !decided && block?.blockedBy === me.side;
-  const blockedByName = !block ? "—" : block.blockedBy !== me.side ? "Ecomdy" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? "Your team";
+  const blockedByName = !block ? "—" : block.blockedBy !== me.side ? "Ecomdy" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? (me.side === "ecomdy" ? "Ecomdy team" : "Your team"); // matches the Appeals list
   const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
   const staffReplied = hasRealReply(c); // a question from "Ask for more info" doesn't count
   const dueText = replyDueText(row);
@@ -260,7 +264,7 @@ function RequestDetail({ id }: { id: ID }) {
               )}
             </div>
             <div><dt>Owner</dt><dd>{owner}</dd></div>
-            {!solved && !decided && (
+            {!solved && !decided && !ecomdyAppeal && (
               <div>
                 <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
                 <dd className={row.overdue ? s.late : undefined}>
@@ -276,6 +280,8 @@ function RequestDetail({ id }: { id: ID }) {
         </div>
 
         {mine && (
+          <div className={s.actionsWrap}>
+          {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{CUSTOMER_SEES}</p>}
           <div className={s.actions}>
             {canAssign && (
               <Button variant="secondary" loading={busy === "assign"} loadingLabel="Assigning…"
@@ -313,6 +319,7 @@ function RequestDetail({ id }: { id: ID }) {
                 <Button onClick={() => setDecision("unblock")}>Unblock</Button>
               </>
             )}
+          </div>
           </div>
         )}
       </header>
@@ -360,7 +367,10 @@ function RequestDetail({ id }: { id: ID }) {
       <div className={s.columns}>
         {/* ---------- 2. Middle ---------- */}
         <div className={s.main}>
-          {appeal && <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf} />}
+          {appeal && (
+            <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf}
+              decideBy={ecomdyAppeal && row.dueAt ? { text: decideByDate(row.dueAt), late: row.overdue } : null} />
+          )}
 
           <section className={s.summary} aria-labelledby="summary-title">
             <h2 id="summary-title" className="admin-label">Chatbot summary</h2>
@@ -400,9 +410,7 @@ function RequestDetail({ id }: { id: ID }) {
             </ChatLog>
           </section>
 
-          {partnerCustomer && mine && !solved && !decided && (
-            <p className={s.customerSees}>Customer sees: Support team (your name and Ecomdy stay hidden)</p>
-          )}
+          {customerSeesHint && <p className={s.customerSees}>{CUSTOMER_SEES}</p>}
           <ReplyBox
             canReply={mine && !solved && !decided}
             sendVariant={canDecide ? "secondary" : "primary"}
@@ -493,7 +501,7 @@ function RequestDetail({ id }: { id: ID }) {
           show(await requests.unblock(c), { status: "unblocked", decidedBy: me.agentId, decidedAt: new Date().toISOString() });
           setDecision(null);
           setNotice({ kind: "ok", text: "Account unblocked and request solved. The customer got the message in the chat + email." });
-          setBotOpen(true); // every solve offers "Add to chatbot answers"
+          // No "Add to chatbot answers": an appeal is about one person's account, not a reusable answer (Bel).
         }}
       />
 
@@ -504,7 +512,7 @@ function RequestDetail({ id }: { id: ID }) {
           show(await requests.keepBlock(c, reason), { status: "kept_blocked", decisionReason: reason, decidedBy: me.agentId, decidedAt: new Date().toISOString() });
           setDecision(null);
           setNotice({ kind: "ok", text: "Block kept and request solved. The customer got your reason in the chat + email." });
-          setBotOpen(true); // every solve offers "Add to chatbot answers"
+          // No "Add to chatbot answers" here either (see Unblock).
         }}
       />
 
@@ -525,6 +533,9 @@ function RequestDetail({ id }: { id: ID }) {
 }
 
 // ---------- Pieces ----------
+
+/** White label: a partner's customer never sees Ecomdy's name or the staff member's. */
+const CUSTOMER_SEES = "Customer sees: Support team (your name and Ecomdy stay hidden)";
 
 /** "Decide by" for appeals: a real date, e.g. "Wed 9 Dec, 17:00". */
 const decideByDate = (d: Date) => d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

@@ -52,3 +52,6 @@
   font: 600 var(--admin-small) / 20px var(--font-body);
 }
 .itemText { overflow-wrap: anywhere; }
+
+/* A7e: a late "Decide by" is red, like late rows. */
+.late { color: var(--late-text); font-weight: 700; }

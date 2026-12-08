@@ -10,6 +10,8 @@ interface AppealCardProps {
   history: Appeal[];
   /** Name of the person who decided an appeal. */
   nameOf: (agentId: ID | null) => string;
+  /** A7e: "Decide by" inside the card (partner A4 keeps it in the top bar). Not shown once decided. */
+  decideBy?: { text: string; late: boolean } | null;
 }
 
 const date = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -24,7 +26,7 @@ function decisionText(a: Appeal, nameOf: (id: ID | null) => string): string | nu
  * A4 · Appeal section (top of Request detail): the block, the customer's appeal + proof,
  * the decision once made, and earlier appeals on the same block.
  */
-export function AppealCard({ appeal, block, blockedByName, history, nameOf }: AppealCardProps) {
+export function AppealCard({ appeal, block, blockedByName, history, nameOf, decideBy }: AppealCardProps) {
   const decision = decisionText(appeal, nameOf);
   return (
     <section className={s.card} aria-labelledby="appeal-title">
@@ -34,6 +36,14 @@ export function AppealCard({ appeal, block, blockedByName, history, nameOf }: Ap
         {block && <div className={s.wide}><dt>Block reason</dt><dd>{block.reason}</dd></div>}
         <div><dt>Blocked by</dt><dd>{blockedByName}</dd></div>
         {block && <div><dt>Blocked on</dt><dd>{date(block.blockedAt)}</dd></div>}
+        {decideBy && !decision && (
+          <div>
+            <dt>Decide by</dt>
+            <dd className={decideBy.late ? s.late : undefined}>
+              {decideBy.late && "⚠ Late · "}{decideBy.text}{decideBy.late && <span className="sr-only"> (late)</span>}
+            </dd>
+          </div>
+        )}
         <div className={s.wide}><dt>Customer's appeal</dt><dd>{appeal.explanation}</dd></div>
         {appeal.proof.length > 0 && (
           <div className={s.wide}>
