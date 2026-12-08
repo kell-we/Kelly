@@ -8,19 +8,30 @@
  * Fonts (Inter 400–700, Montserrat 600–700) are already loaded in index.html.
  */
 .admin-theme {
-  /* --- Colours --- */
+  /*
+   * --- Colours ---
+   * Contrast rules (UI review, Dec 2026):
+   * - Page #F3F4F6 behind white cards; card and table borders #D1D5DB, so cards stand out.
+   * - Controls (inputs, dropdowns, search, reply box, switch "off" track): #858C97, 3:1 against white.
+   * - Secondary text: #6B7280 only on plain white; #4B5563 on anything tinted (page, late rows, hover, bubbles,
+   *   notes, banners, tags). The page is tinted, so --color-text-secondary starts as the tint here. Every rule that
+   *   paints a white background (var(--color-card)) sets it back to --color-text-secondary-white; every rule that
+   *   paints a tinted one sets --color-text-secondary-tint. Do the same in new components.
+   */
   --color-main: #2f2bc6;
   --color-main-hover: #2521a3;
   --color-main-light: #eeeefc; /* selected row, hover */
-  --color-page: #f9fafb;
+  --color-page: #f3f4f6; /* behind white cards */
   --color-login-bg: #f0f1f5; /* behind the login card */
   --color-card: #ffffff;
   --color-danger: #b91c1c;
   --color-note: #fef9c3; /* internal notes (only staff see them) */
   --color-note-border: #fde68a;
   --color-partner-note: #f1f0fd; /* Ecomdy screens: a partner's internal note (not Ecomdy's own yellow) */
-  --color-partner-note-border: #c9c7f3;
+  --color-partner-note-border: #a78bfa; /* dashed, with a "🔒 Partner note" label: never mistaken for a staff reply */
   --color-bot-bubble: #f3f4f6; /* Request detail: chatbot bubble, file chips */
+  --color-control-border: #858c97; /* inputs, dropdowns, search, reply box, switch "off" track (3:1) */
+  --color-text-secondary-tint: #4b5563; /* secondary text on a tinted background */
   --color-option-hover: #f3f4f6; /* dropdown option: hover + selected (grey, not blue) */
   --focus-ring: 0 0 0 2px rgb(47 43 198 / 0.3); /* soft main-colour ring, keyboard focus */
 
@@ -29,25 +40,26 @@
   --color-primary-hover: var(--color-main-hover);
   --color-on-primary: #ffffff;
   --color-text: #1f2937;
-  --color-text-secondary: #6b7280;
-  --color-border: #e5e7eb;
+  --color-text-secondary-white: #6b7280; /* secondary text on plain white only */
+  --color-text-secondary: var(--color-text-secondary-tint); /* the page is tinted; white surfaces reset it */
+  --color-border: #d1d5db; /* cards, tables, dividers */
   --color-bg: var(--color-card);
   --color-bg-subtle: var(--color-page);
   --color-disabled-bg: #e5e7eb;
 
-  /* Status pills: text / background (fully round). Waiting is an outline, so it differs from Open. */
+  /* Status pills: text / background (fully round). Waiting is violet, so it differs from Open (grey). */
   --status-open-text: #374151;        --status-open-bg: #f3f4f6;
   --status-progress-text: #1d4ed8;    --status-progress-bg: #dbeafe;
-  --status-waiting-text: #374151;     --status-waiting-bg: #ffffff;   --status-waiting-border: #d1d5db;
+  --status-waiting-text: #6d28d9;     --status-waiting-bg: #ede9fe;
   --status-escalated-text: #b45309;   --status-escalated-bg: #fef3c7;
   --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
   --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
-  /* User menu status dot: Available uses --status-solved-text (green); Away is this grey. */
-  --status-away: #9ca3af;
+  /* User menu status dot: Available uses --status-solved-text (green); Away is this grey. Both get a 2px white ring. */
+  --status-away: #6b7280;
 
-  /* Email tags (unchanged): verified = green, not found = amber */
+  /* Email tags: verified = green, not found = grey with ⚠ (amber only ever means Escalated) */
   --tag-verified-text: #15803d;  --tag-verified-bg: #dcfce7;
-  --tag-missing-text: #b45309;   --tag-missing-bg: #fef3c7;
+  --tag-missing-text: #374151;   --tag-missing-bg: #f3f4f6;
 
   /* Red is ONLY for late. */
   --late-text: #b91c1c;
@@ -97,3 +109,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
 }
+
+/* Disabled buttons sit on a grey fill (shared Button), so their text uses the tint too. */
+.admin-theme button:disabled { --color-text-secondary: var(--color-text-secondary-tint); }

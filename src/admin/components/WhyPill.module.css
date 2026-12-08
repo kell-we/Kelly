@@ -7,4 +7,4 @@
   white-space: nowrap;
 }
 .partner { background: var(--status-escalated-bg); color: var(--status-escalated-text); }
-.auto { background: var(--status-open-bg); color: var(--status-open-text); }
+.auto { background: var(--status-open-bg); color: var(--status-open-text); --color-text-secondary: var(--color-text-secondary-tint); }

@@ -13,6 +13,7 @@
   background: var(--color-card);
   color: var(--color-text);
   box-shadow: 0 16px 48px rgb(17 24 39 / 0.18);
+  --color-text-secondary: var(--color-text-secondary-white);
 }
 .dialog::backdrop { background: rgb(17 24 39 / 0.4); }
 
@@ -46,7 +47,7 @@
   line-height: 1;
   cursor: pointer;
 }
-.close:hover { background: var(--color-option-hover); color: var(--color-text); }
+.close:hover { background: var(--color-option-hover); color: var(--color-text); --color-text-secondary: var(--color-text-secondary-tint); }
 .close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* Only this part scrolls, and only up and down. Long words wrap instead of pushing the width. */

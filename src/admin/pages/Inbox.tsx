@@ -332,7 +332,7 @@ function Row({ row, now, assigning, backSearch, base, onAssign, onOpen }: {
       <td>
         <span className={s.email}>{row.email}</span>
         <span className={row.emailVerified ? s.tagVerified : s.tagMissing}>
-          {row.emailVerified ? "Email ✓ verified" : "not found"}
+          {row.emailVerified ? "Email ✓ verified" : <><span aria-hidden="true">⚠ </span>not found</>}
         </span>
       </td>
       <td>{row.productName}</td>

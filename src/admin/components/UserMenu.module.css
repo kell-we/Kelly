@@ -12,7 +12,7 @@
   text-align: left;
   cursor: pointer;
 }
-.button:hover { background: var(--color-option-hover); }
+.button:hover { background: var(--color-option-hover); --color-text-secondary: var(--color-text-secondary-tint); }
 .button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .avatar {
   display: grid;
@@ -23,6 +23,7 @@
   background: var(--color-main-light);
   color: var(--color-main);
   font: 600 var(--admin-body) / 1 var(--font-body);
+  --color-text-secondary: var(--color-text-secondary-tint);
 }
 .text { display: grid; }
 .name { font: 600 var(--admin-body) / 1.3 var(--font-body); }
@@ -40,6 +41,7 @@
   border-radius: var(--radius);
   background: var(--color-card);
   box-shadow: 0 8px 24px rgb(17 24 39 / 0.12);
+  --color-text-secondary: var(--color-text-secondary-white);
 }
 .item {
   display: block;
@@ -53,7 +55,7 @@
   text-align: left;
   cursor: pointer;
 }
-.item:hover, .item:focus-visible { outline: none; background: var(--color-option-hover); }
+.item:hover, .item:focus-visible { outline: none; background: var(--color-option-hover); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* Avatar + status dot (green = Available, grey = Away). */
 .avatarWrap { position: relative; display: inline-flex; }
@@ -62,11 +64,12 @@
   width: 10px;
   height: 10px;
   border-radius: var(--radius-round);
+  box-shadow: 0 0 0 2px var(--color-card); /* 2px white ring */
 }
-.avatarWrap .dot { position: absolute; right: -1px; bottom: -1px; box-shadow: 0 0 0 2px var(--color-card); }
+.avatarWrap .dot { position: absolute; right: -1px; bottom: -1px; }
 .dotOn { background: var(--status-solved-text); }
 .dotAway { background: var(--status-away); }
-.dotInline { margin-right: var(--space-2); }
+.dotInline { margin: 0 var(--space-2) 0 2px; }
 
 /* Who you are, at the top of the menu. */
 .info { padding: var(--space-2) var(--space-3) var(--space-3); }

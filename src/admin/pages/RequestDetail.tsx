@@ -407,9 +407,11 @@ function RequestDetail({ id }: { id: ID }) {
                 }
                 const author = agents.find((a) => a.id === item.note.agentId);
                 const partnerNote = escalatedView && author?.team === "partner";
-                const label = !escalatedView
+                const label: ReactNode = !escalatedView
                   ? "Internal note · only staff see this"
-                  : partnerNote ? `${partnerName} note · ${author?.firstName ?? "Staff"}` : "Ecomdy note · the partner doesn't see this";
+                  : partnerNote
+                    ? <><span aria-hidden="true">🔒 </span>Partner note · {partnerName}</>
+                    : "Ecomdy note · the partner doesn't see this";
                 return (
                   <article key={item.note.id} className={partnerNote ? s.partnerNote : s.note}>
                     <p className={s.noteLabel}>{label}</p>
@@ -456,7 +458,7 @@ function RequestDetail({ id }: { id: ID }) {
                   <dd>
                     <span className={s.email}>{c.customer.email}</span>
                     <span className={c.customer.knownAccount ? s.tagVerified : s.tagMissing}>
-                      {c.customer.knownAccount ? "Email ✓ verified" : "not found"}
+                      {c.customer.knownAccount ? "Email ✓ verified" : <><span aria-hidden="true">⚠ </span>not found</>}
                     </span>
                   </dd>
                 </div>

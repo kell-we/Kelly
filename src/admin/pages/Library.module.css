@@ -18,6 +18,7 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-card);
   background: var(--color-main-light);
+  --color-text-secondary: var(--color-text-secondary-tint);
 }
 /* Chat icon · text · Review (right) */
 .bannerRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -44,11 +45,12 @@
   max-width: 100%;
   height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-round);
   background: var(--color-card);
   color: var(--color-text);
   font: 400 var(--admin-body) / 20px var(--font-body);
+  --color-text-secondary: var(--color-text-secondary-white);
 }
 .search:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
 
@@ -78,6 +80,7 @@
   color: var(--color-text);
   font: 600 var(--admin-small) / 1.3 var(--font-body);
   text-align: center;
+  --color-text-secondary: var(--color-text-secondary-tint);
 }
 .tab[aria-selected="true"] .count { background: var(--color-main); color: #ffffff; }
 
@@ -91,6 +94,7 @@
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
 }
 .table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
 .table th {
@@ -102,6 +106,7 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-align: left;
+  --color-text-secondary: var(--color-text-secondary-tint);
 }
 .table td {
   padding: var(--space-3) var(--space-4);
@@ -111,9 +116,9 @@
 .table tbody tr:last-child td { border-bottom: 0; }
 
 .row { cursor: pointer; }
-.row:hover td { background: var(--color-option-hover); }
+.row:hover td { background: var(--color-option-hover); --color-text-secondary: var(--color-text-secondary-tint); }
 .row:focus-visible { outline: none; }
-.row:focus-visible td { background: var(--color-option-hover); box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
+.row:focus-visible td { background: var(--color-option-hover); box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
 .chevron { color: var(--color-text-secondary); font-size: 18px; text-align: right; }
 
 /* Row on/off switch: On = main colour, Off = grey */
@@ -130,7 +135,7 @@
   width: 36px;
   height: 20px;
   border-radius: var(--radius-round);
-  background: var(--color-border);
+  background: var(--color-control-border);
   transition: background 0.15s;
 }
 .knob::after {
@@ -185,6 +190,7 @@
   color: var(--color-text-secondary);
   font: 500 var(--admin-small) / 20px var(--font-body);
   white-space: nowrap;
+  --color-text-secondary: var(--color-text-secondary-tint);
 }
 .tagLink { text-decoration: none; }
 .tagLink:hover { color: var(--color-main); text-decoration: underline; }
@@ -202,10 +208,10 @@
 .view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .view p { margin: 0; }
 .view .tag { justify-self: start; }
-.quote { padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); }
+.quote { padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* ---------- States ---------- */
-.bar { display: block; height: 12px; border-radius: 4px; background: var(--color-border); }
+.bar { display: block; height: 12px; border-radius: 4px; background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
 .empty, .error {
   display: grid;
   justify-items: start;
@@ -213,6 +219,7 @@
   padding: var(--space-8) var(--space-6);
   border-radius: var(--radius-card);
   background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
 }
 .empty p, .error p { margin: 0; }
 .empty { border: 1px dashed var(--color-border); color: var(--color-text-secondary); }
@@ -224,5 +231,5 @@
   border-radius: var(--radius);
   font-size: var(--admin-body);
 }
-.noticeOk { background: var(--color-main-light); color: var(--color-main); }
-.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; }
+.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
