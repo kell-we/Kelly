@@ -28,7 +28,7 @@ export const agents: Agent[] = [
 
 export const helpServices: HelpService[] = [
   { id: "s-ads", slug: "ad-accounts", name: "Ad accounts", description: "Create, share and manage TikTok ad accounts.", group: "help" },
-  { id: "s-pay", slug: "top-up-and-payments", name: "Top-up & payments", description: "Adding money to ad accounts, checking a top-up and invoices.", group: "help" },
+  { id: "s-pay", slug: "top-up-and-payments", name: "Top-up & payments", description: "Add money, check where a top-up is, and download invoices.", group: "help" },
   { id: "s-block", slug: "blocks-and-appeals", name: "Blocks & appeals", description: "Why an account is blocked and how to appeal.", group: "help" },
   { id: "s-policy", slug: "tiktok-ads-and-policy", name: "TikTok ads & policy", description: "Ad rules, reviews and rejected ads.", group: "help" },
   // Pre-sales ("New to Ecomdy?" on D1). Not shown in the services grid.
@@ -76,12 +76,12 @@ export const articles: Article[] = [
 ];
 
 /** Most-read articles, in order (D1 "Popular articles"). */
-export const popularArticleIds: ID[] = ["art-1", "art-10", "art-12"];
+export const popularArticleIds: ID[] = ["art-1", "art-10", "art-12", "art-9", "art-11", "art-7"];
 
 /** Quick searches next to the D1 ask box. */
 export const popularSearches: string[] = ["Top-up times", "Unblock an ad account", "Pricing", "TikTok ad rules"];
 
-const known = { email: "an.nguyen@example.com", knownAccount: true, productIds: ["p-wl"] };
+const known = { email: "ecomdy@gmail.com", knownAccount: true, productIds: ["p-wl"] };
 
 export const conversations: Conversation[] = [
   // Solved by the bot (A6)
@@ -109,7 +109,7 @@ export const conversations: Conversation[] = [
   },
   // A person replied (A8)
   {
-    id: "c-3", customer: { email: "binh.tran@example.com", knownAccount: true, productIds: ["p-tta"] },
+    id: "c-3", customer: { email: "ecomdy1@gmail.com", knownAccount: true, productIds: ["p-tta"] },
     productId: "p-tta", partnerId: null, handledBy: "ecomdy", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "team_replied",
     assigneeId: "a-linh", appealId: null,
@@ -117,7 +117,7 @@ export const conversations: Conversation[] = [
     messages: [
       { id: "m-6", conversationId: "c-3", from: "customer", text: "My ad account has been in review for 3 days.", sentAt: "2026-12-04T03:00:00Z" },
       { id: "m-7", conversationId: "c-3", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:00:05Z" },
-      { id: "m-8", conversationId: "c-3", from: "team", agentId: "a-linh", text: "Hi Binh, I've asked TikTok to speed up the review. I'll update you here by tomorrow.", sentAt: "2026-12-04T05:10:00Z" },
+      { id: "m-8", conversationId: "c-3", from: "team", agentId: "a-linh", text: "Hi, I've asked TikTok to speed up the review. I'll update you here by tomorrow.", sentAt: "2026-12-04T05:10:00Z" },
     ],
   },
   // Pre-sales question from the website, unknown email
@@ -134,7 +134,7 @@ export const conversations: Conversation[] = [
   },
   // Account appeal (C2–C4). Ecomdy placed the block, so Ecomdy decides (Ecomdy Appeals tab).
   {
-    id: "c-5", customer: { email: "chi.le@example.com", knownAccount: true, productIds: ["p-wl"] },
+    id: "c-5", customer: { email: "ecomdy2@gmail.com", knownAccount: true, productIds: ["p-wl"] },
     productId: "p-wl", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
     assigneeId: null, appealId: "ap-1",
@@ -146,7 +146,7 @@ export const conversations: Conversation[] = [
   },
   // Team asked for more info → waiting for the customer (reply-time clock paused).
   {
-    id: "c-6", customer: { email: "dung.pham@example.com", knownAccount: true, productIds: ["p-wl"] },
+    id: "c-6", customer: known,
     productId: "p-wl", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "waiting_for_customer",
     assigneeId: "a-hoa", appealId: null,
@@ -171,7 +171,7 @@ export const conversations: Conversation[] = [
   },
   // Escalated, then Ecomdy sent it back to the partner with a note.
   {
-    id: "c-8", customer: { email: "giang.ho@example.com", knownAccount: true, productIds: ["p-wl"] },
+    id: "c-8", customer: known,
     productId: "p-wl", partnerId: "pt-bright", handledBy: "partner",
     escalation: { state: "sent_back", note: "Not a billing problem: the customer needs to re-verify their card in your portal.", agentId: "a-minh", at: "2026-12-06T10:00:00Z" },
     entry: "product_chat", issueType: "payment", status: "waiting_for_team",
@@ -198,7 +198,7 @@ export const conversations: Conversation[] = [
 
 export const blocks: AccountBlock[] = [
   {
-    id: "b-1", productId: "p-wl", partnerId: "pt-bright", customerEmail: "chi.le@example.com",
+    id: "b-1", productId: "p-wl", partnerId: "pt-bright", customerEmail: "ecomdy2@gmail.com",
     reason: "Payment method did not match the account owner.",
     blockedBy: "ecomdy", blockedAt: "2026-12-05T10:00:00Z",
     appealDeadline: null, // TO CONFIRM

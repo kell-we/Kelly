@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, NotFoundError } from "@shared/api";
 import type { Article, HelpService } from "@shared/types";
 import { Button } from "@shared/components";
@@ -21,6 +21,7 @@ export function ServicePage({ all = false }: { all?: boolean }) {
   const { slug = "" } = useParams();
   const chat = useChat();
   const mobile = useIsMobile();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const q = query.trim();
@@ -62,6 +63,7 @@ export function ServicePage({ all = false }: { all?: boolean }) {
           value={query}
           onChange={(v) => setParams(v ? { q: v } : {}, { replace: true })}
           onAsk={ask}
+          size="compact"
         />
 
         {q && data.data && (
@@ -85,7 +87,12 @@ export function ServicePage({ all = false }: { all?: boolean }) {
             </EmptyState>
           )
         ) : (
-          <ArticleList articles={data.data!.articles} services={all ? data.data!.services : undefined} />
+          <ArticleList
+            articles={data.data!.articles}
+            services={all ? data.data!.services : undefined}
+            // The article's breadcrumb goes back here (search words included), not to the article's topic.
+            from={{ label: name, path: location.pathname + location.search }}
+          />
         )}
       </div>
 

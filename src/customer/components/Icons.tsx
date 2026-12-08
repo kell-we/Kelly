@@ -1,0 +1,68 @@
+import type { SVGProps } from "react";
+
+/** Lucide-style line icons (24 grid, 2px stroke), matching the Figma Icon/* set. Decorative: aria-hidden. */
+function Svg({ children, size = 20, ...rest }: SVGProps<SVGSVGElement> & { size?: number }) {
+  return (
+    <svg
+      width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" {...rest}
+    >
+      {children}
+    </svg>
+  );
+}
+type P = SVGProps<SVGSVGElement> & { size?: number };
+
+export const SearchIcon = (p: P) => <Svg {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Svg>;
+export const ChevronRightIcon = (p: P) => <Svg {...p}><path d="m9 6 6 6-6 6" /></Svg>;
+export const ArrowRightIcon = (p: P) => <Svg {...p}><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
+/** Lucide "message-circle": a centred round bubble with a short tail at the bottom left. */
+export const ChatIcon = (p: P) => <Svg {...p}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></Svg>;
+/**
+ * Chat launcher icon: a filled rounded bubble with a small tail and three dots, evenly spaced.
+ * The bubble uses currentColor; the dots use `dotColor` (the button's background) so they read as cut-outs.
+ */
+export function ChatDotsIcon({ size = 28, dotColor = "var(--color-primary)" }: { size?: number; dotColor?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M6.5 3.5h11A3.5 3.5 0 0 1 21 7v7a3.5 3.5 0 0 1-3.5 3.5h-5.2l-4.1 3.2c-.5.4-1.2 0-1.2-.6v-2.6h-.5A3.5 3.5 0 0 1 3 14V7a3.5 3.5 0 0 1 3.5-3.5Z"
+      />
+      <circle cx="8" cy="10.5" r="1.35" fill={dotColor} />
+      <circle cx="12" cy="10.5" r="1.35" fill={dotColor} />
+      <circle cx="16" cy="10.5" r="1.35" fill={dotColor} />
+    </svg>
+  );
+}
+export const CardIcon = (p: P) => <Svg {...p}><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></Svg>;
+export const MegaphoneIcon = (p: P) => <Svg {...p}><path d="m3 11 15-6v14L3 13v-2Z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></Svg>;
+export const ShieldIcon = (p: P) => <Svg {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="M12 8v4M12 16h.01" /></Svg>;
+export const SparklesIcon = (p: P) => <Svg {...p}><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7Z" /></Svg>;
+export const FileTextIcon = (p: P) => <Svg {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" /><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2" /></Svg>;
+export const ClockIcon = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>;
+export const ArrowUpRightIcon = (p: P) => <Svg {...p}><path d="M7 17 17 7M8 7h9v9" /></Svg>;
+export const ThumbsUpIcon = (p: P) => <Svg {...p}><path d="M7 10v12" /><path d="M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.4 22H7V10l4-8a3 3 0 0 1 4 3.9Z" /></Svg>;
+export const ThumbsDownIcon = (p: P) => <Svg {...p}><path d="M17 14V2" /><path d="M9 18.1 10 14H4.2a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.6 2H17v12l-4 8a3 3 0 0 1-4-3.9Z" /></Svg>;
+export const CheckCircleIcon = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" /></Svg>;
+export const ArrowUpIcon = (p: P) => <Svg {...p}><path d="M12 19V5M6 11l6-6 6 6" /></Svg>;
+export const LogInIcon = (p: P) => <Svg {...p}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" /></Svg>;
+export const HistoryIcon = (p: P) => <Svg {...p}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l4 2" /></Svg>;
+export const InboxIcon = (p: P) => <Svg {...p}><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z" /></Svg>;
+export const UserCheckIcon = (p: P) => <Svg {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="m16 11 2 2 4-4" /></Svg>;
+export const CompassIcon = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" /></Svg>;
+export const TagIcon = (p: P) => <Svg {...p}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><path d="M7.5 7.5h.01" /></Svg>;
+export const BuildingIcon = (p: P) => <Svg {...p}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 21v-4h6v4M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01" /></Svg>;
+export const BookIcon = (p: P) => <Svg {...p}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></Svg>;
+
+/** Icon for each help topic (by slug). Unknown topics get a book. */
+export function TopicIcon({ slug, ...p }: P & { slug: string }) {
+  switch (slug) {
+    case "top-up-and-payments": return <CardIcon {...p} />;
+    case "ad-accounts": return <MegaphoneIcon {...p} />;
+    case "blocks-and-appeals": return <ShieldIcon {...p} />;
+    case "tiktok-ads-and-policy": return <FileTextIcon {...p} />;
+    case "new-to-ecomdy": return <SparklesIcon {...p} />;
+    default: return <BookIcon {...p} />;
+  }
+}

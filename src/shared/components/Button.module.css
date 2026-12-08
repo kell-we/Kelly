@@ -12,7 +12,7 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms, border-color 120ms, transform 60ms;
+  transition: transform 60ms; /* colour changes instantly on hover */
 }
 .button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .button:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
@@ -21,7 +21,8 @@
 .primary:hover { background: var(--color-primary-hover); }
 
 .secondary { background: var(--color-bg); color: var(--color-text); border-color: var(--color-border); }
-.secondary:hover { border-color: var(--color-primary); }
+/* Hover: light indigo fill + brand-blue text (border unchanged), so it stays visibly secondary (not like Primary). */
+.secondary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--color-primary-light); color: var(--color-primary); }
 
 .link { background: none; color: var(--color-primary); padding: 0 var(--space-1); text-decoration: underline; text-underline-offset: 3px; }
 .link:hover { text-decoration-thickness: 2px; }

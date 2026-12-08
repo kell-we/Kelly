@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@shared/api";
 import type { Article } from "@shared/types";
-import { Button } from "@shared/components";
+import { ArrowRightIcon, SparklesIcon } from "./Icons";
 import s from "./SearchMatches.module.css";
 
 /**
@@ -38,8 +38,14 @@ export function SearchMatches({ query, onAsk }: { query: string; onAsk: (q: stri
         <p className={s.note}>Searching…</p>
       ) : results.length === 0 ? (
         <div className={s.none}>
-          <p className={s.note}>No articles match “{q}”.</p>
-          <Button variant="secondary" onClick={() => onAsk(q)}>Ask the assistant</Button>
+          <span className={s.noneIcon} aria-hidden="true"><SparklesIcon size={18} /></span>
+          <span className={s.noneText}>
+            <span className={s.noneTitle}>No articles match “{q}”</span>
+            <span className={s.noneSub}>The assistant can still help. It answers in seconds.</span>
+          </span>
+          <button type="button" className={s.askButton} onClick={() => onAsk(q)}>
+            Ask the assistant <ArrowRightIcon size={16} />
+          </button>
         </div>
       ) : (
         <ul className={s.list}>

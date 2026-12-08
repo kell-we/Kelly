@@ -1,0 +1,153 @@
+/* D1 "Browse by topic" bento: feature tile (2 rows) | 2 × 2 small tiles. Flat cards, no shadows. */
+.bento {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: 2fr 1fr 1fr; grid-auto-rows: minmax(208px, auto); gap: var(--space-4);
+}
+.bento > li { display: flex; }
+.bento > li > * { flex: 1; }
+.featureCell { grid-row: span 2; }
+
+/* ---------- Feature tile ---------- */
+.feature {
+  display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-8);
+  border-radius: 20px; color: inherit; text-decoration: none;
+  /* "Most asked" = solid Ecomdy red (#FF003B, the logo's red; user, 2026-12-08) with white text,
+     so it stands apart from the other tiles' indigo hover. */
+  background: var(--color-brand-red); color: #fff;
+}
+/* Icon top-left, "Most asked" pill pinned to the top-right corner */
+.featureHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 50px; }
+.featureIcon {
+  display: inline-flex; align-items: center; justify-content: center; width: 50px; height: 50px; flex: none;
+  border-radius: var(--radius-card); background: var(--color-bg); color: var(--color-primary);
+}
+.mostAsked {
+  padding: 6px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.2);
+  font: 600 var(--text-small) / 1 var(--font-body); color: #fff;
+}
+.feature .featureIcon { color: var(--color-brand-red); } /* white tile, red icon */
+.feature .featureTitle { color: #fff; }
+.feature .featureDesc, .feature .mostRead { color: rgb(255 255 255 / 0.92); }
+.feature .featureFoot .count { color: #fff; font-weight: 600; }
+.featureTitle {
+  margin-top: 36px; font: 700 var(--text-h1) / 1.2 var(--font-heading); letter-spacing: -0.01em; color: var(--color-text);
+}
+.featureDesc { margin-top: var(--space-3); font: 400 var(--text-body) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.featureFoot { margin-top: auto; padding-top: var(--space-8); font: 400 var(--text-small) / 1.4 var(--font-body); }
+.mostRead { color: var(--color-text-secondary); }
+
+/* Sample top-up (illustration) */
+.preview {
+  display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-8);
+  padding: 20px var(--space-4) var(--space-4) 18px; border: 1px solid var(--color-border); border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+.previewTop { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.previewTitle { display: block; font: 500 var(--text-body) / 1.3 var(--font-body); color: var(--color-text); }
+.previewMeta { display: block; margin-top: var(--space-1); font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+/* Amber = a real status (Waiting / Pending). */
+.pending {
+  flex: none; padding: 6px 10px; border-radius: 999px; background: var(--color-amber-bg); color: var(--color-amber);
+  font: 500 var(--text-small) / 1 var(--font-body);
+}
+.progress { height: 6px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.progressFill { display: block; width: 64%; height: 100%; border-radius: inherit; background: var(--color-primary); }
+.previewHint {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-text-secondary);
+}
+
+/* ---------- Small topic tiles ---------- */
+.tile {
+  display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-6);
+  border: 1px solid var(--color-border); border-radius: var(--radius-tile); background: var(--color-bg);
+  color: inherit; text-decoration: none;
+}
+.tileIcon {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
+  border-radius: 10px; background: var(--color-primary-light); color: var(--color-primary);
+}
+.tileTitle { margin-top: var(--space-6); font: 600 var(--text-h2) / 1.3 var(--font-heading); color: #000; } /* pure black (user, 2026-12-08) */
+.tileDesc { margin: var(--space-2) 0 0; font: 400 var(--text-body) / 1.4 var(--font-body); color: var(--color-text-secondary); }
+.count { margin-top: var(--space-2); font: 500 var(--text-small) / 1.4 var(--font-body); color: var(--color-primary); }
+.featureFoot .count { margin-top: 0; }
+
+/* ---------- Ask tile (AI ring) ---------- */
+.ask {
+  display: flex; flex-direction: column; gap: var(--space-6); box-sizing: border-box; margin: 0; padding: var(--space-6);
+  border: 1.5px solid transparent; border-radius: var(--radius-tile);
+  /* Full blue all the way round (the shared --ai-ring fades to near-white in the middle, which read as gaps). */
+  background:
+    linear-gradient(var(--color-bg), var(--color-bg)) padding-box,
+    linear-gradient(90deg, var(--color-primary), var(--color-beam-electric) 50%, var(--color-primary)) border-box;
+  position: relative;
+}
+/* Radiating glow to draw the eye: a soft blue halo that slowly breathes. Opacity-only animation (cheap). */
+.ask::after {
+  content: ""; position: absolute; inset: -1.5px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px rgb(61 123 255 / 0.12), 0 0 8px 1px rgb(61 123 255 / 0.35), 0 0 16px 2px rgb(47 43 198 / 0.14);
+  opacity: 0.35;
+  animation: ask-glow 2.8s ease-in-out infinite;
+}
+@keyframes ask-glow { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ask::after { animation: none; opacity: 0.6; } }
+.askTitle { margin: 0; font: 600 var(--text-h2) / 1.3 var(--font-heading); color: #000; } /* pure black (user, 2026-12-08) */
+.ask .tileDesc { margin-top: var(--space-2); }
+.askField {
+  display: flex; align-items: center; gap: var(--space-2); margin-top: auto;
+  height: 40px; padding: 0 4px 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg);
+}
+/* Focus: same as the main search bar: border unchanged, a tight soft shadow all round. */
+.askField:focus-within { box-shadow: 0 0 0 1.5px rgb(31 41 55 / 0.07); } /* crisp ring, no blur */
+.askInvalid { border: 2px solid var(--color-primary); padding: 0 3px 0 15px; }
+.askInput {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none;
+  font: 400 var(--text-small) / 1 var(--font-body); color: var(--color-text);
+}
+.askInput::placeholder { color: var(--color-text-secondary); }
+.askSend {
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none;
+  border: 0; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); cursor: pointer;
+}
+.askSend:hover { background: var(--color-primary-hover); }
+.askError { margin: calc(var(--space-4) * -1) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); }
+
+/* ---------- Hover: the topic panels (links) lift slightly and their background shifts.
+   Not the ask tile: it isn't a link, only its question box and send button are interactive. ---------- */
+.feature, .tile {
+  transition: transform 200ms ease-out, box-shadow 200ms ease-out; /* colour changes instantly */
+}
+/* Hover is read from the grid cell (li), which never moves, not from the panel that lifts. Otherwise, with the
+   pointer on a panel's bottom edge, the lift moves the panel out from under it and it bounces up and down. */
+.bento > li:hover > .feature, .bento > li:hover > .tile {
+  transform: translateY(-2px); /* subtle lift */
+  box-shadow: 0 4px 10px -6px rgb(31 41 55 / 0.16), 0 1px 3px rgb(31 41 55 / 0.05); /* short, soft */
+}
+/* Lighter than the icon tiles (#EEEEFC), so the icons keep their own colour and still stand out. */
+.bento > li:hover > .tile { background: color-mix(in srgb, var(--color-primary-light) 55%, var(--color-bg)); }
+/* The red "Most asked" tile keeps its colour on hover: it only lifts. */
+@media (prefers-reduced-motion: reduce) {
+  .bento > li:hover > .feature, .bento > li:hover > .tile { transform: none; }
+}
+
+.feature:focus-visible, .tile:focus-visible, .askSend:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.feature:focus-visible { outline-color: var(--color-text); }
+
+/* ---------- Tablet: feature full width on top, then 2 × 2 ---------- */
+@media (max-width: 1100px) {
+  .bento { grid-template-columns: 1fr 1fr; }
+  .featureCell { grid-row: auto; grid-column: span 2; }
+}
+
+/* ---------- Phones: one column ---------- */
+@media (max-width: 767px) {
+  .bento { grid-template-columns: 1fr; grid-auto-rows: auto; gap: var(--space-3); }
+  .featureCell { grid-column: auto; }
+  .feature { padding: var(--space-6); }
+  .featureTitle { margin-top: var(--space-6); font-size: var(--text-h1); }
+  .preview { margin-top: var(--space-6); }
+  .tile, .ask { padding: var(--space-4); }
+  .tileTitle { margin-top: var(--space-4); font-size: var(--text-body); }
+  .tileDesc { font-size: var(--text-small); }
+}

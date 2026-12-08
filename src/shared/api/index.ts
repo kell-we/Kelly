@@ -176,6 +176,17 @@ export const api = {
       return known ? known.customer : { email: email.trim().toLowerCase(), knownAccount: false, productIds: [] };
     }),
 
+  /**
+   * Signed-in customer (website only): everything they've asked, newest activity first.
+   * Matched by email, since customers are identified by email (TO CONFIRM with the backend team).
+   */
+  listMyConversations: (email: string) =>
+    respond<Conversation[]>(() =>
+      db.conversations
+        .filter((c) => c.customer.email === email.trim().toLowerCase())
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    ),
+
   /** partnerId: the white-label partner whose product/domain the chat is on. null/omitted = Ecomdy's own. */
   startConversation: (input: { customer: Customer; productId: ID | null; partnerId?: ID | null; entry: Conversation["entry"]; issueType: IssueType | null; text: string }) =>
     respond<Conversation>(() => {
