@@ -634,7 +634,7 @@ export const botAnswers: BotAnswer[] = [
   { id: "ba-7", scope: { side: "partner", partnerId: "pt-bright" }, productId: "p-ads", question: "How do I rename my ad account?", alsoMatches: ["change account name"], answer: "Go to Ads account → Settings, click the name, type the new one and save.", articleIds: [], issueType: "ad_account", active: true, timesUsed: 3, updatedAt: "2026-10-10T08:00:00Z" },
   { id: "ba-8", scope: { side: "partner", partnerId: "pt-bright" }, productId: "p-topup", fromConversationId: "c-1", question: "My top-up isn't showing", alsoMatches: [], answer: "Your top-up may already be in your balance. Check Balance → History; if it's not there after 1 working day, reply here and we'll trace it.", articleIds: [], issueType: "payment", active: true, timesUsed: 9, updatedAt: "2026-12-05T02:10:00Z" },
   // Shared by the dev team: facts, read only for partners ("Technical answers").
-  { id: "ba-9", scope: { side: "ecomdy" }, question: "Can I change my ad account's time zone?", alsoMatches: ["wrong time zone"], answer: "No. The time zone is fixed when the ad account is created. To use another time zone, open a new ad account.", articleIds: [], issueType: "ad_account", active: true, timesUsed: 33, updatedAt: "2026-11-28T08:00:00Z" },
+  { id: "ba-9", scope: { side: "ecomdy" }, technical: true, question: "Can I change my ad account's time zone?", alsoMatches: ["wrong time zone"], answer: "No. The time zone is fixed when the ad account is created. To use another time zone, open a new ad account.", articleIds: [], issueType: "ad_account", active: true, timesUsed: 33, updatedAt: "2026-11-28T08:00:00Z" },
 ];
 
 /** Questions customers keep asking. Items with botAnswerId null are gaps to fill. */
@@ -650,6 +650,9 @@ export const mostAsked: MostAskedItem[] = [
   { id: "ma-9", scope: { side: "partner", partnerId: "pt-bright" }, question: "Change the ad account time zone", issueType: "ad_account", productId: "p-ads", timesAsked: 7, timesThisWeek: 3, lastAskedAt: "2026-12-07T01:00:00Z", botAnswerId: null },
   { id: "ma-10", scope: { side: "partner", partnerId: "pt-bright" }, question: "My top-up isn't showing", issueType: "payment", productId: "p-topup", timesAsked: 9, timesThisWeek: 0, lastAskedAt: "2026-12-01T01:00:00Z", botAnswerId: "ba-8" },
   { id: "ma-4", scope: { side: "ecomdy" }, question: "Why is my ad account under review?", issueType: "ad_account", productId: "p-tta", timesAsked: 96, lastAskedAt: "2026-12-04T03:00:00Z", botAnswerId: "ba-2" },
+  // Ecomdy's own customers: questions the chatbot couldn't answer this week (Ecomdy's Answer library banner).
+  { id: "ma-11", scope: { side: "ecomdy" }, question: "How do I export an Ads Manager report?", issueType: "general", productId: "p-ads-manager", timesAsked: 12, timesThisWeek: 5, lastAskedAt: "2026-12-07T02:00:00Z", botAnswerId: null },
+  { id: "ma-12", scope: { side: "ecomdy" }, question: "Can I change my Ecomdy Media plan mid-month?", issueType: "general", productId: "p-media", timesAsked: 8, timesThisWeek: 3, lastAskedAt: "2026-12-07T03:00:00Z", botAnswerId: null },
 ];
 
 /** Proposed defaults (TO CONFIRM). Ecomdy's apply to its own customers and escalated ones. */

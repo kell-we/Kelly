@@ -313,6 +313,11 @@ export interface BotAnswer {
   fromConversationId?: ID | null;
   /** Optional (admin only, TO CONFIRM): last time the bot used it, for "Not used lately" (30+ days). */
   lastUsedAt?: ISODate | null;
+  /**
+   * Only for Ecomdy answers. true = a technical answer: a product fact every partner sees read-only
+   * ("From the dev team"). Otherwise it's Ecomdy's own chatbot answer, which partners never see.
+   */
+  technical?: boolean;
 }
 
 /** Most asked: a question customers keep asking, so admins can add an answer to the library. */
