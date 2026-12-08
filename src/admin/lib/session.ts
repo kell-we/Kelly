@@ -11,7 +11,7 @@
 import { useSyncExternalStore } from "react";
 import { api } from "@shared/api";
 import type { ID } from "@shared/types";
-import { me } from "./me";
+import { setMe } from "./me";
 import { isRemoved, teamWithLocal } from "./settings";
 import { changed } from "./store";
 
@@ -67,11 +67,10 @@ function read(): Session | null {
 let session: Session | null = read();
 applyToMe(session);
 
-/** Point the shared `me` at the signed-in partner person. */
+/** Point the shared `me` at the signed-in person (partner or Ecomdy staff). */
 function applyToMe(s: Session | null) {
-  if (s?.side !== "partner") return;
-  me.partnerId = s.partnerId;
-  me.agentId = s.agentId;
+  if (!s) return;
+  setMe(s.side === "partner" ? { side: "partner", partnerId: s.partnerId, agentId: s.agentId } : { side: "ecomdy", agentId: s.agentId });
 }
 
 function set(next: Session | null) {

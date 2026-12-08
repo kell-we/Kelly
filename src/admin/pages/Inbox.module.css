@@ -2,6 +2,18 @@
 
 .inbox { display: grid; gap: var(--space-4); }
 
+/* Ecomdy Inbox: where partner requests are (grey note, not a warning). */
+.sideNote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+}
+.sideNoteLink { color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.sideNoteLink:hover { text-decoration: underline; }
+
 .header {
   display: flex;
   flex-wrap: wrap;

@@ -11,7 +11,7 @@ import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { library } from "../lib/library";
 import { getRules, lateLimitText, mayEscalate } from "../lib/settings";
-import { me } from "../lib/me";
+import { basePath, me } from "../lib/me";
 import {
   ESCALATION_OWNER, accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, replyDueText, requestStatus, requestTitle, staffName, toRow,
 } from "../lib/requests";
@@ -105,7 +105,7 @@ function RequestDetail({ id }: { id: ID }) {
   const version = useRequestsVersion();
   const location = useLocation();
   // Back to the Inbox with the same tab and filters the admin came from.
-  const backTo = `/admin${(location.state as { from?: string } | null)?.from ?? ""}`;
+  const backTo = `${basePath()}${(location.state as { from?: string } | null)?.from ?? ""}`;
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });
@@ -186,7 +186,8 @@ function RequestDetail({ id }: { id: ID }) {
 
   const canAssign = mine && !c.assigneeId && !solved;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
-  const canEscalate = mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
+  // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
+  const canEscalate = me.side === "partner" && mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
   const canSolve = mine && !solved && status !== "blocked";
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
@@ -270,7 +271,7 @@ function RequestDetail({ id }: { id: ID }) {
       {/* Special cases */}
       {isEscalated && c.escalation!.note === AUTO_LATE_NOTE && (
         <Banner title="Escalated to Ecomdy">
-          Escalated automatically: more than {lateLimitText(getRules().autoEscalateHours)} late. Ecomdy now replies in the customer's chat.
+          Escalated automatically: nobody on your team replied within {lateLimitText(getRules().autoEscalateHours)}. Ecomdy now replies in the customer's chat.
         </Banner>
       )}
       {isEscalated && c.escalation!.note !== AUTO_LATE_NOTE && (
@@ -355,7 +356,7 @@ function RequestDetail({ id }: { id: ID }) {
                 <ul className={s.past}>
                   {past.map((p) => (
                     <li key={p.id}>
-                      <Link to={`/admin/requests/${p.id}`} state={location.state} className={s.pastLink}>
+                      <Link to={`${basePath()}/requests/${p.id}`} state={location.state} className={s.pastLink}>
                         <span className={s.pastTitle}>{requestTitle(p)}</span>
                         <span className={s.pastMeta}>#{p.id} <StatusPill status={requestStatus(p)} note={accountNote(p.appealId ? pastAppeals.get(p.appealId) : undefined)} /></span>
                       </Link>

@@ -112,7 +112,8 @@ let lastAutoRun = 0;
  */
 export function runAutoEscalation(): Promise<void> {
   if (autoRun) return autoRun;
-  if (!getRules().autoEscalate || Date.now() - lastAutoRun < 60_000) return Promise.resolve();
+  // Only partner teams escalate to Ecomdy; Ecomdy staff have no one to escalate to.
+  if (me.side !== "partner" || !getRules().autoEscalate || Date.now() - lastAutoRun < 60_000) return Promise.resolve();
   autoRun = (async () => {
     const [all, targets] = await Promise.all([api.listConversations(me), api.listReplyTimeTargets(me)]);
     const now = new Date();

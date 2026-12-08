@@ -7,7 +7,7 @@ import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
 import { Modal } from "../components/Modal";
 import { SavedReplyModal } from "../components/SavedReplyModal";
-import { me } from "../lib/me";
+import { basePath, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import {
@@ -49,7 +49,7 @@ async function load(): Promise<State> {
       api.listProducts(),
       api.listPartners(),
     ]);
-    const mine = partners.find((p) => p.id === me.partnerId)?.productIds ?? [];
+    const mine = partners.find((p) => me.side === "partner" && p.id === me.partnerId)?.productIds ?? [];
     const myProducts = products.filter((p) => mine.includes(p.id) && isShownProduct(p));
     return { kind: "ready", data: { answers, replies, mostAsked, products, myProducts } };
   } catch (e) {
@@ -261,7 +261,7 @@ export function Library() {
                       <Tags>
                         {!b.active && <span className={s.tag}>Off</span>}
                         {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
-                        {b.fromConversationId && <Link to={`/admin/requests/${b.fromConversationId}`} className={s.tagLink}>From request #{b.fromConversationId}</Link>}
+                        {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink}>From request #{b.fromConversationId}</Link>}
                       </Tags>
                     </td>
                     <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>

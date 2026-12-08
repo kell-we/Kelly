@@ -15,12 +15,19 @@ export const products: Product[] = [
   { id: "p-topup", name: "Top-up" },
   { id: "p-ads", name: "Ads account" },
   { id: "p-billing", name: "Billing" },
+  // Ecomdy's own products (no partner runs them). Website requests have no product.
+  { id: "p-ads-manager", name: "Ads Manager" },
+  { id: "p-media", name: "Ecomdy Media" },
+  { id: "p-ecomdy-billing", name: "Billing" },
+  // Nova Growth's own products.
+  { id: "p-nova-billing", name: "Billing" },
+  { id: "p-nova-topup", name: "Top-up" },
 ];
 
 /** Two made-up white-label partners, so the privacy rule can be tested. */
 export const partners: Partner[] = [
   { id: "pt-bright", name: "Brightway Ads", productIds: ["p-wl", "p-topup", "p-ads", "p-billing"] },
-  { id: "pt-nova", name: "Nova Growth", productIds: ["p-wl"] },
+  { id: "pt-nova", name: "Nova Growth", productIds: ["p-wl", "p-nova-billing", "p-nova-topup"] },
 ];
 
 export const agents: Agent[] = [
@@ -30,7 +37,8 @@ export const agents: Agent[] = [
   { id: "a-mai", firstName: "Mai", team: "partner", partnerId: "pt-bright", email: "mai.tran@brightway.example", role: "agent", status: "active" },
   // Invited to Brightway's team, hasn't joined yet (A6 Settings → Team).
   { id: "a-lan", firstName: "Lan", team: "partner", partnerId: "pt-bright", email: "lan.pham@brightway.example", role: "agent", status: "invited" },
-  { id: "a-tuan", firstName: "Tuan", team: "partner", partnerId: "pt-nova" },
+  { id: "a-tuan", firstName: "Tuan", team: "partner", partnerId: "pt-nova", email: "tuan.bui@novagrowth.example", role: "admin", status: "active" },
+  { id: "a-vy", firstName: "Vy", team: "partner", partnerId: "pt-nova", email: "vy.dao@novagrowth.example", role: "agent", status: "active" },
 ];
 
 export const helpServices: HelpService[] = [
@@ -113,15 +121,17 @@ export const conversations: Conversation[] = [
   {
     id: "c-2", title: "Charged twice for a top-up", summary: "Customer was charged twice for one top-up and wants the extra charge refunded.",
     customer: known, productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
-    escalation: { state: "escalated", note: "Double charge on one top-up: needs Ecomdy billing to check.", agentId: "a-hoa", at: "2026-12-06T09:30:00Z" },
+    escalation: { state: "escalated", note: "Double charge on one top-up: needs Ecomdy billing to check.", agentId: "a-hoa", at: "2026-12-06T09:08:00Z" },
     entry: "product_chat",
     issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
-    createdAt: "2026-12-06T09:00:00Z", updatedAt: "2026-12-06T09:04:00Z",
+    createdAt: "2026-12-06T09:00:00Z", updatedAt: "2026-12-06T09:08:00Z",
     messages: [
       { id: "m-4", conversationId: "c-2", from: "customer", text: "I was charged twice for the same top-up.", sentAt: "2026-12-06T09:00:00Z" },
       { id: "m-5", conversationId: "c-2", from: "bot", text: "A second charge is often a pending hold that drops off in 3–5 working days. Balance → History shows which ones went through.", sentAt: "2026-12-06T09:01:00Z" },
       { id: "m-31", conversationId: "c-2", from: "customer", text: "Both went through. I still need help.", sentAt: "2026-12-06T09:03:00Z" },
       { id: "m-32", conversationId: "c-2", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-06T09:04:00Z" },
+      // Hoa tried first: she can see both charges but can't refund one, so she escalated (note n-5).
+      { id: "m-110", conversationId: "c-2", from: "team", agentId: "a-hoa", text: "Hi An, I can see both charges. Refunding one of them needs our specialist team, so I've passed it on. They'll reply here in this chat.", sentAt: "2026-12-06T09:06:00Z" },
     ],
   },
   // A person replied (A8)
@@ -131,11 +141,11 @@ export const conversations: Conversation[] = [
     productId: "p-tta", partnerId: null, handledBy: "ecomdy", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "team_replied",
     assigneeId: "a-linh", appealId: null,
-    createdAt: "2026-12-04T03:00:00Z", updatedAt: "2026-12-04T05:10:00Z",
+    createdAt: "2026-12-04T03:00:00Z", updatedAt: "2026-12-04T03:04:00Z",
     messages: [
       { id: "m-6", conversationId: "c-3", from: "customer", text: "My ad account has been in review for 3 days.", sentAt: "2026-12-04T03:00:00Z" },
-      { id: "m-7", conversationId: "c-3", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:00:05Z" },
-      { id: "m-8", conversationId: "c-3", from: "team", agentId: "a-linh", text: "Hi Binh, I've asked TikTok to speed up the review. I'll update you here by tomorrow.", sentAt: "2026-12-04T05:10:00Z" },
+      { id: "m-7", conversationId: "c-3", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-04T03:01:00Z" },
+      { id: "m-8", conversationId: "c-3", from: "team", agentId: "a-linh", text: "Hi Binh, I've asked TikTok to speed up the review. I'll update you here by tomorrow.", sentAt: "2026-12-04T03:03:00Z" },
     ],
   },
   // Pre-sales question from the website, unknown email
@@ -239,6 +249,194 @@ export const conversations: Conversation[] = [
       { id: "m-38", conversationId: "c-10", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:04:00Z" },
     ],
   },
+  // ---------- Ecomdy's own customers (Ecomdy Inbox, A7d). Times are set relative to now at the bottom. ----------
+  // Open and late: nobody has picked it up.
+  {
+    id: "c-16", title: "Ads Manager keeps logging me out", summary: "Customer gets logged out of Ads Manager every few minutes and can't finish setting up a campaign.",
+    customer: { email: "tuan.vo@example.com", knownAccount: true, productIds: ["p-ads-manager"], accountId: "AC-20114" },
+    productId: "p-ads-manager", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:06:00Z",
+    messages: [
+      { id: "m-58", conversationId: "c-16", from: "customer", text: "Ads Manager keeps logging me out every few minutes.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-59", conversationId: "c-16", from: "bot", text: "Try clearing your browser cookies, then sign in again. Private windows can also log you out.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-60", conversationId: "c-16", from: "customer", text: "I cleared them and it still happens. I still need help.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-61", conversationId: "c-16", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:06:00Z" },
+    ],
+  },
+  // Open, asked on the website without a product (shows as "Website").
+  {
+    id: "c-17", title: "Which plan fits a new shop", summary: "New shop owner asking which Ecomdy service to start with for a small budget.",
+    customer: { email: "kim.ngo@example.com", knownAccount: false, productIds: [] },
+    productId: null, partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "website", issueType: "pre_sales", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:06:00Z",
+    messages: [
+      { id: "m-62", conversationId: "c-17", from: "customer", text: "I'm opening a small online shop. Which of your services should I start with?", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-63", conversationId: "c-17", from: "bot", text: "Most new shops start with Ads Manager. You can compare plans on our Pricing page.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-64", conversationId: "c-17", from: "customer", text: "My budget is small. I still need help choosing.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-65", conversationId: "c-17", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:06:00Z" },
+    ],
+  },
+  // In progress (Linh).
+  {
+    id: "c-18", title: "Campaign report missing", summary: "Customer's weekly Ecomdy Media campaign report didn't arrive this Monday.",
+    customer: { email: "lan.huynh@example.com", knownAccount: true, productIds: ["p-media"], accountId: "AC-20133" },
+    productId: "p-media", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "general", status: "waiting_for_team",
+    assigneeId: "a-linh", appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:08:00Z",
+    messages: [
+      { id: "m-66", conversationId: "c-18", from: "customer", text: "My weekly campaign report didn't arrive this Monday.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-67", conversationId: "c-18", from: "bot", text: "Reports are sent every Monday by 10:00. Check your spam folder, or download it in Reports.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-68", conversationId: "c-18", from: "customer", text: "It's not in spam and Reports is empty. I still need help.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-69", conversationId: "c-18", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:06:00Z" },
+      { id: "m-111", conversationId: "c-18", from: "team", agentId: "a-linh", text: "Hi Lan, sorry your report didn't arrive. I'm checking why it wasn't sent this week and will update you here today.", sentAt: "2026-12-03T02:08:00Z" },
+    ],
+  },
+  // In progress (Minh).
+  {
+    id: "c-19", title: "Refund for unused balance", summary: "Customer is closing their account and wants the unused balance refunded.",
+    customer: { email: "quoc.dang@example.com", knownAccount: true, productIds: ["p-ecomdy-billing"], accountId: "AC-20147" },
+    productId: "p-ecomdy-billing", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "waiting_for_team",
+    assigneeId: "a-minh", appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:07:00Z",
+    messages: [
+      { id: "m-70", conversationId: "c-19", from: "customer", text: "I'm closing my account. Can I get my unused balance back?", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-71", conversationId: "c-19", from: "bot", text: "Unused balance can be refunded to the card you paid with. It takes 5–10 working days.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-72", conversationId: "c-19", from: "customer", text: "I paid by bank transfer, not card. I still need help.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-73", conversationId: "c-19", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:06:00Z" },
+      { id: "m-112", conversationId: "c-19", from: "team", agentId: "a-minh", text: "Hi Quoc, we can refund your balance to a bank account instead. I'm preparing the refund and will confirm the steps here today.", sentAt: "2026-12-03T02:07:00Z" },
+    ],
+  },
+  // Waiting for customer (Linh asked a question).
+  {
+    id: "c-20", title: "Pixel not tracking purchases", summary: "Customer's pixel shows page views but no purchases since they changed their checkout.",
+    customer: { email: "my.tran@example.com", knownAccount: true, productIds: ["p-ads-manager"], accountId: "AC-20162" },
+    productId: "p-ads-manager", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "waiting_for_customer",
+    assigneeId: "a-linh", appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:08:00Z",
+    messages: [
+      { id: "m-74", conversationId: "c-20", from: "customer", text: "My pixel shows page views but no purchases.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-75", conversationId: "c-20", from: "bot", text: "Check the purchase event is on your order-confirmation page. Our setup guide shows how.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-76", conversationId: "c-20", from: "customer", text: "I changed my checkout last week and now it's broken. I still need help.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-77", conversationId: "c-20", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:06:00Z" },
+      { id: "m-78", conversationId: "c-20", from: "team", agentId: "a-linh", text: "Hi My, could you send me the link to your new order-confirmation page? Then I can check the event.", sentAt: "2026-12-03T02:08:00Z" },
+    ],
+  },
+  // Solved (Minh).
+  {
+    id: "c-21", title: "Change invoice address", summary: "Customer needed the company address on their invoices changed. Minh updated it.",
+    customer: { email: "son.le@example.com", knownAccount: true, productIds: ["p-ecomdy-billing"], accountId: "AC-20175" },
+    productId: "p-ecomdy-billing", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "general", status: "solved",
+    assigneeId: "a-minh", appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:10:00Z",
+    messages: [
+      { id: "m-79", conversationId: "c-21", from: "customer", text: "Our company moved. How do I change the address on invoices?", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-80", conversationId: "c-21", from: "bot", text: "You can change it in Billing → Company details. New invoices use the new address.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-81", conversationId: "c-21", from: "customer", text: "That page is locked for me. I still need help.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-82", conversationId: "c-21", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:06:00Z" },
+      { id: "m-83", conversationId: "c-21", from: "team", agentId: "a-minh", text: "Hi Son, I've updated the address for you. You can check it in Billing → Company details, and new invoices will use it.", sentAt: "2026-12-03T02:08:00Z" },
+      { id: "m-84", conversationId: "c-21", from: "customer", text: "I can see the new address now. That's fixed, thank you!", sentAt: "2026-12-03T02:10:00Z" },
+    ],
+  },
+  // Appeal of a block Ecomdy placed on its own customer. Not in the Ecomdy Inbox: it goes to Ecomdy Appeals (A7e).
+  {
+    id: "c-22", title: "Appeal: account blocked", summary: "Customer says the ads that got the account blocked were run by a former employee.",
+    customer: { email: "hung.pham@example.com", knownAccount: true, productIds: ["p-ads-manager"], accountId: "AC-20188" },
+    productId: "p-ads-manager", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
+    assigneeId: null, appealId: "ap-5",
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:02:00Z",
+    messages: [
+      { id: "m-85", conversationId: "c-22", from: "customer", text: "My account was blocked. The ads were run by a former employee.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-86", conversationId: "c-22", from: "bot", text: "I've passed your appeal to the team. They'll reply here.", sentAt: "2026-12-03T02:02:00Z" },
+    ],
+  },
+  // ---------- More escalated requests (partner tried first, or nobody replied in time). Times set relative to now at the bottom. ----------
+  // Brightway → Ecomdy: Mai replied, couldn't fix it, escalated (like c-2).
+  {
+    id: "c-23", title: "Ad account suspended, no reason given", summary: "Customer's ad account was suspended overnight with no reason shown. Mai checked; only Ecomdy can ask TikTok why.",
+    customer: { email: "duc.nguyen@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10577" },
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy",
+    escalation: { state: "escalated", note: "Suspended by TikTok with no reason shown. We can't see why from our side: please ask TikTok.", agentId: "a-mai", at: "2026-12-03T02:08:00Z" },
+    entry: "product_chat", issueType: "ad_account", status: "waiting_for_team", assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:08:00Z",
+    messages: [
+      { id: "m-87", conversationId: "c-23", from: "customer", text: "My ad account was suspended overnight. There's no reason shown.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-88", conversationId: "c-23", from: "bot", text: "Suspensions usually come with an email from TikTok. Check your inbox and spam for the reason.", sentAt: "2026-12-03T02:01:00Z" },
+      { id: "m-89", conversationId: "c-23", from: "customer", text: "There's no email. I still need help.", sentAt: "2026-12-03T02:03:00Z" },
+      { id: "m-90", conversationId: "c-23", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-91", conversationId: "c-23", from: "team", agentId: "a-mai", text: "Hi Duc, I've checked your account. The suspension came from TikTok, and this needs our specialist team, so I've passed it on. They'll reply here in this chat.", sentAt: "2026-12-03T02:06:00Z" },
+    ],
+  },
+  // Nova → Ecomdy: Vy replied, couldn't fix it, escalated.
+  {
+    id: "c-24", title: "Invoice shows wrong company name", summary: "Customer's invoices show an old company name. Vy can't change invoice details for past months.",
+    customer: { email: "thao.pham@example.com", knownAccount: true, productIds: ["p-nova-billing"], accountId: "NV-3021" },
+    productId: "p-nova-billing", partnerId: "pt-nova", handledBy: "ecomdy",
+    escalation: { state: "escalated", note: "Past invoices need reissuing with the new company name. We can only change future ones.", agentId: "a-vy", at: "2026-12-03T02:09:00Z" },
+    entry: "product_chat", issueType: "general", status: "waiting_for_team", assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:09:00Z",
+    messages: [
+      { id: "m-92", conversationId: "c-24", from: "customer", text: "Our invoices still show our old company name.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-93", conversationId: "c-24", from: "bot", text: "You can update your company name in Billing → Company details. New invoices will use it.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-94", conversationId: "c-24", from: "customer", text: "I need last month's invoices fixed too. I still need help.", sentAt: "2026-12-03T02:03:00Z" },
+      { id: "m-95", conversationId: "c-24", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:05:00Z" },
+      { id: "m-96", conversationId: "c-24", from: "team", agentId: "a-vy", text: "Hi Thao, I've updated your company name, so new invoices are right. Fixing last month's invoices needs our specialist team, so I've passed it on. They'll reply here in this chat.", sentAt: "2026-12-03T02:07:00Z" },
+    ],
+  },
+  // Nova → Ecomdy: Tuan replied, couldn't fix it, escalated.
+  {
+    id: "c-25", title: "Top-up stuck as pending", summary: "Customer's card top-up has shown as pending since yesterday. Tuan can't see it on the payment side.",
+    customer: { email: "khoa.lam@example.com", knownAccount: true, productIds: ["p-nova-topup"], accountId: "NV-3048" },
+    productId: "p-nova-topup", partnerId: "pt-nova", handledBy: "ecomdy",
+    escalation: { state: "escalated", note: "Top-up pending since yesterday; nothing on our side. Needs a check with the payment provider.", agentId: "a-tuan", at: "2026-12-03T02:08:00Z" },
+    entry: "product_chat", issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:08:00Z",
+    messages: [
+      { id: "m-97", conversationId: "c-25", from: "customer", text: "My top-up has said pending since yesterday.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-98", conversationId: "c-25", from: "bot", text: "Card top-ups usually clear within 1 hour. Bank checks can take up to 1 working day.", sentAt: "2026-12-03T02:01:00Z" },
+      { id: "m-99", conversationId: "c-25", from: "customer", text: "It's been more than a day. I still need help.", sentAt: "2026-12-03T02:03:00Z" },
+      { id: "m-100", conversationId: "c-25", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:04:00Z" },
+      { id: "m-101", conversationId: "c-25", from: "team", agentId: "a-tuan", text: "Hi Khoa, I can see the top-up but not why it's stuck. This needs our specialist team, so I've passed it on. They'll reply here in this chat.", sentAt: "2026-12-03T02:06:00Z" },
+    ],
+  },
+  // Brightway, auto-escalated: nobody replied within the team's limit (like c-15, already escalated).
+  {
+    id: "c-26", title: "Can't download invoice", summary: "Customer gets an error when downloading last month's invoice.",
+    customer: { email: "hanh.do@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10583" },
+    productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
+    escalation: { state: "escalated", note: "Auto: late", agentId: "a-hoa", at: "2026-12-03T02:05:00Z" },
+    entry: "product_chat", issueType: "general", status: "waiting_for_team", assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:04:00Z",
+    messages: [
+      { id: "m-102", conversationId: "c-26", from: "customer", text: "I get an error when I download last month's invoice.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-103", conversationId: "c-26", from: "bot", text: "Try another browser, or download it from Billing → Invoices on a computer.", sentAt: "2026-12-03T02:01:00Z" },
+      { id: "m-104", conversationId: "c-26", from: "customer", text: "Same error on my computer. I still need help.", sentAt: "2026-12-03T02:03:00Z" },
+      { id: "m-105", conversationId: "c-26", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:04:00Z" },
+    ],
+  },
+  // Nova, auto-escalated: nobody replied within the team's limit (already escalated).
+  {
+    id: "c-27", title: "Top-up not showing after transfer", summary: "Customer's bank transfer top-up isn't in their balance.",
+    customer: { email: "nhi.vu@example.com", knownAccount: true, productIds: ["p-nova-topup"], accountId: "NV-3055" },
+    productId: "p-nova-topup", partnerId: "pt-nova", handledBy: "ecomdy",
+    escalation: { state: "escalated", note: "Auto: late", agentId: "a-tuan", at: "2026-12-03T02:05:00Z" },
+    entry: "product_chat", issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
+    createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:05:00Z",
+    messages: [
+      { id: "m-106", conversationId: "c-27", from: "customer", text: "I sent a bank transfer top-up but it's not in my balance.", sentAt: "2026-12-03T02:00:00Z" },
+      { id: "m-107", conversationId: "c-27", from: "bot", text: "Bank transfers take 1–2 working days. Make sure you added the payment reference.", sentAt: "2026-12-03T02:02:00Z" },
+      { id: "m-108", conversationId: "c-27", from: "customer", text: "I added it. I still need help.", sentAt: "2026-12-03T02:03:00Z" },
+      { id: "m-109", conversationId: "c-27", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-03T02:05:00Z" },
+    ],
+  },
   // Brightway, Open (no owner), email not found.
   {
     id: "c-11", title: "Change ad account time zone", summary: "Customer wants to change the time zone on their ads account.",
@@ -337,6 +535,13 @@ export const blocks: AccountBlock[] = [
     blockedBy: "partner", blockedByAgentId: "a-mai", blockedAt: "2026-12-02T02:00:00Z",
     appealDeadline: "2026-12-16T02:00:00Z",
   },
+  // Ecomdy's own customer, blocked by Ecomdy (c-22 appeals it).
+  {
+    id: "b-4", productId: "p-ads-manager", partnerId: null, customerEmail: "hung.pham@example.com",
+    reason: "Ads broke the rules on misleading health claims.",
+    blockedBy: "ecomdy", blockedByAgentId: "a-minh", blockedAt: "2026-12-02T03:00:00Z",
+    appealDeadline: "2026-12-16T03:00:00Z",
+  },
 ];
 
 export const appeals: Appeal[] = [
@@ -369,10 +574,22 @@ export const appeals: Appeal[] = [
     status: "sent", decisionReason: null, decidedBy: null,
     sentAt: "2026-12-07T01:06:00Z", decidedAt: null,
   },
+  {
+    id: "ap-5", blockId: "b-4", conversationId: "c-22",
+    explanation: "The ads were run by a former employee. I've removed their access and attached the proof.",
+    proof: [{ id: "f-5", fileName: "access-removed.png", mimeType: "image/png", sizeBytes: 180_000, url: "#" }],
+    status: "sent", decisionReason: null, decidedBy: null,
+    sentAt: "2026-12-03T02:02:00Z", decidedAt: null,
+  },
 ];
 
 export const internalNotes: InternalNote[] = [
-  { id: "n-1", conversationId: "c-3", agentId: "a-linh", text: "Escalated to TikTok rep on 4 Dec.", createdAt: "2026-12-04T05:12:00Z" },
+  { id: "n-1", conversationId: "c-3", agentId: "a-linh", text: "Asked our TikTok rep to speed up the review.", createdAt: "2026-12-04T03:04:00Z" },
+  // Why the partner couldn't fix it before escalating (c-2, c-23, c-24, c-25).
+  { id: "n-5", conversationId: "c-2", agentId: "a-hoa", text: "Refunds need billing access we don't have. Both charges settled, so Ecomdy billing has to refund one.", createdAt: "2026-12-06T09:07:00Z" },
+  { id: "n-2", conversationId: "c-23", agentId: "a-mai", text: "We have no TikTok contact to ask about suspensions, and our admin shows no reason. Ecomdy can ask TikTok directly.", createdAt: "2026-12-03T02:07:00Z" },
+  { id: "n-3", conversationId: "c-24", agentId: "a-vy", text: "Reissuing past invoices needs billing access we don't have: they're locked for us. New invoices are already fixed.", createdAt: "2026-12-03T02:08:00Z" },
+  { id: "n-4", conversationId: "c-25", agentId: "a-tuan", text: "We can't see the payment provider's side: the payment shows as authorised but never settled. Ecomdy can check with the provider.", createdAt: "2026-12-03T02:07:00Z" },
 ];
 
 // ---------- Admin answer library ----------
@@ -482,7 +699,32 @@ moveRequest("c-8", "lastCustomer", businessHoursAgo(1));            // Customer 
 moveRequest("c-2", "escalation", businessHoursAgo(2));         // Escalated 2 h ago: due soon, not late
 moveRequest("c-6", "updated", businessHoursAgo(2));            // Asked for info 2 h ago (clock paused)
 moveRequest("c-13", "lastCustomer", businessHoursAgo(6));
-moveRequest("c-15", "lastCustomer", businessHoursAgo(8 + 10)); // Open, ~10 h late: over the 8 h limit, auto-escalated      // Appeal, decide by in ~18 h
+moveRequest("c-15", "lastCustomer", businessHoursAgo(8 + 10));
+
+// Ecomdy's own work (Ecomdy targets: payment 4 h, ad account / general / before buying 8 h).
+moveRequest("c-16", "lastCustomer", businessHoursAgo(8 + 2));  // Open, ~2 h late
+moveRequest("c-17", "lastCustomer", businessHoursAgo(2));      // Open (website), due in ~6 h
+moveRequest("c-18", "lastCustomer", businessHoursAgo(3));      // Linh, due in ~5 h
+moveRequest("c-19", "lastCustomer", businessHoursAgo(1));      // Minh, due in ~3 h
+moveRequest("c-20", "updated", businessHoursAgo(2));           // Linh asked 2 h ago (clock paused)
+moveRequest("c-21", "updated", businessHoursAgo(20));          // Solved a few days ago
+moveRequest("c-22", "lastCustomer", businessHoursAgo(4));      // Appeal (Ecomdy Appeals, later)
+moveRequest("c-3", "updated", businessHoursAgo(6));            // Linh replied, waiting to hear back
+
+// Escalated to Ecomdy. Ecomdy's reply clock starts when it was escalated (targets: payment 4 h, ad account / general 8 h).
+moveRequest("c-23", "escalation", businessHoursAgo(3));        // Brightway, escalated 3 h ago: Ecomdy due in ~5 h
+moveRequest("c-24", "escalation", businessHoursAgo(7));        // Nova, escalated 7 h ago: Ecomdy due in ~1 h
+moveRequest("c-25", "escalation", businessHoursAgo(6));        // Nova, escalated 6 h ago: Ecomdy ~2 h late
+
+/** Auto-escalated: the customer waited past the team's target + 1 working day, then it went to Ecomdy. */
+function autoEscalated(id: ID, teamTargetHours: number, lateHours: number, escalatedHoursAgo: number) {
+  const c = conversations.find((x) => x.id === id);
+  if (!c?.escalation) return;
+  moveRequest(id, "lastCustomer", businessHoursAgo(escalatedHoursAgo + teamTargetHours + lateHours));
+  c.escalation.at = businessHoursAgo(escalatedHoursAgo).toISOString();
+}
+autoEscalated("c-26", 8, 8.5, 2);   // Brightway: 8.5 h past its 8 h target, escalated 2 h ago: Ecomdy due in ~6 h
+autoEscalated("c-27", 4, 9, 1);     // Nova: 9 h past its 4 h target, escalated 1 h ago: Ecomdy due in ~3 h // Open, ~10 h late: over the 8 h limit, auto-escalated      // Appeal, decide by in ~18 h
 
 // Answer library: "last used" and "last asked" stay fresh on any day (ba-7 and ba-3 are the old ones).
 const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();

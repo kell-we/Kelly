@@ -5,17 +5,20 @@ import { api } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
 import { StatusPill } from "../components/StatusPill";
-import { me } from "../lib/me";
+import { basePath, me } from "../lib/me";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
-  ESCALATION_OWNER, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel, statusOrder,
-  tabs, toRows, type InboxRow, type SortId, type TabId,
+  ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel,
+  statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
 import s from "./Inbox.module.css";
 
 /**
- * A2 · Inbox (partner admin). Every request the chatbot couldn't solve lands here.
+ * A2 · Inbox (partner admin) and A7d · Ecomdy Inbox (Ecomdy staff): the same screen, each side's own data.
+ * Every request the chatbot couldn't solve lands here.
+ * Ecomdy sees only its own customers here (never a partner's request, not even in counts);
+ * partner requests it handles go to Escalated and Appeals.
  * Tabs are the work queues; rows are sorted by reply deadline, late first, Solved at the bottom.
  * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2&q=…),
  * so Back from a request keeps it. The search box is in the header bar (AdminLayout) and sets ?q=.
@@ -27,7 +30,7 @@ interface Loaded {
   conversations: Conversation[];
   team: Agent[];
   products: Product[];
-  /** Products this partner runs (the filter's options). */
+  /** Products this side runs (the filter's options). Ecomdy: its own products + "Website". */
   myProductIds: ID[];
   targets: ReplyTimeTarget[];
   /** So decided appeals show "Account unblocked" / "Account stays blocked". */
@@ -54,7 +57,10 @@ export function Inbox() {
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const tab: TabId = isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "unassigned";
+  const tabs = tabsFor(me);
+  const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "unassigned";
+  const isEcomdy = me.side === "ecomdy";
+  const base = basePath();
   const sortParam = params.get("sort");
   const sort: SortId = isSortId(sortParam) ? sortParam : "due";
   const statusParam = params.get("status") ?? "";
@@ -72,8 +78,11 @@ export function Inbox() {
         api.listPartners(),
         api.listReplyTimeTargets(me),
       ]);
-      const myPartner = partners.find((p) => p.id === me.partnerId);
-      const myProductIds = myPartner?.productIds ?? [...new Set(conversations.flatMap((c) => (c.productId ? [c.productId] : [])))];
+      // Partner: the products it runs. Ecomdy: products no partner runs, plus requests from the website.
+      const partnerId = me.side === "partner" ? me.partnerId : null;
+      const myProductIds = partnerId
+        ? partners.find((p) => p.id === partnerId)?.productIds ?? []
+        : [...products.filter((p) => !partners.some((pt) => pt.productIds.includes(p.id))).map((p) => p.id), WEBSITE_PRODUCT.id];
       const appeals = await appealsFor(conversations);
       return { kind: "ready", data: { conversations, team, products, myProductIds, targets, appeals } };
     } catch (e) {
@@ -143,14 +152,15 @@ export function Inbox() {
   function openRow(e: MouseEvent<HTMLTableRowElement>, id: ID) {
     // Links and buttons inside the row do their own thing.
     if ((e.target as HTMLElement).closest("a, button")) return;
-    navigate(`/admin/requests/${id}`, { state: { from: backSearch } });
+    navigate(`${base}/requests/${id}`, { state: { from: backSearch } });
   }
 
   // ---------- Derived data (only when loaded) ----------
   const data = state.kind === "ready" ? state.data : null;
-  const shownProducts = data ? data.products.filter((p) => data.myProductIds.includes(p.id) && isShownProduct(p)) : [];
+  const shownProducts = data ? [...data.products, WEBSITE_PRODUCT].filter((p) => data.myProductIds.includes(p.id) && isShownProduct(p)) : [];
   const productId = shownProducts.some((p) => p.id === productParam) ? productParam : "";
-  const status = statusOrder.some((st) => st === statusParam) ? statusParam : "";
+  const statuses = statusesFor(me);
+  const status = statuses.some((st) => st === statusParam) ? statusParam : "";
   // Invited (not joined yet) and removed teammates can't own requests, so they aren't owner choices.
   const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
   const ownerOptions = [
@@ -158,7 +168,8 @@ export function Inbox() {
     { value: me.agentId, label: `${data?.team.find((a) => a.id === me.agentId)?.firstName ?? "Me"} (you)` },
     ...others.map((a) => ({ value: a.id, label: a.firstName })),
     { value: "none", label: "Unassigned" },
-    { value: "escalation", label: ESCALATION_OWNER },
+    // Ecomdy's Inbox has no "Ecomdy team" owner: that's everyone here.
+    ...(isEcomdy ? [] : [{ value: "escalation", label: ESCALATION_OWNER }]),
   ];
   const owner = ownerOptions.some((o) => o.value === ownerParam) ? ownerParam : "";
   const filtersOn = Boolean(productId || status || owner || query);
@@ -168,7 +179,7 @@ export function Inbox() {
   const backSearch = params.toString() ? `?${params}` : "";
   // Counts on the tabs follow the same filters as the table, so they always match the rows.
   const filtered = allRows.filter((r) =>
-    (!productId || r.productId === productId) &&
+    (!productId || r.productKey === productId) &&
     (!status || r.status === status) &&
     (!owner || r.ownerKey === owner) &&
     (!query || matchesSearch(r, query)),
@@ -185,19 +196,26 @@ export function Inbox() {
   return (
     <main className={s.inbox}>
       <header className={s.header}>
-        <h1>Inbox</h1>
+        <h1>{isEcomdy ? "Ecomdy Inbox" : "Inbox"}</h1>
         {data && (
           <div className={s.filters}>
             <Dropdown label="Product" value={productId} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...shownProducts.map((p) => ({ value: p.id, label: p.name }))]} />
             <Dropdown label="Status" value={status} onChange={(v) => setParam("status", v)}
-              options={[{ value: "", label: "All statuses" }, ...statusOrder.map((st) => ({ value: st, label: statusLabel[st] }))]} />
+              options={[{ value: "", label: "All statuses" }, ...statuses.map((st) => ({ value: st, label: statusLabel[st] }))]} />
             <Dropdown label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
             <Dropdown label="Sort" value={sort} onChange={(v) => setParam("sort", v === "due" ? null : v)}
               options={sorts.map((x) => ({ value: x.id, label: x.label }))} />
           </div>
         )}
       </header>
+
+      {isEcomdy && (
+        <p className={s.sideNote} role="note">
+          <span aria-hidden="true">🔒 </span>Partner requests only show here when they're escalated.{" "}
+          <Link to={`${base}/escalated`} className={s.sideNoteLink}>Go to Escalated →</Link>
+        </p>
+      )}
 
       <div className={s.tabs} role="tablist" aria-label="Request queues">
         {tabs.map((t, i) => (
@@ -256,6 +274,7 @@ export function Inbox() {
                     now={now}
                     assigning={assigning === r.id}
                     backSearch={backSearch}
+                    base={base}
                     onAssign={() => assignToMe(r.id)}
                     onOpen={(e) => openRow(e, r.id)}
                   />
@@ -296,8 +315,8 @@ function Head() {
   );
 }
 
-function Row({ row, now, assigning, backSearch, onAssign, onOpen }: {
-  row: InboxRow; now: Date; assigning: boolean; backSearch: string; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+function Row({ row, now, assigning, backSearch, base, onAssign, onOpen }: {
+  row: InboxRow; now: Date; assigning: boolean; backSearch: string; base: string; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   const dueText = replyDueText(row, now);
   const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
@@ -305,7 +324,7 @@ function Row({ row, now, assigning, backSearch, onAssign, onOpen }: {
     <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
       <td className={s.requestCell}>
         {/* Short title (falls back to the customer's first message), cut to one line. */}
-        <Link to={`/admin/requests/${row.id}`} state={{ from: backSearch }} className={s.requestTitle} title={row.title}>{row.title}</Link>
+        <Link to={`${base}/requests/${row.id}`} state={{ from: backSearch }} className={s.requestTitle} title={row.title}>{row.title}</Link>
         <span className={s.meta}>#{row.id}</span>
       </td>
       <td>

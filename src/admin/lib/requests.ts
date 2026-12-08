@@ -11,6 +11,8 @@
  *   Blocked      = an account appeal waiting for a decision. Unblock and Keep block both end as Solved;
  *                  a small line under the pill says what happened to the account.
  * Appeals of blocks the other side placed are never shown (they go straight to that side).
+ * Ecomdy Inbox (A7d): only Ecomdy's own customers, never a partner's request, and no appeals
+ * (those go to Ecomdy Appeals). Tabs: Unassigned, Mine, Waiting, All.
  * "Late by" / "Due in" count working hours, like the reply-time targets.
  */
 import { canAct, replyDue } from "@shared/api";
@@ -38,6 +40,9 @@ export const statusOrder: RequestStatus[] = ["open", "in_progress", "waiting", "
 const HIDDEN_PRODUCT_NAMES = ["White Label"];
 export const isShownProduct = (p: Product) => !HIDDEN_PRODUCT_NAMES.includes(p.name);
 
+/** Requests started on the website without a product: "Website" in the Product column and filter. */
+export const WEBSITE_PRODUCT: Product = { id: "website", name: "Website" };
+
 export type TabId = "unassigned" | "mine" | "waiting" | "escalated" | "appeals" | "all";
 
 export const tabs: { id: TabId; label: string; empty: string }[] = [
@@ -49,7 +54,14 @@ export const tabs: { id: TabId; label: string; empty: string }[] = [
   { id: "all", label: "All", empty: "No requests yet. When the chatbot can't solve something, it shows up here." },
 ];
 
-export const isTabId = (v: string | null): v is TabId => tabs.some((t) => t.id === v);
+/** Ecomdy's own customers can't be escalated to Ecomdy, and its appeals have their own page. */
+const ECOMDY_TABS: TabId[] = ["unassigned", "mine", "waiting", "all"];
+export const tabsFor = (viewer: AdminViewer) => (viewer.side === "ecomdy" ? tabs.filter((t) => ECOMDY_TABS.includes(t.id)) : tabs);
+export const isTabId = (v: string | null, viewer: AdminViewer): v is TabId => tabsFor(viewer).some((t) => t.id === v);
+
+/** Statuses a side's Inbox can have (the Status dropdown). */
+export const statusesFor = (viewer: AdminViewer): RequestStatus[] =>
+  viewer.side === "ecomdy" ? ["open", "in_progress", "waiting", "solved"] : statusOrder;
 
 /** Owner text for requests handled by the team above the partner. Allowed on partner screens (Bel, 7 Dec). */
 export const ESCALATION_OWNER = "Ecomdy team";
@@ -64,6 +76,8 @@ export interface InboxRow {
   email: string;
   emailVerified: boolean;
   productId: ID | null;
+  /** For the Product filter: the product id, or "website" for website requests without a product. */
+  productKey: ID | null;
   productName: string;
   status: RequestStatus;
   assigneeId: ID | null;
@@ -98,7 +112,14 @@ export function accountNote(appeal: Appeal | null | undefined): string | null {
  */
 export function isShownTo(viewer: AdminViewer, c: Conversation): boolean {
   if (c.status === "bot_answering") return false;
+  // Ecomdy: its own customers only. Partner requests it handles get their own pages (Escalated, Appeals).
+  if (viewer.side === "ecomdy") return c.partnerId === null;
   return !(c.appealId && c.handledBy !== viewer.side);
+}
+
+/** In this side's Inbox (rows, tab counts, the sidebar count). Ecomdy's appeals live on Ecomdy Appeals. */
+export function inInbox(viewer: AdminViewer, c: Conversation): boolean {
+  return isShownTo(viewer, c) && !(viewer.side === "ecomdy" && c.appealId);
 }
 
 export function requestStatus(c: Conversation): RequestStatus {
@@ -139,13 +160,15 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
   const status = requestStatus(c);
   const due = replyDue(c, data.targets);
   const product = data.products.find((p) => p.id === c.productId);
+  const website = !c.productId && c.entry === "website";
   return {
         id: c.id,
         title: requestTitle(c),
         email: c.customer.email,
         emailVerified: c.customer.knownAccount,
         productId: c.productId,
-        productName: product && isShownProduct(product) ? product.name : "—",
+        productKey: c.productId ?? (website ? WEBSITE_PRODUCT.id : null),
+        productName: website ? WEBSITE_PRODUCT.name : product && isShownProduct(product) ? product.name : "—",
         status,
         assigneeId: c.assigneeId,
         ownerKey: ownerKey(viewer, c),
@@ -162,7 +185,7 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
 
 export function toRows(viewer: AdminViewer, conversations: Conversation[], data: RowData): InboxRow[] {
   return conversations
-    .filter((c) => isShownTo(viewer, c))
+    .filter((c) => inInbox(viewer, c))
     .map((c) => toRow(viewer, c, data));
 }
 

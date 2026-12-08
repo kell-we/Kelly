@@ -336,7 +336,7 @@ function SettingsForm() {
             takenEmails={team.flatMap((a) => (a.email ? [a.email.toLowerCase()] : []))}
             onClose={() => setInviteOpen(false)}
             onInvite={async (v) => {
-              addInvite(v, me.partnerId);
+              if (me.side === "partner") addInvite(v, me.partnerId);
               setTeamTick((n) => n + 1);
               setInviteOpen(false);
               setNotice({ kind: "ok", text: `Invite sent to ${v.email}. They show as Invited until they join.` });

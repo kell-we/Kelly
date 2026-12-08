@@ -1,0 +1,37 @@
+import { Navigate } from "react-router-dom";
+import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, useSession } from "../lib/session";
+import { Shell, type NavItem } from "./Shell";
+
+const B = ECOMDY_HOME_PATH; // "/admin/ecomdy"
+const under = (path: string) => (p: string) => p === path || p.startsWith(`${path}/`);
+
+/** Ecomdy sidebar (sitemap v2). Only Inbox is real for now; the rest are placeholders. */
+const nav: NavItem[] = [
+  // Inbox stays active on request detail, which belongs to it.
+  { to: B, label: "Inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`) },
+  { to: `${B}/escalated`, label: "Escalated", match: under(`${B}/escalated`) },
+  { to: `${B}/appeals`, label: "Appeals", match: under(`${B}/appeals`) },
+  { to: `${B}/common-issues`, label: "Common issues", match: under(`${B}/common-issues`) },
+  { to: `${B}/library`, label: "Answer library", match: under(`${B}/library`) },
+  { to: `${B}/settings`, label: "Settings", match: under(`${B}/settings`), adminsOnly: true },
+];
+
+/**
+ * Ecomdy staff layout: Ecomdy's own door, so it shows Ecomdy's logo.
+ * Signed out → the Ecomdy staff login. Partner people → their own Inbox.
+ */
+export function EcomdyLayout() {
+  const session = useSession();
+  if (!session) return <Navigate to={ECOMDY_LOGIN_PATH} replace />;
+  if (session.side === "partner") return <Navigate to="/admin" replace />;
+  return (
+    <Shell
+      key={session.agentId}
+      session={session}
+      base={B}
+      logo={{ label: "Ecomdy logo", alt: "Ecomdy logo" }}
+      nav={nav}
+      roleLabel={session.role === "admin" ? "Ecomdy admin" : "Ecomdy agent"}
+    />
+  );
+}
