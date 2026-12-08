@@ -14,8 +14,8 @@
  * Ecomdy Inbox (A7d): only Ecomdy's own customers, never a partner's request, and no appeals
  * (those go to Ecomdy Appeals). Tabs: Unassigned, Mine, Waiting, All.
  * Ecomdy Escalated (A7a/A7b): partner requests escalated to Ecomdy, Ecomdy's ONLY window into partner requests.
- * Privacy rule (Bel): Ecomdy sees a partner request only if it's escalated, or it's an appeal of a block Ecomdy
- * placed (Ecomdy Appeals, A7e, not built yet: until then those stay "not found" here).
+ * Ecomdy Appeals (A7e): appeals of blocks Ecomdy placed, on its own customers AND partner customers.
+ * Privacy rule (Bel): Ecomdy sees a partner request only if it's escalated, or it's an appeal of a block Ecomdy placed.
  * "Late by" / "Due in" count working hours, like the reply-time targets.
  */
 import { canAct, replyDue } from "@shared/api";
@@ -115,9 +115,9 @@ export function accountNote(appeal: Appeal | null | undefined): string | null {
  */
 export function isShownTo(viewer: AdminViewer, c: Conversation): boolean {
   if (c.status === "bot_answering") return false;
-  // Ecomdy: its own customers, and partner requests escalated to it (Escalated page).
-  // Appeals of Ecomdy's blocks on partner customers wait for Ecomdy Appeals (A7e).
-  if (viewer.side === "ecomdy") return c.partnerId === null || isEscalatedToEcomdy(c);
+  // Ecomdy: its own customers, partner requests escalated to it (Escalated page),
+  // and appeals of blocks Ecomdy placed, partner customers included (Appeals page, A7e).
+  if (viewer.side === "ecomdy") return c.partnerId === null || isEscalatedToEcomdy(c) || isEcomdyAppeal(c);
   return !(c.appealId && c.handledBy !== viewer.side);
 }
 
@@ -131,9 +131,22 @@ export function inInbox(viewer: AdminViewer, c: Conversation): boolean {
 export const isEscalatedToEcomdy = (c: Conversation) =>
   c.partnerId !== null && c.handledBy === "ecomdy" && c.escalation?.state === "escalated";
 
-/** Where a request opens: Ecomdy opens partner requests from Escalated. */
-export const requestPath = (viewer: AdminViewer, c: Conversation) =>
-  viewer.side === "ecomdy" && c.partnerId !== null ? `/admin/ecomdy/escalated/${c.id}` : `${viewer.side === "ecomdy" ? "/admin/ecomdy" : "/admin"}/requests/${c.id}`;
+/** An appeal of a block Ecomdy placed (the api routes those to Ecomdy). Ecomdy decides it, on the Appeals page. */
+export const isEcomdyAppeal = (c: Conversation) => c.appealId !== null && c.handledBy === "ecomdy";
+
+/** Ecomdy's three lists. Each request belongs to exactly one, and opens under it. */
+export type EcomdySection = "inbox" | "escalated" | "appeals";
+export function ecomdySection(c: Conversation): EcomdySection {
+  if (isEcomdyAppeal(c)) return "appeals";
+  return c.partnerId !== null ? "escalated" : "inbox";
+}
+
+/** Where a request opens: Ecomdy opens appeals from Appeals and partner requests from Escalated. */
+export function requestPath(viewer: AdminViewer, c: Conversation): string {
+  if (viewer.side === "partner") return `/admin/requests/${c.id}`;
+  const section = ecomdySection(c);
+  return `/admin/ecomdy/${section === "inbox" ? "requests" : section}/${c.id}`;
+}
 
 export function requestStatus(c: Conversation): RequestStatus {
   if (c.status === "solved" || c.status === "closed") return "solved";
@@ -224,6 +237,8 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
   // Ecomdy on an escalated request: the pill says "Escalated", so go by the owner and the api status.
   if (status === "open" || (status === "escalated" && !c.assigneeId)) return "Your turn: assign it to yourself, then reply to the customer.";
   if (status === "waiting" || c.status === "waiting_for_customer") return "Customer's turn: waiting for their answer. The reply clock is paused.";
+  // An appeal nobody owns yet: same first step as an Open request.
+  if (status === "blocked" && !c.assigneeId) return "Your turn: assign it to yourself, then decide this appeal (Unblock or Keep block).";
   const who = c.assigneeId === viewer.agentId ? "Your" : `${team.find((a) => a.id === c.assigneeId)?.firstName ?? "The owner"}'s`;
   if (status === "blocked") return `${who} turn: decide this appeal (Unblock or Keep block).`;
   if (c.status === "team_replied") return "Customer's turn: waiting to hear if the reply solved it.";

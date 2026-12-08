@@ -1,0 +1,26 @@
+/* A7e Appeals (Ecomdy). The table, tabs, filters and states come from Inbox.module.css; this adds 7 columns + the privacy note. */
+
+/* table.table beats the Inbox's 6-column widths. */
+table.table th:nth-child(1) { width: 19%; }
+table.table th:nth-child(2) { width: 11%; }
+table.table th:nth-child(3) { width: 19%; }
+table.table th:nth-child(4) { width: 10%; }
+table.table th:nth-child(5) { width: 20%; }
+table.table th:nth-child(6) { width: 8%; }
+table.table th:nth-child(7) { width: 13%; }
+
+/* Block reason: two lines at most, full text on hover. */
+.reason {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Small grey note under the table. */
+.privacy { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
+
+/* Decided tab: the outcome in the style guide's Solved / Blocked text colours. */
+.unblocked, .kept { display: block; font-weight: 600; }
+.unblocked { color: var(--status-solved-text); }
+.kept { color: var(--status-blocked-text); }

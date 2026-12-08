@@ -16,7 +16,7 @@ import { library } from "../lib/library";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, me } from "../lib/me";
 import {
-  ESCALATION_OWNER, accountNote, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, replyDueText, requestPath, requestStatus,
+  ESCALATION_OWNER, accountNote, ecomdySection, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
@@ -31,6 +31,10 @@ import s from "./RequestDetail.module.css";
  * Ecomdy. Adds "Why it came up" + "What the partner tried", the FULL history (partner staff as "Hoa · Brightway Ads",
  * partner notes in their own colour), Assign to teammate, Reply & solve and Send back to partner.
  * Ecomdy's own internal notes never show on the partner side.
+ *
+ * A7e · Ecomdy appeal (/admin/ecomdy/appeals/:id): the A4 appeal page for a block Ecomdy placed, on its own customer
+ * or a partner's. Same Unblock / Keep block. A partner customer's appeal shows the partner's name, and Ecomdy's
+ * reply reaches the customer under the partner's brand (white label), never as Ecomdy.
  */
 
 interface Loaded {
@@ -125,10 +129,10 @@ function RequestDetail({ id }: { id: ID }) {
   const version = useRequestsVersion();
   const location = useLocation();
   const navigate = useNavigate();
-  // Ecomdy opens partner requests from Escalated (A7b); everything else belongs to the Inbox.
-  const onEscalatedPage = location.pathname.includes("/escalated/");
-  const listPath = onEscalatedPage ? `${basePath()}/escalated` : basePath();
-  const listName = onEscalatedPage ? "Escalated" : "Inbox";
+  // Ecomdy opens partner requests from Escalated (A7b) and appeals from Appeals (A7e); everything else belongs to the Inbox.
+  const page = location.pathname.includes("/escalated/") ? "escalated" : location.pathname.includes("/appeals/") ? "appeals" : "inbox";
+  const listPath = page === "inbox" ? basePath() : `${basePath()}/${page}`;
+  const listName = page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
   // Back to the list with the same tab and filters the admin came from.
   const backTo = `${listPath}${(location.state as { from?: string } | null)?.from ?? ""}`;
 
@@ -195,9 +199,12 @@ function RequestDetail({ id }: { id: ID }) {
   }
 
   const { c, notes, team, agents, partners, products, targets, past, saved, appeal, block, history, pastAppeals } = state.data;
-  // A7b: Ecomdy on a partner's escalated request. Keep it on its own address (the Escalated page).
-  const escalatedView = me.side === "ecomdy" && c.partnerId !== null;
-  if (escalatedView !== onEscalatedPage) return <Navigate to={requestPath(me, c)} replace state={location.state} />;
+  // Ecomdy keeps each request on its own list's address: Inbox, Escalated (A7b) or Appeals (A7e).
+  if (me.side === "ecomdy" && ecomdySection(c) !== page) return <Navigate to={requestPath(me, c)} replace state={location.state} />;
+  // A partner's customer on Ecomdy's screen: an escalated request (A7b) or an appeal of Ecomdy's block (A7e).
+  const partnerCustomer = me.side === "ecomdy" && c.partnerId !== null;
+  // A7b only: escalation actions, partner staff and partner notes in the history.
+  const escalatedView = partnerCustomer && !c.appealId;
   const partnerName = partners.find((p) => p.id === c.partnerId)?.name ?? "Partner";
   const row = toRow(me, c, { team, products, targets, appeals: appeal ? new Map([[appeal.id, appeal]]) : undefined });
   const status = requestStatus(c);
@@ -393,7 +400,7 @@ function RequestDetail({ id }: { id: ID }) {
             </ChatLog>
           </section>
 
-          {escalatedView && mine && !solved && (
+          {partnerCustomer && mine && !solved && !decided && (
             <p className={s.customerSees}>Customer sees: Support team (your name and Ecomdy stay hidden)</p>
           )}
           <ReplyBox
@@ -431,7 +438,7 @@ function RequestDetail({ id }: { id: ID }) {
                     </span>
                   </dd>
                 </div>
-                {escalatedView && <div><dt>Partner</dt><dd>{partnerName}</dd></div>}
+                {partnerCustomer && <div><dt>Partner</dt><dd>{partnerName}</dd></div>}
                 <div><dt>Product</dt><dd>{row.productName}</dd></div>
                 <div><dt>Account ID</dt><dd>{c.customer.accountId ?? "—"}</dd></div>
               </dl>

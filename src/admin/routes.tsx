@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { AdminLayout } from "./layout/AdminLayout";
 import { EcomdyLayout } from "./layout/EcomdyLayout";
 import { EcomdyLogin } from "./pages/EcomdyLogin";
+import { Appeals } from "./pages/Appeals";
 import { Escalated } from "./pages/Escalated";
 import { Inbox } from "./pages/Inbox";
 import { Library } from "./pages/Library";
@@ -12,20 +13,21 @@ import { Settings } from "./pages/Settings";
 
 // Admin view (owner: Bel). Planned from the admin sitemap: Inbox with tabs (incl. Appeals),
 // Request detail, Answer library, Ecomdy Escalated / Appeals tabs.
-// Done: A0/A1 logins, A2 Inbox, A3 Request detail, A4 Appeal, A5 Answer library, A6 Settings (partner), A7d Ecomdy Inbox, A7a/A7b Escalated.
+// Done: A0/A1 logins, A2 Inbox, A3 Request detail, A4 Appeal, A5 Answer library, A6 Settings (partner), A7d Ecomdy Inbox, A7a/A7b Escalated, A7e Appeals.
 export function AdminRoutes() {
   return (
     <Routes>
       {/* Two doors, same admin view (Sơn's decision). Partners never see Ecomdy's name. */}
       <Route path="login" element={<PartnerLogin />} />
       <Route path="ecomdy-login" element={<EcomdyLogin />} />
-      {/* Ecomdy staff (sitemap v2). Inbox (A7d) and Escalated (A7a/A7b) are real; the rest come later. */}
+      {/* Ecomdy staff (sitemap v2). Inbox (A7d), Escalated (A7a/A7b) and Appeals (A7e) are real; the rest come later. */}
       <Route path="ecomdy" element={<EcomdyLayout />}>
         <Route index element={<Inbox />} />
         <Route path="requests/:id" element={<RequestDetailRoute />} />
         <Route path="escalated" element={<Escalated />} />
         <Route path="escalated/:id" element={<RequestDetailRoute />} />
-        <Route path="appeals" element={<Placeholder title="Appeals" note="Appeals of Ecomdy's blocks, partner customers included (A7e), come later." />} />
+        <Route path="appeals" element={<Appeals />} />
+        <Route path="appeals/:id" element={<RequestDetailRoute />} />
         <Route path="common-issues" element={<Placeholder title="Common issues" note="Common issues come later." />} />
         <Route path="library" element={<Placeholder title="Answer library" note="Ecomdy's answer library comes later." />} />
         <Route path="settings" element={<Placeholder title="Settings" note="Ecomdy settings come later." />} />
