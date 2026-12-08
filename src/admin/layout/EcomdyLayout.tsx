@@ -6,7 +6,7 @@ import { Shell, type NavItem } from "./Shell";
 const B = ECOMDY_HOME_PATH; // "/admin/ecomdy"
 const under = (path: string) => (p: string) => p === path || p.startsWith(`${path}/`);
 
-/** Ecomdy sidebar (sitemap v2). Inbox, Escalated and Appeals are real; the rest are placeholders. */
+/** Ecomdy sidebar (sitemap v2). Inbox, Escalated, Appeals and Common issues are real; the rest are placeholders. */
 const nav: NavItem[] = [
   // Inbox stays active on request detail, which belongs to it.
   { to: B, label: "Inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`) },

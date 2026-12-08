@@ -11,9 +11,12 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
 /**
  * Add or edit one chatbot answer (A5). With `answer` it edits (and can turn the answer off);
  * without, it adds a new one, pre-filled from `start` (e.g. a question from Most asked).
+ * kind "technical" (A7c, Ecomdy): the same form for a technical answer every partner sees read-only
+ * ("From the dev team"). It's saved for all products, so there's no Product field.
  */
-export function AnswerModal({ open, answer, start, products, onClose, onSave }: {
+export function AnswerModal({ open, answer, start, products, kind = "chatbot", onClose, onSave }: {
   open: boolean;
+  kind?: "chatbot" | "technical";
   answer?: BotAnswer | null;
   start?: { question?: string; productId?: ID | null; issueType?: IssueType | null };
   /** Products the team runs (the dropdown's options). */
@@ -63,20 +66,22 @@ export function AnswerModal({ open, answer, start, products, onClose, onSave }: 
   }
 
   const editing = Boolean(answer);
+  const technical = kind === "technical";
   return (
     <Modal
       open={open}
-      title={editing ? "Edit chatbot answer" : "New chatbot answer"}
+      title={technical ? "New technical answer" : editing ? "Edit chatbot answer" : "New chatbot answer"}
       onClose={onClose}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Saving…" onClick={save}>{editing ? "Save changes" : "Add answer"}</Button>
+          <Button loading={busy} loadingLabel="Saving…" onClick={save}>{editing ? "Save changes" : technical ? "Add technical answer" : "Add answer"}</Button>
         </>
       }
     >
       <div className={s.form}>
-        {!editing && <p className={s.intro}>When a customer asks this, the chatbot gives your answer straight away.</p>}
+        {!editing && !technical && <p className={s.intro}>When a customer asks this, the chatbot gives your answer straight away.</p>}
+        {technical && <p className={s.intro}>Partners see this as a read-only product fact. They still write their own chatbot answers.</p>}
         {answer?.fromConversationId && <span className={s.source}>From request #{answer.fromConversationId}</span>}
 
         <div className={s.field}>
@@ -94,17 +99,17 @@ export function AnswerModal({ open, answer, start, products, onClose, onSave }: 
         </div>
 
         <div className={s.field}>
-          <label htmlFor={`${id}-a`} className="admin-label">Chatbot answers</label>
+          <label htmlFor={`${id}-a`} className="admin-label">{technical ? "Answer" : "Chatbot answers"}</label>
           <textarea id={`${id}-a`} className={s.text} rows={4} value={text}
             aria-describedby={`${id}-a-hint`} aria-invalid={error?.field === "answer" ? true : undefined}
             onChange={(e) => { setText(e.target.value); setError(null); }} />
           <p id={`${id}-a-hint`} className={s.hint}>Write it so it works for any customer: no names or account details.</p>
         </div>
 
-        <div className={s.field}>
+        {!technical && <div className={s.field}>
           <Dropdown label="Product" value={productId} onChange={setProductId}
             options={[{ value: "", label: "All products" }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
-        </div>
+        </div>}
 
         {editing && (
           <label className={s.toggle}>
