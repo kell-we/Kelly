@@ -7,7 +7,7 @@ import s from "./Login.module.css";
 
 /**
  * A0 · Ecomdy staff login. Ecomdy's own door, so it shows Ecomdy's logo (partner screens never do).
- * Clickable prototype: "Continue with work account" signs in a fake Ecomdy staff member.
+ * Sign-in is Lark (Sơn: "we will provide the lark login"). Clickable prototype: "Continue with Lark" signs in a fake Ecomdy staff member.
  * Layout: LoginLayout, the same as the partner door, in Ecomdy's main colour; one button instead of the form.
  */
 export function EcomdyLogin() {
@@ -37,10 +37,10 @@ export function EcomdyLogin() {
       <div className={s.logo} role="img" aria-label="Ecomdy logo">Ecomdy logo</div>
       <div className={s.heading}>
         <h1>Welcome back</h1>
-        <p className={s.lead}>Internal team only. Sign in with your work account.</p>
+        <p className={s.lead}>Internal team only. Sign in with your Lark account.</p>
       </div>
       {error && <p className={s.formError} role="alert">⚠ {error}</p>}
-      <Button fullWidth loading={busy} loadingLabel="Signing in…" onClick={go}>Continue with work account</Button>
+      <Button fullWidth loading={busy} loadingLabel="Signing in…" onClick={go}>Continue with Lark</Button>
       <p className={s.small}>Authorised staff access only</p>
     </LoginLayout>
   );
