@@ -10,7 +10,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { api } from "@shared/api";
-import type { ID } from "@shared/types";
+import type { Agent, ID } from "@shared/types";
 import { setMe } from "./me";
 import { isRemoved, teamWithLocal } from "./settings";
 import { changed } from "./store";
@@ -132,6 +132,24 @@ export async function signInEcomdy(): Promise<Session> {
   const person = team.find((a) => a.role === "admin" && a.status !== "invited") ?? team[0];
   if (!person) throw new Error("No Ecomdy staff in the fake data.");
   const next: Session = { side: "ecomdy", agentId: person.id, firstName: person.firstName, role: person.role ?? "agent" };
+  set(next);
+  return next;
+}
+
+/**
+ * Prototype only ("Switch user" in the user menu): become another person on the SAME side, without a password.
+ * Partner → only people at the same partner, through the same door. Ecomdy → only Ecomdy staff.
+ */
+export function switchUser(person: Agent): Session {
+  const current = session;
+  if (!current) throw new Error("Sign in first.");
+  const sameSide = current.side === "ecomdy"
+    ? person.team === "ecomdy"
+    : person.team === "partner" && person.partnerId === current.partnerId;
+  if (!sameSide || person.status === "invited" || isRemoved(person.id)) throw new Error("You can only switch to someone on your own team.");
+  const next: Session = current.side === "ecomdy"
+    ? { side: "ecomdy", agentId: person.id, firstName: person.firstName, role: person.role ?? "agent" }
+    : { ...current, agentId: person.id, firstName: person.firstName, role: person.role ?? "agent" };
   set(next);
   return next;
 }

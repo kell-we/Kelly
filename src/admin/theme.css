@@ -40,6 +40,8 @@
   --status-escalated-text: #b45309;   --status-escalated-bg: #fef3c7;
   --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
   --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
+  /* User menu status dot: Available uses --status-solved-text (green); Away is this grey. */
+  --status-away: #9ca3af;
 
   /* Email tags (unchanged): verified = green, not found = amber */
   --tag-verified-text: #15803d;  --tag-verified-bg: #dcfce7;

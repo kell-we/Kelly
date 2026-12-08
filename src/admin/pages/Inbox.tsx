@@ -6,6 +6,7 @@ import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "
 import { Dropdown } from "../components/Dropdown";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
+import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
@@ -165,8 +166,9 @@ export function Inbox() {
   const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
   const ownerOptions = [
     { value: "", label: "Anyone" },
-    { value: me.agentId, label: `${data?.team.find((a) => a.id === me.agentId)?.firstName ?? "Me"} (you)` },
-    ...others.map((a) => ({ value: a.id, label: a.firstName })),
+    // "· Away" next to anyone who's Away (user menu): no new requests go to them.
+    { value: me.agentId, label: withAway(`${data?.team.find((a) => a.id === me.agentId)?.firstName ?? "Me"} (you)`, me.agentId) },
+    ...others.map((a) => ({ value: a.id, label: withAway(a.firstName, a.id) })),
     { value: "none", label: "Unassigned" },
     // Ecomdy's Inbox has no "Ecomdy team" owner: that's everyone here.
     ...(isEcomdy ? [] : [{ value: "escalation", label: ESCALATION_OWNER }]),

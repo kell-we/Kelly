@@ -2,13 +2,15 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@shared/api";
-import type { Conversation } from "@shared/types";
+import type { Agent, Conversation } from "@shared/types";
+import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Modal } from "../components/Modal";
 import { UserMenu } from "../components/UserMenu";
 import { me } from "../lib/me";
-import { hasUnsaved, setUnsaved } from "../lib/settings";
+import { isAway, setAway } from "../lib/presence";
+import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/settings";
 import { inInbox, requestStatus } from "../lib/requests";
-import { signOut, type Session } from "../lib/session";
+import { signOut, switchUser, type Session } from "../lib/session";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
 import s from "./AdminLayout.module.css";
@@ -37,8 +39,9 @@ interface ShellProps {
   roleLabel: string;
 }
 
-/** Sign-out goes through the same "Leave without saving?" check as links. */
+/** Sign-out and Switch user go through the same "Leave without saving?" check as links. */
 const SIGN_OUT = "sign-out";
+const SWITCH = "switch:"; // + the person's id
 
 /**
  * The admin shell both sides share: sidebar (logo, links, Inbox count) + header bar (search, name with
@@ -54,6 +57,9 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   const [linkCounts, setLinkCounts] = useState<Record<string, number>>({});
   /** Where to go once "Leave without saving" is confirmed (Settings has unsaved changes). */
   const [pendingNav, setPendingNav] = useState<string | null>(null);
+  /** This side's team: the user menu's email and the Switch user list. */
+  const [team, setTeam] = useState<Agent[]>([]);
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   // Name and role come with the sign-in, so they show straight away.
   const isAdmin = session.role === "admin";
@@ -77,6 +83,17 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
       .catch(() => { if (live) setOpenCount((n) => (typeof n === "number" ? n : "failed")); });
     return () => { live = false; };
   }, [version, nav]);
+
+  // The team for the user menu: same side only (a partner's own people, or Ecomdy staff). Never the other side.
+  useEffect(() => {
+    let live = true;
+    api.listTeam(me).then((t) => { if (live) setTeam(teamWithLocal(t, me)); }).catch(() => { /* the menu just shows no one to switch to */ });
+    return () => { live = false; };
+  }, [version]);
+  const self = team.find((a) => a.id === session.agentId);
+  const switchable = team
+    .filter((a) => a.id !== session.agentId && isActiveMember(a))
+    .map((a) => ({ id: a.id, firstName: a.firstName, roleLabel: a.role === "admin" ? "Admin" : "Agent", away: isAway(a.id) }));
 
   // Search lives in the header but filters the Inbox (?q=…). Typing on another page opens the Inbox.
   const onInbox = isInbox(pathname);
@@ -108,11 +125,25 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     doSignOut();
   }
 
+  /** Prototype: become a teammate on this side, then start at their Inbox. */
+  function doSwitch(agentId: string) {
+    const person = team.find((a) => a.id === agentId);
+    if (!person) return;
+    switchUser(person);
+    navigate(base, { replace: true });
+  }
+
+  function askSwitch(agentId: string) {
+    if (hasUnsaved()) { setPendingNav(SWITCH + agentId); return; }
+    doSwitch(agentId);
+  }
+
   function leave() {
     const to = pendingNav;
     setPendingNav(null);
     setUnsaved(false);
     if (to === SIGN_OUT) doSignOut();
+    else if (to?.startsWith(SWITCH)) doSwitch(to.slice(SWITCH.length));
     else if (to) navigate(to);
   }
 
@@ -171,7 +202,18 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
                 onChange={(e) => search(e.target.value)}
               />
             </form>
-            <UserMenu name={session.firstName} role={roleLabel} onSignOut={askSignOut} />
+            <UserMenu
+              name={session.firstName}
+              role={roleLabel}
+              email={self?.email}
+              away={isAway(session.agentId)}
+              onSetAway={(on) => setAway(session.agentId, on)}
+              // Ecomdy staff sign in with their work account, so only partners change a password here.
+              onChangePassword={session.side === "partner" ? () => setPasswordOpen(true) : undefined}
+              people={switchable}
+              onSwitch={askSwitch}
+              onSignOut={askSignOut}
+            />
           </header>
           <div className={s.page}>
             <Outlet />
@@ -187,8 +229,9 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               </>
             }
           >
-            <p>You changed some settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : "leave"} now, those changes are lost.</p>
+            <p>You changed some settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : pendingNav?.startsWith(SWITCH) ? "switch user" : "leave"} now, those changes are lost.</p>
           </Modal>
+          <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
         </div>
       </div>
     </div>

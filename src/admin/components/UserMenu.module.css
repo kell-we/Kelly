@@ -1,4 +1,4 @@
-/* Header name + "Sign out" menu. Colours and sizes from ../theme.css. */
+/* Header name + user menu (status, password, switch user, sign out). Colours and sizes from ../theme.css. */
 .root { position: relative; }
 .button {
   display: flex;
@@ -34,7 +34,7 @@
   top: calc(100% + var(--space-1));
   right: 0;
   z-index: 20;
-  min-width: 160px;
+  min-width: 260px;
   padding: var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -54,3 +54,46 @@
   cursor: pointer;
 }
 .item:hover, .item:focus-visible { outline: none; background: var(--color-option-hover); }
+
+/* Avatar + status dot (green = Available, grey = Away). */
+.avatarWrap { position: relative; display: inline-flex; }
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-round);
+}
+.avatarWrap .dot { position: absolute; right: -1px; bottom: -1px; box-shadow: 0 0 0 2px var(--color-card); }
+.dotOn { background: var(--status-solved-text); }
+.dotAway { background: var(--status-away); }
+.dotInline { margin-right: var(--space-2); }
+
+/* Who you are, at the top of the menu. */
+.info { padding: var(--space-2) var(--space-3) var(--space-3); }
+.info p { margin: 0; }
+.infoName { font: 600 var(--admin-body) / 1.4 var(--font-body); }
+.infoMeta { color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 1.4; overflow-wrap: anywhere; }
+
+/* Each group starts with a thin line. */
+.group { padding-top: var(--space-1); margin-top: var(--space-1); border-top: 1px solid var(--color-border); }
+.groupLabel {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.proto {
+  margin-left: var(--space-1);
+  padding: 1px 6px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-round);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.hint { margin: 0; padding: 0 var(--space-3) var(--space-1); color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 1.4; }
+.item { display: flex; align-items: center; }
+.item[aria-checked="true"] { font-weight: 600; }
+.item[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--color-main); }
+.itemMeta { margin-left: auto; color: var(--color-text-secondary); font-size: var(--admin-small); font-weight: 400; }

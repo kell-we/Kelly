@@ -19,6 +19,7 @@ import { api, NotAllowedError, replyDue } from "@shared/api";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
 import { AUTO_ESCALATION_NOTE } from "./requests";
 import { me } from "./me";
+import { awayMessage, isAway } from "./presence";
 import { getRules, markRemoved } from "./settings";
 import { businessHoursBetween } from "./time";
 
@@ -220,8 +221,12 @@ export const requests = {
     return statusFromApi(await api.getConversationForAdmin(me, c.id));
   },
 
-  /** Assign to a teammate (or nobody). Ecomdy's Escalated request uses it for Linh / Minh. */
+  /** Assign to a teammate (or nobody). Ecomdy's Escalated request uses it for Linh / Minh. Never to someone who's Away. */
   async assignTo(id: ID, agentId: ID | null): Promise<Conversation> {
+    if (agentId && agentId !== me.agentId && isAway(agentId)) {
+      const who = (await api.listTeam(me)).find((a) => a.id === agentId)?.firstName ?? "This teammate";
+      throw new NotAllowedError(awayMessage(who));
+    }
     const c = await api.assign(me, id, agentId);
     changed();
     return withLocal(c);

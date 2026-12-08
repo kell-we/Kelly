@@ -13,6 +13,7 @@ import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { library } from "../lib/library";
+import { withAway } from "../lib/presence";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, me } from "../lib/me";
 import {
@@ -232,7 +233,8 @@ function RequestDetail({ id }: { id: ID }) {
   // A7b: Linh / Minh (joined teammates only).
   const assignOptions = [
     { value: "", label: "Unassigned" },
-    ...team.filter(isActiveMember).map((a) => ({ value: a.id, label: a.id === me.agentId ? `${a.firstName} (you)` : a.firstName })),
+    // "· Away": the store refuses new requests for someone who's Away (you can still take one yourself).
+    ...team.filter(isActiveMember).map((a) => ({ value: a.id, label: withAway(a.id === me.agentId ? `${a.firstName} (you)` : a.firstName, a.id) })),
   ];
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
@@ -297,7 +299,7 @@ function RequestDetail({ id }: { id: ID }) {
                   value={c.assigneeId ?? ""}
                   options={assignOptions}
                   onChange={(v) => {
-                    const who = assignOptions.find((o) => o.value === v)?.label ?? "";
+                    const who = v === me.agentId ? "you" : team.find((a) => a.id === v)?.firstName ?? "";
                     act("assign", () => requests.assignTo(c.id, v || null), v ? `Assigned to ${who}.` : "Nobody owns it now.");
                   }}
                 />
