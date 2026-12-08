@@ -282,11 +282,11 @@ export function Library() {
         {data && lists[tab].length > 0 && (
           <div className={s.card}>
             {tab === "chatbot" && (
-              <Table head={["Question", "Answer", "Product", "Used", "Updated", ""]} widths={["28%", "28%", "12%", "9%", "11%", "12%"]} caption="Chatbot answers. Click a row to edit it.">
+              <Table head={["Question", "Answer", "Product", "Used", "Updated", SWITCH_HEAD, OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
                 {lists.chatbot.map((b) => (
-                  <tr key={b.id} className={[s.row, !b.active && s.offRow].filter(Boolean).join(" ")} onClick={(e) => clickRow(e, () => setAnswerForm({ mode: "edit", answer: b }))}>
+                  <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }), !b.active)}>
                     <td>
-                      <button type="button" className={s.rowTitle} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
+                      <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
                       <Tags>
                         {!b.active && <span className={s.tag}>Off</span>}
                         {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
@@ -298,10 +298,9 @@ export function Library() {
                     <td>{b.timesUsed}×</td>
                     <td className={s.muted}>{shortDate(b.updatedAt)}</td>
                     <td className={s.actionCell}>
-                      <Button variant="secondary" className={s.small} loading={toggling === b.id} loadingLabel="Saving…" onClick={() => toggle(b)}>
-                        {b.active ? "Turn off" : "Turn on"}
-                      </Button>
+                      <RowSwitch label="Chatbot uses this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
                     </td>
+                    <Chevron />
                   </tr>
                 ))}
               </Table>
@@ -309,17 +308,18 @@ export function Library() {
 
             {tab === "technical" && (
               <Table
-                head={editTechnical ? ["Question", "Answer", "Product", "Used", "Updated", ""] : ["Question", "Answer", "Product", "Used", "Updated"]}
-                widths={editTechnical ? ["28%", "28%", "12%", "9%", "11%", "12%"] : ["32%", "36%", "12%", "9%", "11%"]}
-                caption={editTechnical ? "Technical answers. Partners see them read only. Click a row to edit it." : "Technical answers from the dev team. Read only."}
+                head={editTechnical ? ["Question", "Answer", "Product", "Used", "Updated", SWITCH_HEAD, OPEN_HEAD] : ["Question", "Answer", "Product", "Used", "Updated"]}
+                widths={editTechnical ? WIDTHS_SWITCH : ["32%", "36%", "12%", "9%", "11%"]}
+                caption={editTechnical ? "Technical answers. Partners see them read only. Click a row or press Enter to edit it." : "Technical answers from the dev team. Read only."}
               >
                 {lists.technical.map((b) => {
                   // Ecomdy edits its technical answers; partners only view them.
                   const open = () => (editTechnical ? setAnswerForm({ mode: "edit", answer: b }) : setViewing(b));
                   return (
-                    <tr key={b.id} className={[s.row, !b.active && s.offRow].filter(Boolean).join(" ")} onClick={(e) => clickRow(e, open)}>
+                    // Partners: read only, so no hover, no toggle, no "›" (the question still opens the details).
+                    <tr key={b.id} {...(editTechnical ? rowProps(open, !b.active) : { className: !b.active ? s.offRow : undefined })}>
                       <td>
-                        <button type="button" className={s.rowTitle} onClick={open}>{b.question}</button>
+                        <button type="button" id={`q-${b.id}`} tabIndex={editTechnical ? -1 : undefined} className={s.rowTitle} onClick={open}>{b.question}</button>
                         <Tags>
                           <span className={s.tag}>{TECHNICAL_LABEL}</span>
                           {!b.active && <span className={s.tag}>Off · partners don't see it</span>}
@@ -332,11 +332,10 @@ export function Library() {
                       <td className={s.muted}>{shortDate(b.updatedAt)}</td>
                       {editTechnical && (
                         <td className={s.actionCell}>
-                          <Button variant="secondary" className={s.small} loading={toggling === b.id} loadingLabel="Saving…" onClick={() => toggle(b)}>
-                            {b.active ? "Turn off" : "Turn on"}
-                          </Button>
+                          <RowSwitch label="Partners see this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
                         </td>
                       )}
+                      {editTechnical && <Chevron />}
                     </tr>
                   );
                 })}
@@ -344,13 +343,14 @@ export function Library() {
             )}
 
             {tab === "saved" && (
-              <Table head={["Title", "Reply text", "Topic", "Updated"]} widths={["26%", "48%", "13%", "13%"]} caption="Saved replies. Click a row to edit it.">
+              <Table head={["Title", "Reply text", "Topic", "Updated", OPEN_HEAD]} widths={["26%", "46%", "13%", "12%", "3%"]} caption="Saved replies. Click a row or press Enter to edit it.">
                 {lists.saved.map((r) => (
-                  <tr key={r.id} className={s.row} onClick={(e) => clickRow(e, () => setReplyForm({ reply: r }))}>
-                    <td><button type="button" className={s.rowTitle} onClick={() => setReplyForm({ reply: r })}>{r.title}</button></td>
+                  <tr key={r.id} {...rowProps(() => setReplyForm({ reply: r }), false)}>
+                    <td><button type="button" tabIndex={-1} className={s.rowTitle} onClick={() => setReplyForm({ reply: r })}>{r.title}</button></td>
                     <td><span className={s.preview} title={r.body}>{r.body}</span></td>
                     <td>{r.issueType ? issueLabel[r.issueType] : "Any topic"}</td>
                     <td className={s.muted}>{shortDate(r.updatedAt)}</td>
+                    <Chevron />
                   </tr>
                 ))}
               </Table>
@@ -423,20 +423,69 @@ function clickRow(e: MouseEvent<HTMLTableRowElement>, open: () => void) {
   open();
 }
 
+/**
+ * A clickable row: hover, click, and one tab stop per row that Enter opens.
+ * (The title button inside is out of the tab order so keyboard users don't stop twice.)
+ */
+function rowProps(open: () => void, off: boolean) {
+  return {
+    className: [s.row, off && s.offRow].filter(Boolean).join(" "),
+    tabIndex: 0,
+    onClick: (e: MouseEvent<HTMLTableRowElement>) => clickRow(e, open),
+    onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
+      if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); open(); }
+    },
+  };
+}
+
+const SWITCH_HEAD = <span className="sr-only">On or off</span>;
+const OPEN_HEAD = <span className="sr-only">Open</span>;
+const WIDTHS_SWITCH = ["30%", "30%", "12%", "8%", "11%", "6%", "3%"];
+
+/** Small on/off switch for a row: On = main colour, Off = grey. */
+function RowSwitch({ label, describedBy, checked, saving, onChange }: {
+  label: string; describedBy: string; checked: boolean; saving: boolean; onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-describedby={describedBy}
+      aria-busy={saving || undefined}
+      disabled={saving}
+      className={s.switch}
+      onClick={onChange}
+    >
+      <span className={s.knob} aria-hidden="true" />
+    </button>
+  );
+}
+
+function Chevron() {
+  return <td className={s.chevron} aria-hidden="true">›</td>;
+}
+
 function GapsBanner({ gaps, products, open, onToggle, onWrite }: {
   gaps: MostAskedItem[]; products: Product[]; open: boolean; onToggle: () => void; onWrite: (m: MostAskedItem) => void;
 }) {
   if (gaps.length === 0) {
-    return <section className={s.banner} role="note"><strong>The chatbot answered every question this week.</strong></section>;
+    return (
+      <section className={s.banner} role="note">
+        <div className={s.bannerRow}><ChatIcon /><strong className={s.bannerText}>The chatbot answered every question this week.</strong></div>
+      </section>
+    );
   }
   return (
     <section className={s.banner} aria-labelledby="gaps-title">
       <div className={s.bannerRow}>
-        <strong id="gaps-title">
-          {gaps.length} {gaps.length === 1 ? "question" : "questions"} the chatbot couldn't answer this week
-        </strong>
-        <Button variant="link" aria-expanded={open} aria-controls="gaps-list" onClick={onToggle}>
-          {open ? "Hide" : "Review →"}
+        <ChatIcon />
+        <p id="gaps-title" className={s.bannerText}>
+          <strong className={s.bannerCount}>{gaps.length} {gaps.length === 1 ? "question" : "questions"}</strong> the chatbot couldn't answer this week
+        </p>
+        <Button variant="secondary" className={s.small} aria-expanded={open} aria-controls="gaps-list" onClick={onToggle}>
+          {open ? "Hide" : "Review"}
         </Button>
       </div>
       {open && (
@@ -456,11 +505,19 @@ function GapsBanner({ gaps, products, open, onToggle, onWrite }: {
   );
 }
 
+function ChatIcon() {
+  return (
+    <svg className={s.bannerIcon} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+    </svg>
+  );
+}
+
 function Tags({ children }: { children: ReactNode }) {
   return <span className={s.tags}>{children}</span>;
 }
 
-function Table({ head, widths, caption, children }: { head: string[]; widths: string[]; caption: string; children: ReactNode }) {
+function Table({ head, widths, caption, children }: { head: ReactNode[]; widths: string[]; caption: string; children: ReactNode }) {
   return (
     <table className={s.table}>
       <caption className="sr-only">{caption}</caption>

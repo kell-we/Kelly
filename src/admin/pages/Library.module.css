@@ -16,12 +16,14 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-main);
   border-radius: var(--radius-card);
-  background: var(--color-card);
+  background: var(--color-main-light);
 }
-.bannerRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+/* Chat icon · text · Review (right) */
+.bannerRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.bannerIcon { flex: none; color: var(--color-main); }
+.bannerText { flex: 1; margin: 0; }
+.bannerCount { color: var(--color-main); font-weight: 700; }
 .gaps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .gap {
   display: flex;
@@ -109,7 +111,44 @@
 .table tbody tr:last-child td { border-bottom: 0; }
 
 .row { cursor: pointer; }
-.row:hover td { background: var(--color-main-light); }
+.row:hover td { background: var(--color-option-hover); }
+.row:focus-visible { outline: none; }
+.row:focus-visible td { background: var(--color-option-hover); box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
+.chevron { color: var(--color-text-secondary); font-size: 18px; text-align: right; }
+
+/* Row on/off switch: On = main colour, Off = grey */
+.switch {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.switch:disabled { cursor: progress; opacity: 0.6; }
+.knob {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-round);
+  background: var(--color-border);
+  transition: background 0.15s;
+}
+.knob::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.15s;
+}
+.switch[aria-checked="true"] .knob { background: var(--color-main); }
+.switch[aria-checked="true"] .knob::after { transform: translateX(16px); }
+.switch:focus-visible { outline: none; }
+.switch:focus-visible .knob { box-shadow: var(--focus-ring); }
 .offRow td { color: var(--color-text-secondary); }
 
 /* The question is a real button, so keyboard users can open the row too. */
