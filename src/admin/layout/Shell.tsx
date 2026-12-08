@@ -221,7 +221,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               orgLine={orgName ? `${orgName} · ${roleWord}` : undefined}
               away={isAway(session.agentId)}
               onSetAway={(on) => setAway(session.agentId, on)}
-              // Ecomdy staff sign in with their work account, so only partners change a password here.
+              // Ecomdy staff sign in with their Lark account, so only partners change a password here.
               onChangePassword={session.side === "partner" ? () => setPasswordOpen(true) : undefined}
               people={switchable}
               onSwitch={askSwitch}

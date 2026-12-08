@@ -17,7 +17,7 @@ interface UserMenuProps {
   orgLine?: string;
   away: boolean;
   onSetAway: (away: boolean) => void;
-  /** Partner side only: Ecomdy staff use their work account. */
+  /** Partner side only: Ecomdy staff use their Lark account. */
   onChangePassword?: () => void;
   /** Prototype: other people on the SAME side (never the other side). */
   people: SwitchPerson[];

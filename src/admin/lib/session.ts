@@ -2,7 +2,7 @@
  * Who is signed in to the admin, and the two doors in (Sơn's decision: same admin view, two doors).
  *
  * - Partner door (A1): white label, the partner's own logo, never Ecomdy's name.
- * - Ecomdy door (A0): Ecomdy's own staff, with a work account.
+ * - Ecomdy door (A0): Ecomdy's own staff, with their Lark account.
  *
  * Clickable prototype: no real passwords, no real accounts. Any active teammate's email from the fake
  * data + any password signs you in. The session is kept in this browser tab (sessionStorage), so a
@@ -126,7 +126,7 @@ export async function signInPartner(door: PartnerDoor, email: string): Promise<S
   return next;
 }
 
-/** Ecomdy door: "Continue with work account" signs in a fake Ecomdy staff member (the first admin). */
+/** Ecomdy door: "Continue with Lark" signs in a fake Ecomdy staff member (the first admin). */
 export async function signInEcomdy(): Promise<Session> {
   const team = await api.listTeam({ side: "ecomdy", agentId: "" });
   const person = team.find((a) => a.role === "admin" && a.status !== "invited") ?? team[0];

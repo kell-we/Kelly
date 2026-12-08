@@ -6,7 +6,7 @@ import s from "./LibraryForm.module.css";
 const MIN = 8;
 
 /**
- * Change password (user menu, partner side only: Ecomdy staff use their work account).
+ * Change password (user menu, partner side only: Ecomdy staff use their Lark account).
  * Prototype: checks the three fields, then shows "Password changed". Nothing is saved.
  */
 export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
