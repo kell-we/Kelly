@@ -239,7 +239,8 @@
 .pastLink:hover { background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
 .pastLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .pastTitle { font-weight: 600; }
-.pastMeta { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); }
+/* Top-aligned with a 24px line, so #id sits centred on the pill even when a note hangs below it. */
+.pastMeta { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 24px; }
 
 /* ---------- Modals ---------- */
 .modalText {
