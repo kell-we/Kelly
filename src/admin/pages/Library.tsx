@@ -69,7 +69,8 @@ async function load(): Promise<State> {
 export function Library() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [params, setParams] = useSearchParams();
-  const [reviewOpen, setReviewOpen] = useState(false);
+  // ?review=1 (from the Overview) opens the missed-questions list straight away.
+  const [reviewOpen, setReviewOpen] = useState(() => params.get("review") === "1");
   const [answerForm, setAnswerForm] = useState<AnswerForm | null>(null);
   const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
   const [viewing, setViewing] = useState<BotAnswer | null>(null);

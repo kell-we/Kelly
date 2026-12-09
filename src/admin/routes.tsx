@@ -7,6 +7,7 @@ import { CommonIssues } from "./pages/CommonIssues";
 import { Escalated } from "./pages/Escalated";
 import { Inbox } from "./pages/Inbox";
 import { Library } from "./pages/Library";
+import { Overview } from "./pages/Overview";
 import { PartnerLogin } from "./pages/PartnerLogin";
 import { Placeholder } from "./pages/Placeholder";
 import { RequestDetailRoute } from "./pages/RequestDetail";
@@ -24,6 +25,7 @@ export function AdminRoutes() {
       {/* Ecomdy staff (sitemap v2). every page is real (the partner Answer library and Settings are reused with Ecomdy's data). */}
       <Route path="ecomdy" element={<EcomdyLayout />}>
         <Route index element={<Inbox />} />
+        <Route path="overview" element={<Overview />} />
         <Route path="requests/:id" element={<RequestDetailRoute />} />
         <Route path="escalated" element={<Escalated />} />
         <Route path="escalated/:id" element={<RequestDetailRoute />} />
@@ -36,6 +38,7 @@ export function AdminRoutes() {
       </Route>
       <Route element={<AdminLayout />}>
         <Route index element={<Inbox />} />
+        <Route path="overview" element={<Overview />} />
         <Route path="requests/:id" element={<RequestDetailRoute />} />
         <Route path="library" element={<Library />} />
         <Route path="settings" element={<Settings />} />

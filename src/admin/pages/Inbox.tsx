@@ -4,6 +4,7 @@ import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
+import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { withAway } from "../lib/presence";
@@ -13,6 +14,7 @@ import {
   ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel,
   statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
+import { avgFirstReply, inStat, isStatId, solvedTimes, statLabel, type StatId } from "../lib/stats";
 import s from "./Inbox.module.css";
 
 /**
@@ -40,7 +42,10 @@ interface Loaded {
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
 
-type ParamKey = "tab" | "product" | "status" | "owner" | "sort" | "page";
+type ParamKey = "tab" | "product" | "status" | "owner" | "sort" | "page" | "stat";
+
+/** Stat cards that filter the list (Avg first reply is info only). */
+const INBOX_STATS: StatId[] = ["late", "today", "solved"];
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
@@ -68,6 +73,8 @@ export function Inbox() {
   const ownerParam = params.get("owner") ?? "";
   const productParam = params.get("product") ?? "";
   const query = params.get("q") ?? "";
+  const statParam = params.get("stat");
+  const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -119,8 +126,18 @@ export function Inbox() {
 
   function clearFilters() {
     const next = new URLSearchParams(params);
-    ["product", "status", "owner", "q", "page"].forEach((k) => next.delete(k));
+    ["product", "status", "owner", "q", "page", "stat"].forEach((k) => next.delete(k));
     setParams(next, { replace: true });
+  }
+
+  /** A stat card: show only its rows (in All, so none hide behind another tab). Same card again clears it. */
+  function toggleStat(id: StatId) {
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    if (stat === id) next.delete("stat");
+    else { next.set("stat", id); next.set("tab", "all"); }
+    setParams(next, { replace: true });
+    setNotice(null);
   }
 
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -174,18 +191,25 @@ export function Inbox() {
     ...(isEcomdy ? [] : [{ value: "escalation", label: ESCALATION_OWNER }]),
   ];
   const owner = ownerOptions.some((o) => o.value === ownerParam) ? ownerParam : "";
-  const filtersOn = Boolean(productId || status || owner || query);
+  const filtersOn = Boolean(productId || status || owner || query || stat);
 
-  const allRows = data ? toRows(me, data.conversations.map(withLocal), data) : [];
+  const conversations = data ? data.conversations.map(withLocal) : [];
+  const allRows = data ? toRows(me, conversations, data) : [];
+  const solved = data ? solvedTimes(conversations, data.appeals) : new Map<ID, Date | null>();
+  const now = new Date();
   // Request detail's "← Inbox" comes back to this same tab and filters.
   const backSearch = params.toString() ? `?${params}` : "";
   // Counts on the tabs follow the same filters as the table, so they always match the rows.
-  const filtered = allRows.filter((r) =>
+  const dropdownFiltered = allRows.filter((r) =>
     (!productId || r.productKey === productId) &&
     (!status || r.status === status) &&
     (!owner || r.ownerKey === owner) &&
     (!query || matchesSearch(r, query)),
   );
+  // Stat cards count the rows the dropdowns and search leave; a clicked card then narrows the table and tab counts too.
+  const statCount = (id: StatId) => dropdownFiltered.filter((r) => inStat(r, id, solved.get(r.id) ?? null, now)).length;
+  const shownIds = new Set(dropdownFiltered.map((r) => r.id));
+  const filtered = stat ? dropdownFiltered.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)) : dropdownFiltered;
   const counts = Object.fromEntries(tabs.map((t) => [t.id, filtered.filter((r) => inTab(r, t.id, me.agentId)).length])) as Record<TabId, number>;
   const rows = sortRows(filtered.filter((r) => inTab(r, tab, me.agentId)), sort);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -193,7 +217,6 @@ export function Inbox() {
   const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const currentTab = tabs.find((t) => t.id === tab)!;
   const sortNote = sorts.find((x) => x.id === sort)!.note;
-  const now = new Date();
 
   return (
     <main className={s.inbox}>
@@ -219,6 +242,20 @@ export function Inbox() {
         </p>
       )}
 
+      {state.kind === "loading" && <StatCardsLoading labels={[statLabel.late, statLabel.today, statLabel.solved, "Avg first reply"]} />}
+      {data && (
+        <StatCards
+          active={stat}
+          onToggle={toggleStat}
+          cards={[
+            { id: "late", label: statLabel.late, value: statCount("late") },
+            { id: "today", label: statLabel.today, value: statCount("today") },
+            { id: "solved", label: statLabel.solved, value: statCount("solved") },
+            { label: "Avg first reply", value: avgFirstReply(conversations.filter((c) => shownIds.has(c.id))) },
+          ]}
+        />
+      )}
+
       <div className={s.tabs} role="tablist" aria-label="Request queues">
         {tabs.map((t, i) => (
           <button
@@ -241,6 +278,7 @@ export function Inbox() {
       </div>
 
       <section id="inbox-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={s.panel}>
+        {data && stat && <StatChip id={stat} onClear={() => setParam("stat", null)} />}
         {notice && (
           <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
             {notice.kind === "error" && "⚠ "}{notice.text}

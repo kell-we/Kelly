@@ -4,12 +4,14 @@ import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
+import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { WhyPill } from "../components/WhyPill";
 import { basePath, me } from "../lib/me";
 import {
   byReplyDue, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
 } from "../lib/requests";
 import { requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
+import { inStat, isStatId, solvedTimes, statLabel, type StatId } from "../lib/stats";
 import s from "./Inbox.module.css";
 import e from "./Escalated.module.css";
 
@@ -36,6 +38,8 @@ interface EscalatedRow extends InboxRow {
   why: WhyEscalated;
   conversation: Conversation;
 }
+
+const ESCALATED_STATS: StatId[] = ["late", "unassigned", "today", "solved"];
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 
@@ -83,11 +87,16 @@ export function Escalated() {
     return () => { live = false; };
   }, [load, version]);
 
-  function setParam(key: "partner" | "product" | "why", value: string) {
+  function setParam(key: "partner" | "product" | "why" | "stat", value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
     setNotice(null);
+  }
+
+  /** A stat card: show only its rows. Same card again clears it. */
+  function toggleStat(id: StatId) {
+    setParam("stat", stat === id ? "" : id);
   }
 
   function clearFilters() {
@@ -116,8 +125,10 @@ export function Escalated() {
 
   // ---------- Derived data ----------
   const data = state.kind === "ready" ? state.data : null;
+  const conversations = data ? data.conversations.map(withLocal) : [];
+  const solved = solvedTimes(conversations);
   const allRows: EscalatedRow[] = data
-    ? data.conversations.map(withLocal).map((c) => {
+    ? conversations.map((c) => {
         const partner = data.partners.find((p) => p.id === c.partnerId);
         return {
           ...toRow(me, c, data),
@@ -143,14 +154,19 @@ export function Escalated() {
   const partnerParam = partnerOptions.some((p) => p.id === params.get("partner")) ? params.get("partner")! : "";
   const productParam = productOptions.some((p) => p.value === params.get("product")) ? params.get("product")! : "";
   const whyParam = params.get("why") === "auto" || params.get("why") === "partner" ? params.get("why")! : "";
-  const filtersOn = Boolean(partnerParam || productParam || whyParam);
+  const statParam = params.get("stat");
+  const stat: StatId | null = isStatId(statParam, ESCALATED_STATS) ? statParam : null;
+  const filtersOn = Boolean(partnerParam || productParam || whyParam || stat);
+  const now = new Date();
 
-  const rows = allRows
-    .filter((r) => (!partnerParam || r.partnerId === partnerParam) && (!productParam || r.productId === productParam) && (!whyParam || r.why === whyParam))
-    .sort(byReplyDue);
+  // Stat cards count the rows the dropdowns leave; a clicked card then narrows the table.
+  const dropdownRows = allRows
+    .filter((r) => (!partnerParam || r.partnerId === partnerParam) && (!productParam || r.productId === productParam) && (!whyParam || r.why === whyParam));
+  const isIn = (r: EscalatedRow, id: StatId) => inStat(r, id, solved.get(r.id) ?? null, now);
+  const statCount = (id: StatId) => dropdownRows.filter((r) => isIn(r, id)).length;
+  const rows = (stat ? dropdownRows.filter((r) => isIn(r, stat)) : dropdownRows).sort(byReplyDue);
   const openCount = rows.filter((r) => !r.done).length;
   const backSearch = params.toString() ? `?${params}` : "";
-  const now = new Date();
 
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
     if ((ev.target as HTMLElement).closest("a, button")) return;
@@ -173,7 +189,17 @@ export function Escalated() {
         )}
       </header>
 
+      {state.kind === "loading" && <StatCardsLoading labels={ESCALATED_STATS.map((id) => statLabel[id])} />}
+      {data && (
+        <StatCards
+          active={stat}
+          onToggle={toggleStat}
+          cards={ESCALATED_STATS.map((id) => ({ id, label: statLabel[id], value: statCount(id) }))}
+        />
+      )}
+
       <section className={s.panel} aria-label="Escalated requests">
+        {data && stat && <StatChip id={stat} onClear={() => setParam("stat", "")} />}
         {notice && <p className={s.noticeOk} role="status">{notice}</p>}
         {noticeError && <p className={s.noticeError} role="alert">⚠ {noticeError}</p>}
 

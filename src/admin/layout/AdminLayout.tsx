@@ -5,6 +5,8 @@ import { Shell, type NavItem } from "./Shell";
 const isInbox = (p: string) => p === "/admin" || p === "/admin/";
 
 const nav: NavItem[] = [
+  // Overview first; login still lands on the Inbox.
+  { to: "/admin/overview", label: "Overview", match: (p) => p.startsWith("/admin/overview") },
   // Inbox stays active on request detail, which belongs to it.
   { to: "/admin", label: "Inbox", match: (p) => isInbox(p) || p.startsWith("/admin/requests") },
   { to: "/admin/library", label: "Answer library", match: (p) => p.startsWith("/admin/library") },

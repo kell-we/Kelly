@@ -1,0 +1,249 @@
+/*
+ * Overview dashboard. Colour rule: ONLY the main colour, tints mixed from it, white, greys, and red for late.
+ * Every coloured block reads from var(--color-main), so a partner's brand colour replaces it.
+ */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  --ov-tint: color-mix(in srgb, var(--color-main) 8%, #ffffff);          /* ≈ #EEEEFC */
+  --ov-lighter: color-mix(in srgb, var(--color-main) 82%, #ffffff);      /* ≈ #4F4BD6 */
+}
+
+/* ---------- Welcome banner ---------- */
+.banner {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  min-height: 120px;
+  box-sizing: border-box;
+  padding: 20px 32px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, var(--color-main) 0%, var(--ov-lighter) 100%);
+  color: #ffffff;
+}
+.circle {
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.1;
+  pointer-events: none;
+}
+.welcome { position: relative; margin: 0; font: 700 28px / 1.2 var(--font-heading); }
+.sub { position: relative; margin: 0; font-size: 15px; line-height: 1.4; }
+.mini { position: relative; display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-3); min-height: 28px; }
+.miniStat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #ffffff;
+  font-size: var(--admin-body);
+  text-decoration: none;
+  border-radius: var(--radius-round);
+}
+.miniStat:hover span:last-child { text-decoration: underline; }
+.miniStat:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
+.miniIcon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--color-main);
+}
+.miniValue { font: 700 var(--admin-card) / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
+.miniPlaceholder { width: 120px; height: 24px; border-radius: var(--radius-round); background: rgb(255 255 255 / 0.25); }
+
+/* ---------- Columns ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+  align-items: stretch; /* all 3 columns end on the same bottom line */
+}
+@media (max-width: 1199px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+
+/* White card: fills its column; the footer is pinned to the bottom. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-card);
+  box-sizing: border-box;
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.cardFoot {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid #f3f4f6;
+}
+.footRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+.num { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.cardTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
+.seeAll { color: var(--color-main); font-size: var(--admin-small); font-weight: 600; text-decoration: none; border-radius: 4px; }
+.seeAll:hover { text-decoration: underline; }
+.seeAll:focus-visible, .pill:focus-visible, .outline:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.item { display: flex; align-items: center; gap: var(--space-3); }
+.itemText { display: grid; flex: 1; min-width: 0; }
+.itemName { overflow: hidden; color: var(--color-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.itemNote { color: var(--color-text-secondary); font-size: var(--admin-small); font-variant-numeric: tabular-nums; }
+.late { color: var(--late-text); font-weight: 600; }
+.empty { margin: 0; color: var(--color-text-secondary); }
+
+.tileLight, .initials, .greyTile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font: 700 var(--admin-card) / 1 var(--font-heading);
+}
+.tileLight { background: var(--ov-tint); color: var(--color-main); }
+.initials { border-radius: 50%; background: var(--ov-tint); color: var(--color-main); font-size: var(--admin-body); }
+
+.pill, .outline {
+  flex: none;
+  transition: background-color 150ms ease;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-round);
+  font: 600 var(--admin-small) / 18px var(--font-body);
+  text-decoration: none;
+}
+.pill { background: var(--ov-tint); color: var(--color-main); }
+.pill:hover { background-color: color-mix(in srgb, var(--color-main) 16%, #ffffff); } /* a little darker than the tint */
+.outline { border: 1px solid var(--color-main); background: var(--color-card); color: var(--color-main); }
+.outline:hover { background-color: var(--ov-tint); }
+
+/* ---------- Column 2 ---------- */
+.stack { display: flex; flex-direction: column; gap: var(--space-4); }
+/* White card like the others (only the banner is solid main colour). Grows to fill the column above the tiles. */
+.chartCard {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: var(--color-card);
+  color: var(--color-text);
+}
+.chartTitle { margin: 0; color: var(--color-text); font: 600 var(--admin-card) / 1.4 var(--font-body); }
+.legend { display: inline-flex; gap: var(--space-3); color: var(--color-text-secondary-tint); font-size: var(--admin-small); }
+.legendItem { display: inline-flex; align-items: center; gap: 6px; }
+/* Grows with the card. 110px minimum keeps the middle column from setting a tall row (short cards would gap). */
+.chartBox { flex: 1; min-height: 110px; }
+/* Axis labels are plain text: not selectable, not focusable, no highlight. */
+.chart { display: block; user-select: none; pointer-events: none; }
+.lineNew { stroke: var(--color-main); }
+.lineSolved { stroke: #6b7280; }
+.grid { stroke: #f3f4f6; }
+.axis { fill: #6b7280; }
+.axisFuture { fill: #d1d5db; }
+.dot { fill: var(--color-main); }
+.todayValue { fill: var(--color-text); }
+
+/* Plays once when the chart mounts. Reduced motion: theme.css makes these instant. */
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ov-draw 600ms ease-out forwards; }
+.fadeIn { animation: ov-fade 200ms ease 600ms both; }
+.appear { animation: ov-fade 150ms ease 750ms both; }
+@keyframes ov-draw { to { stroke-dashoffset: 0; } }
+@keyframes ov-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.tileStatLight {
+  display: grid;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  padding: 16px 20px;
+  border-radius: 16px;
+  align-content: center;
+}
+.tileStatLight { background: var(--ov-tint); color: var(--color-main); }
+.tileValue { font: 700 24px / 1.2 var(--font-heading); font-variant-numeric: tabular-nums; }
+.tileLabel { font-size: var(--admin-body); }
+
+/* ---------- Needs attention (full width) ---------- */
+.attention {
+  display: grid;
+  gap: var(--space-3);
+  padding: 20px 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.headCount { margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); font-weight: 400; font-variant-numeric: tabular-nums; }
+.attentionError { margin: 0; color: var(--color-text); font-weight: 600; }
+
+.attentionTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
+.attentionTable td { padding: 10px var(--space-3); border-top: 1px solid #f3f4f6; vertical-align: middle; transition: background-color 150ms ease; }
+.attentionTable tbody tr:hover td { background-color: #f9fafb; }
+.attentionTable tbody tr:first-child td { border-top: 0; }
+.attentionTable td:first-child { padding-left: 0; }
+.attentionTable td:last-child { padding-right: 0; }
+/* Columns: request · product · status · owner · reply due (+ partner on Ecomdy). */
+.attentionTable td:nth-child(1) { width: 40%; }
+.attentionTable td:nth-child(2) { width: 15%; }
+.attentionTable td:nth-child(3) { width: 15%; }
+.attentionTable td:nth-child(4) { width: 15%; }
+.attentionTable td:nth-child(5) { width: 15%; }
+.withPartner td:nth-child(1) { width: 32%; }
+.withPartner td:nth-child(n + 2) { width: 13.6%; }
+
+/* Title shrinks with "…"; the #id keeps its full width. */
+.attTitleCell { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+.attTitle { overflow: hidden; min-width: 0; color: var(--color-text); font-weight: 600; text-decoration: none; text-overflow: ellipsis; border-radius: 4px; }
+.attTitle:hover { color: var(--color-main); text-decoration: underline; }
+.attTitle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.attId { flex: none; margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); }
+.attMuted { overflow: hidden; color: var(--color-text-secondary); white-space: nowrap; text-overflow: ellipsis; }
+.attDue { color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
+/* Small "Assign to me", like the Inbox rows. Scoped to beat the shared 40px. */
+.attentionTable .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); transition: background-color 150ms ease; }
+
+/* ---------- Loading / error ---------- */
+.greyRow { display: block; height: 20px; margin: 10px 0; border-radius: 4px; background: var(--color-border); }
+.greyCard { background: var(--color-border); }
+.tiles .greyCard { min-height: 82px; } /* same height as a real tile: 16 + 29 + 4 + 21 + 16 */
+.greyTile { background: var(--color-border); }
+.greyBar, .greyBarSmall { display: block; height: 12px; border-radius: 4px; background: var(--color-border); }
+.greyBar { width: 60%; }
+.greyBarSmall { width: 35%; margin-top: var(--space-2); }
+
+.error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+.error p { margin: 0; }

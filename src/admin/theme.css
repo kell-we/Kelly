@@ -112,3 +112,19 @@
 
 /* Disabled buttons sit on a grey fill (shared Button), so their text uses the tint too. */
 .admin-theme button:disabled { --color-text-secondary: var(--color-text-secondary-tint); }
+
+/*
+ * Reduced motion: every admin animation and transition finishes instantly (Overview chart draw, fades,
+ * hover colours, dropdown arrow…). The Overview's count-up checks the same setting in JS.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .admin-theme *,
+  .admin-theme *::before,
+  .admin-theme *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

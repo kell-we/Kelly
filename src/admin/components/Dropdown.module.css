@@ -8,7 +8,7 @@
   flex: none;
 }
 
-/* Button: pill, 40px, white, grey border, 14px text. Arrow sits 16px from the right edge. */
+/* Button: 40px, 8px corners, white, light grey border (quieter than text inputs), 14px text. Arrow sits 16px from the right edge. */
 .button {
   position: relative;
   display: flex;
@@ -16,8 +16,8 @@
   min-width: 160px;
   height: 40px;
   padding: 0 calc(16px + 16px + var(--space-2)) 0 var(--space-4);
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius-round);
+  border: 1px solid var(--color-border); /* #D1D5DB; text inputs keep the darker #858C97 */
+  border-radius: 8px;
   background: var(--color-card);
   color: var(--color-text);
   font: 400 var(--admin-body) / 20px var(--font-body);
@@ -25,7 +25,7 @@
   cursor: pointer;
   --color-text-secondary: var(--color-text-secondary-white);
 }
-.button:hover { border-color: var(--color-text-secondary); }
+.button:hover { border-color: var(--color-control-border); } /* #858C97 */
 /* Soft ring for keyboard users only (focus-visible); a mouse click doesn't show it. */
 .button:focus-visible {
   outline: none;
@@ -58,7 +58,7 @@
   right: 16px;
   top: 50%;
   margin-top: -8px;
-  color: var(--color-text-secondary);
+  color: var(--color-text-secondary-tint); /* #4B5563: dark enough to read as a dropdown */
   transition: transform 120ms;
   pointer-events: none;
 }

@@ -26,3 +26,22 @@ export function businessHoursBetween(from: Date, to: Date): number {
   }
   return total / 3600_000;
 }
+
+/** Midnight that starts the working-clock day (UTC+7) `days` after the one `now` falls in. */
+function dayStart(now: Date, days: number): Date {
+  const shift = WORK.utcOffsetHours * 3600_000;
+  const d = new Date(now.getTime() + shift);
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + days);
+  return new Date(d.getTime() - shift);
+}
+
+/** End of today on the working clock (UTC+7): midnight tonight. */
+export const endOfToday = (now: Date = new Date()) => dayStart(now, 1);
+
+/** Start of this week on the working clock (UTC+7): Monday 00:00. */
+export function startOfWeek(now: Date = new Date()): Date {
+  const shift = WORK.utcOffsetHours * 3600_000;
+  const weekday = new Date(now.getTime() + shift).getUTCDay(); // 0 = Sunday
+  return dayStart(now, -((weekday + 6) % 7));
+}

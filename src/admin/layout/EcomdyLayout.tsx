@@ -8,6 +8,8 @@ const under = (path: string) => (p: string) => p === path || p.startsWith(`${pat
 
 /** Ecomdy sidebar (sitemap v2). Every page is real; Answer library and Settings reuse the partner pages. */
 const nav: NavItem[] = [
+  // Overview first; login still lands on the Inbox.
+  { to: `${B}/overview`, label: "Overview", match: under(`${B}/overview`) },
   // Inbox stays active on request detail, which belongs to it.
   { to: B, label: "Inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`) },
   // Count: escalated partner requests not solved yet (same as the Escalated page's open rows).
