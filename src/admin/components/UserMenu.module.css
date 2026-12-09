@@ -29,7 +29,8 @@
 .text { display: grid; }
 .name { font: 600 var(--admin-body) / 1.3 var(--font-body); }
 .role { color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 1.3; }
-.arrow { color: var(--color-text-secondary); }
+.arrow { color: var(--color-text-secondary); transition: transform var(--motion-fast) var(--ease-out); }
+.arrowOpen { transform: rotate(180deg); }
 
 .menu {
   position: absolute;

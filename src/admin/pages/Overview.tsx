@@ -1,19 +1,26 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
 import type { ID } from "@shared/types";
+import { RecentActivity } from "../components/RecentActivity";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { loadOverview, WEEK_DAYS, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
 import { replyDueText } from "../lib/requests";
 import { requests, useRequestsVersion } from "../lib/store";
+import { useFlash, usePresent } from "../lib/motion";
 import s from "./Overview.module.css";
 
 /**
  * Overview (both sides): a dashboard above the lists. Every number links to the list it came from,
  * and uses the same rules, so they always match. Login still lands on the Inbox.
  * Colours: only the main colour (and tints mixed from it), white, greys, and red for late numbers.
+ *
+ * Layout: banner on top; then 2 columns (~62 / 38, gap 24) that end on the same line.
+ * Left: Needs attention (up to 8 rows). Right: Team workload, then Recent activity filling the rest of the column.
+ * Order: banner → one full-width chart card ("Requests this week" / Ecomdy: "Escalations this week") → the columns, 24px apart.
+ * Below 1100px: one column. Recent activity loads on its own (lib/activity), so it stays mounted while the rest loads.
  */
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: OverviewData };
@@ -75,119 +82,69 @@ export function Overview() {
         </div>
       )}
 
-      {state.kind === "loading" && <Loading />}
+      {/* Full-width chart right under the banner, then the 2 columns. */}
+      {data && <Chart title={isEcomdy ? "Escalations this week" : "Requests this week"} week={data.week} solved={data.solvedWeek} />}
+      {state.kind === "loading" && <div className={`${s.chartCard} ${s.greyChart}`} aria-hidden="true" />}
 
-      {data && (
-        <>
-          <NeedsAttention data={data} isEcomdy={isEcomdy} base={base} />
-
-          <div className={s.columns}>
-            {/* Column 1 */}
-            <section className={s.card} aria-labelledby="ov-list">
-              <div className={s.cardHead}>
-                <h2 id="ov-list" className={s.cardTitle}>{isEcomdy ? "Escalations by partner" : "Top topics this week"}</h2>
-                <Link to={isEcomdy ? `${base}/escalated` : `${base}?tab=all`} className={s.seeAll}>See all</Link>
-              </div>
-              {data.list.length === 0 ? (
-                <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No new requests this week."}</p>
-              ) : (
-                <ul className={s.list}>
-                  {data.list.map((r) => (
-                    <li key={r.id} className={s.item}>
-                      <span className={s.tileLight} aria-hidden="true">{r.name.charAt(0).toUpperCase()}</span>
-                      <span className={s.itemText}>
-                        <span className={s.itemName}>{r.name}</span>
-                        <span className={s.itemNote}>{r.note}</span>
-                      </span>
-                      <Link
-                        to={isEcomdy ? `${base}/escalated?partner=${r.id}` : `${base}?tab=all&product=${r.id}`}
-                        className={s.pill}
-                        aria-label={`View ${r.name} requests`}
-                      >
-                        View
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className={s.cardFoot}>
-                {isEcomdy ? (
-                  <p className={s.footRow}>
-                    <span>Questions the chatbot missed</span>
-                    <Link to={`${base}/common-issues`} className={s.seeAll}>Common issues</Link>
-                  </p>
-                ) : (
-                  <p className={s.footRow}>
-                    <span><span className={s.num}>{data.missed}</span> {data.missed === 1 ? "question" : "questions"} the chatbot couldn't answer</span>
-                    <Link to={`${base}/library?review=1`} className={s.seeAll} aria-label="Review the questions the chatbot couldn't answer">Review</Link>
-                  </p>
-                )}
-              </div>
-            </section>
-
-            {/* Column 2 */}
-            <section className={s.stack} aria-labelledby="ov-week">
-              <h2 id="ov-week" className="sr-only">This week</h2>
-              <Chart week={data.week} solved={data.solvedWeek} />
-              <div className={s.tiles}>
-                {data.tiles.map((t) => (
-                  <div key={t.label} className={s.tileStatLight}>
-                    <span className={s.tileValue}>{t.value}</span>
-                    <span className={s.tileLabel}>{t.label}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Column 3 */}
-            <section className={s.card} aria-labelledby="ov-team">
-              <div className={s.cardHead}>
-                <h2 id="ov-team" className={s.cardTitle}>Team workload</h2>
-              </div>
-              {data.team.length === 0 ? (
-                <p className={s.empty}>No active teammates yet.</p>
-              ) : (
-                <ul className={s.list}>
-                  {data.team.map(({ agent, open, late }) => {
-                    const name = agent.id === me.agentId ? `${agent.firstName} (you)` : agent.firstName;
-                    return (
-                      <li key={agent.id} className={s.item}>
-                        <span className={s.initials} aria-hidden="true">{agent.firstName.slice(0, 2).toUpperCase()}</span>
-                        <span className={s.itemText}>
-                          <span className={s.itemName}>{name}</span>
-                          <span className={s.itemNote}>
-                            {open} open · <span className={late > 0 ? s.late : undefined}>{late} late</span>
-                          </span>
-                        </span>
-                        <Link to={`${base}?tab=all&owner=${agent.id}`} className={s.outline} aria-label={`View ${agent.firstName}'s requests`}>
-                          View
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              <div className={s.cardFoot}>
-                <p className={s.footRow}>
-                  <span>{isEcomdy ? "Unassigned escalations" : "Unassigned"} · <span className={s.num}>{data.unassigned}</span></span>
-                  <Link
-                    to={isEcomdy ? `${base}/escalated?stat=unassigned` : `${base}?tab=unassigned`}
-                    className={s.seeAll}
-                    aria-label={isEcomdy ? "Assign unassigned escalations" : "Assign unassigned requests"}
-                  >
-                    Assign
-                  </Link>
-                </p>
-                {/* Settings is for admins only, so Agents don't get a link they can't use. */}
-                {session?.role === "admin" && (
-                  <p className={s.footRow}>
-                    <Link to={`${base}/settings`} className={s.seeAll}>Invite teammate</Link>
-                  </p>
-                )}
-              </div>
-            </section>
+      {state.kind !== "error" && (
+        <div className={s.layout}>
+          <div className={s.left}>
+            {data ? <NeedsAttention data={data} isEcomdy={isEcomdy} base={base} /> : <LoadingAttention />}
           </div>
-        </>
+
+          <div className={s.right}>
+            {data ? (
+              <section className={s.card} aria-labelledby="ov-team">
+                <div className={s.cardHead}>
+                  <h2 id="ov-team" className={s.cardTitle}>Team workload</h2>
+                </div>
+                {data.team.length === 0 ? (
+                  <p className={s.empty}>No active teammates yet.</p>
+                ) : (
+                  <ul className={s.list}>
+                    {data.team.map(({ agent, open, late }) => {
+                      const name = agent.id === me.agentId ? `${agent.firstName} (you)` : agent.firstName;
+                      return (
+                        <li key={agent.id} className={s.item}>
+                          <span className={s.initials} aria-hidden="true">{agent.firstName.slice(0, 2).toUpperCase()}</span>
+                          <span className={s.itemText}>
+                            <span className={s.itemName}>{name}</span>
+                            <span className={s.itemNote}>
+                              {open} open · <span className={late > 0 ? s.late : undefined}>{late} late</span>
+                            </span>
+                          </span>
+                          <Link to={`${base}?tab=all&owner=${agent.id}`} className={s.view} aria-label={`View ${agent.firstName}'s requests`}>
+                            View
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <div className={s.cardFoot}>
+                  <p className={s.footRow}>
+                    <span>{isEcomdy ? "Unassigned escalations" : "Unassigned"} · <span className={s.num}>{data.unassigned}</span></span>
+                    <Link
+                      to={isEcomdy ? `${base}/escalated?stat=unassigned` : `${base}?tab=unassigned`}
+                      className={s.seeAll}
+                      aria-label={isEcomdy ? "Assign unassigned escalations" : "Assign unassigned requests"}
+                    >
+                      Assign
+                    </Link>
+                  </p>
+                  {/* Settings is for admins only, so Agents don't get a link they can't use. */}
+                  {session?.role === "admin" && (
+                    <p className={s.footRow}>
+                      <Link to={`${base}/settings`} className={s.seeAll}>Invite teammate</Link>
+                    </p>
+                  )}
+                </div>
+              </section>
+            ) : <LoadingCard rows={2} />}
+
+            <RecentActivity className={s.activity} />
+          </div>
+        </div>
       )}
     </main>
   );
@@ -197,32 +154,49 @@ export function Overview() {
 function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
   const [assigning, setAssigning] = useState<ID | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [flashId, flash] = useFlash(); // the row just assigned
+  const toastError = usePresent(error);
   const now = new Date();
 
   // Same as the Inbox: take it; the store tells every screen, so the Overview re-reads by itself.
   async function assign(id: ID) {
     setAssigning(id);
     setError(null);
-    try { await requests.assignToMe(id); }
+    try { await requests.assignToMe(id); flash(id); }
     catch (e) { setError(errorText(e)); }
     finally { setAssigning(null); }
   }
 
-  const total = data.attentionTotal;
   return (
     <section className={s.attention} aria-labelledby="ov-attention">
       <div className={s.cardHead}>
         <h2 id="ov-attention" className={s.cardTitle}>
-          Needs attention <span className={s.headCount}>{total} {total === 1 ? "request" : "requests"}</span>
+          Needs attention{" "}
+          <span className={s.headCount}>
+            <span className={data.lateCount > 0 ? s.late : undefined}>{data.lateCount} late</span> · {data.todayCount} due today
+          </span>
         </h2>
-        <Link to={isEcomdy ? `${base}/escalated?stat=late` : `${base}?tab=all&stat=late`} className={s.seeAll}>See all</Link>
+        {/* The full list in the same order (reply deadline, late first). */}
+        <Link to={isEcomdy ? `${base}/escalated` : `${base}?tab=all`} className={s.seeAll}>See all</Link>
       </div>
-      {error && <p className={s.attentionError} role="alert">⚠ {error}</p>}
+      {toastError.item && (
+        <p key={toastError.item} className={`${s.attentionError} ${toastError.leaving ? "motion-leave" : "motion-toast"}`}
+          role={toastError.leaving ? undefined : "alert"}>⚠ {toastError.item}</p>
+      )}
       {data.attention.length === 0 ? (
-        <p className={s.empty}>Nothing late or due today.</p>
+        <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
       ) : (
         <table className={`${s.attentionTable} ${isEcomdy ? s.withPartner : ""}`}>
-          <caption className="sr-only">Late requests first, then requests due today.</caption>
+          <caption className="sr-only">Open requests by reply deadline: late first, then due today, then the next ones due.</caption>
+          {/* Column widths (the header row is screen-reader only, so the fixed layout takes them from here). */}
+          <colgroup>
+            <col className={s.colTitle} />
+            {isEcomdy && <col className={s.colPartner} />}
+            <col className={s.colProduct} />
+            <col className={s.colStatus} />
+            <col className={s.colOwner} />
+            <col className={s.colDue} />
+          </colgroup>
           <thead className="sr-only">
             <tr>
               <th scope="col">Request</th>
@@ -238,7 +212,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
               const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
               const due = replyDueText(row, now);
               return (
-                <tr key={row.id}>
+                <tr key={row.id} className={flashId === row.id ? "motion-flash" : undefined}>
                   <td>
                     {/* The title is cut with "…"; the #id never is. */}
                     <span className={s.attTitleCell}>
@@ -271,94 +245,130 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
   );
 }
 
-// ---------- Chart ----------
-const PAD_LEFT = 28, PAD_RIGHT = 12, TOP = 26, BOTTOM = 22;
-const DOT_R = 4.5;
+// ---------- Chart (full width): grouped bars, New + Solved per day ----------
+/** SVG height: 14 for the numbers above the bars + 126 of bars + 16 for the day labels. Keeps the card under 260px. */
+const CHART_H = 156;
+const PAD_LEFT = 32, PAD_RIGHT = 8, TOP = 14, BOTTOM = 16;
+const BAR_MAX = 28, PAIR_GAP = 6, RADIUS = 6;
 
-/** Gentle curve through the points (Catmull-Rom, low tension), kept between the top and the 0 line. */
-function smoothPath(pts: (readonly [number, number])[], minY: number, maxY: number): string {
-  if (pts.length < 2) return "";
-  const k = 0.18;
-  const clamp = (v: number) => Math.min(maxY, Math.max(minY, v));
-  let d = `M${pts[0][0]},${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) * k, clamp(p1[1] + (p2[1] - p0[1]) * k)];
-    const c2 = [p2[0] - (p3[0] - p1[0]) * k, clamp(p2[1] - (p3[1] - p1[1]) * k)];
-    d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
-  }
-  return d;
+/** A bar with only its top corners rounded (radius never more than half its width or its height). */
+function barPath(x: number, w: number, yTop: number, yBase: number): string {
+  const h = yBase - yTop;
+  if (h <= 0) return "";
+  const r = Math.min(RADIUS, w / 2, h);
+  return `M${x},${yBase} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} H${x + w - r} Q${x + w},${yTop} ${x + w},${yTop + r} V${yBase} Z`;
 }
 
-/** The chart box's size in pixels, so the SVG fills the space without stretching the text. */
-function useSize<T extends HTMLElement>() {
+/** The chart box's width in pixels, so the SVG fills the card without stretching its text. */
+function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [w, setW] = useState(0);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setSize((old) => (Math.round(width) === old.w && Math.round(height) === old.h ? old : { w: Math.round(width), h: Math.round(height) }));
-    });
+    const ro = new ResizeObserver(([entry]) => setW(Math.round(entry.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return [ref, size] as const;
+  return [ref, w] as const;
 }
 
-function Chart({ week, solved }: { week: (number | null)[]; solved: (number | null)[] }) {
-  const [boxRef, { w: W, h: H }] = useSize<HTMLDivElement>();
+/**
+ * New (main colour) and Solved (green) side by side for each day, Mon → today; later days get a faint 8px placeholder.
+ * Hover or focus a day (each day is a focusable strip over the chart): its column lights up and a tooltip shows
+ * "Wed · 5 new · 0 solved". Bars grow once on load (400ms, 40ms apart per day); reduced motion: instant (theme.css).
+ * Screen readers: the SVG's aria-label summary, the hidden table, and each day strip's own label.
+ */
+function Chart({ title, week, solved }: { title: string; week: (number | null)[]; solved: (number | null)[] }) {
+  const [boxRef, W] = useWidth<HTMLDivElement>();
+  const [active, setActive] = useState<number | null>(null);
+  const H = CHART_H;
+  const base = H - BOTTOM;
   const max = Math.max(4, ...week.map((n) => n ?? 0), ...solved.map((n) => n ?? 0));
-  const step = Math.ceil(max / 4);
-  const top = step * 4;
-  const x = (i: number) => PAD_LEFT + (i * (W - PAD_LEFT - PAD_RIGHT)) / 6;
-  const y = (n: number) => TOP + (H - TOP - BOTTOM) * (1 - n / top);
-  const pts = (list: (number | null)[]) => list.flatMap((n, i) => (n === null ? [] : [[x(i), y(n)] as const]));
-  const newPts = pts(week);
-  const solvedPts = pts(solved);
+  const half = Math.ceil(max / 2);
+  const top = half * 2; // 3 axis labels: 0, half, top
+  const y = (n: number) => TOP + (base - TOP) * (1 - n / top);
+  const slot = W > 0 ? (W - PAD_LEFT - PAD_RIGHT) / 7 : 0;
+  const barW = Math.max(4, Math.min(BAR_MAX, (slot - PAIR_GAP - 16) / 2));
+  const slotX = (i: number) => PAD_LEFT + i * slot;
+  const pairX = (i: number) => slotX(i) + (slot - (barW * 2 + PAIR_GAP)) / 2;
   const todayIndex = week.reduce<number>((last, n, i) => (n !== null ? i : last), -1);
   const total = week.reduce<number>((a, n) => a + (n ?? 0), 0);
   const solvedTotal = solved.reduce<number>((a, n) => a + (n ?? 0), 0);
-  const summary = `This week so far: ${total} new, ${solvedTotal} solved. New by day: ${week.map((n, i) => `${WEEK_DAYS[i]} ${n ?? "not yet"}`).join(", ")}.`;
+  // Busiest day: most new requests (the latest one on a tie). None while nothing has arrived.
+  const busiest = total > 0 ? week.reduce<number>((best, n, i) => ((n ?? 0) >= (week[best] ?? 0) ? i : best), 0) : -1;
+  const dayText = (i: number) => (week[i] === null ? `${WEEK_DAYS[i]} · not yet` : `${WEEK_DAYS[i]} · ${week[i]} new · ${solved[i] ?? 0} solved`);
+  const summary = `${title} so far: ${total} new, ${solvedTotal} solved${busiest >= 0 ? `, busiest day ${WEEK_DAYS[busiest]}` : ""}. By day: ${WEEK_DAYS.map((d, i) => (week[i] === null ? `${d} not yet` : `${d} ${week[i]} new, ${solved[i] ?? 0} solved`)).join("; ")}.`;
+
   return (
-    <div className={s.chartCard}>
+    <section className={s.chartCard} aria-labelledby="ov-chart">
       <div className={s.cardHead}>
-        <h3 className={s.chartTitle}>Requests this week</h3>
+        <h2 id="ov-chart" className={s.cardTitle}>{title}</h2>
         <span className={s.legend} aria-hidden="true">
-          <span className={s.legendItem}><svg width="16" height="8"><line className={s.lineNew} x1="0" x2="16" y1="4" y2="4" strokeWidth="2.5" /></svg>New</span>
-          <span className={s.legendItem}><svg width="16" height="8"><line className={s.lineSolved} x1="0" x2="16" y1="4" y2="4" strokeWidth="2" strokeDasharray="4 3" /></svg>Solved</span>
+          <span className={s.legendItem}><span className={`${s.swatch} ${s.swatchNew}`} />New</span>
+          <span className={s.legendItem}><span className={`${s.swatch} ${s.swatchSolved}`} />Solved</span>
         </span>
       </div>
-      <div ref={boxRef} className={s.chartBox}>
-        {W > 0 && H > 0 && (
-          <svg className={s.chart} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} focusable="false">
-            {[0, 1, 2, 3, 4].map((g) => (
-              <line key={g} className={s.grid} x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(g * step)} y2={y(g * step)} strokeWidth="1" />
-            ))}
-            {[0, step * 2, top].map((v) => (
-              // In the left gutter, right-aligned, clear of the lines.
-              <text key={v} className={s.axis} x={PAD_LEFT - 8} y={y(v) + 4} textAnchor="end" fontSize="11">{v}</text>
-            ))}
-            {/* Solved: always drawn (flat on the 0 line when nothing's solved), never labelled. Fades in after New. */}
-            {solvedPts.length > 1 && <path className={`${s.lineSolved} ${s.fadeIn}`} d={smoothPath(solvedPts, TOP, y(0))} fill="none" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" />}
-            {/* New: draws left to right once (pathLength 1 makes the dash animation length-independent). */}
-            {newPts.length > 1 && <path className={`${s.lineNew} ${s.draw}`} pathLength={1} d={smoothPath(newPts, TOP, y(0))} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
-            {todayIndex >= 0 && (
-              <g className={s.appear}>
-                <circle className={s.dot} cx={x(todayIndex)} cy={y(week[todayIndex]!)} r={DOT_R} />
-                {/* 8px above the dot's top edge. */}
-                <text className={s.todayValue} x={x(todayIndex)} y={y(week[todayIndex]!) - DOT_R - 8} textAnchor="middle" fontSize="12" fontWeight="700">{week[todayIndex]}</text>
-              </g>
+      <p className={s.chartSummary}>
+        <b>{total}</b> new · <b>{solvedTotal}</b> solved{busiest >= 0 && <> · busiest day: <b>{WEEK_DAYS[busiest]}</b></>}
+      </p>
+      <div ref={boxRef} className={s.chartBox} onMouseLeave={() => setActive(null)}>
+        {W > 0 && (
+          <>
+            <svg className={s.chart} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} focusable="false">
+              {active !== null && <rect className={s.dayHighlight} x={slotX(active)} y={0} width={slot} height={base} rx={8} />}
+              {[0, half, top].map((v) => (
+                <g key={v}>
+                  <line className={s.grid} x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(v)} y2={y(v)} strokeWidth="1" />
+                  <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="11">{v}</text>
+                </g>
+              ))}
+              {WEEK_DAYS.map((d, i) => {
+                const cx = slotX(i) + slot / 2;
+                const label = (
+                  <text key="day" className={i === todayIndex ? s.dayToday : week[i] === null ? s.axisFuture : s.axis}
+                    x={cx} y={H - 4} textAnchor="middle" fontSize="11" fontWeight={i === todayIndex ? 700 : 400}>{d}</text>
+                );
+                if (week[i] === null) {
+                  // Not yet: one faint 8px placeholder.
+                  return <g key={d}><rect className={s.barFuture} x={pairX(i)} y={base - 8} width={barW * 2 + PAIR_GAP} height={8} rx={4} />{label}</g>;
+                }
+                const bars = [
+                  { n: week[i]!, x: pairX(i), cls: s.barNew, text: s.valueNew },
+                  { n: solved[i] ?? 0, x: pairX(i) + barW + PAIR_GAP, cls: s.barSolved, text: s.valueSolved },
+                ];
+                return (
+                  <g key={d} style={{ "--i": i } as CSSProperties}>
+                    {bars.map((b, k) => (
+                      <g key={k}>
+                        <path className={`${b.cls} ${s.grow}`} d={barPath(b.x, barW, y(b.n), base)} />
+                        {/* The number above the bar, hidden at 0. */}
+                        {b.n > 0 && <text className={`${b.text} ${s.valueIn}`} x={b.x + barW / 2} y={y(b.n) - 4} textAnchor="middle" fontSize="12" fontWeight="600">{b.n}</text>}
+                      </g>
+                    ))}
+                    {label}
+                  </g>
+                );
+              })}
+            </svg>
+            {/* One focusable strip per day over the chart: hover or Tab to it for the tooltip. */}
+            <ul className={s.dayStrips} aria-label="Days this week">
+              {WEEK_DAYS.map((d, i) => (
+                <li key={d} tabIndex={0} className={s.dayHit} style={{ left: slotX(i), width: slot }} aria-label={dayText(i).replaceAll(" · ", ", ")}
+                  onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive((a) => (a === i ? null : a))} />
+              ))}
+            </ul>
+            {active !== null && (
+              <span className={s.tooltip} aria-hidden="true"
+                style={{ left: Math.min(Math.max(slotX(active) + slot / 2, 80), W - 80), top: Math.max(0, y(Math.max(week[active] ?? 0, solved[active] ?? 0)) - 44) }}>
+                {dayText(active)}
+              </span>
             )}
-            {WEEK_DAYS.map((d, i) => (
-              <text key={d} className={week[i] === null ? s.axisFuture : s.axis} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11">{d}</text>
-            ))}
-          </svg>
+          </>
         )}
       </div>
       <table className="sr-only">
-        <caption>Requests per day this week</caption>
+        <caption>{title}: requests per day</caption>
         <thead><tr><th scope="col">Day</th><th scope="col">New</th><th scope="col">Solved</th></tr></thead>
         <tbody>
           {WEEK_DAYS.map((d, i) => (
@@ -366,22 +376,12 @@ function Chart({ week, solved }: { week: (number | null)[]; solved: (number | nu
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
 
 // ---------- Loading: grey placeholders the same size as each card ----------
-function Loading() {
-  const rows = (n: number) => (
-    <ul className={s.list} aria-hidden="true">
-      {Array.from({ length: n }, (_, i) => (
-        <li key={i} className={s.item}>
-          <span className={s.greyTile} />
-          <span className={s.itemText}><span className={s.greyBar} /><span className={s.greyBarSmall} /></span>
-        </li>
-      ))}
-    </ul>
-  );
+function LoadingAttention() {
   return (
     <>
       <span className="sr-only" role="status">Loading the overview…</span>
@@ -389,15 +389,23 @@ function Loading() {
         <div className={s.cardHead}><span className={s.greyBar} /></div>
         {Array.from({ length: 5 }, (_, i) => <span key={i} className={s.greyRow} />)}
       </div>
-      <div className={s.columns} aria-busy="true">
-        <div className={s.card}><div className={s.cardHead}><span className={s.greyBar} /></div>{rows(3)}</div>
-        <div className={s.stack} aria-hidden="true">
-          <div className={`${s.chartCard} ${s.greyCard}`} />
-          <div className={s.tiles}><div className={`${s.tileStatLight} ${s.greyCard}`} /><div className={`${s.tileStatLight} ${s.greyCard}`} /></div>
-        </div>
-        <div className={s.card}><div className={s.cardHead}><span className={s.greyBar} /></div>{rows(2)}</div>
-      </div>
     </>
+  );
+}
+
+function LoadingCard({ rows }: { rows: number }) {
+  return (
+    <div className={s.card} aria-hidden="true">
+      <div className={s.cardHead}><span className={s.greyBar} /></div>
+      <ul className={s.list}>
+        {Array.from({ length: rows }, (_, i) => (
+          <li key={i} className={s.item}>
+            <span className={s.greyTile} />
+            <span className={s.itemText}><span className={s.greyBar} /><span className={s.greyBarSmall} /></span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -433,9 +441,9 @@ function CountUp({ value, className }: { value: number; className: string }) {
   );
 }
 
-// ---------- Mini stat icons (main colour on a white circle) ----------
+// ---------- Mini stat icons (main colour on a 32px white circle) ----------
 const icon = (d: ReactNode) => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
 );
 const clockIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
 const calendarIcon = icon(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>);

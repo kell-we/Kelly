@@ -229,7 +229,10 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
             />
           </header>
           <div className={s.page}>
-            <Outlet />
+            {/* A new route fades in and moves up 6px (theme.css .motion-page). The sidebar and top bar stay put. */}
+            <div key={pathname} className="motion-page">
+              <Outlet />
+            </div>
           </div>
           <Modal
             open={pendingNav !== null}

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { prefersReducedMotion } from "../lib/motion";
 import s from "./Modal.module.css";
 
 interface ModalProps {
@@ -14,6 +15,10 @@ interface ModalProps {
 /**
  * Small admin modal on the browser's own <dialog>: it keeps focus inside, closes on Esc,
  * and puts focus back where it was when it closes.
+ *
+ * Motion: opens with the backdrop fading in (200ms) and the box fading in from 0.97 (250ms).
+ * Closing never waits: the real modal closes at once (focus goes back, the page works again), then the same
+ * box stays 150ms as a non-modal, inert, unclickable copy that fades and shrinks away, with a fading backdrop.
  */
 export function Modal({ open, title, onClose, children, actions }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -22,8 +27,27 @@ export function Modal({ open, title, onClose, children, actions }: ModalProps) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (open) {
+      dialog.classList.remove(s.closing);
+      dialog.inert = false;
+      if (dialog.open && !dialog.matches(":modal")) dialog.close(); // still fading out from last time
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
+    if (!dialog.open) return;
+    dialog.close(); // focus returns now
+    if (prefersReducedMotion()) return;
+    const returned = document.activeElement as HTMLElement | null;
+    dialog.inert = true; // never focusable or clickable while it fades
+    dialog.classList.add(s.closing);
+    dialog.show();
+    if (dialog.contains(document.activeElement)) returned?.focus();
+    const t = window.setTimeout(() => {
+      dialog.classList.remove(s.closing);
+      dialog.close();
+      dialog.inert = false;
+    }, 150);
+    return () => window.clearTimeout(t);
   }, [open]);
 
   return (

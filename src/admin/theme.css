@@ -77,6 +77,13 @@
   --radius-card: 12px;
   --radius-round: 999px;
 
+  /* --- Motion: the only durations and easings the admin uses --- */
+  --motion-fast: 150ms;  /* hovers, small things */
+  --motion-base: 200ms;  /* menus, tabs, toasts */
+  --motion-slow: 250ms;  /* pages, modals */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* entering */
+  --ease-in: ease-in;                     /* leaving */
+
   min-height: 100vh;
   background: var(--color-page);
   color: var(--color-text);
@@ -113,18 +120,81 @@
 /* Disabled buttons sit on a grey fill (shared Button), so their text uses the tint too. */
 .admin-theme button:disabled { --color-text-secondary: var(--color-text-secondary-tint); }
 
+/* =====================================================================
+ * Motion (shared). Only opacity, transform and colours move. Nothing loops except loading placeholders.
+ * Animations never block input: they run on elements that are already clickable and focusable.
+ * Durations / easing: the --motion-* and --ease-* variables above.
+ * ===================================================================== */
+
 /*
- * Reduced motion: every admin animation and transition finishes instantly (Overview chart draw, fades,
- * hover colours, dropdown arrow…). The Overview's count-up checks the same setting in JS.
+ * Buttons (the shared Button too, whose own 120ms / 1px press this replaces in the admin only):
+ * colours ease on hover; a small press. Every admin module transition on a button uses only these properties.
+ */
+.admin-theme button {
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.admin-theme button:not(:disabled):not([aria-disabled="true"]):active { transform: scale(0.98); }
+
+/* Page change: the content (not the sidebar or top bar) fades in and moves up 6px. */
+.admin-theme .motion-page { animation: admin-enter-up var(--motion-slow, 250ms) var(--ease-out) backwards; }
+/* A new chat reply / note: fade in + 6px up. */
+.admin-theme .motion-new { animation: admin-enter-up var(--motion-base, 200ms) var(--ease-out) backwards; }
+/* Small things appearing (tab content, a changed number or status pill, the "Showing: …" chip). */
+.admin-theme .motion-fade { animation: admin-fade-in var(--motion-fast, 150ms) var(--ease-out) backwards; }
+/* Toasts / notices: 8px up from below + fade. */
+.admin-theme .motion-toast { animation: admin-toast-in var(--motion-base, 200ms) var(--ease-out) backwards; }
+/* Leaving (toasts, chips): fade out; can't be clicked while it goes. */
+.admin-theme .motion-leave { animation: admin-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards; pointer-events: none; }
+/* Menus (dropdowns, user menu): fade + scale 0.98 → 1 from the top edge; leave with a 100ms fade. */
+.admin-theme .motion-pop { transform-origin: top center; animation: admin-pop-in var(--motion-fast, 150ms) var(--ease-out) backwards; }
+.admin-theme .motion-pop-leave { animation: admin-fade-out 100ms var(--ease-in) forwards; pointer-events: none; }
+/* A row that just changed (Assign to me): starts main tint, fades back to normal over 800ms. */
+.admin-theme .motion-flash > td { animation: admin-flash 800ms var(--ease-in) backwards; }
+
+/* Tabs: one underline that slides to the active tab (position set by useTabIndicator). */
+.admin-theme .motion-tabs { position: relative; }
+.admin-theme .motion-tabs[data-indicator] [role="tab"][aria-selected="true"] { border-bottom-color: transparent; }
+.admin-theme .motion-tabs[data-indicator]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 3px;
+  background: var(--color-main);
+  transform-origin: left top;
+  transform: translate(var(--tab-x, 0px), var(--tab-y, 0px)) scaleX(var(--tab-w, 0));
+  pointer-events: none;
+}
+.admin-theme .motion-tabs[data-indicator="ready"]::after { transition: transform var(--motion-base) var(--ease-out); }
+
+@keyframes admin-enter-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes admin-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes admin-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes admin-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes admin-pop-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes admin-flash { from { background-color: #eeeefc; } }
+
+/*
+ * Reduced motion: every admin animation and transition finishes instantly (page and menu fades, modals,
+ * toasts, tabs, hovers, Overview chart, loading shimmer…). JS motion checks the same setting
+ * (lib/motion: smooth scroll, exit delays, the Overview count-up).
  */
 @media (prefers-reduced-motion: reduce) {
   .admin-theme *,
   .admin-theme *::before,
-  .admin-theme *::after {
+  .admin-theme *::after,
+  .admin-theme ::backdrop {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 }

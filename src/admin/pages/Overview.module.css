@@ -16,9 +16,9 @@
   display: grid;
   align-content: center;
   gap: var(--space-1);
-  min-height: 120px;
+  min-height: 170px;
   box-sizing: border-box;
-  padding: 20px 32px;
+  padding: 36px 40px;
   border-radius: 16px;
   background: linear-gradient(120deg, var(--color-main) 0%, var(--ov-lighter) 100%);
   color: #ffffff;
@@ -34,15 +34,16 @@
   opacity: 0.1;
   pointer-events: none;
 }
-.welcome { position: relative; margin: 0; font: 700 28px / 1.2 var(--font-heading); }
-.sub { position: relative; margin: 0; font-size: 15px; line-height: 1.4; }
-.mini { position: relative; display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-3); min-height: 28px; }
+.welcome { position: relative; margin: 0; color: #ffffff; font: 700 36px / 1.1 var(--font-heading); }
+.sub { position: relative; margin: 0; font-size: 17px; line-height: 1.3; }
+.mini { position: relative; display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-2); min-height: 32px; }
+@media (max-width: 899px) { .banner { padding: 24px; } .welcome { font-size: 26px; } }
 .miniStat {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   color: #ffffff;
-  font-size: var(--admin-body);
+  font-size: 16px;
   text-decoration: none;
   border-radius: var(--radius-round);
 }
@@ -51,37 +52,44 @@
 .miniIcon {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: #ffffff;
   color: var(--color-main);
 }
-.miniValue { font: 700 var(--admin-card) / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
-.miniPlaceholder { width: 120px; height: 24px; border-radius: var(--radius-round); background: rgb(255 255 255 / 0.25); }
+.miniValue { font: 700 20px / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
+.miniPlaceholder { animation: shimmer 1.2s ease-in-out infinite; width: 140px; height: 32px; border-radius: var(--radius-round); background: rgb(255 255 255 / 0.25); }
 
-/* ---------- Columns ---------- */
-.columns {
+/* ---------- Layout: 2 columns (~62 / 38, gap 24) under the banner, ending on the same bottom line ---------- */
+.layout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
   gap: var(--space-6);
-  align-items: stretch; /* all 3 columns end on the same bottom line */
+  align-items: stretch; /* both columns as tall as the taller one */
 }
-@media (max-width: 1199px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 899px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+.left, .right { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+/* Needs attention grows to the shared bottom line; Team workload keeps its height; Recent activity takes the rest. */
+.left > * { flex: 1; }
+.right > .card { flex: none; }
+.activity { flex: 1; }
+/* One column: Needs attention, Team workload, Recent activity. */
+@media (max-width: 1099px) { .layout { grid-template-columns: minmax(0, 1fr); } .left > * { flex: none; } }
 
-/* White card: fills its column; the footer is pinned to the bottom. */
-.card {
+/* ---------- Cards: one look for all three (Recent activity copies it in its own module) ---------- */
+.card, .attention {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: 20px;
-  border: 1px solid var(--color-border);
+  box-sizing: border-box;
+  padding: 20px 24px;
+  border: 1px solid #e5e7eb;
   border-radius: 16px;
   background: var(--color-card);
-  box-sizing: border-box;
   --color-text-secondary: var(--color-text-secondary-white);
 }
+.cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.cardTitle { margin: 0; color: var(--color-text); font: 600 18px / 1.3 var(--font-heading); }
 .cardFoot {
   display: grid;
   gap: var(--space-2);
@@ -99,123 +107,122 @@
   font-size: var(--admin-small);
 }
 .num { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.cardTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
 .seeAll { color: var(--color-main); font-size: var(--admin-small); font-weight: 600; text-decoration: none; border-radius: 4px; }
 .seeAll:hover { text-decoration: underline; }
-.seeAll:focus-visible, .pill:focus-visible, .outline:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.seeAll:focus-visible, .view:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.empty { margin: 0; color: var(--color-text-secondary); }
+.late { color: var(--late-text); font-weight: 600; }
 
+/* ---------- Chart: one full-width card under the banner (grouped bars). Card stays under 260px tall. ---------- */
+.chartCard {
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 20px 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: var(--color-card);
+}
+.legend { display: inline-flex; gap: var(--space-4); color: #6b7280; font-size: var(--admin-small); }
+.legendItem { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; }
+.swatchNew { background: var(--color-main); }
+.swatchSolved { background: #15803d; }
+/* "8 new · 0 solved · busiest day: Wed" */
+.chartSummary { margin: 0; color: #4b5563; font-size: 15px; line-height: 1.4; }
+.chartSummary b { color: #1f2937; font-weight: 700; }
+
+.chartBox { position: relative; min-width: 0; height: 156px; margin-top: 4px; }
+/* Axis labels are plain text: not selectable. */
+.chart { display: block; user-select: none; pointer-events: none; }
+.grid { stroke: #f3f4f6; }
+.axis { fill: #6b7280; }
+.axisFuture { fill: #d1d5db; }
+.dayToday { fill: #1f2937; }
+.dayHighlight { fill: #f9fafb; }
+.barNew { fill: var(--color-main); }
+.barSolved { fill: #15803d; }
+.barFuture { fill: #f3f4f6; }
+.valueNew { fill: var(--color-main); }
+.valueSolved { fill: #15803d; }
+
+/* Bars grow from the baseline once: 400ms (2 × --motion-base), 40ms later per day. Numbers fade in after. Reduced motion: instant (theme.css). */
+.grow { transform-box: fill-box; transform-origin: bottom; animation: ov-grow calc(var(--motion-base) * 2) var(--ease-out) calc(var(--i, 0) * 40ms) backwards; }
+.valueIn { animation: ov-fade var(--motion-fast) var(--ease-out) calc(var(--motion-base) * 2 + var(--i, 0) * 40ms) backwards; }
+@keyframes ov-grow { from { transform: scaleY(0); } }
+@keyframes ov-fade { from { opacity: 0; } }
+
+/* One focusable strip per day, over the chart (hover + keyboard). Invisible; the SVG shows the highlight. */
+.dayStrips { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.dayHit { position: absolute; top: 0; bottom: 0; border-radius: 8px; outline: none; }
+.dayHit:focus-visible { box-shadow: var(--focus-ring); }
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #ffffff;
+  font-size: var(--admin-small);
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.greyChart { height: 250px; border: 0; background: var(--color-border); animation: shimmer 1.2s ease-in-out infinite; }
+
+/* ---------- Team workload ---------- */
 .list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .item { display: flex; align-items: center; gap: var(--space-3); }
 .itemText { display: grid; flex: 1; min-width: 0; }
 .itemName { overflow: hidden; color: var(--color-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .itemNote { color: var(--color-text-secondary); font-size: var(--admin-small); font-variant-numeric: tabular-nums; }
-.late { color: var(--late-text); font-weight: 600; }
-.empty { margin: 0; color: var(--color-text-secondary); }
-
-.tileLight, .initials, .greyTile {
+.initials, .greyTile {
   display: grid;
   flex: none;
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  font: 700 var(--admin-card) / 1 var(--font-heading);
+  border-radius: 50%;
+  font: 700 var(--admin-body) / 1 var(--font-heading);
 }
-.tileLight { background: var(--ov-tint); color: var(--color-main); }
-.initials { border-radius: 50%; background: var(--ov-tint); color: var(--color-main); font-size: var(--admin-body); }
-
-.pill, .outline {
+.initials { background: var(--ov-tint); color: var(--color-main); }
+/* The one "View" style: small outline button. */
+.view {
   flex: none;
-  transition: background-color 150ms ease;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-round);
-  font: 600 var(--admin-small) / 18px var(--font-body);
+  padding: 4px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-main);
+  font: 500 13px / 18px var(--font-body);
   text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
-.pill { background: var(--ov-tint); color: var(--color-main); }
-.pill:hover { background-color: color-mix(in srgb, var(--color-main) 16%, #ffffff); } /* a little darker than the tint */
-.outline { border: 1px solid var(--color-main); background: var(--color-card); color: var(--color-main); }
-.outline:hover { background-color: var(--ov-tint); }
+.view:hover { border-color: var(--color-main); background-color: var(--ov-tint); }
 
-/* ---------- Column 2 ---------- */
-.stack { display: flex; flex-direction: column; gap: var(--space-4); }
-/* White card like the others (only the banner is solid main colour). Grows to fill the column above the tiles. */
-.chartCard {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-3);
-  box-sizing: border-box;
-  padding: 20px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: var(--color-card);
-  color: var(--color-text);
-}
-.chartTitle { margin: 0; color: var(--color-text); font: 600 var(--admin-card) / 1.4 var(--font-body); }
-.legend { display: inline-flex; gap: var(--space-3); color: var(--color-text-secondary-tint); font-size: var(--admin-small); }
-.legendItem { display: inline-flex; align-items: center; gap: 6px; }
-/* Grows with the card. 110px minimum keeps the middle column from setting a tall row (short cards would gap). */
-.chartBox { flex: 1; min-height: 110px; }
-/* Axis labels are plain text: not selectable, not focusable, no highlight. */
-.chart { display: block; user-select: none; pointer-events: none; }
-.lineNew { stroke: var(--color-main); }
-.lineSolved { stroke: #6b7280; }
-.grid { stroke: #f3f4f6; }
-.axis { fill: #6b7280; }
-.axisFuture { fill: #d1d5db; }
-.dot { fill: var(--color-main); }
-.todayValue { fill: var(--color-text); }
-
-/* Plays once when the chart mounts. Reduced motion: theme.css makes these instant. */
-.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ov-draw 600ms ease-out forwards; }
-.fadeIn { animation: ov-fade 200ms ease 600ms both; }
-.appear { animation: ov-fade 150ms ease 750ms both; }
-@keyframes ov-draw { to { stroke-dashoffset: 0; } }
-@keyframes ov-fade { from { opacity: 0; } to { opacity: 1; } }
-
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.tileStatLight {
-  display: grid;
-  gap: var(--space-1);
-  box-sizing: border-box;
-  padding: 16px 20px;
-  border-radius: 16px;
-  align-content: center;
-}
-.tileStatLight { background: var(--ov-tint); color: var(--color-main); }
-.tileValue { font: 700 24px / 1.2 var(--font-heading); font-variant-numeric: tabular-nums; }
-.tileLabel { font-size: var(--admin-body); }
-
-/* ---------- Needs attention (full width) ---------- */
-.attention {
-  display: grid;
-  gap: var(--space-3);
-  padding: 20px 24px;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--color-card);
-  --color-text-secondary: var(--color-text-secondary-white);
-}
-.headCount { margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* ---------- Needs attention ---------- */
+.headCount { margin-left: var(--space-2); color: var(--color-text-secondary); font: 400 var(--admin-small) / 1 var(--font-body); font-variant-numeric: tabular-nums; }
 .attentionError { margin: 0; color: var(--color-text); font-weight: 600; }
 
 .attentionTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
-.attentionTable td { padding: 10px var(--space-3); border-top: 1px solid #f3f4f6; vertical-align: middle; transition: background-color 150ms ease; }
+.attentionTable td { padding: 12px var(--space-2); border-top: 1px solid #f3f4f6; vertical-align: middle; transition: background-color var(--motion-fast) var(--ease-out); }
 .attentionTable tbody tr:hover td { background-color: #f9fafb; }
 .attentionTable tbody tr:first-child td { border-top: 0; }
 .attentionTable td:first-child { padding-left: 0; }
 .attentionTable td:last-child { padding-right: 0; }
-/* Columns: request · product · status · owner · reply due (+ partner on Ecomdy). */
-.attentionTable td:nth-child(1) { width: 40%; }
-.attentionTable td:nth-child(2) { width: 15%; }
-.attentionTable td:nth-child(3) { width: 15%; }
-.attentionTable td:nth-child(4) { width: 15%; }
-.attentionTable td:nth-child(5) { width: 15%; }
-.withPartner td:nth-child(1) { width: 32%; }
-.withPartner td:nth-child(n + 2) { width: 13.6%; }
+/* Columns (<colgroup>): request (~40%) · product · status · owner · reply due (+ partner on Ecomdy). */
+.colTitle { width: 40%; }
+.colProduct { width: 12%; }
+.colStatus { width: 15%; }
+.colOwner { width: 18%; }
+.colDue { width: 15%; }
+.withPartner .colTitle { width: 34%; }
+.withPartner .colPartner { width: 13%; }
+.withPartner .colProduct { width: 10%; }
+.withPartner .colStatus { width: 13%; }
+.withPartner .colOwner { width: 17%; }
+.withPartner .colDue { width: 13%; }
 
 /* Title shrinks with "…"; the #id keeps its full width. */
 .attTitleCell { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
@@ -226,14 +233,12 @@
 .attMuted { overflow: hidden; color: var(--color-text-secondary); white-space: nowrap; text-overflow: ellipsis; }
 .attDue { color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
 /* Small "Assign to me", like the Inbox rows. Scoped to beat the shared 40px. */
-.attentionTable .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); transition: background-color 150ms ease; }
+.attentionTable .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); transition: background-color var(--motion-fast) var(--ease-out); }
 
 /* ---------- Loading / error ---------- */
-.greyRow { display: block; height: 20px; margin: 10px 0; border-radius: 4px; background: var(--color-border); }
-.greyCard { background: var(--color-border); }
-.tiles .greyCard { min-height: 82px; } /* same height as a real tile: 16 + 29 + 4 + 21 + 16 */
-.greyTile { background: var(--color-border); }
-.greyBar, .greyBarSmall { display: block; height: 12px; border-radius: 4px; background: var(--color-border); }
+.greyRow { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 20px; margin: 10px 0; border-radius: 4px; background: var(--color-border); }
+.greyTile { background: var(--color-border); animation: shimmer 1.2s ease-in-out infinite; }
+.greyBar, .greyBarSmall { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 12px; border-radius: 4px; background: var(--color-border); }
 .greyBar { width: 60%; }
 .greyBarSmall { width: 35%; margin-top: var(--space-2); }
 
@@ -247,3 +252,6 @@
   background: var(--color-card);
 }
 .error p { margin: 0; }
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer { 50% { opacity: 0.55; } }

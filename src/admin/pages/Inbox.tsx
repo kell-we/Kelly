@@ -4,6 +4,7 @@ import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
+import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
@@ -14,7 +15,11 @@ import {
   ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel,
   statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
-import { avgFirstReply, inStat, isStatId, solvedTimes, statLabel, type StatId } from "../lib/stats";
+import { todayLabel } from "../lib/time";
+import {
+  avgFirstReply, inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, solvedTimes, statLabel, targetNote, type StatId,
+} from "../lib/stats";
+import { useFlash, usePresent, useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 
 /**
@@ -62,9 +67,13 @@ export function Inbox() {
   const [assigning, setAssigning] = useState<ID | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [flashId, flash] = useFlash(); // the row just assigned
+  const toast = usePresent(notice); // fades out for 150ms after it's cleared
 
   const tabs = tabsFor(me);
   const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "unassigned";
+  // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
+  const tabsRef = useTabIndicator(tab, state, params.toString());
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const sortParam = params.get("sort");
@@ -75,6 +84,7 @@ export function Inbox() {
   const query = params.get("q") ?? "";
   const statParam = params.get("stat");
   const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
+  const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -160,6 +170,7 @@ export function Inbox() {
           : st,
       );
       setNotice({ kind: "ok", text: `Request #${id} is now yours. Find it in Mine.` });
+      flash(id);
     } catch (e) {
       setNotice({ kind: "error", text: errorText(e) });
     } finally {
@@ -216,31 +227,37 @@ export function Inbox() {
   const page = Math.min(pageCount, Math.max(1, Number(params.get("page")) || 1));
   const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const currentTab = tabs.find((t) => t.id === tab)!;
+  // Header line: everything still open in this Inbox (not affected by filters), like the sidebar count.
+  const openCount = allRows.filter((r) => !r.done).length;
   const sortNote = sorts.find((x) => x.id === sort)!.note;
 
   return (
-    <main className={s.inbox}>
+    <main className={`${s.inbox} ${s.listPage}`}>
       <header className={s.header}>
-        <h1>{isEcomdy ? "Ecomdy Inbox" : "Inbox"}</h1>
+        <div className={s.titleBlock}>
+          <h1>{isEcomdy ? "Ecomdy Inbox" : "Inbox"}</h1>
+          <p className={s.subtitle}>
+            {data && `${openCount} open ${openCount === 1 ? "request" : "requests"} · `}{todayLabel()}
+          </p>
+          {isEcomdy && (
+            <p className={s.privacyLine}>
+              <LockIcon />Partner requests only show here when they're escalated.
+              <Link to={`${base}/escalated`} className={s.privacyLink}>Go to Escalated →</Link>
+            </p>
+          )}
+        </div>
         {data && (
           <div className={s.filters}>
-            <Dropdown label="Product" value={productId} onChange={(v) => setParam("product", v)}
+            <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...shownProducts.map((p) => ({ value: p.id, label: p.name }))]} />
-            <Dropdown label="Status" value={status} onChange={(v) => setParam("status", v)}
+            <Dropdown chip label="Status" value={status} onChange={(v) => setParam("status", v)}
               options={[{ value: "", label: "All statuses" }, ...statuses.map((st) => ({ value: st, label: statusLabel[st] }))]} />
-            <Dropdown label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
-            <Dropdown label="Sort" value={sort} onChange={(v) => setParam("sort", v === "due" ? null : v)}
+            <Dropdown chip label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
+            <Dropdown chip label="Sort" value={sort} onChange={(v) => setParam("sort", v === "due" ? null : v)}
               options={sorts.map((x) => ({ value: x.id, label: x.label }))} />
           </div>
         )}
       </header>
-
-      {isEcomdy && (
-        <p className={s.sideNote} role="note">
-          <span aria-hidden="true">🔒 </span>Partner requests only show here when they're escalated.{" "}
-          <Link to={`${base}/escalated`} className={s.sideNoteLink}>Go to Escalated →</Link>
-        </p>
-      )}
 
       {state.kind === "loading" && <StatCardsLoading labels={[statLabel.late, statLabel.today, statLabel.solved, "Avg first reply"]} />}
       {data && (
@@ -248,15 +265,16 @@ export function Inbox() {
           active={stat}
           onToggle={toggleStat}
           cards={[
-            { id: "late", label: statLabel.late, value: statCount("late") },
-            { id: "today", label: statLabel.today, value: statCount("today") },
-            { id: "solved", label: statLabel.solved, value: statCount("solved") },
-            { label: "Avg first reply", value: avgFirstReply(conversations.filter((c) => shownIds.has(c.id))) },
+            // Notes use the same rows as the numbers (dropdowns and search applied).
+            { id: "late", label: statLabel.late, value: statCount("late"), note: oldestLateNote(dropdownFiltered, now) },
+            { id: "today", label: statLabel.today, value: statCount("today"), note: nextDueNote(dropdownFiltered, now) },
+            { id: "solved", label: statLabel.solved, value: statCount("solved"), note: lastWeekNote(dropdownFiltered, solved, now) },
+            { label: "Avg first reply", value: avgFirstReply(conversations.filter((c) => shownIds.has(c.id))), note: targetNote(data.targets) },
           ]}
         />
       )}
 
-      <div className={s.tabs} role="tablist" aria-label="Request queues">
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Request queues">
         {tabs.map((t, i) => (
           <button
             key={t.id}
@@ -277,11 +295,14 @@ export function Inbox() {
         ))}
       </div>
 
-      <section id="inbox-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={s.panel}>
-        {data && stat && <StatChip id={stat} onClear={() => setParam("stat", null)} />}
-        {notice && (
-          <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
-            {notice.kind === "error" && "⚠ "}{notice.text}
+      {/* key: the content fades in when the tab changes. */}
+      <section key={tab} id="inbox-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`${s.panel} motion-fade`}>
+        {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam("stat", null)} />}
+        {toast.item && (
+          <p key={toast.item.text}
+            className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
+            role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
+            {toast.item.kind === "error" && "⚠ "}{toast.item.text}
           </p>
         )}
 
@@ -317,21 +338,27 @@ export function Inbox() {
                     base={base}
                     onAssign={() => assignToMe(r.id)}
                     onOpen={(e) => openRow(e, r.id)}
+                    flash={flashId === r.id}
                   />
                 ))}
               </tbody>
             </table>
             <footer className={s.footer}>
               <span>{sortNote}</span>
-              <nav className={s.pager} aria-label="Pages">
+              <div className={s.footerRight}>
                 <span aria-live="polite">Showing {pageRows.length} of {rows.length}</span>
-                <Button variant="secondary" className={s.small} disabled={page <= 1} onClick={() => setParam("page", String(page - 1))}>
-                  Previous
-                </Button>
-                <Button variant="secondary" className={s.small} disabled={page >= pageCount} onClick={() => setParam("page", String(page + 1))}>
-                  Next
-                </Button>
-              </nav>
+                {/* Previous / Next only when there's more than one page. */}
+                {pageCount > 1 && (
+                  <nav className={s.pager} aria-label="Pages">
+                    <Button variant="secondary" className={s.small} disabled={page <= 1} onClick={() => setParam("page", String(page - 1))}>
+                      Previous
+                    </Button>
+                    <Button variant="secondary" className={s.small} disabled={page >= pageCount} onClick={() => setParam("page", String(page + 1))}>
+                      Next
+                    </Button>
+                  </nav>
+                )}
+              </div>
             </footer>
           </div>
         )}
@@ -355,39 +382,32 @@ function Head() {
   );
 }
 
-function Row({ row, now, assigning, backSearch, base, onAssign, onOpen }: {
+function Row({ row, now, assigning, backSearch, base, onAssign, onOpen, flash }: {
+  flash: boolean;
   row: InboxRow; now: Date; assigning: boolean; backSearch: string; base: string; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   const dueText = replyDueText(row, now);
   const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
   return (
-    <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
-      <td className={s.requestCell}>
-        {/* Short title (falls back to the customer's first message), cut to one line. */}
-        <Link to={`${base}/requests/${row.id}`} state={{ from: backSearch }} className={s.requestTitle} title={row.title}>{row.title}</Link>
-        <span className={s.meta}>#{row.id}</span>
-      </td>
-      <td>
-        <span className={s.email}>{row.email}</span>
-        <span className={row.emailVerified ? s.tagVerified : s.tagMissing}>
-          {row.emailVerified ? "Email ✓ verified" : <><span aria-hidden="true">⚠ </span>not found</>}
-        </span>
-      </td>
+    <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow, flash && "motion-flash"].filter(Boolean).join(" ")} onClick={onOpen}>
+      {/* Short title (falls back to the customer's first message), cut to one line. */}
+      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={`#${row.id}`} />
+      <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
       <td>
-        <div className={s.ownerCell}>
+        {/* Nobody owns it: only the button (no "—" before it). */}
+        {row.canAssign ? (
+          <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…" onClick={onAssign}>
+            Assign to me
+          </Button>
+        ) : (
           <span>
-            {row.ownerLabel === ESCALATION_OWNER && <span className={s.lock} aria-hidden="true">🔒 </span>}
+            {row.ownerLabel === ESCALATION_OWNER && <span className={s.lock}><LockIcon /> </span>}
             {owner}
             {row.ownerLabel === ESCALATION_OWNER && <span className="sr-only"> (handled by Ecomdy, view only)</span>}
           </span>
-          {row.canAssign && (
-            <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…" onClick={onAssign}>
-              Assign to me
-            </Button>
-          )}
-        </div>
+        )}
       </td>
       <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
         {row.overdue ? <strong className={s.lateText}>⚠ {dueText}<span className="sr-only"> (late)</span></strong> : dueText}

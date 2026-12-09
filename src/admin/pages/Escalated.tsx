@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
+import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { WhyPill } from "../components/WhyPill";
 import { basePath, me } from "../lib/me";
@@ -11,7 +12,9 @@ import {
   byReplyDue, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
 } from "../lib/requests";
 import { requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
-import { inStat, isStatId, solvedTimes, statLabel, type StatId } from "../lib/stats";
+import { todayLabel } from "../lib/time";
+import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
+import { useFlash, usePresent } from "../lib/motion";
 import s from "./Inbox.module.css";
 import e from "./Escalated.module.css";
 
@@ -52,6 +55,9 @@ export function Escalated() {
   const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null);
   const [noticeError, setNoticeError] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<ID | null>(null);
+  const [flashId, flash] = useFlash(); // the row just assigned
+  const toast = usePresent(notice); // fades out for 150ms after it's cleared
+  const toastError = usePresent(noticeError);
   const base = basePath();
 
   const load = useCallback(async (): Promise<State> => {
@@ -116,6 +122,7 @@ export function Escalated() {
           : st,
       );
       setNotice("Assigned to you.");
+      flash(id);
     } catch (err) {
       setNoticeError(errorText(err));
     } finally {
@@ -156,6 +163,7 @@ export function Escalated() {
   const whyParam = params.get("why") === "auto" || params.get("why") === "partner" ? params.get("why")! : "";
   const statParam = params.get("stat");
   const stat: StatId | null = isStatId(statParam, ESCALATED_STATS) ? statParam : null;
+  const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const filtersOn = Boolean(partnerParam || productParam || whyParam || stat);
   const now = new Date();
 
@@ -165,7 +173,8 @@ export function Escalated() {
   const isIn = (r: EscalatedRow, id: StatId) => inStat(r, id, solved.get(r.id) ?? null, now);
   const statCount = (id: StatId) => dropdownRows.filter((r) => isIn(r, id)).length;
   const rows = (stat ? dropdownRows.filter((r) => isIn(r, stat)) : dropdownRows).sort(byReplyDue);
-  const openCount = rows.filter((r) => !r.done).length;
+  // Header line: every open escalated request (not affected by filters), like the sidebar count.
+  const allOpen = allRows.filter((r) => !r.done).length;
   const backSearch = params.toString() ? `?${params}` : "";
 
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
@@ -174,16 +183,21 @@ export function Escalated() {
   }
 
   return (
-    <main className={s.inbox}>
+    <main className={`${s.inbox} ${s.listPage}`}>
       <header className={s.header}>
-        <h1>Escalated</h1>
+        <div className={s.titleBlock}>
+          <h1>Escalated</h1>
+          <p className={s.subtitle}>
+            {data && `${allOpen} open ${allOpen === 1 ? "request" : "requests"} · `}{todayLabel()}
+          </p>
+        </div>
         {data && (
           <div className={s.filters}>
-            <Dropdown label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
+            <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
               options={[{ value: "", label: "All partners" }, ...partnerOptions.map((p) => ({ value: p.id, label: p.name }))]} />
-            <Dropdown label="Product" value={productParam} onChange={(v) => setParam("product", v)}
+            <Dropdown chip label="Product" value={productParam} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...productOptions]} />
-            <Dropdown label="Why escalated" value={whyParam} onChange={(v) => setParam("why", v)}
+            <Dropdown chip label="Why escalated" value={whyParam} onChange={(v) => setParam("why", v)}
               options={[{ value: "", label: "Any reason" }, { value: "partner", label: whyLabel.partner }, { value: "auto", label: whyLabel.auto }]} />
           </div>
         )}
@@ -194,14 +208,28 @@ export function Escalated() {
         <StatCards
           active={stat}
           onToggle={toggleStat}
-          cards={ESCALATED_STATS.map((id) => ({ id, label: statLabel[id], value: statCount(id) }))}
+          cards={ESCALATED_STATS.map((id) => ({
+            id,
+            label: statLabel[id],
+            value: statCount(id),
+            // Notes use the same rows as the numbers (dropdowns applied).
+            note: id === "late" ? oldestLateNote(dropdownRows, now)
+              : id === "today" ? nextDueNote(dropdownRows, now)
+              : id === "solved" ? lastWeekNote(dropdownRows, solved, now)
+              // Unassigned: since the oldest one reached Ecomdy.
+              : sinceNote(dropdownRows.filter((r) => isIn(r, "unassigned")).flatMap((r) => (r.conversation.escalation ? [r.conversation.escalation.at] : [])), now),
+          }))}
         />
       )}
 
       <section className={s.panel} aria-label="Escalated requests">
-        {data && stat && <StatChip id={stat} onClear={() => setParam("stat", "")} />}
-        {notice && <p className={s.noticeOk} role="status">{notice}</p>}
-        {noticeError && <p className={s.noticeError} role="alert">⚠ {noticeError}</p>}
+        {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam("stat", "")} />}
+        {toast.item && (
+          <p key={toast.item} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>{toast.item}</p>
+        )}
+        {toastError.item && (
+          <p key={toastError.item} className={`${s.noticeError} ${toastError.leaving ? "motion-leave" : "motion-toast"}`} role={toastError.leaving ? undefined : "alert"}>⚠ {toastError.item}</p>
+        )}
 
         {state.kind === "error" && (
           <div className={s.error} role="alert">
@@ -227,19 +255,20 @@ export function Escalated() {
               <tbody>
                 {rows.map((r) => (
                   <Row key={r.id} row={r} now={now} base={base} backSearch={backSearch}
-                    assigning={assigning === r.id} onAssign={() => assignToMe(r.id)} onOpen={(ev) => openRow(ev, r.id)} />
+                    assigning={assigning === r.id} onAssign={() => assignToMe(r.id)} onOpen={(ev) => openRow(ev, r.id)}
+                    flash={flashId === r.id} />
                 ))}
               </tbody>
             </table>
             <footer className={s.footer}>
               <span>Sorted by reply due · Late first</span>
-              <span aria-live="polite">{openCount} open · {rows.length} in all</span>
+              <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
             </footer>
           </div>
         )}
 
         <p className={e.privacy}>
-          <span aria-hidden="true">🔒 </span>You only see partner requests that were escalated. Partners' other requests stay private.
+          <LockIcon /> You only see partner requests that were escalated. Partners' other requests stay private.
         </p>
       </section>
     </main>
@@ -262,7 +291,8 @@ function Head() {
   );
 }
 
-function Row({ row, now, base, backSearch, assigning, onAssign, onOpen }: {
+function Row({ row, now, base, backSearch, assigning, onAssign, onOpen, flash }: {
+  flash: boolean;
   row: EscalatedRow; now: Date; base: string; backSearch: string; assigning: boolean; onAssign: () => void;
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
@@ -271,18 +301,10 @@ function Row({ row, now, base, backSearch, assigning, onAssign, onOpen }: {
   const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
   const dueText = row.done ? "Solved" : replyDueText(row, now);
   return (
-    <tr className={[s.row, row.overdue && !row.done && s.late, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
-      <td className={s.requestCell}>
-        <Link to={`${base}/escalated/${row.id}`} state={{ from: backSearch }} className={s.requestTitle} title={row.title}>{row.title}</Link>
-        <span className={s.meta}>#{row.id}</span>
-      </td>
+    <tr className={[s.row, row.overdue && !row.done && s.late, row.done && s.solvedRow, flash && "motion-flash"].filter(Boolean).join(" ")} onClick={onOpen}>
+      <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={`#${row.id}`} />
       <td>{row.partnerName}</td>
-      <td>
-        <span className={s.email}>{row.email}</span>
-        <span className={row.emailVerified ? s.tagVerified : s.tagMissing}>
-          {row.emailVerified ? "Email ✓ verified" : <><span aria-hidden="true">⚠ </span>not found</>}
-        </span>
-      </td>
+      <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
       <td><WhyPill c={row.conversation} /></td>
       <td>

@@ -10,6 +10,7 @@ import {
 } from "../lib/settings";
 import { useSession } from "../lib/session";
 import { openRequestsOf, settingsSaved, team as teamActions, useRequestsVersion } from "../lib/store";
+import { usePresent } from "../lib/motion";
 import s from "./Settings.module.css";
 
 /**
@@ -88,6 +89,7 @@ function SettingsForm() {
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const toast = usePresent(notice); // fades out for 150ms after it's cleared
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removing, setRemoving] = useState<{ agent: Agent; openCount: number | null } | null>(null);
   const [, setTeamTick] = useState(0); // re-render after a local invite
@@ -206,9 +208,11 @@ function SettingsForm() {
         </div>
       </header>
 
-      {notice && (
-        <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
-          {notice.kind === "error" && "⚠ "}{notice.text}
+      {toast.item && (
+        <p key={toast.item.text}
+          className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
+          role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
+          {toast.item.kind === "error" && "⚠ "}{toast.item.text}
         </p>
       )}
 

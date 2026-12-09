@@ -15,7 +15,21 @@
   box-shadow: 0 16px 48px rgb(17 24 39 / 0.18);
   --color-text-secondary: var(--color-text-secondary-white);
 }
-.dialog::backdrop { background: rgb(17 24 39 / 0.4); }
+.dialog::backdrop { background: rgb(17 24 39 / 0.4); animation: fade-in var(--motion-base, 200ms) var(--ease-out) backwards; }
+/* Open: fade in + scale from 0.97. */
+.dialog[open] { animation: dialog-in var(--motion-slow, 250ms) var(--ease-out) backwards; }
+/* Close (the non-modal, inert copy): reverse, 150ms. A spread shadow stands in for the backdrop and fades with it. */
+.dialog.closing {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
+  box-shadow: 0 16px 48px rgb(17 24 39 / 0.18), 0 0 0 100vmax rgb(17 24 39 / 0.4);
+  animation: dialog-out 150ms var(--ease-in) forwards;
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.97); } }
+@keyframes dialog-out { to { opacity: 0; transform: scale(0.97); } }
 
 /* Inputs at width: 100% include their padding and border, so they fit. */
 .dialog *, .dialog *::before, .dialog *::after { box-sizing: border-box; }

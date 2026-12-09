@@ -14,6 +14,7 @@ import {
   TECHNICAL_LABEL, canEditTechnical, isLibraryTab, isTechnical, issueLabel, library, libraryTabs, matchesProduct, matchesSearch,
   notUsedLately, productLabel, shortDate, unansweredThisWeek, type AnswerInput, type LibraryTabId,
 } from "../lib/library";
+import { usePresent, useTabIndicator } from "../lib/motion";
 import s from "./Library.module.css";
 
 /**
@@ -76,10 +77,13 @@ export function Library() {
   const [viewing, setViewing] = useState<BotAnswer | null>(null);
   const [toggling, setToggling] = useState<ID | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const toast = usePresent(notice); // fades out for 150ms after it's cleared
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const tabParam = params.get("tab");
   const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot";
+  // Sliding underline (counts change tab widths, so re-measure when the data changes).
+  const tabsRef = useTabIndicator(tab, state);
   const query = params.get("q") ?? "";
 
   const reload = useCallback(() => {
@@ -215,7 +219,7 @@ export function Library() {
         )}
       </div>
 
-      <div className={s.tabs} role="tablist" aria-label="Answer library">
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Answer library">
         {libraryTabs.map((t, i) => (
           <button
             key={t.id}
@@ -236,7 +240,8 @@ export function Library() {
         ))}
       </div>
 
-      <section id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${tab}`} className={s.panel}>
+      {/* key: the content fades in when the tab changes. */}
+      <section key={tab} id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${tab}`} className={`${s.panel} motion-fade`}>
         {tab === "saved" && data && (
           <div className={s.panelBar}>
             <p className={s.panelNote}>Only your team sees these. Type / in a reply to insert one.</p>
@@ -254,9 +259,11 @@ export function Library() {
           <p className={s.panelNote}>Your customers' top questions this month, and whether the chatbot answers them.</p>
         )}
 
-        {notice && (
-          <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
-            {notice.kind === "error" && "⚠ "}{notice.text}
+        {toast.item && (
+          <p key={toast.item.text}
+            className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
+            role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
+            {toast.item.kind === "error" && "⚠ "}{toast.item.text}
           </p>
         )}
 

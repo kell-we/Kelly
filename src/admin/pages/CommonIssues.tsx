@@ -8,6 +8,7 @@ import { botLevel, botLevelLabel, isPeriod, loadCommonIssues, markAnswered, peri
 import { library } from "../lib/library";
 import { me } from "../lib/me";
 import { changed, useRequestsVersion } from "../lib/store";
+import { usePresent } from "../lib/motion";
 import s from "./Inbox.module.css";
 import c from "./CommonIssues.module.css";
 
@@ -34,6 +35,7 @@ export function CommonIssues() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [writing, setWriting] = useState<Writing | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const toast = usePresent(notice); // fades out for 150ms after it's cleared
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -90,7 +92,9 @@ export function CommonIssues() {
       </header>
 
       <section className={s.panel} aria-label="Common issues">
-        {notice && <p className={s.noticeOk} role="status">{notice}</p>}
+        {toast.item && (
+          <p key={toast.item} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>{toast.item}</p>
+        )}
 
         {shown.kind === "error" && (
           <div className={s.error} role="alert">

@@ -59,7 +59,7 @@
   top: 50%;
   margin-top: -8px;
   color: var(--color-text-secondary-tint); /* #4B5563: dark enough to read as a dropdown */
-  transition: transform 120ms;
+  transition: transform var(--motion-fast) var(--ease-out);
   pointer-events: none;
 }
 .arrowOpen { transform: rotate(180deg); }
@@ -106,3 +106,14 @@
 
 .optionLabel { flex: 1; }
 .check { color: var(--color-text); font-size: var(--admin-small); }
+
+/* Chip (list pages' filter row): 36px pill, light border, value only. Hover, focus and the menu are the same as above. */
+.button.chip {
+  min-width: 0;
+  height: 36px;
+  padding: 0 calc(14px + 16px + var(--space-1)) 0 14px;
+  border-color: #e5e7eb;
+  border-radius: var(--radius-round);
+}
+.button.chip:hover { border-color: var(--color-control-border); }
+.chip .arrow { right: 12px; }

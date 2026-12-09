@@ -18,6 +18,7 @@ import { useSyncExternalStore } from "react";
 import { api, NotAllowedError, replyDue } from "@shared/api";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
 import { AUTO_ESCALATION_NOTE } from "./requests";
+import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from "./activity";
 import { logEvent } from "./chatEvents";
 import { me } from "./me";
 import { awayMessage, isAway } from "./presence";
@@ -86,6 +87,11 @@ export const hasRealReply = (c: Conversation) => realReplies(c).length > 0;
 /** The latest real reply, e.g. to suggest as a chatbot answer. "" if none. */
 export const lastRealReply = (c: Conversation) => realReplies(c).at(-1)?.text ?? "";
 
+/** Adds the signed-in person's action to "Recent activity" (Overview). Never blocks or fails the action. */
+function track(type: ActivityType, c: Conversation, assigneeId?: ID) {
+  try { addActivity(activityFrom(me, type, c, assigneeId)); } catch { /* activity is a nice-to-have */ }
+}
+
 /** One owner per request: replying or asking for info takes ownership if nobody owns it yet. */
 async function ensureOwner(c: Conversation) {
   if (!c.assigneeId) {
@@ -144,7 +150,10 @@ export function runAutoEscalation(): Promise<void> {
       const late = all
         .map(withLocal)
         .filter((c) => c.handledBy === "partner" && !c.appealId && !c.escalation && tooLate(c, targets, now));
-      for (const c of late) await api.escalateToEcomdy(asPartner, c.id, AUTO_LATE_NOTE);
+      for (const c of late) {
+        const moved = await api.escalateToEcomdy(asPartner, c.id, AUTO_LATE_NOTE);
+        addActivity(autoEscalatedActivity(moved));
+      }
       moved += late.length;
     }
     lastAutoRun = Date.now();
@@ -185,13 +194,16 @@ export const requests = {
     // Assigning doesn't change the status, so a local status (e.g. Solved) stays.
     const c = await api.assign(me, id, me.agentId);
     logEvent(id, { kind: "assigned", at: new Date().toISOString(), agentId: me.agentId });
+    track("assigned", c);
     changed();
     return withLocal(c);
   },
 
   async reply(c: Conversation, text: string): Promise<Conversation> {
     await ensureOwner(c);
-    return statusFromApi(await api.sendTeamReply(me, c.id, text));
+    const updated = await api.sendTeamReply(me, c.id, text);
+    track("replied", updated);
+    return statusFromApi(updated);
   },
 
   /** Sends the question to the customer's chat; status → Waiting for customer. */
@@ -200,6 +212,7 @@ export const requests = {
     const updated = await api.askForMoreInfo(me, c.id, question);
     const asked = [...updated.messages].reverse().find((m) => m.from === "team");
     if (asked) questionIds.add(asked.id);
+    track("asked_info", updated);
     return statusFromApi(updated);
   },
 
@@ -207,6 +220,7 @@ export const requests = {
   async escalate(id: ID, note: string): Promise<Conversation> {
     const c = await api.escalateToEcomdy(me, id, note);
     if (c.escalation) logEvent(id, { kind: "escalated", at: c.escalation.at });
+    track("escalated", c);
     return statusFromApi(c);
   },
 
@@ -215,6 +229,7 @@ export const requests = {
     if (!hasRealReply(c)) throw new NotAllowedError("Reply to the customer first.");
     local.set(c.id, { status: "solved", at: c.updatedAt });
     solvedNow(c);
+    track("solved", c);
     changed();
     return withLocal(c);
   },
@@ -225,7 +240,9 @@ export const requests = {
     await ensureOwner(c);
     await api.decideAppeal(me, c.appealId, { unblock: true });
     solvedNow(c);
-    return statusFromApi(await api.getConversationForAdmin(me, c.id));
+    const updated = await api.getConversationForAdmin(me, c.id);
+    track("unblocked", updated);
+    return statusFromApi(updated);
   },
 
   /** Keep block: the customer gets the reason in the chat + email; it stays Blocked and counts as done. */
@@ -233,7 +250,9 @@ export const requests = {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
     await ensureOwner(c);
     await api.decideAppeal(me, c.appealId, { unblock: false, reason });
-    return statusFromApi(await api.getConversationForAdmin(me, c.id));
+    const updated = await api.getConversationForAdmin(me, c.id);
+    track("kept_blocked", updated);
+    return statusFromApi(updated);
   },
 
   /** Assign to a teammate (or nobody). Ecomdy's Escalated request uses it for Linh / Minh. Never to someone who's Away. */
@@ -243,7 +262,10 @@ export const requests = {
       throw new NotAllowedError(awayMessage(who));
     }
     const c = await api.assign(me, id, agentId);
-    if (agentId) logEvent(id, { kind: "assigned", at: new Date().toISOString(), agentId });
+    if (agentId) {
+      logEvent(id, { kind: "assigned", at: new Date().toISOString(), agentId });
+      track("assigned", c, agentId);
+    }
     changed();
     return withLocal(c);
   },
@@ -251,7 +273,10 @@ export const requests = {
   /** Ecomdy on an escalated request: the reply goes to the customer's chat + email, status → Solved. Takes ownership if nobody has it. */
   async replyAndSolve(c: Conversation, text: string): Promise<Conversation> {
     await ensureOwner(c);
-    return statusFromApi(solvedNow(await api.sendTeamReply(me, c.id, text, true)));
+    const updated = solvedNow(await api.sendTeamReply(me, c.id, text, true));
+    track("replied", updated);
+    track("solved", updated);
+    return statusFromApi(updated);
   },
 
   /**
@@ -266,6 +291,7 @@ export const requests = {
     const partnerId = c.partnerId;
     const back = await api.sendBackToPartner(me, c.id, reason);
     if (back?.escalation) logEvent(c.id, { kind: "sent_back", at: back.escalation.at });
+    track("sent_back", back ?? c);
     if (!auto && escalatedBy && partnerId) {
       // The partner's own action in the real product; the prototype makes it as that person.
       await api.assign({ side: "partner", partnerId, agentId: escalatedBy }, c.id, escalatedBy);
@@ -275,8 +301,10 @@ export const requests = {
     changed();
   },
 
-  async addNote(id: ID, text: string): Promise<InternalNote> {
+  /** `c`: the request it's on, for "Recent activity" (passed by Request detail, so no extra api call). */
+  async addNote(id: ID, text: string, c?: Conversation): Promise<InternalNote> {
     const note = await api.addInternalNote(me, id, text);
+    if (c) track("note", c);
     changed();
     return note;
   },

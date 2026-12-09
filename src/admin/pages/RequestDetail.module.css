@@ -264,7 +264,7 @@
 .state h1, .state p { margin: 0; }
 
 .skeleton { display: grid; gap: var(--space-3); }
-.bar { display: block; height: 14px; border-radius: 6px; background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
+.bar { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 14px; border-radius: 6px; background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* ---------- A7b Escalated request (Ecomdy) ---------- */
 .whyCard {
@@ -288,3 +288,6 @@
 /* A7e: the white-label hint above Unblock / Keep block (partner customers). */
 .actionsWrap { display: grid; justify-items: end; gap: var(--space-1); }
 .customerSeesTop { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer { 50% { opacity: 0.55; } }

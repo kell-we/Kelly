@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
+import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { basePath, me } from "../lib/me";
 import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
+import { todayLabel } from "../lib/time";
+import { useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
 
@@ -155,6 +158,8 @@ export function Appeals() {
     : [];
 
   const tab: TabId = isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "to_decide";
+  // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
+  const tabsRef = useTabIndicator(tab, state, params.toString());
   const currentTab = tabs.find((t) => t.id === tab)!;
 
   const partnerOptions = data
@@ -187,7 +192,8 @@ export function Appeals() {
     ? filtered.filter((r) => !decided(r)).sort(byReplyDue)
     : filtered.filter(decided).sort((x, y) => (y.appeal?.decidedAt ?? "").localeCompare(x.appeal?.decidedAt ?? ""));
   const backSearch = params.toString() ? `?${params}` : "";
-  const lateCount = rows.filter((r) => r.overdue && !decided(r)).length;
+  // Header line: every appeal still to decide (not affected by filters), like the sidebar count.
+  const allToDecide = allRows.filter((r) => !decided(r)).length;
 
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
     if ((ev.target as HTMLElement).closest("a, button")) return;
@@ -195,20 +201,25 @@ export function Appeals() {
   }
 
   return (
-    <main className={s.inbox}>
+    <main className={`${s.inbox} ${s.listPage}`}>
       <header className={s.header}>
-        <h1>Appeals</h1>
+        <div className={s.titleBlock}>
+          <h1>Appeals</h1>
+          <p className={s.subtitle}>
+            {data && `${allToDecide} ${allToDecide === 1 ? "appeal" : "appeals"} to decide · `}{todayLabel()}
+          </p>
+        </div>
         {data && (
           <div className={s.filters}>
-            <Dropdown label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
+            <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
               options={[{ value: "", label: "All" }, ...partnerOptions]} />
-            <Dropdown label="Product" value={productParam} onChange={(v) => setParam("product", v)}
+            <Dropdown chip label="Product" value={productParam} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...productOptions]} />
           </div>
         )}
       </header>
 
-      <div className={s.tabs} role="tablist" aria-label="Appeals">
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Appeals">
         {tabs.map((t, i) => (
           <button
             key={t.id}
@@ -229,7 +240,8 @@ export function Appeals() {
         ))}
       </div>
 
-      <section id="appeals-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={s.panel}>
+      {/* key: the content fades in when the tab changes. */}
+      <section key={tab} id="appeals-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`${s.panel} motion-fade`}>
         {state.kind === "error" && (
           <div className={s.error} role="alert">
             <p>⚠ Couldn't load appeals. {state.message}</p>
@@ -262,15 +274,13 @@ export function Appeals() {
             </table>
             <footer className={s.footer}>
               <span>{tab === "to_decide" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
-              <span aria-live="polite">
-                {tab === "to_decide" && lateCount > 0 ? `${lateCount} late · ` : ""}{rows.length} {rows.length === 1 ? "appeal" : "appeals"}
-              </span>
+              <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
             </footer>
           </div>
         )}
 
         <p className={a.privacy}>
-          <span aria-hidden="true">🔒 </span>Only appeals of blocks Ecomdy placed come here. When a partner placed the block, that partner decides, and you don't see it.
+          <LockIcon /> Only appeals of blocks Ecomdy placed come here. When a partner placed the block, that partner decides, and you don't see it.
         </p>
       </section>
     </main>
@@ -301,16 +311,9 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
   const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
   return (
     <tr className={[s.row, late && s.late].filter(Boolean).join(" ")} onClick={onOpen}>
-      <td className={s.requestCell}>
-        <Link to={`${base}/appeals/${row.id}`} state={{ from: backSearch }} className={s.requestTitle} title={row.title}>{row.title}</Link>
-        <span className={s.meta}>#{row.id} · {ordinal(row.appealNumber)} appeal</span>
-      </td>
-      <td>
-        <span className={s.email}>{row.email}</span>
-        <span className={row.emailVerified ? s.tagVerified : s.tagMissing}>
-          {row.emailVerified ? "Email ✓ verified" : <><span aria-hidden="true">⚠ </span>not found</>}
-        </span>
-      </td>
+      <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title} product={row.productName}
+        meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
+      <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.partnerLabel}</td>
       <td>{row.productName}</td>
       <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>

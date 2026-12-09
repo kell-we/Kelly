@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { usePresent } from "../lib/motion";
 import s from "./UserMenu.module.css";
 
 export interface SwitchPerson {
@@ -33,6 +34,8 @@ interface UserMenuProps {
  */
 export function UserMenu({ name, role, email, orgLine, away, onSetAway, onChangePassword, people, onSwitch, onSignOut }: UserMenuProps) {
   const [open, setOpen] = useState(false);
+  // The menu fades out for 100ms after closing (can't be clicked meanwhile; at once with reduced motion).
+  const menu = usePresent(open, 100);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -93,13 +96,14 @@ export function UserMenu({ name, role, email, orgLine, away, onSetAway, onChange
           <span className={s.name}>{name}<span className="sr-only">, {statusText}</span></span>
           <span className={s.role}>{role}</span>
         </span>
-        <svg className={s.arrow} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <svg className={`${s.arrow} ${open ? s.arrowOpen : ""}`} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
-      {open && (
-        <div id={`${id}-menu`} ref={menuRef} role="menu" aria-label={`${name}'s menu`} className={s.menu} onKeyDown={onMenuKey}>
+      {menu.item && (
+        <div id={`${id}-menu`} ref={menuRef} role="menu" aria-label={`${name}'s menu`} aria-hidden={menu.leaving || undefined}
+          className={`${s.menu} ${menu.leaving ? "motion-pop-leave" : "motion-pop"}`} onKeyDown={onMenuKey}>
           {/* Who you are (not a menu item) */}
           <div className={s.info} role="none">
             <p className={s.infoName}>{name}</p>

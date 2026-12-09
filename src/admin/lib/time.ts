@@ -45,3 +45,7 @@ export function startOfWeek(now: Date = new Date()): Date {
   const weekday = new Date(now.getTime() + shift).getUTCDay(); // 0 = Sunday
   return dayStart(now, -((weekday + 6) % 7));
 }
+
+/** "Wednesday 9 December" on the working clock (UTC+7), for page subtitles. */
+export const todayLabel = (now: Date = new Date()) =>
+  now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Ho_Chi_Minh" });

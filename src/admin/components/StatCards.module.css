@@ -1,73 +1,81 @@
-/* Stat strip above the Inbox / Escalated lists (text only). Colours come from ../theme.css. Amber is never used here (amber = Escalated). */
+/* Stat tiles (asset-card style) above the Inbox / Escalated lists. Colours come from ../theme.css. Amber is never used here (amber = Escalated). */
 
-.strip {
+/* 4 equal tiles, "asset card" style: no border, no shadow; colour by meaning (set by the tone classes below). */
+.tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--color-border); /* #D1D5DB */
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  --color-text-secondary: var(--color-text-secondary-white);
+  gap: var(--space-4);
 }
+@media (max-width: 1099px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 719px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
 
-.segment {
-  position: relative;
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: var(--space-1);
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
   min-width: 0;
-  padding: 14px 20px;
+  min-height: 150px;
+  box-sizing: border-box;
+  padding: 20px;
   border: 0;
-  border-left: 1px solid #e5e7eb;
-  background: var(--color-card);
+  border-radius: 20px;
+  background: var(--tile-bg);
   color: var(--color-text);
   font: inherit;
   text-align: left;
-}
-.segment:first-child { border-left: 0; }
-
-/* Below 900px: 2 per row, a line between the rows. */
-@media (max-width: 899px) {
-  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .segment:nth-child(3) { border-left: 0; }
-  .segment:nth-child(n + 3) { border-top: 1px solid #e5e7eb; }
+  --color-text-secondary: var(--color-text-secondary-tint);
 }
 
-.clickable { cursor: pointer; }
-.clickable:hover { background: #f9fafb; }
-/* The strip clips outside shadows, so the admin focus ring is drawn inside the segment. */
-.clickable:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgb(47 43 198 / 0.3); }
-/* Filter on: 2px main-colour bar along the bottom (like the active tab) + main-colour label. */
-.clickable[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--color-main);
-}
-.clickable[aria-pressed="true"] .label { color: var(--color-main); }
+/* Tones: background / accent (icon) / note text. All text ≥ 4.5:1 on the background, hover included. */
+.red   { --tile-bg: var(--late-bg);  --tile-accent: var(--late-text); --tile-note: var(--late-text); } /* #FEF2F2 / #B91C1C */
+.grey  { --tile-bg: #e5e7eb;         --tile-accent: #4b5563;          --tile-note: #4b5563; }          /* Late now at 0 */
+.main  { --tile-bg: color-mix(in srgb, var(--color-main) 8%, #ffffff); --tile-accent: var(--color-main); --tile-note: var(--color-main); } /* ≈ #EEEEFC */
+/* Green note text is one shade darker (#166534): #15803D drops under 4.5:1 on the hover background. */
+.green { --tile-bg: var(--status-solved-bg); --tile-accent: var(--status-solved-text); --tile-note: #166534; } /* #DCFCE7 / #15803D */
 
-.label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-secondary-tint); /* #4B5563 */
-  font: 400 13px / 18px var(--font-body);
-}
-.dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--late-text); }
+.clickable { cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.clickable:hover { background-color: color-mix(in srgb, var(--tile-accent) 4%, var(--tile-bg)); }
+.clickable:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Filter on: 2px inset ring in the tile's accent colour (no layout jump). */
+.clickable[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tile-accent); }
+.clickable[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 2px var(--tile-accent), var(--focus-ring); }
 
+.top { display: grid; gap: var(--space-1); min-width: 0; }
 .value {
   color: var(--color-text);
-  font: 600 24px / 28px var(--font-heading);
+  font: 700 28px / 34px var(--font-heading);
   font-variant-numeric: tabular-nums;
 }
-.valueAlert { color: var(--late-text); }
+.red .value { color: var(--late-text); } /* Late now above 0 */
+.label { color: var(--color-text-secondary-tint); font-size: var(--admin-body); line-height: 20px; }
 
-/* Loading: a grey bar the height of the number. */
-.bar { display: block; width: 48px; height: 28px; border-radius: 4px; background: var(--color-border); }
+.bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
+.iconBox {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--tile-accent);
+}
+.note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tile-note);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Loading: grey tiles, the same size. */
+.loading { --tile-bg: #e5e7eb; animation: shimmer 1.2s ease-in-out infinite; }
+.bar { display: block; width: 56px; height: 34px; border-radius: 6px; background: var(--color-border); }
 
 /* ---------- "Showing: Late now ✕" ---------- */
 .chipRow { margin: 0; }
@@ -87,3 +95,6 @@
 .chip:hover { background: var(--color-card); }
 .chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .x { font-size: var(--admin-small); }
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer { 50% { opacity: 0.55; } }

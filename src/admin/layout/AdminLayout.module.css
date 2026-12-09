@@ -46,6 +46,8 @@
   color: var(--color-text);
   font: 500 var(--admin-body) / 1.5 var(--font-body);
   text-decoration: none;
+  /* Hover and the active background fade in. */
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 .navLink:hover { background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
 .active,
@@ -68,7 +70,7 @@
 .active .navCount { background: #ffffff; }
 
 /* Grey placeholder while the Inbox count loads. */
-.countLoading { width: 24px; height: 20px; border-radius: var(--radius-round); background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
+.countLoading { animation: shimmer 1.2s ease-in-out infinite; width: 24px; height: 20px; border-radius: var(--radius-round); background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* ---------- Header bar ---------- */
 .main { display: flex; flex-direction: column; min-width: 0; }
@@ -116,3 +118,6 @@
 .page {
   padding: var(--space-8);
 }
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer { 50% { opacity: 0.55; } }

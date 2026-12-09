@@ -1,50 +1,75 @@
+import type { ReactNode } from "react";
+import { useMounted } from "../lib/motion";
 import { statLabel, type StatId } from "../lib/stats";
 import s from "./StatCards.module.css";
 
 /**
- * Stat strip above a request list (Inbox, Escalated): one white strip, 4 text-only segments.
- * Segments with an `id` filter the list (a real button, aria-pressed when on); one without is plain info (Avg first reply).
+ * Stat tiles above a request list (Inbox, Escalated), dashboard "asset card" style:
+ * number + label on top; a white icon square and a short note at the bottom, in the tile's colour.
+ * Tiles with an `id` filter the list (a real button, aria-pressed when on); one without is plain info (Avg first reply).
  */
 export interface StatCard {
   id?: StatId;
   label: string;
   value: string | number;
+  /** Short note at the bottom right, e.g. "Oldest 3h late". Left out when the data has nothing to say. */
+  note?: string;
+}
+
+/** Colour by meaning: late = red (grey at 0), solved = green, the rest = main colour. */
+function toneOf(c: StatCard): string {
+  if (c.id === "late") return Number(c.value) > 0 ? s.red : s.grey;
+  if (c.id === "solved") return s.green;
+  return s.main;
 }
 
 export function StatCards({ cards, active, onToggle }: { cards: StatCard[]; active: StatId | null; onToggle: (id: StatId) => void }) {
+  const mounted = useMounted(); // no fade on the first paint, only on changes
   return (
-    <div className={s.strip} role="group" aria-label="Summary">
+    <div className={s.tiles} role="group" aria-label="Summary">
       {cards.map((c) => {
-        const alert = c.id === "late" && Number(c.value) > 0;
         const body = (
           <>
-            <span className={s.label}>
-              {alert && <span className={s.dot} aria-hidden="true" />}
-              {c.label}
+            <span className={s.top}>
+              {/* key: a changed number (e.g. after Assign to me) fades in quickly. */}
+              <ChangeFade key={String(c.value)} animate={mounted.current} className={s.value}>{c.value}</ChangeFade>
+              <span className={s.label}>{c.label}</span>
             </span>
-            <span className={[s.value, alert && s.valueAlert].filter(Boolean).join(" ")}>{c.value}</span>
+            <span className={s.bottom}>
+              <span className={s.iconBox} aria-hidden="true">{icons[c.id ?? "reply"]}</span>
+              {c.note && <span className={s.note}>{c.note}</span>}
+            </span>
           </>
         );
+        const cls = `${s.tile} ${toneOf(c)}`;
         return c.id ? (
-          <button key={c.label} type="button" className={`${s.segment} ${s.clickable}`} aria-pressed={active === c.id} onClick={() => onToggle(c.id!)}>
+          <button key={c.label} type="button" className={`${cls} ${s.clickable}`} aria-pressed={active === c.id} onClick={() => onToggle(c.id!)}>
             {body}
           </button>
         ) : (
-          <div key={c.label} className={s.segment}>{body}</div>
+          <div key={c.label} className={cls}>{body}</div>
         );
       })}
     </div>
   );
 }
 
-/** Same strip with grey bars for the numbers, so nothing jumps when the data arrives. */
+/** Remounted (by key) when the number changes; fades in only if the tiles were already on screen. */
+function ChangeFade({ className, animate, children }: { className: string; animate: boolean; children: ReactNode }) {
+  return <span className={animate ? `${className} motion-fade` : className}>{children}</span>;
+}
+
+/** Grey tiles the same size, so nothing jumps when the data arrives. */
 export function StatCardsLoading({ labels }: { labels: string[] }) {
   return (
-    <div className={s.strip} aria-hidden="true">
+    <div className={s.tiles} aria-hidden="true">
       {labels.map((label) => (
-        <div key={label} className={s.segment}>
-          <span className={s.label}>{label}</span>
-          <span className={s.bar} />
+        <div key={label} className={`${s.tile} ${s.loading}`}>
+          <span className={s.top}>
+            <span className={s.bar} />
+            <span className={s.label}>{label}</span>
+          </span>
+          <span className={s.bottom}><span className={s.iconBox} /></span>
         </div>
       ))}
     </div>
@@ -52,12 +77,28 @@ export function StatCardsLoading({ labels }: { labels: string[] }) {
 }
 
 /** "Showing: Late now ✕" above the list. */
-export function StatChip({ id, onClear }: { id: StatId; onClear: () => void }) {
+export function StatChip({ id, onClear, leaving = false }: { id: StatId; onClear: () => void; leaving?: boolean }) {
+  // Fades in when a filter is set; `leaving` = fading out after it's cleared (can't be clicked then).
   return (
-    <p className={s.chipRow}>
+    <p className={`${s.chipRow} ${leaving ? "motion-leave" : "motion-fade"}`} aria-hidden={leaving || undefined}>
       <button type="button" className={s.chip} onClick={onClear} aria-label={`Showing: ${statLabel[id]}. Clear this filter`}>
         Showing: {statLabel[id]}<span className={s.x} aria-hidden="true">✕</span>
       </button>
     </p>
   );
 }
+
+// ---------- Icons (24×24, 2px stroke, main colour) ----------
+const svg = (children: ReactNode) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    {children}
+  </svg>
+);
+
+const icons: Record<StatId | "reply", ReactNode> = {
+  late: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
+  today: svg(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>),
+  unassigned: svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 12 0v1M19 8v6M16 11h6" /></>),
+  solved: svg(<><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>),
+  reply: svg(<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />),
+};

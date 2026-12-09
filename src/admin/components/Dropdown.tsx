@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { usePresent } from "../lib/motion";
 import s from "./Dropdown.module.css";
 
 export interface DropdownOption {
@@ -12,6 +13,11 @@ interface DropdownProps {
   value: string;
   options: DropdownOption[];
   onChange: (value: string) => void;
+  /**
+   * List pages' filter row: a small pill showing only the value ("All products ▾").
+   * The label is read by screen readers as "<label> filter", not shown. The menu is the same.
+   */
+  chip?: boolean;
 }
 
 /**
@@ -22,7 +28,7 @@ interface DropdownProps {
  * Enter / Space to pick · Esc to close · Tab closes and moves on · typing a letter jumps to an option.
  * Mouse: click to open, click an option to pick, click outside to close.
  */
-export function Dropdown({ label, value, options, onChange }: DropdownProps) {
+export function Dropdown({ label, value, options, onChange, chip = false }: DropdownProps) {
   const id = useId();
   const labelId = `${id}-label`;
   const buttonId = `${id}-button`;
@@ -35,6 +41,8 @@ export function Dropdown({ label, value, options, onChange }: DropdownProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
+  // The menu fades out for 100ms after closing (can't be clicked meanwhile; at once with reduced motion).
+  const menu = usePresent(open, 100);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   const selected = options[selectedIndex];
 
@@ -106,12 +114,12 @@ export function Dropdown({ label, value, options, onChange }: DropdownProps) {
 
   return (
     <div className={s.root} ref={rootRef}>
-      <span id={labelId} className="admin-label">{label}</span>
+      <span id={labelId} className={chip ? "sr-only" : "admin-label"}>{chip ? `${label} filter` : label}</span>
       <button
         ref={buttonRef}
         id={buttonId}
         type="button"
-        className={s.button}
+        className={chip ? `${s.button} ${s.chip}` : s.button}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -131,13 +139,14 @@ export function Dropdown({ label, value, options, onChange }: DropdownProps) {
         </svg>
       </button>
 
-      {open && (
+      {menu.item && (
         <ul
           ref={listRef}
           id={listId}
           role="listbox"
           tabIndex={-1}
-          className={s.menu}
+          aria-hidden={menu.leaving || undefined}
+          className={`${s.menu} ${menu.leaving ? "motion-pop-leave" : "motion-pop"}`}
           aria-labelledby={labelId}
           aria-activedescendant={optionId(active)}
           onKeyDown={onListKeyDown}

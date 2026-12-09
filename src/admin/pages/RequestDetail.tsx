@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, ChatLog } from "@shared/components";
 import { api, canAct, NotFoundError } from "@shared/api";
@@ -12,6 +12,7 @@ import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
+import { activityFrom, addActivity } from "../lib/activity";
 import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
 import { withAway } from "../lib/presence";
@@ -22,6 +23,7 @@ import {
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
+import { scrollIntoViewGently, usePresent } from "../lib/motion";
 import s from "./RequestDetail.module.css";
 
 /**
@@ -123,6 +125,7 @@ export function RequestDetailRoute() {
 function RequestDetail({ id }: { id: ID }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const toast = usePresent(notice); // fades out for 150ms after it's cleared
   const [busy, setBusy] = useState<"assign" | "solve" | null>(null);
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
@@ -131,6 +134,21 @@ function RequestDetail({ id }: { id: ID }) {
   const version = useRequestsVersion();
   const location = useLocation();
   const navigate = useNavigate();
+
+  // Chat motion: messages and notes already there on first load don't animate. One that arrives later
+  // (a reply or note just sent) fades in + 6px up, and the page scrolls gently to it.
+  const seen = useRef<Set<ID> | null>(null);
+  const chatIds = state.kind === "ready" ? [...state.data.c.messages.map((m) => m.id), ...state.data.notes.map((n) => n.id)] : null;
+  const chatKey = chatIds?.join(",");
+  useEffect(() => {
+    if (!chatIds) return;
+    if (!seen.current) { seen.current = new Set(chatIds); return; }
+    const fresh = chatIds.filter((x) => !seen.current!.has(x));
+    fresh.forEach((x) => seen.current!.add(x));
+    if (fresh.length) scrollIntoViewGently(document.getElementById(`chat-item-${fresh[fresh.length - 1]}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatKey]);
+  const isNew = (x: ID) => seen.current !== null && !seen.current.has(x);
   // Ecomdy opens partner requests from Escalated (A7b) and appeals from Appeals (A7e); everything else belongs to the Inbox.
   const page = location.pathname.includes("/escalated/") ? "escalated" : location.pathname.includes("/appeals/") ? "appeals" : "inbox";
   const listPath = page === "inbox" ? basePath() : `${basePath()}/${page}`;
@@ -335,9 +353,11 @@ function RequestDetail({ id }: { id: ID }) {
         )}
       </header>
 
-      {notice && (
-        <p className={notice.kind === "ok" ? s.noticeOk : s.noticeError} role={notice.kind === "ok" ? "status" : "alert"}>
-          {notice.kind === "error" && "⚠ "}{notice.text}
+      {toast.item && (
+        <p key={toast.item.text}
+          className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
+          role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
+          {toast.item.kind === "error" && "⚠ "}{toast.item.text}
         </p>
       )}
 
@@ -411,7 +431,7 @@ function RequestDetail({ id }: { id: ID }) {
                   const sender = escalatedView && item.message.from === "team"
                     ? staffLabelForEcomdy(me, item.message.agentId, agents, partners)
                     : senderName(item.message, team);
-                  return <Bubble key={item.message.id} message={item.message} sender={sender} when={when} />;
+                  return <Bubble key={item.message.id} message={item.message} sender={sender} when={when} isNew={isNew(item.message.id)} />;
                 }
                 const author = agents.find((a) => a.id === item.note.agentId);
                 const partnerNote = escalatedView && author?.team === "partner";
@@ -421,7 +441,8 @@ function RequestDetail({ id }: { id: ID }) {
                     ? <><span aria-hidden="true">🔒 </span>Partner note · {partnerName}</>
                     : "Ecomdy note · the partner doesn't see this";
                 return (
-                  <article key={item.note.id} className={partnerNote ? s.partnerNote : s.note}>
+                  <article key={item.note.id} id={`chat-item-${item.note.id}`}
+                    className={`${partnerNote ? s.partnerNote : s.note}${isNew(item.note.id) ? " motion-new" : ""}`}>
                     <p className={s.noteLabel}>{label}</p>
                     <p className={s.noteText}>{item.note.text}</p>
                     <p className={s.noteMeta}>
@@ -446,7 +467,7 @@ function RequestDetail({ id }: { id: ID }) {
               ? async (text) => { show(await requests.replyAndSolve(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email. Request solved." }); }
               : async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email." }); }}
             onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: "Question sent. Status: Waiting for customer." }); }}
-            onNote={async (text) => { await requests.addNote(c.id, text); setNotice({ kind: "ok", text: "Internal note added." }); }}
+            onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
           />
         </div>
 
@@ -548,6 +569,7 @@ function RequestDetail({ id }: { id: ID }) {
         onAdd={async ({ question, answer }) => {
           // Shows in Answer library → Chatbot answers as "From request #c-…".
           await library.createAnswer(me, { question, alsoMatches: [], answer, issueType: c.issueType, productId: c.productId, fromConversationId: c.id });
+          addActivity(activityFrom(me, "added_to_chatbot", c));
           setBotOpen(false);
           setNotice({ kind: "ok", text: "Added to chatbot answers. Find it in Answer library." });
         }}
@@ -706,9 +728,9 @@ function senderName(m: Message, team: Agent[]): string {
 const srKind: Record<Message["from"], string> = { customer: "Customer message", bot: "Chatbot message", team: "Staff reply" };
 
 /** Admin view of a chat message: the customer on the left; the chatbot and staff on the right. */
-function Bubble({ message, sender, when }: { message: Message; sender: string; when: string }) {
+function Bubble({ message, sender, when, isNew }: { message: Message; sender: string; when: string; isNew: boolean }) {
   return (
-    <article className={[s.message, s[message.from]].join(" ")}>
+    <article id={`chat-item-${message.id}`} className={[s.message, s[message.from], isNew && "motion-new"].filter(Boolean).join(" ")}>
       <div className={s.body}>
         <p className={s.sender}>
           <span className="sr-only">{srKind[message.from]}. </span>
