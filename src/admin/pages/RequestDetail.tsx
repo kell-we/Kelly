@@ -227,6 +227,8 @@ function RequestDetail({ id }: { id: ID }) {
   const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
 
   const canAssign = mine && !c.assigneeId && !solved && !escalatedView;
+  // A7b: Ecomdy takes an unowned escalated request in one click (next to "Assign to teammate").
+  const canAssignEscalated = me.side === "ecomdy" && escalatedView && mine && !c.assigneeId && !solved;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
@@ -295,6 +297,12 @@ function RequestDetail({ id }: { id: ID }) {
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
             {escalatedView && !solved && (
               <div className={s.escalatedActions}>
+                {canAssignEscalated && (
+                  <Button variant="secondary" loading={busy === "assign"} loadingLabel="Assigning…"
+                    onClick={() => act("assign", () => requests.assignToMe(c.id), "Assigned to you.")}>
+                    Assign to me
+                  </Button>
+                )}
                 <Dropdown
                   label="Assign to teammate"
                   value={c.assigneeId ?? ""}

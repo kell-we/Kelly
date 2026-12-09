@@ -9,7 +9,7 @@ import { basePath, me } from "../lib/me";
 import {
   byReplyDue, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
 } from "../lib/requests";
-import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
+import { requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import s from "./Inbox.module.css";
 import e from "./Escalated.module.css";
 
@@ -46,6 +46,8 @@ export function Escalated() {
   const location = useLocation();
   // After "Send back to partner", Request detail comes back here with the result.
   const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null);
+  const [noticeError, setNoticeError] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState<ID | null>(null);
   const base = basePath();
 
   const load = useCallback(async (): Promise<State> => {
@@ -90,6 +92,26 @@ export function Escalated() {
 
   function clearFilters() {
     setParams(new URLSearchParams(), { replace: true });
+  }
+
+  /** Same pattern as the partner Inbox: take an unowned request; the row stays where it is (sorted by reply due). */
+  async function assignToMe(id: ID) {
+    setAssigning(id);
+    setNotice(null);
+    setNoticeError(null);
+    try {
+      const updated = await requests.assignToMe(id);
+      setState((st) =>
+        st.kind === "ready"
+          ? { ...st, data: { ...st.data, conversations: st.data.conversations.map((c) => (c.id === id ? updated : c)) } }
+          : st,
+      );
+      setNotice("Assigned to you.");
+    } catch (err) {
+      setNoticeError(errorText(err));
+    } finally {
+      setAssigning(null);
+    }
   }
 
   // ---------- Derived data ----------
@@ -153,6 +175,7 @@ export function Escalated() {
 
       <section className={s.panel} aria-label="Escalated requests">
         {notice && <p className={s.noticeOk} role="status">{notice}</p>}
+        {noticeError && <p className={s.noticeError} role="alert">⚠ {noticeError}</p>}
 
         {state.kind === "error" && (
           <div className={s.error} role="alert">
@@ -177,7 +200,8 @@ export function Escalated() {
               <Head />
               <tbody>
                 {rows.map((r) => (
-                  <Row key={r.id} row={r} now={now} base={base} backSearch={backSearch} onOpen={(ev) => openRow(ev, r.id)} />
+                  <Row key={r.id} row={r} now={now} base={base} backSearch={backSearch}
+                    assigning={assigning === r.id} onAssign={() => assignToMe(r.id)} onOpen={(ev) => openRow(ev, r.id)} />
                 ))}
               </tbody>
             </table>
@@ -212,9 +236,12 @@ function Head() {
   );
 }
 
-function Row({ row, now, base, backSearch, onOpen }: {
-  row: EscalatedRow; now: Date; base: string; backSearch: string; onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
+function Row({ row, now, base, backSearch, assigning, onAssign, onOpen }: {
+  row: EscalatedRow; now: Date; base: string; backSearch: string; assigning: boolean; onAssign: () => void;
+  onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
+  // Nobody owns it and it isn't solved: "Assign to me" instead of "—".
+  const canAssign = !row.assigneeId && !row.done;
   const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
   const dueText = row.done ? "Solved" : replyDueText(row, now);
   return (
@@ -232,7 +259,14 @@ function Row({ row, now, base, backSearch, onOpen }: {
       </td>
       <td>{row.productName}</td>
       <td><WhyPill c={row.conversation} /></td>
-      <td>{owner}</td>
+      <td>
+        {canAssign ? (
+          <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…"
+            onClick={(ev: MouseEvent<HTMLButtonElement>) => { ev.stopPropagation(); onAssign(); }}>
+            Assign to me
+          </Button>
+        ) : owner}
+      </td>
       <td className={s.due} title={row.dueAt && !row.done ? row.dueAt.toLocaleString() : undefined}>
         {row.overdue && !row.done ? <strong className={s.lateText}>⚠ {dueText}<span className="sr-only"> (late)</span></strong> : dueText}
       </td>
