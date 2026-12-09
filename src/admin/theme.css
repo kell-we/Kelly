@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap");
-
 /*
  * Admin style guide (Bel, Figma page 03 frame 754:2). Loaded only by the admin layout.
  * Everything sits under .admin-theme, so the customer view (/help) never picks it up,
@@ -7,8 +5,7 @@
  *
  * It also re-points the shared colour tokens (tokens.css) inside the admin view,
  * so shared components (Button, Chip, Input…) follow the admin colours without editing src/shared/.
- * Font: Outfit 400–700 (free stand-in for Ecomdy's dashboard font), loaded by the @import above.
- * It overrides the shared font tokens inside .admin-theme only; the customer view keeps Inter + Montserrat.
+ * Fonts (Inter 400–700, Montserrat 600–700) are already loaded in index.html.
  */
 .admin-theme {
   /*
@@ -70,19 +67,15 @@
   --late-bg: #fef2f2;
 
   /* --- Type: only these sizes --- */
-  --admin-title: 28px;   /* Outfit Bold: page title */
-  --admin-section: 20px; /* Outfit SemiBold: section */
-  --admin-card: 16px;    /* Outfit SemiBold: card title */
+  --admin-title: 28px;   /* Montserrat Bold: page title */
+  --admin-section: 20px; /* Montserrat SemiBold: section */
+  --admin-card: 16px;    /* Inter SemiBold: card title */
   --admin-body: 14px;
-  --admin-small: 12px;   /* also label: Outfit Medium, uppercase */
+  --admin-small: 12px;   /* also label: Inter Medium, uppercase */
 
   /* --- Shape (spacing uses --space-1…8 from tokens.css: 4/8/12/16/24/32) --- */
   --radius-card: 12px;
   --radius-round: 999px;
-
-  /* --- Fonts: Outfit (free stand-in for Ecomdy's dashboard font). Overrides tokens.css inside the admin view only. --- */
-  --font-heading: "Outfit", system-ui, sans-serif;
-  --font-body: "Outfit", system-ui, sans-serif;
 
   min-height: 100vh;
   background: var(--color-page);
@@ -94,7 +87,7 @@
 .admin-theme h2 { margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); }
 .admin-theme h3 { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
 
-/* Label: 12 Outfit Medium, uppercase */
+/* Label: 12 Inter Medium, uppercase */
 .admin-theme .admin-label {
   color: var(--color-text-secondary);
   font: 500 var(--admin-small) / 1.3 var(--font-body);
