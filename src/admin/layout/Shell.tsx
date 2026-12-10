@@ -212,7 +212,9 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
           <header className={s.topbar}>
             <form role="search" className={s.search} onSubmit={(e) => e.preventDefault()}>
               <label htmlFor="admin-search" className="sr-only">Search requests</label>
-              <span className={s.searchIcon} aria-hidden="true">⌕</span>
+              <svg className={s.searchIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+              </svg>
               <input
                 id="admin-search"
                 type="search"
