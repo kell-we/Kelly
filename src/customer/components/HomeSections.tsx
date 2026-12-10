@@ -29,11 +29,9 @@ export function RecentlyUpdated({ articles }: { articles: Article[] }) {
           <li key={a.id}>
             <Link to={`/help/articles/${a.slug}`} className={s.logRow}>
               <time dateTime={a.updatedAt} title={formatDate(a.updatedAt)} className={s.logDate}>{formatRecentDate(a.updatedAt)}</time>
-              <span className={s.logMain}>
-                <span className={s.logTitle}>{a.title}</span>
-                <span className={[s.logTag, a.change?.kind === "new" ? s.logTagNew : s.logTagUpdated].join(" ")}>
-                  {a.change?.kind === "new" ? "New" : "Updated"}
-                </span>
+              <span className={s.logTitle}>{a.title}</span>
+              <span className={[s.logTag, a.change?.kind === "new" ? s.logTagNew : s.logTagUpdated].join(" ")}>
+                {a.change?.kind === "new" ? "New" : "Updated"}
               </span>
               <ChevronRightIcon size={18} className={s.logChevron} />
             </Link>
