@@ -15,6 +15,16 @@ table.missedTable th:nth-child(1) { width: 67%; }
 table.missedTable th:nth-child(2) { width: 18%; }
 table.missedTable th:nth-child(3) { width: 15%; }
 
+/*
+ * Row hover: the same grey as the Inbox rows (#F9FAFB, Inbox.module.css .listPage .row:hover). The td's own
+ * 150ms background-color transition (.listPage .table td) and rounded end cells come from there, so the whole
+ * strip turns grey, corners included, and nothing moves. :focus-within = the row's "Write answer" has focus
+ * (keyboard). The button keeps its own white fill and hover, so it stays readable on the grey.
+ * tr.hoverRow:hover > td beats .listPage .table td (the white row).
+ */
+tr.hoverRow:hover > td,
+tr.hoverRow:focus-within > td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
+
 /* Topic title: 15px semibold, one line; the product sits under it (Inbox .meta, 13px). */
 .topic {
   display: block;

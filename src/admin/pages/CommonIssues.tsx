@@ -144,7 +144,7 @@ export function CommonIssues() {
               <Head />
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} className={c.hoverRow}>
                     <TopicCell topic={r.topic} product={r.product} />
                     <td className={c.num}>{r.requests}</td>
                     <td>{askedBy(r.partnersAsking)}</td>
@@ -188,7 +188,7 @@ export function CommonIssues() {
                 </thead>
                 <tbody>
                   {missed.map((m) => (
-                    <tr key={m.id}>
+                    <tr key={m.id} className={c.hoverRow}>
                       <TopicCell topic={m.topic} product={m.product} />
                       <td className={c.num}>{m.count} {m.count === 1 ? "time" : "times"}</td>
                       <td className={c.action}>
