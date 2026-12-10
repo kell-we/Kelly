@@ -1,19 +1,25 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { Button, Input } from "@shared/components";
 import { LoginLayout } from "../components/LoginLayout";
 import { Modal } from "../components/Modal";
-import { defaultPartnerDoor, ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, signInPartner, SignInError, useSession, type PartnerDoor } from "../lib/session";
+import { defaultPartnerDoor, ECOMDY_LOGIN_PATH, ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, signInPartner, SignInError, useSession, type PartnerDoor } from "../lib/session";
+import { useSignInWelcome } from "../lib/welcome";
 import s from "./Login.module.css";
 
 /**
  * A1 · Partner login (white label). The partner's own door: their logo, never Ecomdy's name or logo.
  * Clickable prototype: any active teammate's email at this partner + any password signs you in.
  * Layout: LoginLayout (colour panel from the partner's main colour + the form). No Ecomdy text anywhere.
+ * After signing in: the soft welcome (lib/welcome) with the partner's logo, then the Overview.
+ * ?from=staff (only the Ecomdy door's link adds it): a "← Back" link to the Ecomdy door, top left. Without it
+ * (a partner opening their own door) there's no Back link, so nothing on this page points to Ecomdy.
  */
 export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor }) {
   const session = useSession();
-  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const fromStaff = params.get("from") === "staff";
+  const { phase, play } = useSignInWelcome();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
@@ -21,7 +27,8 @@ export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor
   const [forgotOpen, setForgotOpen] = useState(false);
 
   // Already signed in: go to your own Overview (the Inbox keeps its address, /admin).
-  if (session?.side === "partner") return <Navigate to={PARTNER_OVERVIEW_PATH} replace />;
+  // Not while signing in here (busy): the welcome plays first, then it goes to the Overview itself.
+  if (!busy && session?.side === "partner") return <Navigate to={PARTNER_OVERVIEW_PATH} replace />;
   if (session?.side === "ecomdy") return <Navigate to={ECOMDY_OVERVIEW_PATH} replace />;
 
   async function submit(e: FormEvent) {
@@ -34,7 +41,7 @@ export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor
     setBusy(true);
     try {
       await signInPartner(door, email);
-      navigate(PARTNER_OVERVIEW_PATH, { replace: true });
+      play(PARTNER_OVERVIEW_PATH);
     } catch (err) {
       if (err instanceof SignInError) setErrors({ email: err.message });
       else setErrors({ form: "We couldn't sign you in just now. Try again." });
@@ -42,11 +49,18 @@ export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor
     }
   }
 
+  const logo = door.logoUrl
+    ? <img className={s.logo} src={door.logoUrl} alt="Partner logo" />
+    : <div className={s.logo} role="img" aria-label="Partner logo">{door.logoLabel}</div>;
+
   return (
-    <LoginLayout panelTitle="Every customer request, in one place." panelLine="Your team, your rules.">
-      {door.logoUrl
-        ? <img className={s.logo} src={door.logoUrl} alt="Partner logo" />
-        : <div className={s.logo} role="img" aria-label="Partner logo">{door.logoLabel}</div>}
+    <LoginLayout
+      panelTitle="Every customer request, in one place."
+      panelLine="Your team, your rules."
+      welcome={session?.side === "partner" ? { phase, name: session.firstName, logo } : undefined}
+      back={fromStaff ? { to: ECOMDY_LOGIN_PATH } : undefined}
+    >
+      {logo}
 
       <div className={s.heading}>
         <h1>Welcome back</h1>

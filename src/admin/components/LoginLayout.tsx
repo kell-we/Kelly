@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import type { WelcomePhase } from "../lib/welcome";
 import "../theme.css";
 import s from "../pages/Login.module.css";
 
@@ -10,14 +12,43 @@ import s from "../pages/Login.module.css";
  * `panelImage` (Ecomdy door only): a picture fills the panel instead of the colour + circles. It ends just above the
  * text and fades into the panel's dark colour, so the picture's bright parts never sit behind the white text
  * (with the picture behind the text, its glass icons left only 2.7:1). The partner door never passes one: white label.
+ * `welcome` (both doors, after a real sign-in; lib/welcome): the card fades out, then the door's logo +
+ * "Welcome back, <name>" fades in on the same background, stays, and fades out. Screen readers hear "Signed in"
+ * from lib/welcome instead, so this text is hidden from them (no double reading).
+ * `back` (partner door, only when opened from the Ecomdy door with ?from=staff): a small "← Back" link, top left,
+ * outside the card. Just "Back": no Ecomdy or Lark words, so the partner door stays white label.
+ * Behind the card: a soft blurred glow (Login.module.css .page::after). Partner door: from --color-main, so it
+ * follows the partner's colour. `ecomdyGlow` (Ecomdy door only): Ecomdy indigo + a lighter violet instead.
  */
-export function LoginLayout({ panelTitle, panelLine, panelImage, children }: {
-  panelTitle: string; panelLine: string; panelImage?: string; children: ReactNode;
+export function LoginLayout({ panelTitle, panelLine, panelImage, ecomdyGlow, welcome, back, children }: {
+  panelTitle: string; panelLine: string; panelImage?: string; ecomdyGlow?: boolean;
+  welcome?: { phase: WelcomePhase; name: string; logo: ReactNode };
+  back?: { to: string };
+  children: ReactNode;
 }) {
+  const phase = welcome?.phase ?? "idle";
+  const pageClass = `${s.page} ${ecomdyGlow ? s.pageEcomdy : ""}`;
+  if (welcome && (phase === "welcome" || phase === "welcomeOut")) {
+    return (
+      <div className="admin-theme">
+        <main className={pageClass}>
+          <div className={`${s.welcome} ${phase === "welcomeOut" ? s.welcomeOut : ""}`} aria-hidden="true">
+            {welcome.logo}
+            <p className={s.welcomeText}>Welcome back, {welcome.name}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+  const leaving = phase === "cardOut";
   return (
     <div className="admin-theme">
-      <main className={s.page}>
-        <div className={s.card}>
+      <main className={pageClass}>
+        {back && !leaving && (
+          <Link to={back.to} className={s.back}><span aria-hidden="true">←</span> Back</Link>
+        )}
+        {/* Fading out after sign-in: can't be clicked (inert) while it goes. */}
+        <div className={`${s.card} ${leaving ? s.cardOut : ""}`} inert={leaving || undefined}>
           <section className={`${s.panel} ${panelImage ? s.panelWithImage : ""}`} aria-label="About the Support Center">
             {panelImage ? (
               <>
