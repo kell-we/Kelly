@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
+import { canAct } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID } from "@shared/types";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
@@ -229,7 +230,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
   async function copyLink(id: ID) {
     try {
       await navigator.clipboard.writeText(new URL(hrefFor(id), window.location.origin).toString());
-      notify("Link copied.");
+      notify("Link copied");
     } catch {
       notify("Couldn't copy the link. Use Open in new tab instead.");
     }
@@ -276,9 +277,10 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                     <span className={s.meta}>#{r.id} · {r.productName}</span>
                   </span>
                   <span className={s.side}>
-                    <span className={isSel ? s.pillOnMain : undefined}><StatusPill status={r.status} /></span>
+                    <StatusPill status={r.status} />
                     {!r.done && (
-                      <span className={late ? s.dueLate : s.due}>
+                      // Selected + late: a white pill with red text, so late stays red on the main colour.
+                      <span className={late ? `${s.dueLate}${isSel ? ` ${s.latePill}` : ""}` : s.due}>
                         {late && <WarnIcon />}{replyDueText(r, now)}{late && <span className="sr-only"> (late)</span>}
                       </span>
                     )}
@@ -317,6 +319,10 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, canAssign
     ? "Unassigned"
     : row.assigneeId === me.agentId ? `${row.ownerLabel} (you)` : row.ownerLabel;
   const first = firstCustomerMessage(c);
+  // Handled by the other team (e.g. a partner looking at a request Ecomdy took): nothing to do here but look.
+  const viewOnly = row.status === "escalated" && !canAct(me, c);
+  // One main button, from the next action: no owner → Assign to me; otherwise Open request (outline when view only).
+  const showAssign = canAssign && !viewOnly;
   const [fade] = useState(animate); // decided once, so a later re-render never replays it
 
   return (
@@ -361,7 +367,9 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, canAssign
       <dl className={s.tiles}>
         <div className={s.tileBox}>
           <dt className={s.label}>Reply due</dt>
-          <dd className={s.tileValue}>{late && <WarnIcon />}{due}{late && <span className="sr-only"> (late)</span>}</dd>
+          <dd className={s.tileValue}>
+            {late ? <span className={s.latePill}><WarnIcon />{due}<span className="sr-only"> (late)</span></span> : due}
+          </dd>
         </div>
         <div className={s.tileBox}>
           <dt className={s.label}>Owner</dt>
@@ -382,25 +390,26 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, canAssign
 
       <div className={s.bar}>
         <div className={s.iconBtns}>
-          <button type="button" className={s.iconBtn} onClick={onCopy} aria-label="Copy link" title="Copy link">
+          <button type="button" className={s.iconBtn} onClick={onCopy} aria-label="Copy link" data-tip="Copy link">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
             </svg>
           </button>
           {/* rel="opener": the new tab keeps this tab's sign-in (sessionStorage is copied). */}
-          <a className={s.iconBtn} href={href} target="_blank" rel="opener" aria-label="Open in new tab" title="Open in new tab">
+          <a className={s.iconBtn} href={href} target="_blank" rel="opener" aria-label="Open in new tab" data-tip="Open in new tab">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
             </svg>
           </a>
         </div>
         <div className={s.actions}>
-          {canAssign && (
-            <button type="button" className={s.outlineBtn} onClick={onAssign} disabled={assigning} aria-busy={assigning}>
+          {viewOnly && <span className={s.viewOnly}><span aria-hidden="true">🔒 </span>View only</span>}
+          {showAssign && (
+            <button type="button" className={s.primaryBtn} onClick={onAssign} disabled={assigning} aria-busy={assigning}>
               {assigning ? "Assigning…" : "Assign to me"}
             </button>
           )}
-          <Link to={href} state={{ from: backSearch }} className={s.primaryBtn}>Open request</Link>
+          <Link to={href} state={{ from: backSearch }} className={showAssign || viewOnly ? s.outlineBtn : s.primaryBtn}>Open request</Link>
         </div>
       </div>
     </div>

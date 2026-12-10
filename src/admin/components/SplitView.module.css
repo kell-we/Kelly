@@ -147,10 +147,25 @@
 .listEmpty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-6) var(--space-3); color: var(--color-text-secondary); }
 .listEmpty p { margin: 0; }
 
-/* Status pill on the main colour: white pill, main-colour text. */
-.pillOnMain > span,
-.pillOnMain > span > span:first-child { background: #ffffff; color: var(--color-main); }
+/* Status pills keep their normal colours on the main colour; only the note under one (decided appeal) turns light. */
 .pillOnMain > span > span + span { color: rgb(var(--on-main-rgb) / 0.75); }
+
+/* Late on the main colour: a small white pill with red text (selected row + "Reply due" tile). */
+.latePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  background: #ffffff;
+  color: var(--late-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.selected .dueLate.latePill { color: var(--late-text); line-height: 20px; }
+.tileValue .latePill { padding: 2px var(--space-3); font-size: 16px; line-height: 1.4; }
+.tileValue .latePill .warn { width: 16px; height: 16px; }
 
 /* ---------- Right preview (the bold panel) ---------- */
 .preview {
@@ -242,6 +257,27 @@
   transition: background-color var(--motion-fast) var(--ease-out);
 }
 .iconBtn:hover { background: rgb(var(--on-main-rgb) / 0.2); }
+/* Tooltip (hover and keyboard focus): dark label above the button. */
+.iconBtn { position: relative; }
+.iconBtn::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 2;
+  padding: 4px var(--space-2);
+  border-radius: 6px;
+  background: #1f2937;
+  color: #ffffff;
+  font: 500 var(--admin-small) / 1.4 var(--font-body);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+  pointer-events: none;
+}
+.iconBtn:hover::after, .iconBtn:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .iconBtn::after { transition: none; } }
 .outlineBtn, .primaryBtn {
   display: inline-flex;
   align-items: center;
@@ -257,7 +293,9 @@
 .outlineBtn:hover:not(:disabled) { background: rgb(var(--on-main-rgb) / 0.12); }
 .outlineBtn:disabled { cursor: default; opacity: 0.75; }
 .primaryBtn { border: 1px solid #ffffff; background: #ffffff; color: var(--color-main); transition: background-color var(--motion-fast) var(--ease-out); }
-.primaryBtn:hover { background: var(--color-main-light); }
+.primaryBtn:hover:not(:disabled) { background: var(--color-main-light); }
+.primaryBtn:disabled { cursor: default; opacity: 0.75; }
+.viewOnly { color: rgb(var(--on-main-rgb) / 0.85); font: 500 var(--admin-small) / 1.4 var(--font-body); white-space: nowrap; }
 /* Keyboard ring on the main colour: white, so it shows. */
 .iconBtn:focus-visible, .outlineBtn:focus-visible, .primaryBtn:focus-visible { outline: 2px solid var(--on-main); outline-offset: 2px; }
 
