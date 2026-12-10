@@ -27,6 +27,44 @@
   background: var(--color-login-bg);
   animation: login-fade-in 500ms var(--login-ease) backwards;
 }
+/*
+ * Soft glow behind the card, on the grey background (fades in with it, same animation). Two soft radial gradients, strongest
+ * centre-left (behind the picture side), spreading a little past the card edges. The card is solid white, so it
+ * never tints the card or changes any text contrast. Strength is in the colours' alpha (about 0.22), not in
+ * opacity, so the fade-in (opacity 0 → 1) ends at the right strength.
+ * Partner door: from --color-main (white label). Ecomdy door (.pageEcomdy): Ecomdy indigo + a lighter violet.
+ */
+.page {
+  --glow-a: var(--color-main);
+  --glow-b: color-mix(in srgb, var(--color-main) 55%, #ffffff);
+  overflow: clip; /* the glow never makes the page scroll */
+}
+.pageEcomdy { --glow-a: #2f2bc6; --glow-b: #6d6af0; }
+.page::after {
+  content: "";
+  position: absolute;
+  z-index: -1; /* above the grey (::before), below the card */
+  top: 50%;
+  left: 50%;
+  /* About the card's size plus ~140px each side, so the glow spreads a little past its edges. */
+  width: min(1520px, calc(100% + 160px));
+  height: min(1000px, calc(100% + 120px));
+  transform: translate(-50%, -50%);
+  /* Soft by itself: long fades to transparent (no blur filter, which is heavy to draw at this size). */
+  /* Wide ellipses that keep some colour out past the card edges, where the glow actually shows. */
+  background:
+    radial-gradient(ellipse 58% 64% at 32% 52%,
+      color-mix(in srgb, var(--glow-a) 24%, transparent) 0%,
+      color-mix(in srgb, var(--glow-a) 17%, transparent) 55%,
+      transparent 100%),
+    radial-gradient(ellipse 48% 56% at 66% 46%,
+      color-mix(in srgb, var(--glow-b) 20%, transparent) 0%,
+      color-mix(in srgb, var(--glow-b) 12%, transparent) 55%,
+      transparent 100%);
+  pointer-events: none;
+  animation: login-fade-in 500ms var(--login-ease) backwards;
+}
+
 /* Own keyframes: CSS Modules renames names used in this file, so theme.css's admin-fade-* can't be used here. */
 @keyframes login-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes login-fade-out { from { opacity: 1; } to { opacity: 0; } }

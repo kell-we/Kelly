@@ -17,18 +17,21 @@ import s from "../pages/Login.module.css";
  * from lib/welcome instead, so this text is hidden from them (no double reading).
  * `back` (partner door, only when opened from the Ecomdy door with ?from=staff): a small "← Back" link, top left,
  * outside the card. Just "Back": no Ecomdy or Lark words, so the partner door stays white label.
+ * Behind the card: a soft blurred glow (Login.module.css .page::after). Partner door: from --color-main, so it
+ * follows the partner's colour. `ecomdyGlow` (Ecomdy door only): Ecomdy indigo + a lighter violet instead.
  */
-export function LoginLayout({ panelTitle, panelLine, panelImage, welcome, back, children }: {
-  panelTitle: string; panelLine: string; panelImage?: string;
+export function LoginLayout({ panelTitle, panelLine, panelImage, ecomdyGlow, welcome, back, children }: {
+  panelTitle: string; panelLine: string; panelImage?: string; ecomdyGlow?: boolean;
   welcome?: { phase: WelcomePhase; name: string; logo: ReactNode };
   back?: { to: string };
   children: ReactNode;
 }) {
   const phase = welcome?.phase ?? "idle";
+  const pageClass = `${s.page} ${ecomdyGlow ? s.pageEcomdy : ""}`;
   if (welcome && (phase === "welcome" || phase === "welcomeOut")) {
     return (
       <div className="admin-theme">
-        <main className={s.page}>
+        <main className={pageClass}>
           <div className={`${s.welcome} ${phase === "welcomeOut" ? s.welcomeOut : ""}`} aria-hidden="true">
             {welcome.logo}
             <p className={s.welcomeText}>Welcome back, {welcome.name}</p>
@@ -40,7 +43,7 @@ export function LoginLayout({ panelTitle, panelLine, panelImage, welcome, back, 
   const leaving = phase === "cardOut";
   return (
     <div className="admin-theme">
-      <main className={s.page}>
+      <main className={pageClass}>
         {back && !leaving && (
           <Link to={back.to} className={s.back}><span aria-hidden="true">←</span> Back</Link>
         )}

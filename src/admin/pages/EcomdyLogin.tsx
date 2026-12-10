@@ -54,6 +54,7 @@ export function EcomdyLogin() {
       panelTitle="Every partner escalation, in one place."
       panelLine="Ecomdy's own customers, escalations and appeals."
       panelImage={panelPicture}
+      ecomdyGlow
       welcome={session?.side === "ecomdy" ? { phase, name: session.firstName, logo: brand } : undefined}
     >
       {brand}
