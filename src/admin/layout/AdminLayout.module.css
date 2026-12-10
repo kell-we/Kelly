@@ -144,4 +144,6 @@
 @keyframes shimmer { 50% { opacity: 0.55; } }
 
 /* Straight after a real sign-in (lib/welcome): the admin fades in once, 250ms. Instant with reduced motion (theme.css). */
-.signInFade { animation: admin-fade-in var(--motion-slow, 250ms) var(--ease-out) backwards; }
+/* Own keyframes: CSS Modules renames names used in this file, so theme.css's admin-fade-in can't be used here. */
+@keyframes shell-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.signInFade { animation: shell-fade-in var(--motion-slow, 250ms) var(--ease-out) backwards; }

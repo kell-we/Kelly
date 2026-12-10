@@ -2,14 +2,35 @@
 
 .page {
   position: relative;
+  isolation: isolate; /* keeps the background layer (::before) behind the card, inside the page */
   display: grid;
   place-items: center;
   min-height: 100vh;
   padding: var(--space-6) var(--space-4);
   box-sizing: border-box;
-  background: var(--color-login-bg);
   --color-text-secondary: var(--color-text-secondary-tint);
+  --login-ease: cubic-bezier(0.22, 1, 0.36, 1); /* gentle ease-out for the fade-in below */
 }
+
+/*
+ * Soft fade-in when a login page opens (either door, and going between them). Runs once, when the page appears:
+ * typing or a failed sign-in doesn't replay it. Reduced motion: instant (theme.css), so no movement.
+ * 1. The background fades in (500ms) on its own layer, so the card isn't faded with it.
+ * 2. 250ms in, the card (logo, title, button, everything in it together) fades in and rises 12px (700ms).
+ *    Ends at about 950ms. Gentle ease-out: --login-ease.
+ */
+.page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-login-bg);
+  animation: login-fade-in 500ms var(--login-ease) backwards;
+}
+/* Own keyframes: CSS Modules renames names used in this file, so theme.css's admin-fade-* can't be used here. */
+@keyframes login-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes login-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes login-card-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
 /* One white card: colour panel left, form right. */
 .card {
@@ -24,6 +45,7 @@
   background: var(--color-card);
   box-shadow: 0 8px 32px rgb(17 24 39 / 0.06);
   --color-text-secondary: var(--color-text-secondary-white);
+  animation: login-card-in 700ms var(--login-ease) 250ms backwards;
 }
 
 /* ---------- Left: colour panel, CSS only. Drawn from --color-main, so each door gets its own colour. ---------- */
@@ -144,15 +166,15 @@
 
 /* ---------- Soft welcome after sign-in (lib/welcome: timings) ---------- */
 /* The card fades out (200ms). */
-.cardOut { animation: admin-fade-out var(--motion-base, 200ms) var(--ease-in) forwards; pointer-events: none; }
+.cardOut { animation: login-fade-out var(--motion-base, 200ms) var(--ease-in) forwards; pointer-events: none; }
 /* Then the door's logo + "Welcome back, <name>", centred on the same background: fades in 150ms, out 150ms. */
 .welcome {
   display: grid;
   justify-items: center;
   gap: var(--space-4);
-  animation: admin-fade-in var(--motion-fast, 150ms) var(--ease-out) backwards;
+  animation: login-fade-in var(--motion-fast, 150ms) var(--ease-out) backwards;
 }
-.welcomeOut { animation: admin-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards; }
+.welcomeOut { animation: login-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards; }
 .welcomeText { margin: 0; color: var(--color-text); font: 600 var(--admin-section) / 1.3 var(--font-heading); text-align: center; }
 
 /* ---------- Partner door, opened from the Ecomdy door (?from=staff): "← Back", top left, outside the card ---------- */
@@ -168,6 +190,7 @@
   color: #4b5563;
   font: 500 14px / 1.5 var(--font-body);
   text-decoration: none;
+  animation: login-fade-in 700ms var(--login-ease) 250ms backwards; /* comes in with the card */
 }
 .back:hover { color: var(--color-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .back:focus-visible { outline: none; box-shadow: var(--focus-ring); }
