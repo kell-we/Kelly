@@ -141,7 +141,7 @@ export interface SplitRow extends InboxRow {
   partnerName?: string;
 }
 
-export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAssign, assigningId, onAssign, notify, empty }: {
+export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAssign, assigningId, onAssign, notify, empty, whyText }: {
   rows: SplitRow[];
   team: Agent[];
   appeals?: Map<ID, Appeal>;
@@ -154,6 +154,8 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
   notify: (text: string) => void;
   /** Shown in the list when the tab has no requests (e.g. "No requests match these filters." + Clear filters). */
   empty: ReactNode;
+  /** Ecomdy Escalated: an Escalated row shows this reason as plain text instead of its (repeated) status pill. */
+  whyText?: (row: SplitRow) => string;
 }) {
   const navigate = useNavigate();
   const wide = useWide();
@@ -277,7 +279,9 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                     <span className={s.meta}>#{r.id} · {r.productName}</span>
                   </span>
                   <span className={s.side}>
-                    <StatusPill status={r.status} />
+                    {whyText && r.status === "escalated"
+                      ? <span className={s.why}><span className="sr-only">Escalated: </span>{whyText(r)}</span>
+                      : <StatusPill status={r.status} />}
                     {!r.done && (
                       // Selected + late: a white pill with red text, so late stays red on the main colour.
                       <span className={late ? `${s.dueLate}${isSel ? ` ${s.latePill}` : ""}` : s.due}>

@@ -7,4 +7,6 @@
   white-space: nowrap;
 }
 .partner { background: var(--status-escalated-bg); color: var(--status-escalated-text); }
+/* Plain text version (Escalated list). */
+.text { color: #6b7280; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
 .auto { background: var(--status-open-bg); color: var(--status-open-text); --color-text-secondary: var(--color-text-secondary-tint); }

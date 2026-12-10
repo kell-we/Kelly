@@ -7,7 +7,7 @@ import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView } from "../components/SplitView";
-import { WhyPill } from "../components/WhyPill";
+import { WhyText } from "../components/WhyPill";
 import { basePath, me } from "../lib/me";
 import {
   byReplyDue, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
@@ -259,6 +259,7 @@ export function Escalated() {
             hrefFor={(id) => `${base}/escalated/${id}`}
             backSearch={backSearch}
             canAssign={(r) => !r.assigneeId && !r.done}
+            whyText={(r) => whyLabel[whyEscalated(r.conversation)]}
             assigningId={assigning}
             onAssign={assignToMe}
             notify={(text) => { setNoticeError(null); setNotice(text); }}
@@ -328,7 +329,7 @@ function Row({ row, now, base, backSearch, assigning, onAssign, onOpen, flash }:
       <td>{row.partnerName}</td>
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
-      <td><WhyPill c={row.conversation} /></td>
+      <td><WhyText c={row.conversation} /></td>
       <td>
         {canAssign ? (
           <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…"

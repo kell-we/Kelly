@@ -139,6 +139,9 @@
 .selected .meta { color: rgb(var(--on-main-rgb) / 0.85); }
 
 /* Right column: pill over reply due, 6px apart, right-aligned, centred on the 2 text lines (12px from them: .option gap). */
+/* Ecomdy Escalated: the reason in place of the repeated Escalated pill. Pill height, so rows don't change. */
+.why { color: #6b7280; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
+.selected .why { color: rgb(var(--on-main-rgb) / 0.75); }
 .side { display: grid; flex: none; align-self: center; justify-items: end; align-content: center; gap: 6px; }
 /* One line height for plain and late (white pill) due text, so selected and unselected rows are the same height. */
 .due, .dueLate { display: inline-flex; align-items: center; gap: 4px; font-size: var(--admin-small); line-height: 18px; white-space: nowrap; }
