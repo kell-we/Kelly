@@ -283,7 +283,7 @@ const ACCOUNT_SITE = "https://tiktok.ecomdymedia.com";
 function Footer() {
   const ext = (href: string, label: string) => (
     <a href={href} target="_blank" rel="noopener noreferrer">
-      {label} <ArrowUpRightIcon size={14} className={s.extIcon} /><span className="sr-only"> (opens in a new tab)</span>
+      <ArrowUpRightIcon size={14} className={s.extIcon} />{label}<span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
   return (

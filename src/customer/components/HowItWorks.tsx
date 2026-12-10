@@ -7,7 +7,7 @@ import { BotAvatar } from "./BotAvatar";
 const STEPS = [
   { icon: ChatIcon, title: "Ask in your own words", text: "Type your question here or in the chat inside the product you use." },
   { icon: SparklesIcon, title: "The assistant answers in seconds", text: "You get the right steps and the help articles that fit your question." },
-  { icon: UserCheckIcon, title: "A person joins if needed", text: "If the assistant can't solve it, someone from the support team replies in the same chat." },
+  { icon: UserCheckIcon, title: "A person joins if needed", text: "Someone from the support team replies in the same chat." },
 ];
 const STEP_MS = 4000;
 

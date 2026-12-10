@@ -165,8 +165,11 @@
 .footCols a, .footLegal a { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text); font: 400 var(--text-small) / 1.4 var(--font-body); text-decoration: none; }
 .footCols a:hover, .footLegal a:hover { color: var(--color-primary); }
 .extIcon { color: var(--color-text-secondary); }
+/* ↗ icons sit before the text, in one column; plain links in the same list are indented to match */
+.footCols a, .footLegal a { gap: 8px; }
+.footCols ul:has(.extIcon) a:not(:has(.extIcon)) { padding-left: 22px; } /* 14px icon + 8px gap */
 .footBottom {
-  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-6); /* left-aligned: the chat button floats bottom right */
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3) var(--space-6); /* © left, Terms right */
   margin-top: 56px; padding-top: var(--space-6); border-top: 1px solid var(--color-border);
   font: 400 var(--text-caption) / 1.4 var(--font-body); color: var(--color-text-secondary);
 }
