@@ -137,8 +137,10 @@
 .meta { overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; white-space: nowrap; }
 .selected .meta { color: rgb(var(--on-main-rgb) / 0.85); }
 
-.side { display: grid; flex: none; justify-items: end; gap: 2px; }
-.due, .dueLate { display: inline-flex; align-items: center; gap: 4px; font-size: var(--admin-small); white-space: nowrap; }
+/* Right column: pill over reply due, 6px apart, right-aligned, centred on the 2 text lines (12px from them: .option gap). */
+.side { display: grid; flex: none; align-self: center; justify-items: end; align-content: center; gap: 6px; }
+/* One line height for plain and late (white pill) due text, so selected and unselected rows are the same height. */
+.due, .dueLate { display: inline-flex; align-items: center; gap: 4px; font-size: var(--admin-small); line-height: 18px; white-space: nowrap; }
 .due { color: var(--color-text-secondary); }
 .dueLate { color: var(--late-text); font-weight: 700; }
 .selected .due, .selected .dueLate { color: var(--on-main); }
@@ -163,7 +165,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.selected .dueLate.latePill { color: var(--late-text); line-height: 20px; }
+.selected .dueLate.latePill { color: var(--late-text); }
 .tileValue .latePill { padding: 2px var(--space-3); font-size: 16px; line-height: 1.4; }
 .tileValue .latePill .warn { width: 16px; height: 16px; }
 
