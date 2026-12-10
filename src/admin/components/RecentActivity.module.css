@@ -1,0 +1,111 @@
+/*
+ * Recent activity card (Overview, right column). Colours: main colour + its tint, white, greys,
+ * red only for "Late", green only for the solved check. Reduced motion: theme.css makes every animation instant.
+ */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 20px 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+  --act-tint: color-mix(in srgb, var(--color-main) 8%, #ffffff); /* ≈ #EEEEFC */
+}
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.title { margin: 0; color: var(--color-text); font: 600 18px / 1.3 var(--font-heading); }
+.seeAll {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-main);
+  font: 600 var(--admin-small) / 1.5 var(--font-body);
+  cursor: pointer;
+}
+.seeAll:hover { text-decoration: underline; }
+.seeAll:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/*
+ * Fills the rest of the column without making it taller (`contain: size`), so both columns end on the same line.
+ * The component measures this box and renders only the rows that fit whole: nothing is cut, nothing scrolls.
+ * Min height = 3 rows (3 × 40 + 2 × 16). "See all" and one column drop this class: natural height, the page scrolls.
+ * overflow: clip only hides the focus ring's 2px at the edges while measuring; there's never a scrollbar.
+ */
+.fill { flex: 1 1 0; min-height: 152px; contain: size; overflow: clip; overflow-clip-margin: 4px; }
+
+.list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+
+/* Timeline: a 1px line joins the circles (from under one circle to the next). */
+/* Every row is 40px (see ROW in RecentActivity.tsx). */
+.row { position: relative; display: flex; align-items: flex-start; gap: var(--space-3); height: 40px; border-radius: 8px; }
+.row:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 36px;
+  bottom: calc(-1 * var(--space-4) + 4px);
+  left: 15.5px;
+  width: 1px;
+  background: #e5e7eb;
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font: 700 var(--admin-small) / 1 var(--font-heading);
+}
+.person { background: var(--act-tint); color: var(--color-main); }
+.me { background: var(--color-main); color: #ffffff; }
+.grey { background: #f3f4f6; color: #4b5563; }
+/* Solved: a small green check on the circle. */
+.check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #15803d;
+  color: #ffffff;
+}
+
+.body { display: grid; flex: 1; gap: 2px; min-width: 0; padding-top: 1px; }
+/* One line: "Mai replied to #c-7 Top-up not showing". Only the title is cut with "…"; actor, verb and #id never are. */
+.line { display: flex; align-items: baseline; gap: 5px; min-width: 0; color: #1f2937; font-size: var(--admin-body); font-weight: 400; line-height: 20px; white-space: nowrap; }
+.verb { flex: none; }
+.actor { font-weight: 600; }
+/* The #id: the only link. Main colour, normal weight, no extra spacing. */
+.id { flex: none; color: var(--color-main); font-weight: 400; letter-spacing: normal; text-decoration: none; border-radius: 4px; }
+a.id:hover { text-decoration: underline; }
+a.id:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.idPlain { color: var(--color-text-secondary); }
+.reqTitle { overflow: hidden; flex: 0 1 auto; min-width: 0; color: #1f2937; text-overflow: ellipsis; }
+.meta { overflow: hidden; color: #6b7280; font-size: 12px; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.late { color: #b91c1c; font-weight: 600; }
+
+/* A new event: slides down 6px into place with a short tint highlight that fades out. */
+.isNew { animation: act-in var(--motion-base) var(--ease-out) backwards, act-flash 800ms var(--ease-in) backwards; }
+@keyframes act-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes act-flash { from { background-color: var(--act-tint); } }
+
+.empty { margin: 0; color: var(--color-text-secondary); }
+.error { display: grid; justify-items: start; gap: var(--space-3); }
+.error p { margin: 0; color: var(--color-text); font-weight: 600; }
+
+/* Loading rows */
+.greyBar, .greyBarSmall { display: block; height: 12px; border-radius: 4px; background: var(--color-border); animation: shimmer 1.2s ease-in-out infinite; }
+.greyBar { width: 70%; margin-top: 4px; }
+.greyBarSmall { width: 30%; margin-top: var(--space-2); }
+.list .grey:empty { background: var(--color-border); animation: shimmer 1.2s ease-in-out infinite; }
+@keyframes shimmer { 50% { opacity: 0.55; } }

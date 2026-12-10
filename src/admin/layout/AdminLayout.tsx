@@ -1,0 +1,36 @@
+import { Navigate } from "react-router-dom";
+import { defaultPartnerDoor, ECOMDY_HOME_PATH, partnerDoors, useSession } from "../lib/session";
+import { Shell, type NavItem } from "./Shell";
+
+const isInbox = (p: string) => p === "/admin" || p === "/admin/";
+
+const nav: NavItem[] = [
+  // Overview first; login still lands on the Inbox.
+  { to: "/admin/overview", label: "Overview", match: (p) => p.startsWith("/admin/overview") },
+  // Inbox stays active on request detail, which belongs to it.
+  { to: "/admin", label: "Inbox", match: (p) => isInbox(p) || p.startsWith("/admin/requests") },
+  { to: "/admin/library", label: "Answer library", match: (p) => p.startsWith("/admin/library") },
+  { to: "/admin/settings", label: "Settings", match: (p) => p.startsWith("/admin/settings"), adminsOnly: true },
+];
+
+/**
+ * Partner admin layout. White label: the partner's own logo goes in the box. Never show "Ecomdy" as a brand here.
+ * Signed out → the partner login. Ecomdy staff → their own Inbox.
+ */
+export function AdminLayout() {
+  const session = useSession();
+  if (!session) return <Navigate to={defaultPartnerDoor.loginPath} replace />;
+  if (session.side === "ecomdy") return <Navigate to={ECOMDY_HOME_PATH} replace />;
+  const door = partnerDoors[session.door] ?? defaultPartnerDoor;
+  // A new person starts a fresh shell (count, menus), so nothing from the last person stays on screen.
+  return (
+    <Shell
+      key={session.agentId}
+      session={session}
+      base="/admin"
+      logo={{ label: door.logoLabel, alt: "Partner logo", url: door.logoUrl }}
+      nav={nav}
+      roleLabel={session.role === "admin" ? "Admin" : "Agent"}
+    />
+  );
+}

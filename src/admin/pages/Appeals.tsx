@@ -1,0 +1,358 @@
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Button } from "@shared/components";
+import { api } from "@shared/api";
+import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
+import { Dropdown } from "../components/Dropdown";
+import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
+import { basePath, me } from "../lib/me";
+import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
+import { useRequestsVersion, withLocal } from "../lib/store";
+import { todayLabel } from "../lib/time";
+import { useTabIndicator } from "../lib/motion";
+import s from "./Inbox.module.css";
+import a from "./Appeals.module.css";
+
+/**
+ * A7e · Ecomdy Appeals. Appeals of blocks ECOMDY placed: on its own customers and on partner customers.
+ * Whoever placed the block decides (Sơn), so appeals of a partner's own blocks never come here.
+ * Tabs: To decide (late first) · Decided (the appeal history, newest decision first).
+ * Opening a row goes to the appeal page (/admin/ecomdy/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
+ * Filters live in the address (?tab=…&partner=…&product=…), so Back from an appeal keeps them.
+ */
+
+interface Loaded {
+  conversations: Conversation[];
+  appeals: Map<ID, Appeal>;
+  blocks: Map<ID, AccountBlock>;
+  team: Agent[];
+  partners: Partner[];
+  products: Product[];
+  targets: ReplyTimeTarget[];
+}
+
+type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
+
+type TabId = "to_decide" | "decided";
+const tabs: { id: TabId; label: string; empty: string }[] = [
+  { id: "to_decide", label: "To decide", empty: "No appeals waiting. When a customer appeals a block Ecomdy placed, it shows up here." },
+  { id: "decided", label: "Decided", empty: "No decided appeals yet. Once you Unblock or Keep block, the appeal moves here." },
+];
+const isTabId = (v: string | null): v is TabId => tabs.some((t) => t.id === v);
+
+/** "own" = Ecomdy's own customers; otherwise a partner id. */
+const OWN = "own";
+
+interface AppealRow extends InboxRow {
+  appeal: Appeal | null;
+  block: AccountBlock | null;
+  /** The partner's name, or "Ecomdy customer" for Ecomdy's own. */
+  partnerLabel: string;
+  /** Partner id, or OWN for Ecomdy's own customers (the Partner filter). */
+  partnerKey: string;
+  /** Who placed the block: the Ecomdy staff member, or "Ecomdy team" when the block doesn't name one. */
+  blockedBy: string;
+  /** 1 = first appeal on this block, 2 = second… */
+  appealNumber: number;
+}
+
+const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
+const shortDate = (d: Date | string) =>
+  new Date(d).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dayDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
+const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
+
+export function Appeals() {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const base = basePath();
+
+  const load = useCallback(async (): Promise<State> => {
+    try {
+      const [all, team, partners, products, targets] = await Promise.all([
+        api.listConversations(me, { appealsOnly: true }),
+        api.listTeam(me),
+        api.listPartners(),
+        api.listProducts(),
+        api.listReplyTimeTargets(me),
+      ]);
+      // Double check the rule: only appeals of blocks Ecomdy placed (the api routes those to Ecomdy).
+      const conversations = all.filter(isEcomdyAppeal);
+      const ids = conversations.flatMap((c) => (c.appealId ? [c.appealId] : []));
+      const [appealList, blockList] = await Promise.all([
+        Promise.all(ids.map((id) => api.getAppeal(id))),
+        Promise.all(ids.map((id) => api.getBlockForAppeal(me, id))),
+      ]);
+      const appeals = new Map(appealList.map((x) => [x.id, x]));
+      const blocks = new Map(blockList.map((b) => [b.id, b]));
+      // Second guard: the block itself must be Ecomdy's.
+      const ours = conversations.filter((c) => {
+        const ap = c.appealId ? appeals.get(c.appealId) : undefined;
+        return ap && blocks.get(ap.blockId)?.blockedBy === "ecomdy";
+      });
+      return { kind: "ready", data: { conversations: ours, appeals, blocks, team, partners, products, targets } };
+    } catch (err) {
+      return { kind: "error", message: errorText(err) };
+    }
+  }, []);
+
+  const reload = useCallback(() => {
+    setState({ kind: "loading" });
+    load().then(setState);
+  }, [load]);
+
+  // Load, and re-read quietly whenever a request changes (assign, Unblock, Keep block).
+  const version = useRequestsVersion();
+  useEffect(() => {
+    let live = true;
+    load().then((next) => {
+      if (!live) return;
+      setState((prev) => (next.kind === "error" && prev.kind === "ready" ? prev : next));
+    });
+    return () => { live = false; };
+  }, [load, version]);
+
+  function setParam(key: "tab" | "partner" | "product", value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: true });
+  }
+
+  function clearFilters() {
+    const next = new URLSearchParams(params);
+    next.delete("partner");
+    next.delete("product");
+    setParams(next, { replace: true });
+  }
+
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    setParam("tab", next.id === "to_decide" ? "" : next.id);
+    tabRefs.current[next.id]?.focus();
+  }
+
+  // ---------- Derived data ----------
+  const data = state.kind === "ready" ? state.data : null;
+  const allRows: AppealRow[] = data
+    ? data.conversations.map(withLocal).map((c) => {
+        const appeal = c.appealId ? data.appeals.get(c.appealId) ?? null : null;
+        const block = appeal ? data.blocks.get(appeal.blockId) ?? null : null;
+        const partner = data.partners.find((p) => p.id === c.partnerId);
+        // Earlier appeals on the same block that Ecomdy can see (sent before this one).
+        const earlier = appeal ? [...data.appeals.values()].filter((x) => x.blockId === appeal.blockId && x.sentAt < appeal.sentAt).length : 0;
+        return {
+          ...toRow(me, c, data),
+          appeal,
+          block,
+          partnerLabel: c.partnerId === null ? "Ecomdy customer" : partner?.name ?? "Partner",
+          partnerKey: c.partnerId ?? OWN,
+          blockedBy: data.team.find((x) => x.id === block?.blockedByAgentId)?.firstName ?? "Ecomdy team",
+          appealNumber: earlier + 1,
+        };
+      })
+    : [];
+
+  const tab: TabId = isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "to_decide";
+  // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
+  const tabsRef = useTabIndicator(tab, state, params.toString());
+  const currentTab = tabs.find((t) => t.id === tab)!;
+
+  const partnerOptions = data
+    ? [
+        ...(allRows.some((r) => r.partnerKey === OWN) ? [{ value: OWN, label: "Ecomdy customers" }] : []),
+        ...data.partners.filter((p) => allRows.some((r) => r.partnerKey === p.id)).map((p) => ({ value: p.id, label: p.name })),
+      ]
+    : [];
+  // Two partners can both have a "Billing": say whose it is.
+  const productOptions = data
+    ? data.products
+        .filter((p) => isShownProduct(p) && allRows.some((r) => r.productId === p.id))
+        .map((p) => {
+          const owner = data.partners.find((pt) => pt.productIds.includes(p.id));
+          const sameName = data.products.filter((x) => x.name === p.name).length > 1;
+          return { value: p.id, label: sameName && owner ? `${p.name} · ${owner.name}` : p.name };
+        })
+    : [];
+  const partnerParam = partnerOptions.some((o) => o.value === params.get("partner")) ? params.get("partner")! : "";
+  const productParam = productOptions.some((o) => o.value === params.get("product")) ? params.get("product")! : "";
+  const filtersOn = Boolean(partnerParam || productParam);
+
+  const filtered = allRows.filter((r) => (!partnerParam || r.partnerKey === partnerParam) && (!productParam || r.productId === productParam));
+  const decided = (r: AppealRow) => isDecided(r.appeal);
+  const counts: Record<TabId, number> = {
+    to_decide: filtered.filter((r) => !decided(r)).length,
+    decided: filtered.filter(decided).length,
+  };
+  const rows = tab === "to_decide"
+    ? filtered.filter((r) => !decided(r)).sort(byReplyDue)
+    : filtered.filter(decided).sort((x, y) => (y.appeal?.decidedAt ?? "").localeCompare(x.appeal?.decidedAt ?? ""));
+  const backSearch = params.toString() ? `?${params}` : "";
+  // Header line: every appeal still to decide (not affected by filters), like the sidebar count.
+  const allToDecide = allRows.filter((r) => !decided(r)).length;
+
+  function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
+    if ((ev.target as HTMLElement).closest("a, button")) return;
+    navigate(`${base}/appeals/${id}`, { state: { from: backSearch } });
+  }
+
+  return (
+    <main className={`${s.inbox} ${s.listPage}`}>
+      <header className={s.header}>
+        <div className={s.titleBlock}>
+          <h1>Appeals</h1>
+          <p className={s.subtitle}>
+            {data && `${allToDecide} ${allToDecide === 1 ? "appeal" : "appeals"} to decide · `}{todayLabel()}
+          </p>
+        </div>
+        {data && (
+          <div className={s.filters}>
+            <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
+              options={[{ value: "", label: "All" }, ...partnerOptions]} />
+            <Dropdown chip label="Product" value={productParam} onChange={(v) => setParam("product", v)}
+              options={[{ value: "", label: "All products" }, ...productOptions]} />
+          </div>
+        )}
+      </header>
+
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Appeals">
+        {tabs.map((t, i) => (
+          <button
+            key={t.id}
+            ref={(el) => { tabRefs.current[t.id] = el; }}
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="appeals-panel"
+            tabIndex={tab === t.id ? 0 : -1}
+            className={s.tab}
+            onClick={() => setParam("tab", t.id === "to_decide" ? "" : t.id)}
+            onKeyDown={(e) => onTabKey(e, i)}
+          >
+            {t.label}
+            {data && <span className={s.count}>{counts[t.id]}</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* key: the content fades in when the tab changes. */}
+      <section key={tab} id="appeals-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`${s.panel} motion-fade`}>
+        {state.kind === "error" && (
+          <div className={s.error} role="alert">
+            <p>⚠ Couldn't load appeals. {state.message}</p>
+            <Button variant="secondary" onClick={reload}>Retry</Button>
+          </div>
+        )}
+
+        {state.kind === "loading" && <LoadingTable />}
+
+        {data && rows.length === 0 && (
+          <div className={s.empty}>
+            <p>{filtersOn ? "No appeals match these filters." : currentTab.empty}</p>
+            {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
+          </div>
+        )}
+
+        {data && rows.length > 0 && (
+          <div className={s.card}>
+            <table className={`${s.table} ${a.table}`}>
+              <caption className="sr-only">
+                {tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
+              </caption>
+              <Head tab={tab} />
+              <tbody>
+                {rows.map((r) => (
+                  <Row key={r.id} row={r} tab={tab} base={base} backSearch={backSearch} team={data.team}
+                    onOpen={(ev) => openRow(ev, r.id)} />
+                ))}
+              </tbody>
+            </table>
+            <footer className={s.footer}>
+              <span>{tab === "to_decide" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
+              <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
+            </footer>
+          </div>
+        )}
+
+        <p className={a.privacy}>
+          <LockIcon /> Only appeals of blocks Ecomdy placed come here. When a partner placed the block, that partner decides, and you don't see it.
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function Head({ tab }: { tab: TabId }) {
+  return (
+    <thead>
+      <tr>
+        <th scope="col">Request</th>
+        <th scope="col">Customer email</th>
+        <th scope="col">Partner</th>
+        <th scope="col">Product</th>
+        <th scope="col">Block reason</th>
+        <th scope="col">Blocked by</th>
+        <th scope="col">{tab === "to_decide" ? "Decide by" : "Decision"}</th>
+      </tr>
+    </thead>
+  );
+}
+
+function Row({ row, tab, base, backSearch, team, onOpen }: {
+  row: AppealRow; tab: TabId; base: string; backSearch: string; team: Agent[];
+  onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
+}) {
+  const late = tab === "to_decide" && row.overdue;
+  const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
+  return (
+    <tr className={[s.row, late && s.late].filter(Boolean).join(" ")} onClick={onOpen}>
+      <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title} product={row.productName}
+        meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
+      <EmailCell email={row.email} verified={row.emailVerified} />
+      <td>{row.partnerLabel}</td>
+      <td>{row.productName}</td>
+      <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>
+      <td>{row.blockedBy}</td>
+      {tab === "to_decide" ? (
+        <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
+          {!row.dueAt ? "—" : late
+            ? <strong className={s.lateText}>⚠ Late · {shortDate(row.dueAt)}<span className="sr-only"> (late)</span></strong>
+            : shortDate(row.dueAt)}
+        </td>
+      ) : (
+        <td>
+          <strong className={row.appeal?.status === "unblocked" ? a.unblocked : a.kept}>
+            {row.appeal?.status === "unblocked" ? "Unblocked" : "Kept blocked"}
+          </strong>
+          {row.appeal?.decidedAt && <span className={s.meta}>{decider} · {dayDate(row.appeal.decidedAt)}</span>}
+        </td>
+      )}
+    </tr>
+  );
+}
+
+function LoadingTable() {
+  return (
+    <div className={s.card}>
+      <table className={`${s.table} ${a.table}`} aria-busy="true">
+        <caption className="sr-only">Loading appeals…</caption>
+        <Head tab="to_decide" />
+        <tbody aria-hidden="true">
+          {Array.from({ length: 3 }, (_, i) => (
+            <tr key={i}>
+              {Array.from({ length: 7 }, (_, j) => (
+                <td key={j}><span className={s.bar} /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <span className="sr-only" role="status">Loading appeals…</span>
+    </div>
+  );
+}

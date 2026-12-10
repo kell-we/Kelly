@@ -1,0 +1,89 @@
+/* Admin modal. Colours and sizes from ../theme.css.
+ * Never wider than the screen, never scrolls sideways. When it's taller than the screen,
+ * only the middle scrolls: the title and the buttons stay visible. */
+.dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-card);
+  color: var(--color-text);
+  box-shadow: 0 16px 48px rgb(17 24 39 / 0.18);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.dialog::backdrop { background: rgb(17 24 39 / 0.4); animation: fade-in var(--motion-base, 200ms) var(--ease-out) backwards; }
+/* Open: fade in + scale from 0.97. */
+.dialog[open] { animation: dialog-in var(--motion-slow, 250ms) var(--ease-out) backwards; }
+/* Close (the non-modal, inert copy): reverse, 150ms. A spread shadow stands in for the backdrop and fades with it. */
+.dialog.closing {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
+  box-shadow: 0 16px 48px rgb(17 24 39 / 0.18), 0 0 0 100vmax rgb(17 24 39 / 0.4);
+  animation: dialog-out 150ms var(--ease-in) forwards;
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.97); } }
+@keyframes dialog-out { to { opacity: 0; transform: scale(0.97); } }
+
+/* Inputs at width: 100% include their padding and border, so they fit. */
+.dialog *, .dialog *::before, .dialog *::after { box-sizing: border-box; }
+
+.box {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+  min-width: 0;
+}
+.header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-6) var(--space-4);
+}
+.title { min-width: 0; margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); overflow-wrap: anywhere; }
+.close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.close:hover { background: var(--color-option-hover); color: var(--color-text); --color-text-secondary: var(--color-text-secondary-tint); }
+.close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Only this part scrolls, and only up and down. Long words wrap instead of pushing the width. */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-height: 0;
+  padding: 0 var(--space-6) var(--space-4);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: var(--admin-body);
+}
+.body > * { min-width: 0; max-width: 100%; }
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  border-top: 1px solid var(--color-border);
+}

@@ -1,0 +1,41 @@
+/* Form fields in the Answer library modals (A5). Colours and sizes from ../theme.css. */
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.field { display: grid; gap: var(--space-1); margin-bottom: var(--space-2); }
+
+.text, .line {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 20px var(--font-body);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.text { resize: vertical; }
+.text:focus, .line:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
+.text[aria-invalid="true"], .line[aria-invalid="true"] { border-color: var(--color-text); }
+
+.hint { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
+.error { margin: 0; font-weight: 600; }
+.intro { margin: 0 0 var(--space-2); }
+
+.source {
+  justify-self: start;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-option-hover);
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+
+.toggle { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.toggle input { width: 16px; height: 16px; accent-color: var(--color-main); }
+
+/* Radio choices (Settings: role in Invite teammate). */
+.choices { display: grid; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; border: 0; }
+.choices legend { margin-bottom: var(--space-2); padding: 0; }
+.choice { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; }
+.choice input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--color-main); }

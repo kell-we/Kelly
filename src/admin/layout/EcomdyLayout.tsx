@@ -1,0 +1,45 @@
+import { Navigate } from "react-router-dom";
+import { isEcomdyAppeal, isEscalatedToEcomdy, requestStatus } from "../lib/requests";
+import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, useSession } from "../lib/session";
+import { Shell, type NavItem } from "./Shell";
+import ecomdyMark from "../assets/ecomdy-logo.png";
+
+const B = ECOMDY_HOME_PATH; // "/admin/ecomdy"
+const under = (path: string) => (p: string) => p === path || p.startsWith(`${path}/`);
+
+/** Ecomdy sidebar (sitemap v2). Every page is real; Answer library and Settings reuse the partner pages. */
+const nav: NavItem[] = [
+  // Overview first; login still lands on the Inbox.
+  { to: `${B}/overview`, label: "Overview", match: under(`${B}/overview`) },
+  // Inbox stays active on request detail, which belongs to it.
+  { to: B, label: "Inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`) },
+  // Count: escalated partner requests not solved yet (same as the Escalated page's open rows).
+  { to: `${B}/escalated`, label: "Escalated", match: under(`${B}/escalated`),
+    count: (all) => all.filter((c) => isEscalatedToEcomdy(c) && requestStatus(c) !== "solved").length },
+  // Count: appeals of Ecomdy's blocks still waiting for a decision (the Appeals page's "To decide" tab).
+  { to: `${B}/appeals`, label: "Appeals", match: under(`${B}/appeals`),
+    count: (all) => all.filter((c) => isEcomdyAppeal(c) && requestStatus(c) !== "solved").length, countLabel: "to decide" },
+  { to: `${B}/common-issues`, label: "Common issues", match: under(`${B}/common-issues`) },
+  { to: `${B}/library`, label: "Answer library", match: under(`${B}/library`) },
+  { to: `${B}/settings`, label: "Settings", match: under(`${B}/settings`), adminsOnly: true },
+];
+
+/**
+ * Ecomdy staff layout: Ecomdy's own door, so it shows Ecomdy's logo.
+ * Signed out → the Ecomdy staff login. Partner people → their own Inbox.
+ */
+export function EcomdyLayout() {
+  const session = useSession();
+  if (!session) return <Navigate to={ECOMDY_LOGIN_PATH} replace />;
+  if (session.side === "partner") return <Navigate to="/admin" replace />;
+  return (
+    <Shell
+      key={session.agentId}
+      session={session}
+      base={B}
+      logo={{ label: "Ecomdy logo", alt: "Ecomdy logo", brand: { mark: ecomdyMark, name: "Ecomdy", to: `${B}/overview` } }}
+      nav={nav}
+      roleLabel={session.role === "admin" ? "Ecomdy admin" : "Ecomdy agent"}
+    />
+  );
+}

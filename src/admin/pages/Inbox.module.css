@@ -1,0 +1,332 @@
+/* A2 Inbox (partner). Colours, sizes and fonts come from ../theme.css (admin style guide). */
+
+.inbox { display: grid; gap: var(--space-4); }
+
+/* Ecomdy Inbox: where partner requests are (grey note, not a warning). */
+.sideNote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.sideNoteLink { color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.sideNoteLink:hover { text-decoration: underline; }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* ---------- Dropdowns ---------- */
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+/* ---------- Tabs ---------- */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-border);
+}
+.tab {
+  transition: color var(--motion-fast) var(--ease-out);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-body) / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab:hover { color: var(--color-text); }
+.tab[aria-selected="true"] { color: var(--color-main); border-bottom-color: var(--color-main); font-weight: 600; }
+.count {
+  min-width: 20px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-border);
+  color: var(--color-text);
+  font: 600 var(--admin-small) / 1.3 var(--font-body);
+  text-align: center;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.tab[aria-selected="true"] .count { background: var(--color-main); color: #ffffff; }
+
+.panel { display: grid; gap: var(--space-3); }
+
+/* ---------- Table card ---------- */
+.card {
+  overflow: hidden;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--admin-body);
+}
+.table th:nth-child(1) { width: 28%; }
+.table th:nth-child(2) { width: 22%; }
+.table th:nth-child(3) { width: 12%; }
+.table th:nth-child(4) { width: 14%; }
+.table th:nth-child(5) { width: 12%; }
+.table th:nth-child(6) { width: 12%; }
+
+.table th {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-page);
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.table tbody tr:last-child td { border-bottom: 0; }
+
+.row { cursor: pointer; }
+.row td { transition: background-color var(--motion-fast) var(--ease-out); }
+.row td:first-child { border-left: 4px solid transparent; }
+.row:hover td { background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
+
+/* Late: light red row, red left border, bold red late text. Red is only for late. */
+.late td,
+.late:hover td { background: var(--late-bg); --color-text-secondary: var(--color-text-secondary-tint); }
+.late td:first-child { border-left-color: var(--late-border); }
+.lateText { color: var(--late-text); font-weight: 700; }
+
+.solvedRow td { color: var(--color-text-secondary); }
+
+.requestCell { overflow: hidden; }
+.requestTitle {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.requestTitle:hover { color: var(--color-main); text-decoration: underline; }
+.meta { display: block; color: var(--color-text-secondary); font-size: var(--admin-small); }
+
+.email {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagVerified, .tagMissing {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+}
+.tagVerified { background: var(--tag-verified-bg); color: var(--tag-verified-text); }
+.tagMissing { background: var(--tag-missing-bg); color: var(--tag-missing-text); --color-text-secondary: var(--color-text-secondary-tint); }
+
+/* Status pills: see components/StatusPill. */
+
+.ownerCell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lock { font-size: var(--admin-small); }
+
+/* Small button (Assign to me, Previous / Next): keeps rows short. Scoped to beat the shared 40px. */
+.card .small {
+  height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--admin-small);
+}
+
+/* "Due in 3h" stays grey; only late is red. */
+.due { color: var(--color-text-secondary); white-space: nowrap; }
+
+/* ---------- Footer ---------- */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+.pager { display: flex; align-items: center; gap: var(--space-2); }
+
+/* ---------- States ---------- */
+.bar {
+  animation: shimmer 1.2s ease-in-out infinite;
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--color-border);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+
+.empty, .error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.empty p, .error p { margin: 0; }
+.empty { border: 1px dashed var(--color-border); color: var(--color-text-secondary); }
+.error { border: 1px solid var(--color-border); color: var(--color-text); }
+
+.noticeOk, .noticeError {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--admin-body);
+}
+.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
+
+/* =====================================================================
+ * List pages, dashboard style (Inbox, Ecomdy Inbox, Escalated, Appeals).
+ * Scoped to .listPage so Common issues (which borrows this file) keeps its look.
+ * Colours: main colour + its tint, white, greys, status pills, red for late only.
+ * Spacing: header → 24 → stat tiles → 24 → tabs → 16 → table.
+ * ===================================================================== */
+.listPage { gap: var(--space-6); }
+.listPage .tabs + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
+
+/* ---------- Header: title + subtitle on the left, filter chips on the right ---------- */
+.listPage .header { align-items: flex-start; flex-wrap: nowrap; }
+.titleBlock { display: grid; gap: var(--space-1); min-width: 0; }
+.listPage .header h1 { font: 700 32px / 1.2 var(--font-heading); color: var(--color-text); }
+.subtitle { margin: 0; color: var(--color-text-secondary-tint); font-size: 15px; line-height: 1.4; }
+.privacyLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-text-secondary-tint);
+  font-size: var(--admin-body);
+}
+.lockIcon { flex: none; }
+.privacyLink { color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 4px; }
+.privacyLink:hover { text-decoration: underline; }
+.privacyLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Chips sit level with the title (38px line vs 36px chip). */
+.listPage .filters { flex: none; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
+@media (max-width: 1099px) {
+  .listPage .header { flex-direction: column; }
+  .listPage .filters { justify-content: flex-start; margin-top: 0; }
+}
+
+/* ---------- Tabs: the base .tabs / .tab / .count above (same look as the Answer library). Only a keyboard ring added. ---------- */
+.listPage .tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------- Table: no box; each row a white rounded strip ---------- */
+.listPage .card {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.listPage .table {
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  margin-top: -8px; /* the spacing above the header row */
+}
+/* Header: small, normal case, on the page background. #4B5563 (not #6B7280): the page is tinted (theme contrast rule). */
+.listPage .table th {
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary-tint);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.listPage .table td {
+  height: 64px;
+  box-sizing: border-box;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: var(--color-card);
+  transition: background-color var(--motion-fast) var(--ease-out);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.listPage .table td:first-child { border-radius: 12px 0 0 12px; }
+.listPage .table td:last-child { border-radius: 0 12px 12px 0; }
+.listPage .row td:first-child { border-left: 0; }
+.listPage .row:hover td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
+/* Late: soft red row, no side bar. "Late by 3h" stays red with the icon. */
+.listPage .late td,
+.listPage .late:hover td { background: var(--late-bg); --color-text-secondary: var(--color-text-secondary-tint); }
+
+/* Request cell: product letter tile, then title + #id. */
+.requestInner { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.productTile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--color-main-light); /* light, so the selected Split row is the only solid tile */
+  color: var(--color-main);
+  font: 700 var(--admin-card) / 1 var(--font-heading);
+}
+.requestText { display: grid; min-width: 0; }
+.listPage .requestTitle { font-size: var(--admin-body); }
+
+/* Email + small check when verified. */
+.emailLine { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.emailLine .email { min-width: 0; }
+.verified { display: inline-grid; flex: none; place-items: center; color: var(--tag-verified-text); }
+
+/* Footer under the list, on the page background. */
+.listPage .footer { padding: 0 var(--space-1); border: 0; color: var(--color-text-secondary-tint); }
+.footerRight { display: flex; align-items: center; gap: var(--space-2); }
+
+/* Below 720px: the table scrolls inside its own area, not the page. */
+@media (max-width: 719px) {
+  .listPage .card { overflow-x: auto; }
+  .listPage .table { min-width: 880px; }
+}
+/* Line lock icon (not the emoji, which brings its own colours). */
+.listPage .lock .lockIcon,
+.listPage .lockIcon { vertical-align: -2px; color: var(--color-text-secondary-tint); }
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer { 50% { opacity: 0.55; } }
+
+/* Tabs + the "Table | Split" switch on the right (components/SplitView). */
+.tabsRow { display: flex; align-items: center; gap: var(--space-4); }
+.tabsRow > .tabs { flex: 1; min-width: 0; }
+.listPage .tabsRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
+/* Escalated has no tabs: the switch sits alone on the right. */
+.viewRow { display: flex; justify-content: flex-end; }
+.listPage .viewRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }

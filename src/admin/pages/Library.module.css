@@ -1,0 +1,241 @@
+/* A5 Answer library. Colours, sizes and fonts come from ../theme.css (admin style guide). */
+
+.page { display: grid; gap: var(--space-4); }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.lead { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+
+/* ---------- Banner: questions the chatbot couldn't answer ---------- */
+.banner {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-main-light);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+/* Chat icon · text · Review (right) */
+.bannerRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.bannerIcon { flex: none; color: var(--color-main); }
+.bannerText { flex: 1; margin: 0; }
+.bannerCount { color: var(--color-main); font-weight: 700; }
+.gaps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---------- Search + product ---------- */
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.searchWrap { display: grid; gap: var(--space-1); }
+.search {
+  box-sizing: border-box;
+  width: 320px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-round);
+  background: var(--color-card);
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 20px var(--font-body);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.search:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
+
+/* ---------- Tabs (same look as the Inbox) ---------- */
+.tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); border-bottom: 1px solid var(--color-border); }
+.tab {
+  transition: color var(--motion-fast) var(--ease-out);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-body) / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab:hover { color: var(--color-text); }
+.tab[aria-selected="true"] { color: var(--color-main); border-bottom-color: var(--color-main); font-weight: 600; }
+.count {
+  min-width: 20px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-border);
+  color: var(--color-text);
+  font: 600 var(--admin-small) / 1.3 var(--font-body);
+  text-align: center;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.tab[aria-selected="true"] .count { background: var(--color-main); color: #ffffff; }
+
+.panel { display: grid; gap: var(--space-3); }
+.panelBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.panelNote { margin: 0; color: var(--color-text-secondary); }
+
+/* ---------- Table ---------- */
+.card {
+  overflow: hidden;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
+.table th {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-page);
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.table tbody tr:last-child td { border-bottom: 0; }
+
+.row { cursor: pointer; }
+.row td { transition: background-color var(--motion-fast) var(--ease-out); }
+.row:hover td { background: var(--color-option-hover); --color-text-secondary: var(--color-text-secondary-tint); }
+.row:focus-visible { outline: none; }
+.row:focus-visible td { background: var(--color-option-hover); box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+.chevron { color: var(--color-text-secondary); font-size: 18px; text-align: right; }
+
+/* Row on/off switch: On = main colour, Off = grey */
+.switch {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.switch:disabled { cursor: progress; opacity: 0.6; }
+.knob {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-round);
+  background: var(--color-control-border);
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.knob::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.switch[aria-checked="true"] .knob { background: var(--color-main); }
+.switch[aria-checked="true"] .knob::after { transform: translateX(16px); }
+.switch:focus-visible { outline: none; }
+.switch:focus-visible .knob { box-shadow: var(--focus-ring); }
+.offRow td { color: var(--color-text-secondary); }
+
+/* The question is a real button, so keyboard users can open the row too. */
+.rowTitle {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: 600 var(--admin-body) / 1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.rowTitle:hover { color: var(--color-main); text-decoration: underline; }
+.rowTitle:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
+.offRow .rowTitle { color: var(--color-text-secondary); }
+
+.preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--color-text-secondary);
+}
+
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+/* Small grey tags: "Not used lately", "Off", "From the dev team", "From request #c-1". */
+.tag, .tagLink {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-option-hover);
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+  white-space: nowrap;
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.tagLink { text-decoration: none; }
+.tagLink:hover { color: var(--color-main); text-decoration: underline; }
+
+.strong { font-weight: 600; }
+.muted { color: var(--color-text-secondary); }
+.yes { color: var(--status-solved-text); font-weight: 700; }
+.no { color: var(--color-text-secondary); font-weight: 700; } /* not red: red is only for late */
+.actionCell { text-align: right; }
+
+/* Small button: keeps rows short. Scoped to beat the shared 40px. */
+.page .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); white-space: nowrap; }
+
+/* ---------- Read-only view (technical answer) ---------- */
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.view p { margin: 0; }
+.view .tag { justify-self: start; }
+.quote { padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
+
+/* ---------- States ---------- */
+.bar { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 12px; border-radius: 4px; background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
+.empty, .error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.empty p, .error p { margin: 0; }
+.empty { border: 1px dashed var(--color-border); color: var(--color-text-secondary); }
+.error { border: 1px solid var(--color-border); color: var(--color-text); }
+
+.noticeOk, .noticeError {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--admin-body);
+}
+.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer { 50% { opacity: 0.55; } }

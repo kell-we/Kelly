@@ -49,6 +49,11 @@ export interface Customer {
   knownAccount: boolean;
   /** Products this email is signed up to (empty if unknown). */
   productIds: ID[];
+  /**
+   * Account ID shown to admins, e.g. "AC-10284". Admin-only.
+   * Optional: only known accounts have one (TO CONFIRM where it comes from in the real backend).
+   */
+  accountId?: string;
 }
 
 // ---------- People who answer ----------
@@ -64,6 +69,12 @@ export interface Agent {
   team: "ecomdy" | "partner";
   /** Which partner they work for. null for Ecomdy staff. */
   partnerId: ID | null;
+  /** Optional (admin Settings, TO CONFIRM with Kelly): work email. */
+  email?: string;
+  /** Optional (admin Settings, TO CONFIRM): Admin can change Settings; Agent answers requests. */
+  role?: "admin" | "agent";
+  /** Optional (admin Settings, TO CONFIRM): "invited" = hasn't joined yet, so can't be assigned. */
+  status?: "active" | "invited";
 }
 
 /**
@@ -110,6 +121,17 @@ export type IssueType = "payment" | "ad_account" | "account_blocked" | "general"
 
 export interface Conversation {
   id: ID;
+  /**
+   * Short title for the admin Inbox, e.g. "Card top-up declined". Admin-only, never shown to the customer.
+   * Optional: conversations the customer starts don't have one yet (TO CONFIRM: who/what writes it, e.g. the bot's summary).
+   * The admin view falls back to the customer's first message.
+   */
+  title?: string;
+  /**
+   * Chatbot summary for admins: what the customer wants, in 1–2 lines. Admin-only, never shown to the customer.
+   * Optional (TO CONFIRM: written by the bot when it hands over). The admin view falls back to the title + first message.
+   */
+  summary?: string;
   customer: Customer;
   productId: ID | null; // null when started on the website without a product
   /** The white-label partner this customer belongs to. null = Ecomdy's own customer. */
@@ -184,6 +206,11 @@ export interface AccountBlock {
   customerEmail: string;
   reason: string;
   blockedBy: BlockedBy;
+  /**
+   * The staff member who placed the block (admin-only, e.g. "Blocked by Mai").
+   * Optional: TO CONFIRM whether the real backend records it.
+   */
+  blockedByAgentId?: ID;
   blockedAt: ISODate;
   /** Last day to appeal. TO CONFIRM Ecomdy's deadline (unknown). */
   appealDeadline: ISODate | null;
@@ -290,6 +317,17 @@ export interface BotAnswer {
   active: boolean;
   timesUsed: number;
   updatedAt: ISODate;
+  /** Optional (admin only, TO CONFIRM with Kelly): the product it's about; empty = all products. */
+  productId?: ID | null;
+  /** Optional (admin only, TO CONFIRM): the request it was written from ("From request #c-1"). */
+  fromConversationId?: ID | null;
+  /** Optional (admin only, TO CONFIRM): last time the bot used it, for "Not used lately" (30+ days). */
+  lastUsedAt?: ISODate | null;
+  /**
+   * Only for Ecomdy answers. true = a technical answer: a product fact every partner sees read-only
+   * ("From the dev team"). Otherwise it's Ecomdy's own chatbot answer, which partners never see.
+   */
+  technical?: boolean;
 }
 
 /** Most asked: a question customers keep asking, so admins can add an answer to the library. */
@@ -302,6 +340,8 @@ export interface MostAskedItem {
   issueType: IssueType | null;
   productId: ID | null;
   timesAsked: number;
+  /** Optional (admin only, TO CONFIRM with Kelly): how many of those were in the last 7 days. */
+  timesThisWeek?: number;
   lastAskedAt: ISODate;
   /** Whether the bot already has an answer for it, and which one. */
   botAnswerId: ID | null;

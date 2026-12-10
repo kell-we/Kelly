@@ -1,0 +1,119 @@
+/* Admin dropdown. Colours and sizes come from ../theme.css. */
+
+.root {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  /* Don't let a tight filter row squeeze the dropdown (the row wraps instead). */
+  flex: none;
+}
+
+/* Button: 40px, 8px corners, white, light grey border (quieter than text inputs), 14px text. Arrow sits 16px from the right edge. */
+.button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 160px;
+  height: 40px;
+  padding: 0 calc(16px + 16px + var(--space-2)) 0 var(--space-4);
+  border: 1px solid var(--color-border); /* #D1D5DB; text inputs keep the darker #858C97 */
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 20px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.button:hover { border-color: var(--color-control-border); } /* #858C97 */
+/* Soft ring for keyboard users only (focus-visible); a mouse click doesn't show it. */
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The text box is 20px tall (line-height, no fixed height), so "y", "g", "p" keep their tails. */
+.sizer {
+  display: grid;
+  min-width: 0;
+}
+.value,
+.ghost {
+  grid-area: 1 / 1;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* Ellipsis only kicks in if the screen is narrower than the longest option. */
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ghost {
+  visibility: hidden;
+  height: 0;
+}
+
+.arrow {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  margin-top: -8px;
+  color: var(--color-text-secondary-tint); /* #4B5563: dark enough to read as a dropdown */
+  transition: transform var(--motion-fast) var(--ease-out);
+  pointer-events: none;
+}
+.arrowOpen { transform: rotate(180deg); }
+
+/* Menu: below the button with a 4px gap, 12px corners, white, soft shadow, 4px padding. */
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  min-width: 100%;
+  max-height: 320px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(17 24 39 / 0.12), 0 2px 6px rgb(17 24 39 / 0.06);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.menu:focus { outline: none; }
+
+/* Options: 36px, 8px corners, 12px side padding. Hover / highlighted / selected = grey, not blue. */
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 20px var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.active,
+.selected { background: var(--color-option-hover); --color-text-secondary: var(--color-text-secondary-tint); }
+.selected { font-weight: 600; }
+/* Keyboard users: the highlighted option also gets the soft ring, so it's clear which one Enter picks. */
+.menu:focus-visible .active { box-shadow: inset var(--focus-ring); }
+
+.optionLabel { flex: 1; }
+.check { color: var(--color-text); font-size: var(--admin-small); }
+
+/* Chip (list pages' filter row): 36px pill, light border, value only. Hover, focus and the menu are the same as above. */
+.button.chip {
+  min-width: 0;
+  height: 36px;
+  padding: 0 calc(14px + 16px + var(--space-1)) 0 14px;
+  border-color: #e5e7eb;
+  border-radius: var(--radius-round);
+}
+.button.chip:hover { border-color: var(--color-control-border); }
+.chip .arrow { right: 12px; }

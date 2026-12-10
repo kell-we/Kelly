@@ -417,11 +417,11 @@ export const api = {
     }),
 
   /**
-   * Chatbot answers (separate from help articles). Partners see their own + Ecomdy's shared ones,
-   * but can only edit their own. Ecomdy sees and edits only Ecomdy's.
+   * Chatbot answers (separate from help articles). Partners see their own + Ecomdy's technical answers
+   * that are turned on (read only). Ecomdy's own chatbot answers stay Ecomdy's. Ecomdy sees and edits only Ecomdy's.
    */
   listBotAnswers: (viewer: AdminViewer) =>
-    respond<BotAnswer[]>(() => db.botAnswers.filter((b) => sameScope(viewer, b.scope) || b.scope.side === "ecomdy")),
+    respond<BotAnswer[]>(() => db.botAnswers.filter((b) => sameScope(viewer, b.scope) || (b.scope.side === "ecomdy" && b.technical === true && b.active))),
   /** fromMostAskedId: links the new answer to a Most asked item, so it stops showing as a gap. */
   createBotAnswer: (
     viewer: AdminViewer,

@@ -1,0 +1,289 @@
+/*
+ * Admin style guide (Bel, Figma page 03 frame 754:2). Loaded only by the admin layout.
+ * Everything sits under .admin-theme, so the customer view (/help) never picks it up,
+ * even after visiting /admin in the same tab.
+ *
+ * It also re-points the shared colour tokens (tokens.css) inside the admin view,
+ * so shared components (Button, Chip, Input…) follow the admin colours without editing src/shared/.
+ * Fonts (Inter 400–700, Montserrat 600–700) are already loaded in index.html.
+ */
+.admin-theme {
+  /*
+   * --- Colours ---
+   * Contrast rules (UI review, Dec 2026):
+   * - Page #F3F4F6 behind white cards; card and table borders #D1D5DB, so cards stand out.
+   * - Controls (inputs, dropdowns, search, reply box, switch "off" track): #858C97, 3:1 against white.
+   * - Secondary text: #6B7280 only on plain white; #4B5563 on anything tinted (page, late rows, hover, bubbles,
+   *   notes, banners, tags). The page is tinted, so --color-text-secondary starts as the tint here. Every rule that
+   *   paints a white background (var(--color-card)) sets it back to --color-text-secondary-white; every rule that
+   *   paints a tinted one sets --color-text-secondary-tint. Do the same in new components.
+   */
+  --color-main: #2f2bc6;
+  --color-main-hover: #2521a3;
+  --color-main-light: #eeeefc; /* selected row, hover */
+  --color-page: #f3f4f6; /* behind white cards */
+  --color-login-bg: #f0f1f5; /* behind the login card */
+  --color-card: #ffffff;
+  --color-danger: #b91c1c;
+  --color-note: #fef9c3; /* internal notes (only staff see them) */
+  --color-note-border: #fde68a;
+  --color-partner-note: #f1f0fd; /* Ecomdy screens: a partner's internal note (not Ecomdy's own yellow) */
+  --color-partner-note-border: #a78bfa; /* dashed, with a "🔒 Partner note" label: never mistaken for a staff reply */
+  --color-bot-bubble: #f3f4f6; /* Request detail: chatbot bubble, file chips */
+  --color-control-border: #858c97; /* inputs, dropdowns, search, reply box, switch "off" track (3:1) */
+  --color-text-secondary-tint: #4b5563; /* secondary text on a tinted background */
+  --color-option-hover: #f3f4f6; /* dropdown option: hover + selected (grey, not blue) */
+  --focus-ring: 0 0 0 2px rgb(47 43 198 / 0.3); /* soft main-colour ring, keyboard focus */
+
+  /* Shared tokens, admin values */
+  --color-primary: var(--color-main);
+  --color-primary-hover: var(--color-main-hover);
+  --color-on-primary: #ffffff;
+  --color-text: #1f2937;
+  --color-text-secondary-white: #6b7280; /* secondary text on plain white only */
+  --color-text-secondary: var(--color-text-secondary-tint); /* the page is tinted; white surfaces reset it */
+  --color-border: #d1d5db; /* cards, tables, dividers */
+  --color-bg: var(--color-card);
+  --color-bg-subtle: var(--color-page);
+  --color-disabled-bg: #e5e7eb;
+
+  /* Status pills: text / background (fully round). Waiting is violet, so it differs from Open (grey). */
+  --status-open-text: #374151;        --status-open-bg: #f3f4f6;
+  --status-progress-text: #1d4ed8;    --status-progress-bg: #dbeafe;
+  --status-waiting-text: #6d28d9;     --status-waiting-bg: #ede9fe;
+  --status-escalated-text: #b45309;   --status-escalated-bg: #fef3c7;
+  --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
+  --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
+  /* User menu status dot: Available uses --status-solved-text (green); Away is this grey. Both get a 2px white ring. */
+  --status-away: #6b7280;
+
+  /* Email tags: verified = green, not found = grey with ⚠ (amber only ever means Escalated) */
+  --tag-verified-text: #15803d;  --tag-verified-bg: #dcfce7;
+  --tag-missing-text: #374151;   --tag-missing-bg: #f3f4f6;
+
+  /* Red is ONLY for late. */
+  --late-text: #b91c1c;
+  --late-border: #b91c1c;
+  --late-bg: #fef2f2;
+
+  /* --- Type: only these sizes --- */
+  --admin-title: 28px;   /* Montserrat Bold: page title */
+  --admin-section: 20px; /* Montserrat SemiBold: section */
+  --admin-card: 16px;    /* Inter SemiBold: card title */
+  --admin-body: 14px;
+  --admin-small: 12px;   /* also label: Inter Medium, uppercase */
+
+  /* --- Shape (spacing uses --space-1…8 from tokens.css: 4/8/12/16/24/32) --- */
+  --radius-card: 12px;
+  --radius-round: 999px;
+
+  /* --- Motion: see the rule just below (shared with the page root) --- */
+
+  min-height: 100vh;
+  background: var(--color-page);
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 1.5 var(--font-body);
+}
+
+/*
+ * --- Motion: the only durations and easings the admin uses ---
+ * Also set on <html> while the admin is open: view transition layers (::view-transition-*) hang off <html>,
+ * not .admin-theme, and need the same values.
+ */
+.admin-theme,
+:root:has(.admin-theme) {
+  --motion-fast: 150ms;  /* hovers, small things */
+  --motion-base: 200ms;  /* menus, tabs, toasts */
+  --motion-slow: 250ms;  /* pages, modals */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* entering */
+  --ease-in: ease-in;                     /* leaving */
+}
+
+/* The scrollbar's space is always kept, so a page getting taller (e.g. Table → Split) never shifts it sideways. */
+:root:has(.admin-theme) { scrollbar-gutter: stable; }
+
+/*
+ * --- Scrollbars: slim, subtle, always visible (admin only) ---
+ * Every scroll area in the admin (lists, chat, dropdowns, modals) and the page itself (<html>, admin open only).
+ * The bar is 14px: a 6px thumb inside a 4px transparent border, so it never touches a card's rounded corners.
+ * Colours are variables, so a panel can swap them (the blue Split preview uses white: SplitView.module.css).
+ */
+.admin-theme,
+:root:has(.admin-theme) {
+  --scrollbar-thumb: #d1d5db;
+  --scrollbar-thumb-hover: #9ca3af;
+  --scrollbar-thumb-active: #6b7280;
+}
+/* Firefox (no ::-webkit-scrollbar). Only there: in Chrome these two would switch the rules below off. */
+@supports not selector(::-webkit-scrollbar) {
+  :root:has(.admin-theme),
+  .admin-theme * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+}
+/* Chrome, Edge, Safari. */
+:root:has(.admin-theme)::-webkit-scrollbar,
+.admin-theme *::-webkit-scrollbar { width: 14px; height: 14px; background: transparent; }
+:root:has(.admin-theme)::-webkit-scrollbar-track,
+.admin-theme *::-webkit-scrollbar-track,
+:root:has(.admin-theme)::-webkit-scrollbar-corner,
+.admin-theme *::-webkit-scrollbar-corner { background: transparent; }
+:root:has(.admin-theme)::-webkit-scrollbar-button,
+.admin-theme *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+:root:has(.admin-theme)::-webkit-scrollbar-thumb,
+.admin-theme *::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+:root:has(.admin-theme)::-webkit-scrollbar-thumb:hover,
+.admin-theme *::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+:root:has(.admin-theme)::-webkit-scrollbar-thumb:active,
+.admin-theme *::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-active); }
+
+.admin-theme h1 { margin: 0; font: 700 var(--admin-title) / 1.2 var(--font-heading); }
+.admin-theme h2 { margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); }
+.admin-theme h3 { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
+
+/* Label: 12 Inter Medium, uppercase */
+.admin-theme .admin-label {
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Danger button: add className="admin-danger" to a secondary Button (e.g. Keep block). */
+.admin-theme .admin-danger,
+.admin-theme .admin-danger:hover {
+  background: var(--color-card);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* Card: white, border, 12px corners. */
+.admin-theme .admin-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+/* Disabled buttons sit on a grey fill (shared Button), so their text uses the tint too. */
+.admin-theme button:disabled { --color-text-secondary: var(--color-text-secondary-tint); }
+
+/* =====================================================================
+ * Motion (shared). Only opacity, transform and colours move. Nothing loops except loading placeholders.
+ * Animations never block input: they run on elements that are already clickable and focusable.
+ * Durations / easing: the --motion-* and --ease-* variables above.
+ * ===================================================================== */
+
+/*
+ * Buttons (the shared Button too, whose own 120ms / 1px press this replaces in the admin only):
+ * colours ease on hover; a small press. Every admin module transition on a button uses only these properties.
+ */
+.admin-theme button {
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.admin-theme button:not(:disabled):not([aria-disabled="true"]):active { transform: scale(0.98); }
+
+/* Page change: the content (not the sidebar or top bar) fades in and moves up 6px. */
+.admin-theme .motion-page { animation: admin-enter-up var(--motion-slow, 250ms) var(--ease-out) backwards; }
+/* A new chat reply / note: fade in + 6px up. */
+.admin-theme .motion-new { animation: admin-enter-up var(--motion-base, 200ms) var(--ease-out) backwards; }
+/* Small things appearing (tab content, a changed number or status pill, the "Showing: …" chip). */
+.admin-theme .motion-fade { animation: admin-fade-in var(--motion-fast, 150ms) var(--ease-out) backwards; }
+/* Toasts / notices: 8px up from below + fade. */
+.admin-theme .motion-toast { animation: admin-toast-in var(--motion-base, 200ms) var(--ease-out) backwards; }
+/* Leaving (toasts, chips): fade out; can't be clicked while it goes. */
+.admin-theme .motion-leave { animation: admin-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards; pointer-events: none; }
+/* Menus (dropdowns, user menu): fade + scale 0.98 → 1 from the top edge; leave with a 100ms fade. */
+.admin-theme .motion-pop { transform-origin: top center; animation: admin-pop-in var(--motion-fast, 150ms) var(--ease-out) backwards; }
+.admin-theme .motion-pop-leave { animation: admin-fade-out 100ms var(--ease-in) forwards; pointer-events: none; }
+/* A row that just changed (Assign to me): starts main tint, fades back to normal over 800ms. */
+.admin-theme .motion-flash > td { animation: admin-flash 800ms var(--ease-in) backwards; }
+
+/* Tabs: one underline that slides to the active tab (position set by useTabIndicator). */
+.admin-theme .motion-tabs { position: relative; }
+.admin-theme .motion-tabs[data-indicator] [role="tab"][aria-selected="true"] { border-bottom-color: transparent; }
+.admin-theme .motion-tabs[data-indicator]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 3px;
+  background: var(--color-main);
+  transform-origin: left top;
+  transform: translate(var(--tab-x, 0px), var(--tab-y, 0px)) scaleX(var(--tab-w, 0));
+  pointer-events: none;
+}
+.admin-theme .motion-tabs[data-indicator="ready"]::after { transition: transform var(--motion-base) var(--ease-out); }
+
+@keyframes admin-enter-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes admin-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes admin-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes admin-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes admin-pop-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes admin-flash { from { background-color: #eeeefc; } }
+
+/*
+ * List view switch (Inbox, Ecomdy Inbox, Escalated): Table ⇄ Split with the View Transitions API
+ * (components/SplitView: switchView). Names: request-list (table card / left column), split-preview,
+ * split-highlight + split-selected (opening only), view-switch-thumb / -table / -split (the switch).
+ * Everything else is the page itself and stays still (old and new are the same pixels).
+ * Only opacity and transform are animated by us; the list's own box morph is the browser's.
+ */
+/* The list isn't stretched while it morphs: each snapshot stays its real size, pinned top left, and is cut at the edge. */
+::view-transition-old(request-list),
+::view-transition-new(request-list) { height: 100%; object-fit: none; object-position: left top; }
+
+/* Opening (Table → Split), ~300ms: the table fades fast as the list narrows; the preview slides in from the
+   right 80ms later; the selected row's main-colour background comes in last. */
+:root[data-list-vt="split"]::view-transition-group(request-list) { animation-duration: 300ms; animation-timing-function: var(--ease-out); }
+:root[data-list-vt="split"]::view-transition-old(request-list) { animation: admin-vt-out 120ms var(--ease-in) both; }
+:root[data-list-vt="split"]::view-transition-new(request-list) { animation: admin-vt-in var(--motion-base) var(--ease-out) both; }
+:root[data-list-vt="split"]::view-transition-new(split-preview) { animation: admin-vt-slide-in var(--motion-slow) var(--ease-out) 80ms both; }
+:root[data-list-vt="split"]::view-transition-new(split-highlight),
+:root[data-list-vt="split"]::view-transition-new(split-selected) { animation: admin-vt-in var(--motion-fast) var(--ease-out) 150ms both; }
+
+/* Closing (Split → Table), ~250ms: the preview slides out right; the list widens; the table fades in at the end. */
+:root[data-list-vt="table"]::view-transition-group(request-list) { animation-duration: var(--motion-slow); animation-timing-function: var(--ease-out); }
+:root[data-list-vt="table"]::view-transition-old(split-preview) { animation: admin-vt-slide-out 180ms var(--ease-in) both; }
+:root[data-list-vt="table"]::view-transition-old(request-list) { animation: admin-vt-out 120ms var(--ease-in) both; }
+:root[data-list-vt="table"]::view-transition-new(request-list) { animation: admin-vt-in var(--motion-fast) var(--ease-out) 100ms both; }
+
+/* The switch: the highlight slides (transform), the words change colour in place. */
+:root[data-list-vt]::view-transition-group(view-switch-thumb) { animation-duration: var(--motion-base); animation-timing-function: var(--ease-out); }
+:root[data-list-vt]::view-transition-group(root) { animation-duration: var(--motion-base); }
+
+@keyframes admin-vt-in { from { opacity: 0; } }
+@keyframes admin-vt-out { to { opacity: 0; } }
+@keyframes admin-vt-slide-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes admin-vt-slide-out { to { opacity: 0; transform: translateX(24px); } }
+
+/*
+ * Reduced motion: every admin animation and transition finishes instantly (page and menu fades, modals,
+ * toasts, tabs, hovers, Overview chart, loading shimmer…). JS motion checks the same setting
+ * (lib/motion: smooth scroll, exit delays, the Overview count-up).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .admin-theme *,
+  .admin-theme *::before,
+  .admin-theme *::after,
+  .admin-theme ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* The list view switch doesn't start a view transition then (SplitView); this is a safety net. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
