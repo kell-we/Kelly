@@ -67,6 +67,7 @@
 .listCard {
   position: relative;
   contain: size; /* the preview (or the screen) sets the row height; the list scrolls inside it */
+  scrollbar-gutter: stable; /* the scrollbar's room is always kept, so rows don't jump when it appears */
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-3);
@@ -178,6 +179,10 @@
   border-radius: 20px;
   background: var(--color-main);
   color: var(--on-main);
+  /* Scrollbar on the main colour (rules in ../theme.css): white thumb. */
+  --scrollbar-thumb: rgb(255 255 255 / 0.35);
+  --scrollbar-thumb-hover: rgb(255 255 255 / 0.55);
+  --scrollbar-thumb-active: rgb(255 255 255 / 0.55);
 }
 .previewEmpty { margin: auto; font: 600 var(--admin-card) / 1.4 var(--font-body); color: var(--on-main); }
 
