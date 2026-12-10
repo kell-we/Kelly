@@ -1,45 +1,267 @@
+/* Website chat panel (A1–A9). Style guide rules: white header, flat 12px bubbles, no avatars on messages,
+   team name inside the bubble, brand colour only on buttons, links and the customer's bubble. */
 .panel {
-  position: fixed;
-  right: var(--space-6);
-  bottom: var(--space-6);
-  z-index: 50;
+  position: fixed; top: var(--space-6); right: var(--space-6); bottom: var(--space-6); z-index: 50;
+  display: flex; flex-direction: column; width: 400px;
+  /* AI ring, flowing (same effect as the hero Ask panel): a stationary 2px border whose colours (brand →
+     light → electric, the chat's ring colours) travel round it at an even speed, plus a soft glow behind.
+     useFlowBorder paints .flowRing / .flowGlow each frame; the gradient there is the static fallback. */
+  --flow-border: 2px;
+  border: var(--flow-border) solid transparent; border-radius: 16px;
+  background: var(--color-bg) padding-box;
+  /* Layered shadow: a tight edge + a wide soft lift, so the panel reads clearly over light pages. */
+  box-shadow: 0 1px 3px rgb(31 41 55 / 0.10), 0 24px 64px -8px rgb(31 41 55 / 0.32);
+  /* Not overflow: hidden (it would cut off the glow); the header and composer round their own corners. */
+  /* Opening: a bubble at the chat button unfolds into the window (bubbleOpen.ts, clip-path shape morph).
+     Closing plays the same morph backwards (bubbleClose). */
+  transform-origin: bottom right;
+}
+.panel[hidden] { display: none; }
+.flowRing, .flowGlow {
+  position: absolute; inset: calc(var(--flow-border) * -1); border-radius: inherit; pointer-events: none;
+  background-image: repeating-conic-gradient(
+    #7279f2 0%, #ff6b8f 8.33%, #7aa7ff 16.67%, #7279f2 25%
+  );
+}
+/* --sweep / --sweep-from: a draw-round effect (sweepBorder,
+   unsweepBorder, as on the hero Ask panel); the chat now just fades its ring in and out (bubbleOpen.ts). At rest --sweep is past 360deg, so the whole ring shows. */
+@property --sweep { syntax: "<angle>"; inherits: false; initial-value: 380deg; }
+@property --sweep-from { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.flowRing {
+  contain: strict; z-index: 1;
+  border: var(--flow-border) solid transparent; background-origin: border-box; background-clip: border-box;
+  --sweep-mask: conic-gradient(from var(--sweep-from), #000 calc(var(--sweep) - 12deg), transparent var(--sweep));
+  -webkit-mask: var(--sweep-mask), linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: source-in, xor;
+  mask: var(--sweep-mask) intersect, linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+}
+/* Glow: 24px of transparent room on every side so the blur fades out inside the layer. It sits under the
+   panel's (opaque) sections, so only the part outside the panel shows. */
+.flowGlow {
+  --glow-room: 24px;
+  inset: calc(var(--flow-border) * -1 - var(--glow-room)); padding: var(--glow-room);
+  border-radius: calc(16px + var(--glow-room));
+  background-origin: content-box; background-clip: content-box;
+  z-index: -1; filter: blur(12px); opacity: 0.35;
+}
+
+/* Dim layer behind the panel (under it, over the page and the sticky header). */
+.scrim {
+  position: fixed; inset: 0; z-index: 45; cursor: default; /* catches clicks outside the chat (see ChatContext) */
+  background: rgb(17 24 39 / 0.2);
+  animation: scrim-in 200ms ease-out both;
+}
+.scrimOut { animation: scrim-out 480ms ease-in-out both; } /* = CLOSE_MS */
+@keyframes scrim-in { from { opacity: 0; } }
+@keyframes scrim-out { to { opacity: 0; } }
+/* The bubble's fills while it unfolds (bubbleOpen.ts): first the bot's blue (on top), which fades into the
+   pale indigo/cyan tint, which melts away as the conversation appears. Closing: the reverse. */
+.bubbleTint {
+  position: absolute; inset: 0; z-index: 5; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: linear-gradient(135deg, #eef0ff 0%, #dfe7ff 45%, #d9f3fa 100%);
+}
+/* The bot itself at the chat button's spot (24px from the right and bottom of the screen = the panel's
+   bottom-right corner, outside its 2px border), on top of the fills. Phones: 58px, 16px in (see SiteLayout). */
+.bubbleFace {
+  position: absolute; z-index: 7; pointer-events: none; opacity: 0;
+  right: calc(var(--flow-border) * -1); bottom: calc(var(--flow-border) * -1); width: 68px; height: 68px;
   display: flex;
-  flex-direction: column;
-  width: 380px;
-  max-height: min(640px, calc(100dvh - 48px));
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-bubble);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 0.16);
-  outline: none;
 }
 @media (max-width: 767px) {
-  /* Phones: full screen, like B1. Respect the notch / home bar. */
+  .bubbleFace { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 58px; height: 58px; }
+  .bubbleFace > span { --s: 58px !important; }
+}
+/* The bot's colours (BotAvatar body). Only the bottom-right corner of this layer shows while the bubble is
+   small (it's clipped to the bubble), so the bot's look is drawn there, at the chat button's size: brand blue,
+   lit top-left, a small touch of Ecomdy red low on the right. Further out it's plain brand blue to electric blue. */
+.bubbleBot {
+  z-index: 6;
+  background:
+    radial-gradient(52px 42px at calc(100% - 46px) calc(100% - 56px), rgb(255 255 255 / 0.32), rgb(255 255 255 / 0)),
+    radial-gradient(44px 36px at calc(100% - 52px) calc(100% - 40px), rgb(111 160 255 / 0.55), rgb(111 160 255 / 0)),
+    radial-gradient(30px 26px at calc(100% - 12px) calc(100% - 12px), rgb(255 0 59 / 0.35), rgb(255 0 59 / 0)),
+    radial-gradient(circle at calc(100% - 34px) calc(100% - 34px), #3a4fe0 0, #2f2bc6 90px, #3d7bff 520px);
+}
+/* Closing: the opening bubble played backwards (ChatProvider waits CLOSE_MS, 480ms, before hiding it). */
+.closing { pointer-events: none; } /* shape animation: bubbleClose (bubbleOpen.ts) */
+
+/* ---------- Header ---------- */
+.head {
+  display: flex; align-items: center; gap: var(--space-3); flex: none;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(180deg, var(--color-primary-light), var(--color-bg));
+  border-radius: 14px 14px 0 0; /* panel radius minus the 2px border */
+}
+.avatar { position: relative; display: inline-flex; flex: none; }
+.onlineDot {
+  position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%;
+  background: #22c55e; border: 2px solid var(--color-bg);
+}
+.headText { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.title { margin: 0; font: 600 var(--text-body) / 1.25 var(--font-heading); color: var(--color-text); }
+.status { font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 36px; height: 36px; border: 0; border-radius: var(--radius); background: none;
+  color: var(--color-text-secondary); cursor: pointer;
+}
+.iconBtn { transition: background-color 180ms ease-out, color 180ms ease-out; }
+.iconBtn:hover { background: rgb(47 43 198 / 0.08); color: var(--color-primary); }
+
+/* A9: connection lost (amber = a real status). */
+.offline {
+  display: flex; align-items: center; gap: var(--space-2); flex: none; margin: 0;
+  padding: var(--space-2) var(--space-4); background: var(--color-amber-bg); color: var(--color-amber);
+  font: 500 var(--text-caption) / 1.3 var(--font-body);
+}
+
+/* ---------- Conversation ---------- */
+.body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-4) var(--space-4); background: var(--color-bg-subtle);
+}
+.intro { display: flex; flex-direction: column; align-items: center; text-align: center; padding: var(--space-4) var(--space-2) var(--space-6); }
+.introBot { margin-top: var(--space-2); }
+.introTitle { margin: var(--space-3) 0 0; font: 700 var(--text-h2) / 1.3 var(--font-heading); color: var(--color-text); }
+
+/* Popular questions (before the first question) */
+.suggest { margin-bottom: var(--space-4); }
+.suggestLabel { margin: 0 0 var(--space-2) 2px; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+.suggest ul { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg); }
+.suggestBtn {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: 8px 10px; border: 0; border-radius: var(--radius);
+  background: none; text-align: left; cursor: pointer; font: 500 var(--text-small) / 1.35 var(--font-body); color: var(--color-text);
+}
+.suggestBtn > span { flex: 1; }
+.suggestBtn > svg { flex: none; color: var(--color-text-secondary); }
+.suggestBtn > svg:last-child { opacity: 0; transform: translateX(-4px); transition: opacity 150ms, transform 150ms; color: var(--color-primary); }
+.suggestBtn:hover { background: var(--color-primary-light); }
+.suggestBtn:hover > svg:last-child { opacity: 1; transform: none; }
+.suggestBtn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.msg { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: 85%; animation: msg-in 200ms ease-out both; }
+.customer { align-self: flex-end; align-items: flex-end; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(4px); } }
+
+.bubble {
+  padding: 10px 14px; border-radius: var(--radius-bubble);
+  font: 400 var(--text-small) / 1.5 var(--font-body); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bot .bubble { background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); border-top-left-radius: 4px; box-shadow: 0 1px 2px rgb(31 41 55 / 0.04); }
+.customer .bubble { background: var(--color-primary); color: var(--color-on-primary); border-top-right-radius: 4px; }
+.team .bubble { background: var(--color-primary-light); color: var(--color-text); border: 1px solid rgb(47 43 198 / 0.15); border-top-left-radius: 4px; }
+.runStart:not(:first-child) { margin-top: var(--space-1); }
+.sender { font: 600 var(--text-caption) / 1.2 var(--font-body); color: var(--color-primary); }
+
+/* Suggested articles under an assistant answer */
+.articles {
+  list-style: none; margin: 0; padding: 4px; width: 100%; box-sizing: border-box;
+  border: 1px solid var(--color-border); border-radius: var(--radius-bubble); background: var(--color-bg);
+}
+.article {
+  display: flex; align-items: center; gap: var(--space-2); padding: 10px; border-radius: var(--radius);
+  font: 500 var(--text-small) / 1.35 var(--font-body); color: var(--color-text); text-decoration: none;
+}
+.article { transition: background-color 180ms ease-out; }
+.article > svg { flex: none; color: var(--color-text-secondary); transition: color 180ms ease-out; }
+.article > span { flex: 1; }
+.article:hover { background: var(--color-primary-light); }
+.article:hover > svg { color: var(--color-primary); }
+
+/* Quick replies: topic chips (A4) and the Secondary + Primary pair (A5 / A8) */
+.msg:has(> .chips) { max-width: 100%; } /* topic chips use the full width, two or three per row */
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip, .replySecondary, .replyPrimary {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
+  border-radius: 999px; font: 500 var(--text-small) / 1 var(--font-body); cursor: pointer;
+  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out;
+}
+.chip, .replySecondary { border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); }
+.chip > svg { color: var(--color-primary); }
+.chip:hover, .replySecondary:hover { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
+.chip:hover > svg { color: inherit; }
+.replyPrimary { border: 1px solid var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
+.replyPrimary:hover { background: var(--color-primary-hover); }
+.replies { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* A9: a message that didn't send */
+.failed { font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); }
+.failed button {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--color-primary);
+  text-decoration: underline; cursor: pointer;
+}
+
+/* Typing indicator */
+.typing {
+  display: inline-flex; gap: 4px; padding: 14px 16px; border-radius: var(--radius-bubble); border-top-left-radius: 4px;
+  background: var(--color-bg); border: 1px solid var(--color-border);
+}
+.team .typing { background: var(--color-primary-light); border-color: transparent; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-secondary); animation: dot 1.2s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot { 0%, 60%, 100% { opacity: 0.3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+
+/* A7 waiting card (amber = Waiting status) and centred events (joined / solved) */
+.waiting {
+  display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-bubble); background: var(--color-amber-bg); animation: msg-in 200ms ease-out both;
+}
+.waitingIcon { flex: none; color: var(--color-amber); padding-top: 1px; }
+.waiting > span:last-child { display: flex; flex-direction: column; gap: 2px; font: 400 var(--text-caption) / 1.45 var(--font-body); color: var(--color-text); }
+.waiting strong { font: 600 var(--text-small) / 1.35 var(--font-body); color: var(--color-amber); }
+.event {
+  display: flex; align-items: center; gap: var(--space-3); margin: var(--space-1) 0;
+  font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary);
+}
+.event::before, .event::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
+.event > span { display: inline-flex; align-items: center; gap: 4px; }
+.eventSolved { color: var(--color-green); }
+
+/* ---------- Composer ---------- */
+.composer { flex: none; padding: var(--space-3) var(--space-4) var(--space-2); border-top: 1px solid var(--color-border); background: var(--color-bg); border-radius: 0 0 14px 14px; }
+.field {
+  display: flex; align-items: flex-end; gap: var(--space-2); padding: 6px 6px 6px var(--space-4);
+  border: 1px solid var(--color-border); border-radius: 22px; background: var(--color-bg);
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.field:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 4px rgb(47 43 198 / 0.08); }
+.fieldError, .fieldError:focus-within { border: 2px solid var(--color-text); padding: 5px 5px 5px 15px; box-shadow: none; }
+.input {
+  flex: 1; min-width: 0; max-height: 120px; padding: 7px 0; border: 0; outline: none; resize: none; background: none;
+  field-sizing: content; font: 400 var(--text-small) / 1.45 var(--font-body); color: var(--color-text);
+}
+.input::placeholder { color: var(--color-text-secondary); }
+.send {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px;
+  border: 0; border-radius: 50%; color: var(--color-on-primary); cursor: pointer;
+  background: linear-gradient(135deg, var(--color-beam-electric), var(--color-primary));
+  transition: transform 120ms, filter 180ms ease-out;
+}
+.send:active:not(:disabled) { transform: scale(0.92); }
+.send:hover { filter: brightness(1.08); }
+.send:disabled { background: var(--color-disabled-bg); color: var(--color-text-secondary); cursor: default; }
+.error { margin: 0 0 var(--space-2); font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); }
+.footnote { margin: var(--space-2) 0 0; text-align: center; font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+
+.iconBtn:focus-visible, .chip:focus-visible, .replySecondary:focus-visible, .replyPrimary:focus-visible,
+.article:focus-visible, .send:focus-visible, .failed button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, .closing, .msg, .waiting, .scrim, .scrimOut { animation: none; }
+  .bubbleTint { display: none; }
+  .typing i { animation: none; opacity: 0.6; }
+}
+
+/* Phones: full screen. Respect the notch / home bar. */
+@media (max-width: 767px) {
   .panel {
-    inset: 0;
-    width: auto;
-    max-height: none;
-    border-radius: 0;
-    border: 0;
+    inset: 0; width: auto; transform-origin: bottom center; border-radius: 0; border: 0;
+    overflow: hidden;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
+  .flowRing, .flowGlow { display: none; } /* full screen: no border to light up */
+  .head, .composer { border-radius: 0; }
+  .input { font-size: 16px; } /* stops iOS zooming into the field */
 }
-.head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
-.title { margin: 0; font-size: var(--text-body); }
-.close {
-  width: 40px; height: 40px; border: 0; background: none; border-radius: var(--radius);
-  font-size: 24px; line-height: 1; color: var(--color-text); cursor: pointer;
-}
-.close:hover { background: var(--color-bg-subtle); }
-.close:focus-visible { outline: 2px solid var(--color-primary); }
-.body { flex: 1; overflow-y: auto; padding: var(--space-4); display: grid; gap: var(--space-4); align-content: start; background: var(--color-bg-subtle); }
-.placeholder {
-  padding: var(--space-3);
-  border: 1px dashed var(--color-text-secondary);
-  border-radius: var(--radius);
-  font-size: var(--text-caption);
-  color: var(--color-text-secondary);
-  background: var(--color-bg);
-}
-.placeholder ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
-.foot { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }

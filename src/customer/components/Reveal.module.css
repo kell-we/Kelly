@@ -1,0 +1,25 @@
+/* Scroll-linked reveal (see Reveal.tsx). --p (0 → 1) is set from the scroll position.
+   Uses the separate translate / scale properties so it never clashes with transforms (hover lifts) inside. */
+.reveal > * {
+  opacity: var(--p, 1);
+  translate: 0 calc((1 - var(--p, 1)) * 64px);
+  scale: calc(0.94 + 0.06 * var(--p, 1));
+  will-change: opacity, translate, scale;
+}
+
+/* Stagger: each list item starts a little later in the scroll than the one before. */
+.stagger ul > li {
+  --q: clamp(0, calc((var(--p, 1) - 0.1 - var(--n, 0) * 0.05) / 0.5), 1);
+  opacity: var(--q);
+  translate: 0 calc((1 - var(--q)) * 40px);
+}
+.stagger ul > li:nth-child(2) { --n: 1; }
+.stagger ul > li:nth-child(3) { --n: 2; }
+.stagger ul > li:nth-child(4) { --n: 3; }
+.stagger ul > li:nth-child(5) { --n: 4; }
+.stagger ul > li:nth-child(6) { --n: 5; }
+.stagger ul > li:nth-child(n + 7) { --n: 6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal > *, .stagger ul > li { opacity: 1; translate: none; scale: none; }
+}

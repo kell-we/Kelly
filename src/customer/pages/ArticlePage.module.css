@@ -1,48 +1,170 @@
+/* D3 Article: text left-aligned (user, 2026-12-10); on wide screens the article + side column are centred
+   as one block (user, 2026-12-10: the right side was too empty; keep the spacing even, don't widen). */
 .page {
-  max-width: 1120px; margin: 0 auto; padding: var(--space-8) var(--space-8) 96px;
-  display: grid; grid-template-columns: minmax(0, 680px) 320px; justify-content: space-between; gap: 48px; align-items: start;
+  max-width: 1312px; margin: 0 auto; box-sizing: border-box; padding: 56px var(--space-8) 96px;
+  display: grid; grid-template-columns: minmax(0, 720px); align-items: start;
 }
-.article { display: grid; gap: var(--space-3); min-width: 0; }
+.main { display: flex; flex-direction: column; gap: 40px; min-width: 0; }
+.side { display: none; }
+@media (min-width: 1100px) {
+  /* User, 2026-12-10: the same spacing beside the article at every width, without widening it. The article
+     (720) and the side column (300) sit together in the middle with a fixed 80px gap, so the space left of
+     the article always equals the space right of the side column. */
+  .page { grid-template-columns: minmax(0, 720px) 300px; justify-content: center; column-gap: 80px; }
+  /* Stays in view while reading, just below the sticky header. */
+  .side { position: sticky; top: calc(88px + var(--space-8)); display: flex; flex-direction: column; gap: var(--space-6); }
+  .main .stuck { display: none; } /* the side column's "Still stuck?" card takes its place */
+}
+.loading { display: grid; gap: var(--space-4); }
 
-.crumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; font-size: var(--text-caption); color: var(--color-text-secondary); }
+/* Header: breadcrumb (names the topic), title, meta, left-aligned */
+.head { display: grid; justify-items: start; gap: var(--space-4); text-align: left; }
+.crumbs { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--space-2); list-style: none; margin: 0; padding: 0; font-size: var(--text-small); color: var(--color-text-secondary); }
 .crumbs li + li::before { content: "›"; margin-right: var(--space-2); }
-.crumbs a { color: var(--color-text-secondary); }
-.crumbs a:hover { color: var(--color-text); }
+.crumbs li[aria-current] { display: none; } /* the title is right below */
+.crumbs li:has(+ li[aria-current])::after { content: none; }
+.crumbs a { color: var(--color-text-secondary); text-decoration: none; }
+.crumbs a:hover { color: var(--color-primary); }
 .back { display: none; }
+/* Long titles wrap, never cut off. 40px: reading-page title (between H1 28 and hero 48). */
+.h1 { margin: 0; font: 700 40px / 1.2 var(--font-heading); letter-spacing: -0.02em; text-wrap: pretty; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; font-size: var(--text-small); color: var(--color-text-secondary); }
+.meta > * + *::before { content: "·"; margin-right: var(--space-3); color: #c5c9d1; }
 
-/* Long titles wrap, never cut off. */
-.h1 { margin: var(--space-2) 0 0; font-size: var(--text-h1); line-height: 1.25; overflow-wrap: anywhere; }
-.meta { margin: 0; font-size: var(--text-caption); color: var(--color-text-secondary); }
-.answer { margin: var(--space-2) 0 0; font: 500 var(--text-body) / 1.6 var(--font-body); }
-
-/* About 70 characters a line. */
-.prose { max-width: 68ch; font-size: var(--text-body); line-height: 1.65; }
-.prose h2 { margin: var(--space-6) 0 var(--space-2); font: 600 var(--text-body) / 1.4 var(--font-body); }
-.prose p, .prose ul, .prose ol { margin: 0 0 var(--space-4); }
-.prose li + li { margin-top: var(--space-1); }
-
-.feedback {
-  margin-top: var(--space-6); padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius);
-  display: grid; gap: var(--space-3);
+/* Short answer: the one-line answer, first thing you read. A quiet white callout (user, 2026-12-10: the filled
+   indigo block looked heavy): thin border, brand accent bar on the left, regular-weight text. */
+.short {
+  scroll-margin-top: 112px; padding: 20px var(--space-6) 20px 22px;
+  border: 1px solid var(--color-border); border-left: 3px solid var(--color-primary); border-radius: var(--radius-card);
+  background: var(--color-bg);
 }
-.feedbackTitle { margin: 0; font: 600 var(--text-body) / 1.3 var(--font-body); }
-.buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.thanks { margin: 0; font-size: var(--text-small); }
-.feedbackError { margin: var(--space-2) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); }
+.shortLabel { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 var(--space-2); font: 600 11px / 1 var(--font-body); color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.08em; }
+/* Dark blue: the brand colour darkened, so it follows a partner's colour too. */
+.shortText { margin: 0; font: 400 17px / 1.65 var(--font-body); color: color-mix(in srgb, var(--color-primary) 78%, #000); }
 
-.related { position: sticky; top: var(--space-6); display: grid; gap: var(--space-3); }
-.relatedTitle { margin: 0; font: 600 var(--text-body) / 1.3 var(--font-body); }
+/* Reading text. Clear levels, still plain white: a larger dark intro, greyer body text so headings and bold
+   words stand out, and a hairline above each section so the sections read as separate blocks. */
+.prose { font-size: var(--text-body); line-height: 1.75; color: #4b5563; }
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+/* Intro: the paragraph(s) before the first section */
+.prose > p:first-child, .prose > p:first-child + p { font-size: 18px; line-height: 1.7; color: var(--color-text); }
+.prose h2 {
+  margin: 48px 0 var(--space-4); padding-top: 40px; border-top: 1px solid var(--color-border);
+  font: 700 22px / 1.3 var(--font-heading); letter-spacing: -0.01em; color: var(--color-text); scroll-margin-top: 104px;
+}
+.prose p, .prose ul, .prose ol { margin: 0 0 20px; }
+.prose strong { font-weight: 600; color: var(--color-text); }
+.prose ul { padding: 0; list-style: none; }
+.prose ul li { position: relative; padding-left: 24px; }
+.prose ul li::before { content: ""; position: absolute; left: 6px; top: 0.75em; width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary); }
+.prose li + li { margin-top: var(--space-2); }
+/* Numbered lists = steps in one card */
+.prose ol { padding: var(--space-2) var(--space-6); list-style: none; counter-reset: step; border: 1px solid var(--color-border); border-radius: var(--radius-tile); }
+.prose ol li { position: relative; counter-increment: step; padding: var(--space-4) 0 var(--space-4) 48px; }
+.prose ol li + li { margin-top: 0; border-top: 1px solid var(--color-border); }
+.prose ol li::before {
+  content: counter(step); position: absolute; left: 0; top: calc(var(--space-4) + 0.875em - 15px); width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--color-primary); color: var(--color-on-primary);
+  font: 700 var(--text-small) / 1 var(--font-heading);
+}
+
+
+
+
+/* Related: cards in a row */
+.related { display: grid; gap: var(--space-4); }
+.relatedTitle { margin: 0; font: 700 var(--text-h2) / 1.3 var(--font-heading); }
+.relatedList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); }
+.relatedLink {
+  height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2); padding: 20px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-tile); background: var(--color-bg);
+  color: var(--color-text); text-decoration: none; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.relatedLink:hover { border-color: var(--color-primary); transform: translateY(-2px); box-shadow: 0 6px 16px rgb(31 41 55 / 0.08); }
+.relatedName { font: 600 var(--text-body) / 1.35 var(--font-body); }
+.relatedSummary { flex: 1; font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.relatedMore { display: inline-flex; align-items: center; gap: 4px; margin-top: var(--space-2); font: 600 var(--text-small) / 1 var(--font-body); color: var(--color-primary); }
+
+/* Still stuck? */
+.stuck {
+  display: flex; align-items: center; gap: var(--space-4); padding: var(--space-6);
+  border-radius: var(--radius-tile); background: var(--color-hero-bg); border: 1px solid var(--color-primary-light);
+}
+.stuckText { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.stuckTitle { margin: 0; font: 700 var(--text-h2) / 1.3 var(--font-heading); }
+.stuckSub { margin: 0; font: 400 var(--text-small) / 1.45 var(--font-body); color: var(--color-text-secondary); }
+.stuckButton {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 20px;
+  border: 0; border-radius: var(--radius); background: var(--color-primary); color: var(--color-on-primary);
+  font: 600 var(--text-small) / 1 var(--font-body); cursor: pointer;
+}
+.stuckButton:hover { background: var(--color-primary-hover); }
+.stuckButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* ---------- Side column (wide screens) ---------- */
+.sideLabel { margin: 0 0 var(--space-3); font: 600 var(--text-caption) / 1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-secondary); }
+
+/* On this page: a thin line down the left; the section being read is marked on it in the main colour. */
+.tocList { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--color-border); }
+.tocLink {
+  display: block; margin-left: -1px; padding: 6px 0 6px var(--space-4); border-left: 2px solid transparent;
+  font: 400 var(--text-small) / 1.45 var(--font-body); color: var(--color-text-secondary); text-decoration: none;
+  transition: color 180ms ease-out, border-color 180ms ease-out;
+}
+.tocLink:hover { color: var(--color-text); }
+.tocLink[aria-current] { border-left-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
+.tocLink:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+
+/* Still stuck? (Ask HiDY) */
+.askCard {
+  display: grid; gap: var(--space-4); padding: 20px;
+  border-radius: var(--radius-tile); background: var(--color-hero-bg); border: 1px solid var(--color-primary-light);
+}
+.askHead { display: flex; align-items: flex-start; gap: var(--space-3); }
+.askTitle { margin: 0; font: 700 var(--text-body) / 1.3 var(--font-heading); }
+.askSub { margin: 2px 0 0; font: 400 var(--text-small) / 1.45 var(--font-body); color: var(--color-text-secondary); }
+/* Quiet outline button (like Secondary): white, brand text; fills with the main colour on hover. */
+.askButton {
+  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent); border-radius: var(--radius);
+  background: var(--color-bg); color: var(--color-primary);
+  font: 500 var(--text-small) / 1 var(--font-body); cursor: pointer;
+  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out;
+}
+.askButton:hover { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+.askButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* Help topics: quick way to another topic; this article's topic is marked. */
+.topicList { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.topicLink {
+  display: flex; align-items: center; gap: var(--space-3); padding: 8px var(--space-2); border-radius: var(--radius);
+  font: 500 var(--text-small) / 1.3 var(--font-body); color: var(--color-text); text-decoration: none;
+  transition: background-color 180ms ease-out, color 180ms ease-out;
+}
+.topicIcon {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius);
+  background: var(--color-primary-light); color: var(--color-primary);
+}
+.topicLink:hover { background: var(--color-bg-subtle); }
+.topicIcon { transition: background-color 180ms ease-out, color 180ms ease-out; }
+/* This article's topic: no filled block, just a solid icon tile and brand-coloured text. */
+.topicLink[aria-current] { color: var(--color-primary); font-weight: 600; }
+.topicLink[aria-current] .topicIcon { background: var(--color-primary); color: var(--color-bg); }
+.topicLink:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 /* D5: phones */
 @media (max-width: 767px) {
-  .page { grid-template-columns: 1fr; padding: var(--space-4) var(--space-4) 96px; gap: var(--space-8); }
+  .page { padding: var(--space-4) var(--space-4) 96px; gap: var(--space-8); }
+  .head { justify-items: start; text-align: left; gap: var(--space-3); }
   .crumbs { display: none; }
-  .back {
-    display: inline-flex; align-items: center; min-height: 44px;
-    font-size: var(--text-small); color: var(--color-text); text-decoration: none;
-  }
-  .h1 { margin-top: 0; font-size: var(--text-h2); }
-  .feedback { padding: var(--space-4); }
-  .buttons > * { flex: 1 1 100%; }
-  .related { position: static; }
+  .back { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-small); color: var(--color-text); text-decoration: none; }
+  .h1 { font-size: var(--text-h1); }
+  .meta { justify-content: flex-start; }
+  .short { padding: var(--space-4) var(--space-4) var(--space-4) 18px; }
+  .shortText { font-size: var(--text-body); }
+  .prose { font-size: var(--text-body); }
+  .prose ol { padding: 0 var(--space-4); }
+  .stuck { flex-wrap: wrap; }
+  .stuckButton { width: 100%; justify-content: center; }
 }

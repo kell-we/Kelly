@@ -1,0 +1,266 @@
+/* D1 "Browse by topic" bento: feature tile (2 rows) | 2 × 2 small tiles. Flat cards, no shadows. */
+.bento {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: 2fr 1fr 1fr; grid-auto-rows: minmax(208px, auto); gap: var(--space-4);
+}
+.bento > li { display: flex; }
+.bento > li > * { flex: 1; }
+.featureCell { grid-row: span 2; }
+
+/* ---------- Feature tile ---------- */
+.feature {
+  display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-8);
+  border-radius: 20px; color: inherit; text-decoration: none;
+  /* "Most asked" = solid Ecomdy red (#FF003B, the logo's red; user, 2026-12-08) with white text,
+     so it stands apart from the other tiles' indigo hover. */
+  background: var(--color-brand-red); color: #fff;
+}
+/* Icon top-left, "Most asked" pill pinned to the top-right corner */
+.featureHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 50px; }
+.featureIcon {
+  display: inline-flex; align-items: center; justify-content: center; width: 50px; height: 50px; flex: none;
+  border-radius: var(--radius-card); background: var(--color-bg); color: var(--color-primary);
+}
+.mostAsked {
+  padding: 6px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.2);
+  font: 600 var(--text-small) / 1 var(--font-body); color: #fff;
+}
+.feature .featureIcon { color: var(--color-brand-red); } /* white tile, red icon */
+.feature .featureTitle { color: #fff; }
+.feature .featureDesc, .feature .mostRead { color: rgb(255 255 255 / 0.92); }
+.feature .featureFoot .count { color: #fff; font-weight: 600; }
+.featureTitle {
+  margin-top: 36px; font: 700 var(--text-h1) / 1.2 var(--font-heading); letter-spacing: -0.01em; color: var(--color-text);
+}
+.featureDesc { margin-top: var(--space-3); font: 400 var(--text-body) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.featureFoot { margin-top: auto; padding-top: var(--space-8); font: 400 var(--text-small) / 1.4 var(--font-body); }
+.mostRead { color: var(--color-text-secondary); }
+
+/* Sample top-up (illustration) */
+.preview {
+  display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-8);
+  padding: 20px var(--space-4) var(--space-4) 18px; border: 1px solid var(--color-border); border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+.previewTop { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.previewTitle { display: block; font: 500 var(--text-body) / 1.3 var(--font-body); color: var(--color-text); }
+.previewMeta { display: block; margin-top: var(--space-1); font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+/* Amber = a real status (Waiting / Pending). */
+.pending {
+  flex: none; padding: 6px 10px; border-radius: 999px; background: var(--color-amber-bg); color: var(--color-amber);
+  font: 500 var(--text-small) / 1 var(--font-body);
+}
+.progress { height: 6px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.progressFill { display: block; width: 64%; height: 100%; border-radius: inherit; background: var(--color-primary); }
+.previewHint {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-text-secondary);
+}
+
+/* ---------- Small topic tiles ---------- */
+.tile {
+  display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-6);
+  border: 1px solid var(--color-border); border-radius: var(--radius-tile); background: var(--color-bg);
+  color: inherit; text-decoration: none;
+}
+.tileIcon {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
+  border-radius: 10px; background: var(--color-primary-light); color: var(--color-primary);
+}
+.tileTitle { margin-top: var(--space-6); font: 600 var(--text-h2) / 1.3 var(--font-heading); color: #000; } /* pure black (user, 2026-12-08) */
+.tileDesc { margin: var(--space-2) 0 0; font: 400 var(--text-body) / 1.4 var(--font-body); color: var(--color-text-secondary); }
+.count { margin-top: var(--space-2); font: 500 var(--text-small) / 1.4 var(--font-body); color: var(--color-primary); }
+.featureFoot .count { margin-top: 0; }
+
+/* ---------- Ask tile (AI ring) ---------- */
+.ask {
+  display: flex; flex-direction: column; gap: var(--space-6); box-sizing: border-box; margin: 0; padding: var(--space-6);
+  border: 1.5px solid transparent; border-radius: var(--radius-tile);
+  /* Full blue all the way round (the shared --ai-ring fades to near-white in the middle, which read as gaps). */
+  background:
+    linear-gradient(var(--color-bg), var(--color-bg)) padding-box,
+    linear-gradient(90deg, var(--color-primary), var(--color-beam-electric) 50%, var(--color-primary)) border-box;
+  position: relative;
+}
+/* Radiating glow to draw the eye: a soft blue halo that slowly breathes. Opacity-only animation (cheap). */
+.ask::after {
+  content: ""; position: absolute; inset: -1.5px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px rgb(61 123 255 / 0.12), 0 0 8px 1px rgb(61 123 255 / 0.35), 0 0 16px 2px rgb(47 43 198 / 0.14);
+  opacity: 0.35;
+  animation: ask-glow 2.8s ease-in-out infinite;
+}
+@keyframes ask-glow { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ask::after { animation: none; opacity: 0.6; } }
+.askTitle { margin: 0; font: 600 var(--text-h2) / 1.3 var(--font-heading); color: #000; } /* pure black (user, 2026-12-08) */
+.ask .tileDesc { margin-top: var(--space-2); }
+.askField {
+  display: flex; align-items: center; gap: var(--space-2); margin-top: auto;
+  height: 40px; padding: 0 4px 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg);
+}
+/* Focus: same as the main search bar: border unchanged, a tight soft shadow all round. */
+.askField:focus-within { box-shadow: 0 0 0 1.5px rgb(31 41 55 / 0.07); } /* crisp ring, no blur */
+.askInvalid { border: 2px solid var(--color-primary); padding: 0 3px 0 15px; }
+.askInput {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none;
+  font: 400 var(--text-small) / 1 var(--font-body); color: var(--color-text);
+}
+.askInput::placeholder { color: var(--color-text-secondary); }
+.askSend {
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none;
+  border: 0; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); cursor: pointer;
+}
+.askSend:hover { background: var(--color-primary-hover); }
+.askError { margin: calc(var(--space-4) * -1) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); }
+
+/* ---------- Hover: the topic panels (links) lift slightly and their background shifts.
+   Not the ask tile: it isn't a link, only its question box and send button are interactive. ---------- */
+.feature, .tile {
+  transition: transform 200ms ease-out, box-shadow 200ms ease-out, background-color 200ms ease-out, border-color 200ms ease-out;
+}
+/* Hover is read from the grid cell (li), which never moves, not from the panel that lifts. Otherwise, with the
+   pointer on a panel's bottom edge, the lift moves the panel out from under it and it bounces up and down. */
+.bento > li:hover > .feature, .bento > li:hover > .tile {
+  transform: translateY(-2px); /* subtle lift */
+  box-shadow: 0 4px 10px -6px rgb(31 41 55 / 0.16), 0 1px 3px rgb(31 41 55 / 0.05); /* short, soft */
+}
+/* Hover glow (user, 2026-12-09, like the Pinterest reference). Blue and cyan only (no red, no purple).
+   A natural, soft glow at the bottom of the panel, climbing higher up the two sides, with no visible shape.
+   Movement: random-feeling flow + shimmer (see the layers below). Not on the ask tile. */
+.feature, .tile { position: relative; overflow: hidden; isolation: isolate; }
+.feature::before, .tile::before {
+  content: ""; position: absolute; inset: -12px; z-index: -1; pointer-events: none; /* past the edges, so the blur has no pale rim */
+  /* Soft fade from the bottom edge, rising up the two sides in thin strips; a wider, softer patch in each
+     bottom corner blends the bottom into the sides. No hard edge anywhere. */
+  -webkit-mask-image:
+    linear-gradient(to top, #000, rgb(0 0 0 / 0.9) 10%, rgb(0 0 0 / 0.35) 22%, transparent 38%),
+    radial-gradient(26% 40% at 0% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(11% var(--rise-l) at 0% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(9% 24% at 0% var(--flare-l), rgb(0 0 0 / var(--flare-a-l)), transparent 85%),
+    radial-gradient(26% 40% at 100% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(11% var(--rise-r) at 100% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(9% 24% at 100% var(--flare-r), rgb(0 0 0 / var(--flare-a-r)), transparent 85%);
+  mask-image:
+    linear-gradient(to top, #000, rgb(0 0 0 / 0.9) 10%, rgb(0 0 0 / 0.35) 22%, transparent 38%),
+    radial-gradient(26% 40% at 0% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(11% var(--rise-l) at 0% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(9% 24% at 0% var(--flare-l), rgb(0 0 0 / var(--flare-a-l)), transparent 85%),
+    radial-gradient(26% 40% at 100% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(11% var(--rise-r) at 100% 100%, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 55%, transparent 90%),
+    radial-gradient(9% 24% at 100% var(--flare-r), rgb(0 0 0 / var(--flare-a-r)), transparent 85%);
+  transform-origin: 50% 100%;
+  opacity: 0; transform: translateY(12%);
+  transition: opacity 350ms ease-out, transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Blue (#2563EB-ish) and cyan (#22D3EE-ish) pushed apart a little so the two read as separate colours (user, 2026-12-09).
+   Four soft layers of wavy blue/cyan streaks, each its own size, each wandering on its own path (x and y move
+   separately, back and forth, at unrelated speeds). Together the glow drifts in many directions at once and
+   never repeats in a way you can follow: random, flowing, shimmering. Repeating gradients never show a seam.
+   Under them, a steady blue base. */
+/* Sides flow upwards: each side's glow swells up and down (--rise), and a soft flare keeps rising up each
+   edge and fading out near the top (--flare position + --flare-a opacity), left and right out of step. */
+@property --rise-l { syntax: "<percentage>"; inherits: false; initial-value: 70%; }
+@property --rise-r { syntax: "<percentage>"; inherits: false; initial-value: 70%; }
+@property --flare-l { syntax: "<percentage>"; inherits: false; initial-value: 110%; }
+@property --flare-r { syntax: "<percentage>"; inherits: false; initial-value: 110%; }
+@property --flare-a-l { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --flare-a-r { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --v1 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --v2 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --x1 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --y1 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --x2 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --y2 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --x3 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --y3 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --x4 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --y4 { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.feature::before, .tile::before {
+  /* Wavy streaks: each a soft wavy band (SVG tile, repeats without seams), in four sizes. */
+  --l1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='140' viewBox='0 0 300 140'%3E%3Cpath d='M0 70 Q75 36 150 70 T300 70' fill='none' stroke='rgb(37 99 235)' stroke-opacity='0.59' stroke-width='56' stroke-linecap='round'/%3E%3C/svg%3E");
+  --l2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='110' viewBox='0 0 220 110'%3E%3Cpath d='M0 55 Q55 29 110 55 T220 55' fill='none' stroke='rgb(34 211 238)' stroke-opacity='0.56' stroke-width='46' stroke-linecap='round'/%3E%3C/svg%3E");
+  --l3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='90' viewBox='0 0 260 90'%3E%3Cpath d='M0 45 Q65 23 130 45 T260 45' fill='none' stroke='rgb(59 120 246)' stroke-opacity='0.54' stroke-width='38' stroke-linecap='round'/%3E%3C/svg%3E");
+  --l4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='70' viewBox='0 0 180 70'%3E%3Cpath d='M0 35 Q45 19 90 35 T180 35' fill='none' stroke='rgb(6 196 222)' stroke-opacity='0.5' stroke-width='30' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* Wavy bands running up each side (vertical waves), so the sides ripple too. */
+  --s1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='200' viewBox='0 0 70 200'%3E%3Cpath d='M35 0 Q15 50 35 100 T35 200' fill='none' stroke='rgb(37 99 235)' stroke-opacity='0.59' stroke-width='34'/%3E%3C/svg%3E");
+  --s2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='160' viewBox='0 0 70 160'%3E%3Cpath d='M35 0 Q19 40 35 80 T35 160' fill='none' stroke='rgb(34 211 238)' stroke-opacity='0.56' stroke-width='28'/%3E%3C/svg%3E");
+  --base: linear-gradient(90deg, rgb(70 120 245 / 0.6), rgb(60 200 240 / 0.6) 50%, rgb(70 120 245 / 0.6));
+  /* Deeper cyan-blue along the very bottom edge (blue + cyan only, no purple: user, 2026-12-09). */
+  --deep: linear-gradient(to top, rgb(29 100 220 / 0.5), rgb(29 100 220 / 0.18) 18%, transparent 35%);
+  background-image:
+    var(--l1), var(--l2), var(--l3), var(--l4),
+    var(--s1), var(--s2), var(--s1), var(--s2),
+    var(--deep), var(--base);
+  background-repeat: repeat, repeat, repeat, repeat, repeat-y, repeat-y, repeat-y, repeat-y, no-repeat, no-repeat;
+  background-size: 300px 140px, 220px 110px, 260px 90px, 180px 70px, 70px 200px, 70px 160px, 70px 200px, 70px 160px, 100% 100%, 100% 100%;
+  background-position: var(--x1) var(--y1), var(--x2) var(--y2), var(--x3) var(--y3), var(--x4) var(--y4),
+    -8px var(--v1), 6px var(--v2), calc(100% + 8px) var(--v2), calc(100% - 6px) var(--v1), 0 0, 0 0;
+  filter: blur(11px);
+}
+/* No glow on the red "Most asked" tile (user, 2026-12-09): it only lifts on hover. */
+.feature::before { content: none; }
+.bento > li:hover > .feature::before, .bento > li:hover > .tile::before,
+.feature:focus-visible::before, .tile:focus-visible::before {
+  opacity: 1; transform: none;
+  /* Each layer glides continuously along its own diagonal (x and y both loop one tile, at unrelated speeds),
+     so the four layers cross in different directions: random, but flowing, never swinging back and forth. */
+  animation:
+    wx1 3.2s linear infinite, wy1 4.1s linear infinite,
+    wx2 2.6s linear infinite, wy2 3.3s linear infinite,
+    wx3 3.6s linear infinite, wy3 2.3s linear infinite,
+    wx4 2.2s linear infinite, wy4 2.9s linear infinite,
+    side-1 2.4s linear infinite, side-2 1.8s linear infinite,
+    rise-l 2.2s ease-in-out infinite alternate, rise-r 2.7s ease-in-out infinite alternate,
+    flare-l 2.4s cubic-bezier(0.3, 0, 0.6, 1) infinite, flare-r 2.9s cubic-bezier(0.3, 0, 0.6, 1) 0.9s infinite;
+}
+@keyframes rise-l { from { --rise-l: 55%; } to { --rise-l: 92%; } }
+@keyframes rise-r { from { --rise-r: 88%; } to { --rise-r: 52%; } }
+/* Flare: starts at the bottom corner, climbs the edge, brightest low down, gone by the upper third. */
+@keyframes flare-l {
+  0% { --flare-l: 105%; --flare-a-l: 0; }
+  15% { --flare-a-l: 0.85; }
+  100% { --flare-l: 25%; --flare-a-l: 0; }
+}
+@keyframes flare-r {
+  0% { --flare-r: 105%; --flare-a-r: 0; }
+  15% { --flare-a-r: 0.85; }
+  100% { --flare-r: 25%; --flare-a-r: 0; }
+}
+/* Side waves rise up the edges, one wavelength per loop (seamless). */
+@keyframes side-1 { to { --v1: -200px; } }
+@keyframes side-2 { to { --v2: -160px; } }
+@keyframes wx1 { from { --x1: 0px; } to { --x1: 300px; } }
+@keyframes wy1 { from { --y1: 0px; } to { --y1: -140px; } }
+@keyframes wx2 { from { --x2: 0px; } to { --x2: -220px; } }
+@keyframes wy2 { from { --y2: 0px; } to { --y2: 110px; } }
+@keyframes wx3 { from { --x3: 0px; } to { --x3: -260px; } }
+@keyframes wy3 { from { --y3: 0px; } to { --y3: -90px; } }
+@keyframes wx4 { from { --x4: 0px; } to { --x4: 180px; } }
+@keyframes wy4 { from { --y4: 0px; } to { --y4: 70px; } }
+.tileIcon { position: relative; }
+@media (prefers-reduced-motion: reduce) {
+  .bento > li:hover > .feature, .bento > li:hover > .tile { transform: none; }
+  .feature::before, .tile::before { transition: opacity 200ms linear; transform: none; }
+  .bento > li:hover > .feature::before, .bento > li:hover > .tile::before { animation: none; }
+}
+
+.feature:focus-visible, .tile:focus-visible, .askSend:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.feature:focus-visible { outline-color: var(--color-text); }
+
+/* ---------- Tablet: feature full width on top, then 2 × 2 ---------- */
+@media (max-width: 1100px) {
+  .bento { grid-template-columns: 1fr 1fr; }
+  .featureCell { grid-row: auto; grid-column: span 2; }
+}
+
+/* ---------- Phones: one column ---------- */
+@media (max-width: 767px) {
+  .bento { grid-template-columns: 1fr; grid-auto-rows: auto; gap: var(--space-3); }
+  .featureCell { grid-column: auto; }
+  .feature { padding: var(--space-6); }
+  .featureTitle { margin-top: var(--space-6); font-size: var(--text-h1); }
+  .preview { margin-top: var(--space-6); }
+  .tile, .ask { padding: var(--space-4); }
+  .tileTitle { margin-top: var(--space-4); font-size: var(--text-body); }
+  .tileDesc { font-size: var(--text-small); }
+}

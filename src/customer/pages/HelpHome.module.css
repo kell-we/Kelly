@@ -1,62 +1,245 @@
+/* ---------- Hero (Figma v4 D1 hero `959:1167`) ---------- */
+/* Fills the first screen: window height minus the 88px header (+1px line). Content centred vertically.
+   Short windows: grows with its content instead. svh = the visible height on phones (address bar shown). */
 .hero {
+  background: var(--color-hero-bg); padding: 79.5px var(--space-6) 64px; box-sizing: border-box;
+  /* Height follows the content: Ask panel + Popular questions. */
+  min-height: 0;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.hero > .heroInner { width: 100%; }
+.heroInner {
+  max-width: 800px; margin: 0 auto;
+  /* Own layer above the page content (keeps the Ask panel glow above the hero tint, and the search dropdown
+     above every section below). Below the sticky header (z-index 30). */
+  position: relative; z-index: 20;
   display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: 72px var(--space-4) 56px; background: var(--color-bg-subtle); border-bottom: 1px solid var(--color-border);
 }
-.h1 { margin: 0; font-size: var(--text-h1); }
-.lead { margin: var(--space-2) 0 var(--space-6); font-size: var(--text-body); color: var(--color-text-secondary); }
-.askWrap { width: 100%; max-width: 720px; }
-.popular { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); margin-top: var(--space-4); }
-.popularLabel { font-size: var(--text-caption); color: var(--color-text-secondary); }
 
-.body { max-width: 1120px; margin: 0 auto; padding: 48px var(--space-8); display: grid; gap: 48px; }
-.section { display: grid; gap: var(--space-4); scroll-margin-top: var(--space-4); }
-.h2 { margin: 0; font-size: var(--text-h2); }
-.muted { margin: var(--space-1) 0 0; font-size: var(--text-small); color: var(--color-text-secondary); }
-
-.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); }
-.service {
-  display: flex; flex-direction: column; gap: var(--space-3); height: 100%; box-sizing: border-box;
-  padding: var(--space-6) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius);
-  color: inherit; text-decoration: none; background: var(--color-bg);
+/* "Assistant online" pill with the AI ring */
+.status {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  margin: 0; padding: 8px 16px; border: 1.5px solid var(--color-primary); border-radius: 999px;
+  background: var(--color-bg);
+  font: 400 var(--text-small) / 1.2 var(--font-body); color: var(--color-text);
 }
-.service:hover { border-color: var(--color-primary); }
-.service:hover .serviceName { text-decoration: underline; text-underline-offset: 3px; }
-.service:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.icon { width: 40px; height: 40px; flex: none; border-radius: var(--radius); background: var(--color-border); }
-.serviceText { display: flex; flex-direction: column; gap: var(--space-2); }
-.serviceName { font: 600 var(--text-body) / 1.3 var(--font-body); }
-.serviceDesc { font: 400 var(--text-small) / 1.45 var(--font-body); color: var(--color-text-secondary); }
-.count { font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); }
-.chevron { display: none; }
-
-.newHere {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); flex-wrap: wrap;
-  padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius);
+/* Hero search bar, two rows (user, 2026-12-08):
+   row 1 = search icon + typing line (full width); row 2 = "Assistant online" status + send button, bottom right. */
+.askPanel form > div {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto;
+  column-gap: var(--space-3); row-gap: var(--space-1);
+  height: auto; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5, 20px);
 }
-.newButtons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-
-.stillNeed {
-  display: flex; align-items: center; justify-content: center; gap: var(--space-4); flex-wrap: wrap;
-  padding: var(--space-8) var(--space-4) 96px; border-top: 1px solid var(--color-border); background: var(--color-bg-subtle);
+.askPanel form > div > svg { display: none; } /* no search icon in the hero (user, 2026-12-08) */
+.askPanel form > div > input, .askPanel form > div > [data-grow] { grid-row: 1; grid-column: 1 / -1; }
+.askPanel form > div > input { height: 40px; }
+.statusInBox {
+  /* Bottom left, lined up with the start of the typed text. */
+  grid-row: 2; grid-column: 1; align-self: end; justify-self: start; position: relative; top: 6px;
+  margin: 0; padding: 0; border: 0; background: none; white-space: nowrap;
+  font-size: var(--text-caption); color: var(--color-text-secondary);
 }
-.stillTitle { margin: 0; font: 600 var(--text-body) / 1.3 var(--font-body); }
-
-/* D4: phones */
+.askPanel form > div > button[type="submit"] {
+  grid-row: 2; grid-column: 3; width: 40px; height: 40px; border-radius: var(--radius);
+}
 @media (max-width: 767px) {
-  .hero { align-items: stretch; text-align: left; padding: var(--space-6) var(--space-4); }
-  .h1 { font-size: var(--text-h2); }
-  .lead, .popular { display: none; }
-  .h1 { margin-bottom: var(--space-4); }
-  .body { padding: var(--space-6) var(--space-4); gap: var(--space-8); }
-  .h2 { font-size: var(--text-body); }
-  .grid { grid-template-columns: 1fr; gap: var(--space-2); }
-  .service { flex-direction: row; align-items: center; min-height: 66px; padding: var(--space-3) var(--space-4); }
-  .icon { width: 32px; height: 32px; }
-  .serviceText { flex: 1; }
-  .serviceName { font-size: var(--text-small); }
-  .serviceDesc, .count { display: none; }
-  .chevron { display: block; font-size: 18px; color: var(--color-text-secondary); }
-  .newHere { padding: var(--space-4); }
-  .newButtons { width: 100%; }
-  .newButtons > * { flex: 1 1 100%; }
+  .askPanel form > div { padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
+  .statusInBox { display: none; } /* no room on phones */
 }
+/* Green = a real status (online). Soft static glow + a gentle "live" pulse ring. */
+.dot {
+  position: relative; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--color-green);
+  box-shadow: 0 0 6px 1px rgb(21 128 61 / 0.45);
+}
+.dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--color-green);
+  animation: online-pulse 2s ease-out infinite; /* transform + opacity only: runs off the main thread */
+}
+@keyframes online-pulse {
+  0% { transform: scale(1); opacity: 0.5; }
+  70%, 100% { transform: scale(2.6); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .dot::after { animation: none; opacity: 0; } }
+
+/* SC/Hero: Montserrat Bold 48/56, -2% tracking. Website hero only. */
+.h1 {
+  margin: 0; font: 700 var(--text-hero) / 56px var(--font-heading); letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+.h1Accent { display: block; color: var(--color-primary); }
+/* Scroll-linked (see HelpHome, --x): as the page scrolls up, the headline and intro line move down a little
+   (so they trail behind), shrink slightly and fade. Separate translate / scale so the intro's transform is untouched. */
+.h1, .lead { will-change: opacity, translate, scale; }
+.h1 { opacity: calc(1 - var(--x, 0) * 0.9); translate: 0 calc(var(--x, 0) * 56px); scale: calc(1 - var(--x, 0) * 0.08); }
+.lead { opacity: calc(1 - var(--x, 0)); translate: 0 calc(var(--x, 0) * 36px); scale: calc(1 - var(--x, 0) * 0.05); }
+.lead {
+  max-width: 600px; margin: var(--space-6) 0 40px;
+  font: 400 var(--text-body) / 1.6 var(--font-body); color: var(--color-text-secondary);
+}
+
+/* Ask panel: a stationary border whose gradient colours flow around the whole outline at an even speed.
+   useFlowBorder rewrites the gradient on .flowRing / .flowGlow each frame (empty layers, so it stays cheap).
+   The gradient below is the static fallback (reduced motion, before the script runs). The border never moves. */
+.askPanel {
+  --flow-border: 2px;
+  position: relative;
+  width: 100%; box-sizing: border-box; padding: var(--space-1);
+  border: var(--flow-border) solid transparent; border-radius: var(--radius-tile);
+  background: var(--color-bg) padding-box;
+}
+/* Intro sweep (first visit): the ring draws itself clockwise from the top-left corner round the whole border,
+   then the glow flashes brighter and settles (sweepBorder in lib/useFlowBorder sets --sweep / --sweep-from each
+   frame, at an even speed for any panel size). At rest --sweep is past 360deg, so the whole ring shows. */
+@property --sweep { syntax: "<angle>"; inherits: false; initial-value: 380deg; }
+@property --sweep-from { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.flowRing, .flowGlow {
+  --sweep-mask: conic-gradient(from var(--sweep-from), #000 calc(var(--sweep) - 12deg), transparent var(--sweep));
+  position: absolute; inset: calc(var(--flow-border) * -1); border-radius: inherit; pointer-events: none;
+  /* Static fallback: the same soft wave as the animation, three cycles round. */
+  background-image: repeating-conic-gradient(
+    var(--color-primary) 0%, var(--color-beam-electric) 8.33%, #c4d5ff 16.67%, var(--color-beam-electric) 25%,
+    var(--color-primary) 33.33%
+  );
+}
+/* Ring: only the border band shows. contain: paint keeps each frame's redraw to this layer. */
+.flowRing {
+  contain: strict;
+  border: var(--flow-border) solid transparent; background-origin: border-box; background-clip: border-box;
+  /* Layer 1 = the intro sweep (all visible once it's done); layers 2–3 cut out the middle so only the ring shows. */
+  -webkit-mask: var(--sweep-mask), linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: source-in, xor;
+  mask: var(--sweep-mask) intersect, linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+}
+/* Soft glow behind the panel. The layer is 24px bigger on every side (transparent padding, gradient painted
+   only in the content box) so the blur fades out inside the layer's own bounds. Without that room some
+   browsers cut the blur off at the layer edge and a hard rectangle shows around the panel. */
+.flowGlow {
+  --glow-room: 24px;
+  inset: calc(var(--flow-border) * -1 - var(--glow-room)); padding: var(--glow-room);
+  border-radius: calc(var(--radius-tile) + var(--glow-room));
+  background-origin: content-box; background-clip: content-box;
+  z-index: -1; filter: blur(12px); opacity: 0.35;
+}
+/* One border only: the flowing ring. The search field inside has no border or shadow of its own
+   (an error still shows its 2px outline). */
+.askPanel form > div { border-color: transparent !important; box-shadow: none !important; }
+/* Article matches: float 8px above the whole Ask panel (below when there's no room), over the page.
+   Never resizes the panel or hero. */
+.dropdown { position: absolute; top: calc(100% + var(--space-2)); left: calc(var(--flow-border) * -1); right: calc(var(--flow-border) * -1); z-index: 20; }
+/* The card frame is on the wrapper (rounded, clips); the list scrolls inside it with a slim scroll bar
+   inset from the edge and the rounded corners, so it never pokes out of the card. */
+.dropdown {
+  border: 1px solid var(--color-border); border-radius: var(--radius-tile); background: var(--color-bg);
+  box-shadow: 0 12px 32px rgb(31 41 55 / 0.14); overflow: hidden;
+  padding: var(--space-2) 4px var(--space-2) 0;
+}
+.dropdown > div {
+  margin: 0; border: 0; border-radius: 0; box-shadow: none; background: none;
+  max-height: calc(var(--drop-room, 420px) - 2 * var(--space-2) - 2px); overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: #c5c9d1 transparent;
+}
+/* Opening upwards: sits 8px above the panel, over the headline; shadow points up. */
+.dropUp { top: auto; bottom: calc(100% + var(--space-2)); }
+.dropUp { box-shadow: 0 -12px 32px rgb(31 41 55 / 0.14); }
+
+/* ---------- Body ---------- */
+/* Full-width bands: one per section, alternating backgrounds so each part reads as its own category. */
+.band { padding: 96px 0; }
+.bandGrey { background: var(--color-bg-subtle); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.bandInner { max-width: 1312px; margin: 0 auto; padding: 0 var(--space-8); box-sizing: border-box; display: grid; gap: var(--space-8); }
+/* Category label above each section heading */
+.eyebrow { margin: 0 0 var(--space-2); font: 600 var(--text-caption) / 1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary); }
+.section { display: grid; gap: var(--space-8); }
+/* Nav links scroll to these headings (#topics, #popular): stop below the sticky header. */
+.section [id] { scroll-margin-top: calc(88px + var(--space-6)); }
+.sectionHead { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-6); flex-wrap: wrap; }
+.h2 { margin: 0; font: 600 var(--text-h1) / 1.25 var(--font-heading); letter-spacing: -0.01em; }
+.sub { margin: var(--space-2) 0 0; font: 400 var(--text-body) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.allLink {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  color: var(--color-primary); font: 600 var(--text-body) / 1 var(--font-body); text-decoration: none;
+}
+.allLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Popular question rows (SC/Trending row `964:107`), used by the FAQ in the hero */
+.qNum { width: 32px; flex: none; font: 700 var(--text-h2) / 1 var(--font-heading); color: var(--color-primary); }
+.qText { flex: 1; display: flex; flex-direction: column; gap: var(--space-1); }
+.qTitle { font: 600 var(--text-body) / 1.35 var(--font-body); }
+.qMeta { font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+.qChevron { flex: none; color: var(--color-text-secondary); }
+.allLink:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+
+/* ---------- D4: phones ---------- */
+@media (max-width: 767px) {
+  .hero { padding: 56px var(--space-4) 56px; }
+  .h1 { margin-top: 0; font-size: 32px; line-height: 40px; }
+  .lead { margin: var(--space-4) 0 var(--space-6); font-size: var(--text-small); }
+  .status { font-size: var(--text-caption); }
+  .askPanel { padding: var(--space-2); }
+  .band { padding: 56px 0; }
+  .bandInner { padding: 0 var(--space-4); }
+  .section { gap: var(--space-4); }
+  .h2 { font-size: var(--text-h2); }
+  .sub { font-size: var(--text-small); }
+}
+
+/* ---------- Popular questions inside the hero ---------- */
+.heroPopular { width: 100%; margin-top: 40px; text-align: left; }
+.heroPopularHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); padding: 0 var(--space-3); }
+.heroPopularTitle { margin: 0; font: 600 var(--text-body) / 1.3 var(--font-heading); color: var(--color-text); }
+.heroPopularSub { font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+/* 2 columns, numbered down each column */
+.heroQuestions {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: var(--space-3) var(--space-3); /* 12px between rows */
+  grid-auto-rows: 1fr; /* every card as tall as the tallest, so the rows line up */
+}
+.heroQuestion {
+  display: flex; align-items: center; gap: var(--space-3); height: 100%; box-sizing: border-box;
+  padding: 14px var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card);
+  background: var(--color-bg); color: var(--color-text); text-decoration: none;
+  transition: border-color 180ms ease-out, background-color 180ms ease-out;
+}
+.heroQuestion .qNum { width: 24px; font-size: var(--text-small); }
+.heroQuestion .qText { gap: 2px; min-width: 0; }
+.heroQuestion .qTitle {
+  font: 600 var(--text-small) / 1.35 var(--font-body);
+  /* One line; long questions end in "…" (full text in the tooltip and on the article page) */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.heroQuestion .qText { overflow: hidden; }
+.heroQuestion:hover { border-color: var(--color-primary); }
+.heroQuestion:hover .qTitle, .heroQuestion:hover .qChevron { color: var(--color-primary); }
+.heroQuestion:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .heroPopular { margin-top: var(--space-8); }
+  .heroQuestions { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
+  .heroPopularSub { display: none; }
+}
+
+/* ---------- Intro (first visit only, see lib/intro.ts) ----------
+   The hero builds itself: headline, accent line, text, Ask panel, then the FAQ, each part rising a little and
+   fading in, overlapping so it reads as one smooth motion. Only opacity + transform (cheap for the browser, no
+   blur). "wait" keeps the parts hidden until the page is ready; "backwards" fill hands each part back to its
+   normal styles afterwards (so hovers and focus work as usual). */
+.introWait .h1, .introWait .lead, .introWait .askPanel, .introWait .heroPopular { opacity: 0; }
+@keyframes intro-rise { from { opacity: 0; transform: translate3d(0, 16px, 0); } }
+.intro .h1, .intro .h1Accent, .intro .lead, .intro .askPanel, .intro .heroPopularHead, .intro .heroQuestions > li {
+  animation: intro-rise 1000ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.intro .h1Accent { animation-delay: 120ms; }
+.intro .lead { animation-delay: 220ms; }
+.intro .askPanel { animation-delay: 320ms; }
+.intro .heroPopularHead { animation-delay: 440ms; }
+.intro .heroQuestions > li { animation-delay: calc(500ms + var(--q, 0) * 50ms); }
+/* The Ask panel's border draws itself round once the panel has arrived, then keeps flowing as usual */
+/* Until the sweep starts (sweepBorder takes over once the panel has arrived), the ring and glow stay hidden */
+.intro .flowRing { --sweep: 0deg; }
+.intro .flowGlow { opacity: 0; }
+.intro .heroQuestions > li:nth-child(2) { --q: 1; }
+.intro .heroQuestions > li:nth-child(3) { --q: 2; }
+.intro .heroQuestions > li:nth-child(4) { --q: 3; }
+.intro .heroQuestions > li:nth-child(5) { --q: 4; }
+.intro .heroQuestions > li:nth-child(n + 6) { --q: 5; }
+@media (prefers-reduced-motion: reduce) { .intro *, .introWait * { animation: none !important; opacity: 1 !important; } .flowGlow { opacity: 0.35 !important; } }

@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@shared/api";
 import type { Article } from "@shared/types";
-import { Button } from "@shared/components";
+import { SparklesIcon } from "./Icons";
 import s from "./SearchMatches.module.css";
 
 /**
  * Article matches under the D1 ask box, as you type.
- * No matches → "No articles match …" + Ask the assistant with the same words (never a dead end).
+ * No matches → "No articles match …" + a hint to send the question to the assistant (never a dead end).
  */
-export function SearchMatches({ query, onAsk }: { query: string; onAsk: (q: string) => void }) {
+export function SearchMatches({ query }: { query: string }) {
   const [results, setResults] = useState<Article[] | null>(null);
   const [failed, setFailed] = useState(false);
   const q = query.trim();
@@ -38,8 +38,11 @@ export function SearchMatches({ query, onAsk }: { query: string; onAsk: (q: stri
         <p className={s.note}>Searching…</p>
       ) : results.length === 0 ? (
         <div className={s.none}>
-          <p className={s.note}>No articles match “{q}”.</p>
-          <Button variant="secondary" onClick={() => onAsk(q)}>Ask the assistant</Button>
+          <span className={s.noneIcon} aria-hidden="true"><SparklesIcon size={18} /></span>
+          <span className={s.noneText}>
+            <span className={s.noneTitle}>No articles match “{q}”</span>
+            <span className={s.noneSub}>The assistant can still help. Press Enter or the send button to ask it.</span>
+          </span>
         </div>
       ) : (
         <ul className={s.list}>

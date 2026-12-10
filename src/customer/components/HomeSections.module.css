@@ -1,0 +1,197 @@
+.h2 { margin: 0; font: 600 var(--text-h1) / 1.25 var(--font-heading); letter-spacing: -0.01em; }
+.sub { margin: var(--space-2) 0 0; font: 400 var(--text-body) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+
+.eyebrow {
+  display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2);
+  font: 600 var(--text-caption) / 1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary);
+}
+
+/* ================= 2. Recently updated: changelog list ================= */
+.recent { display: grid; grid-template-columns: 280px 1fr; gap: 48px; align-items: start; }
+/* Grey band: the list sits in a white card */
+.changelog { justify-self: start; width: 100%; max-width: 672px; /* short list, right next to the intro */ list-style: none; margin: 0; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-tile); background: var(--color-bg); }
+.changelog li:last-child .logRow { border-bottom: 0; }
+.logRow {
+  display: grid; grid-template-columns: 120px 1fr 18px; align-items: center; gap: var(--space-6);
+  padding: 24px var(--space-4); border-bottom: 1px solid var(--color-border); color: inherit; text-decoration: none;
+}
+.logDate { font: 500 var(--text-small) / 1.35 var(--font-body); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.logMain { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
+.logTitle { font: 600 var(--text-body) / 1.35 var(--font-body); color: var(--color-text); }
+/* Word-only tags (style guide): "New" = Ecomdy brand red (small marketing accent, like the nav "New" pill),
+   "Updated" = brand blue #2F2BC6 with white text. Not status colours. */
+.logTag {
+  flex: none; padding: 3px 8px; border-radius: 999px;
+  font: 600 var(--text-caption) / 1.2 var(--font-body);
+}
+.logTagNew { background: var(--color-brand-red); color: #fff; }
+.logTagUpdated { background: var(--color-primary); color: #fff; }
+.logChevron { align-self: center; }
+.allUpdates {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: var(--space-4);
+  font: 600 var(--text-small) / 1.3 var(--font-body); color: var(--color-primary); text-decoration: none;
+}
+.allUpdates svg { transition: transform 150ms ease-out; }
+.allUpdates:hover { text-decoration: underline; text-underline-offset: 3px; }
+.allUpdates:hover svg { transform: translateX(3px); }
+.logChevron { color: var(--color-text-secondary); }
+.logRow:hover .logTitle, .logRow:hover .logChevron { color: var(--color-primary); }
+
+/* ================= 3. New to Ecomdy: split panel ================= */
+.newSection { display: flex; flex-direction: column; align-items: center; gap: 48px; }
+.newHead { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 640px; }
+.newTitle { margin: 0; font: 700 40px / 1.15 var(--font-heading); letter-spacing: -0.02em; color: var(--color-text); } /* landing-style headline (outside the 6-size scale, like the hero) */
+.newText { margin: var(--space-3) 0 0; font: 400 var(--text-body) / 1.55 var(--font-body); color: var(--color-text-secondary); }
+.newCards { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-6); }
+.newCards > li { display: flex; }
+/* Tinted card: title + one line at the top, centred; illustration pinned to the bottom and cut off by the card */
+.newCard {
+  flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
+  height: 300px; box-sizing: border-box; padding: 32px var(--space-6) 0; overflow: hidden;
+  border-radius: 24px; color: inherit; text-decoration: none;
+  transition: transform 250ms ease-out, box-shadow 250ms ease-out;
+}
+.newCard:hover { transform: translateY(-4px); box-shadow: 0 18px 36px -20px rgb(31 41 55 / 0.35); }
+/* Blue and cyan blended, in soft tints that sit with the site's pale indigo surfaces: a smooth blue → cyan sweep across the bottom of the card, fading evenly up into a pale
+   top (several stops, so there's no visible edge). The direction flips on the middle card so the row doesn't
+   look repeated. */
+.tint0, .tint1, .tint2 {
+  --dir: 90deg;
+  background:
+    linear-gradient(180deg, #f8faff 0%, #f8faff 34%, rgb(248 250 255 / 0.9) 46%, rgb(248 250 255 / 0.62) 60%,
+      rgb(248 250 255 / 0.3) 76%, rgb(248 250 255 / 0.08) 90%, rgb(248 250 255 / 0) 100%),
+    linear-gradient(var(--dir), #84a6f6, #80c2f1 50%, #7cd6e8);
+}
+.tint1 { --dir: 270deg; }
+.tint2 { --dir: 90deg; }
+.newCardTitle { font: 600 var(--text-h2) / 1.3 var(--font-heading); color: var(--color-text); }
+.newCardText { margin-top: var(--space-2); max-width: 30ch; font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+/* Illustration: a white "app" panel rising from the bottom edge; nudges up a little on hover */
+.art { margin-top: auto; width: 100%; display: flex; justify-content: center; text-align: left; }
+.artPanel {
+  width: 86%; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) 40px; margin-bottom: -24px;
+  border-radius: 16px; background: var(--color-bg); box-shadow: 0 10px 30px -14px rgb(31 41 55 / 0.3);
+  transform: translateY(8px); transition: transform 300ms ease-out;
+}
+.newCard:hover .artPanel { transform: translateY(0); }
+/* Pop-in (see NewToEcomdy): when the row is reached, each card fades in and grows from 85% with a soft
+   overshoot, 1s each, 180ms apart, left to right; its white panel then slides up into it. Uses opacity, scale and
+   translate (not transform), so the hover lift still works. Hidden again (instantly) once the row is off screen. */
+.newCards.newCards > li { opacity: 1; translate: none; } /* not the section's scroll-linked stagger (Reveal): the cards have their own pop-in */
+.newCards > li:nth-child(2) { --i: 1; }
+.newCards > li:nth-child(3) { --i: 2; }
+.newCard { opacity: 0; scale: 0.85; translate: 0 32px; }
+.artPanel { translate: 0 120px; }
+.cardsIn .newCard {
+  opacity: 1; scale: 1; translate: none;
+  transition: opacity 900ms ease-out, scale 1000ms cubic-bezier(0.34, 1.25, 0.64, 1), translate 1000ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 250ms ease-out, box-shadow 250ms ease-out;
+  transition-delay: calc(var(--i, 0) * 180ms), calc(var(--i, 0) * 180ms), calc(var(--i, 0) * 180ms), 0ms, 0ms;
+}
+.cardsIn .artPanel {
+  translate: none;
+  transition: translate 900ms cubic-bezier(0.22, 1, 0.36, 1) calc(350ms + var(--i, 0) * 180ms), transform 300ms ease-out;
+}
+.artBubbleMe {
+  align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 12px 12px 4px 12px;
+  background: var(--color-primary); color: #fff; font: 400 var(--text-caption) / 1.4 var(--font-body);
+}
+.artBubbleBot {
+  align-self: flex-start; max-width: 90%; display: flex; gap: 6px; align-items: flex-start; padding: 8px 12px;
+  border-radius: 12px 12px 12px 4px; background: var(--color-bg-subtle); border: 1px solid var(--color-border);
+  color: var(--color-text); font: 400 var(--text-caption) / 1.4 var(--font-body);
+}
+.artBubbleBot svg { flex: none; margin-top: 2px; color: var(--color-primary); }
+.artRow { display: flex; align-items: center; gap: var(--space-3); padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; }
+.artLogo {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none;
+  border-radius: 50%; background: var(--color-text); color: #fff; font: 700 var(--text-caption) / 1 var(--font-heading);
+}
+.artRowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.artRowText strong { font: 600 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); }
+.artRowText small { font: 400 11px / 1.3 var(--font-body); color: var(--color-text-secondary); }
+.artActive { flex: none; padding: 3px 8px; border-radius: var(--radius); background: var(--color-green-bg); color: var(--color-green); font: 600 11px / 1.2 var(--font-body); }
+.artDocTitle { font: 700 var(--text-small) / 1.3 var(--font-heading); color: var(--color-text); }
+.artShort { align-self: flex-start; padding: 3px 8px; border-radius: 999px; background: var(--color-primary-light); color: var(--color-primary); font: 600 11px / 1.2 var(--font-body); }
+.artLine { display: block; height: 8px; border-radius: 4px; background: var(--color-bg-subtle); border: 1px solid var(--color-border); box-sizing: border-box; }
+.newAll { margin-top: var(--space-4); }
+/* Contact row under the cards: no box of its own (the email field is the only frame), just a thin line above */
+.newFoot {
+  width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--space-8);
+  padding-top: var(--space-8); border-top: 1px solid var(--color-border);
+}
+.newFootText { display: flex; flex-direction: column; gap: 4px; }
+.newFootTitle { margin: 0; font: 600 var(--text-h2) / 1.3 var(--font-heading); color: var(--color-text); }
+.newFootSub { margin: 0; font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.newFoot .capture, .newFoot .sent { margin-top: 0; flex: 0 1 440px; }
+@media (prefers-reduced-motion: reduce) {
+  .newCard, .artPanel { transition: none; }
+  .newCard:hover, .newCard:hover .artPanel { transform: none; }
+  .newCard, .artPanel, .cardsIn .newCard, .cardsIn .artPanel { translate: none; scale: none; opacity: 1; transition: none; }
+}
+
+/* Brand red: small accents in the New to Ecomdy section only */
+.red { color: var(--color-brand-red); }
+/* Email capture: one field with the button inside it */
+.capture { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; max-width: 440px; margin-top: var(--space-2); }
+.captureLabel { font: 500 var(--text-small) / 1.4 var(--font-body); color: var(--color-text); }
+.captureField {
+  display: flex; align-items: center; gap: var(--space-2); height: 52px; box-sizing: border-box; padding: 0 6px 0 20px;
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg);
+}
+.captureField:focus-within { box-shadow: 0 0 0 1px rgb(31 41 55 / 0.06), 0 0 8px rgb(31 41 55 / 0.18); }
+.captureInvalid { border: 2px solid var(--color-primary); padding: 0 5px 0 19px; }
+.captureInput { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font: 400 var(--text-body) / 1 var(--font-body); color: var(--color-text); }
+.captureInput::placeholder { color: var(--color-text-secondary); }
+.captureButton {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 40px; height: 40px; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--color-primary); color: var(--color-on-primary);
+  transition: transform 60ms, background-color 180ms ease-out;
+}
+.captureButton:hover:not(:disabled) { background: var(--color-primary-hover); }
+.captureButton:active:not(:disabled) { transform: scale(0.94); }
+.captureButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.captureButton:disabled { cursor: default; }
+.captureButton svg { transition: transform 180ms ease-out; }
+.captureButton:hover:not(:disabled) svg { transform: translateX(2px); }
+.captureSpinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.35); border-top-color: #fff; animation: capture-spin 700ms linear infinite; }
+@keyframes capture-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .captureSpinner { animation-duration: 2s; } .captureButton:hover svg { transform: none; } }
+.captureError { margin: 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); }
+/* Success */
+.sent {
+  display: flex; align-items: flex-start; gap: var(--space-3); max-width: 440px; margin-top: var(--space-2); padding: var(--space-4);
+  border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg);
+  font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text);
+}
+.sentIcon {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex: none;
+  border-radius: 50%; background: var(--color-green-bg); color: var(--color-green); font-weight: 700;
+}
+.textButton { padding: 0; border: 0; background: none; color: var(--color-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.textButton:hover { text-decoration: underline; text-underline-offset: 3px; }
+.textButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.allLink { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-primary); font: 600 var(--text-small) / 1 var(--font-body); text-decoration: none; }
+.allLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.logRow:focus-visible, .newCard:focus-visible, .allLink:focus-visible, .allUpdates:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .allUpdates:hover svg { transform: none; } }
+
+/* ---------- Tablet ---------- */
+@media (max-width: 1100px) {
+  .recent { grid-template-columns: 1fr; gap: var(--space-6); }
+  .newCards { grid-template-columns: 1fr; max-width: 480px; }
+  .newFoot { flex-direction: column; align-items: stretch; max-width: 480px; }
+  .newFoot .capture, .newFoot .sent { flex: none; max-width: none; }
+}
+/* ---------- Phones ---------- */
+@media (max-width: 767px) {
+  .h2 { font-size: var(--text-h2); }
+  .sub { font-size: var(--text-small); }
+  .logRow { grid-template-columns: 1fr 18px; gap: var(--space-1) var(--space-3); }
+  .logDate { grid-column: 1; grid-row: 2; font-size: var(--text-caption); }
+  .logChevron { grid-column: 2; grid-row: 1 / span 2; }
+  .newTitle { font-size: var(--text-h1); }
+}

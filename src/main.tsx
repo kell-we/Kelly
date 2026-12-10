@@ -1,15 +1,20 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "@shared/tokens/tokens.css";
 import { CustomerRoutes } from "@customer/routes";
 import { AdminRoutes } from "@admin/routes";
-import { ComponentsPage } from "@shared/preview/ComponentsPage";
+
+// Preview of every shared component: a reference while building, so only in development (`npm run dev`). It is
+// left out of the live site completely (not even downloaded); there /components goes to Help home.
+const ComponentsPage = import.meta.env.DEV
+  ? lazy(() => import("@shared/preview/ComponentsPage").then((m) => ({ default: m.ComponentsPage })))
+  : null;
 
 // App shell (owner: Kelly). One website, two views:
 //   /help/*   customer view  → src/customer (Kelly)
 //   /admin/*  admin view     → src/admin    (Bel)
-//   /components  preview of every shared component (dev reference)
+//   /components  preview of every shared component (development only)
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
@@ -17,7 +22,9 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/" element={<Navigate to="/help" replace />} />
         <Route path="/help/*" element={<CustomerRoutes />} />
         <Route path="/admin/*" element={<AdminRoutes />} />
-        <Route path="/components" element={<ComponentsPage />} />
+        {ComponentsPage && <Route path="/components" element={<Suspense fallback={null}><ComponentsPage /></Suspense>} />}
+        {/* Any other address (also /components on the live site): Help home */}
+        <Route path="*" element={<Navigate to="/help" replace />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

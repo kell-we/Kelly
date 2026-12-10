@@ -1,11 +1,12 @@
 /* Shared design tokens (owner: Kelly; the admin view uses them as they are).
-   Type and shape come from Bel's style guide (Figma node 754:2).
-   Colours are still the greyscale wireframe values.
-   TODO: swap in the style guide's colours when high-fi starts. */
+   Type and shape: Bel's style guide (Figma page 03, node 754:2).
+   Colours: the style guide / Figma variables "Support / Semantic" (Light), set 7 Dec 2026.
+   Partners only swap --color-primary (+ its hover/light). Status colours are only for real statuses. */
 :root {
   --font-heading: "Montserrat", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
 
+  --text-hero: 48px; /* SC/Hero: website hero headline only */
   --text-h1: 28px;
   --text-h2: 20px;
   --text-body: 16px;
@@ -21,18 +22,42 @@
 
   --radius: 8px;
   --radius-bubble: 12px;
+  --radius-card: 12px;
+  --radius-tile: 16px;
   --radius-pill: 16px;
   --button-height: 40px;
 
-  --color-text: #222222;
-  --color-text-secondary: #6b6b6b;
-  --color-border: #e0e0e0;
-  --color-bg-subtle: #f7f7f7;
-  --color-primary: #333333;
+  /* Theme */
+  --color-text: #1f2937;
+  --color-text-secondary: #6b7280;
+  --color-border: #e5e7eb;
+  --color-bg-subtle: #f9fafb;
   --color-bg: #ffffff;
+  --color-primary: #2f2bc6;
+  --color-primary-hover: #4844cd; /* main at 88% on white */
+  --color-primary-light: #eeeefc;
+  /* Website hero only: white + light at 30% (≈ #FAFAFE), a touch lighter than the light bands. */
+  --color-hero-bg: color-mix(in srgb, var(--color-primary-light) 30%, #ffffff);
   --color-on-primary: #ffffff;
-  --color-primary-hover: #000000;
-  --color-disabled-bg: #e0e0e0;
+  --color-disabled-bg: #e5e7eb;
+  /* Brand red: Ecomdy logo + small marketing accents on the website only. Never errors or statuses. */
+  --color-brand-red: #ff003b;
+  /* Electric blue: only for the flowing gradient border on the website Ask panel. */
+  --color-beam-electric: #3d7bff;
+
+  /* Status colours (text / background) */
+  --color-amber: #b45309;
+  --color-amber-bg: #fef3c7;
+  --color-green: #15803d;
+  --color-green-bg: #dcfce7;
+  --color-red: #b91c1c;
+  --color-red-bg: #fee2e2;
+
+  /* "AI ring": gradient border on everything AI (Ask panel, chat panels, assistant tags) */
+  --ai-ring: linear-gradient(90deg, #2f2bc6, #eeeefc 50%, rgb(47 43 198 / 0.6));
+  /* SC/Elevation 3 (floating chat) and SC/Glow · AI entry (chat launcher only) */
+  --shadow-chat: 0 12px 32px rgb(31 41 55 / 0.12);
+  --shadow-glow: 0 16px 40px -12px rgb(47 43 198 / 0.45);
 }
 
 body {
