@@ -7,34 +7,40 @@
 /* Focus: nothing moves or changes colour; a soft shadow appears evenly all around the border. */
 .box { transition: box-shadow 180ms ease-out; }
 .box:focus-within { box-shadow: 0 0 0 1px rgb(31 41 55 / 0.06), 0 0 8px rgb(31 41 55 / 0.18); } /* tight and defined */
-.invalid { border: 2px solid var(--color-primary); padding-left: 23px; padding-right: 7px; }
 .icon { flex: none; color: var(--color-text-secondary); }
 .input {
   flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none;
   color: var(--color-text); font: 400 var(--text-body) / 1.2 var(--font-body);
 }
 .input::placeholder { color: var(--color-text-secondary); }
+/* Multi-line question box: one row by default, grows with the text (grid hack), scrolls after ~5 lines */
+.grow { display: grid; flex: 1; min-width: 0; }
+.grow::after {
+  content: attr(data-value); visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden;
+}
+.grow > textarea, .grow::after {
+  grid-area: 1 / 1 / 2 / 2; box-sizing: border-box; margin: 0; padding: 9px 0; border: 0;
+  font: 400 var(--text-body) / 1.4 var(--font-body); max-height: 136px;
+}
+.multiline { height: auto; resize: none; overflow-y: auto; }
 .input::-webkit-search-cancel-button { cursor: pointer; }
 /* Ask: round send button (same as the "Can't see your topic?" tile). */
 .ask {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
   background: var(--color-primary); color: var(--color-on-primary);
-  transition: transform 60ms;
+  transition: transform 60ms, background-color 180ms ease-out;
 }
 .ask:hover { background: var(--color-primary-hover); }
 .ask:active { transform: scale(0.94); }
 .ask:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.error { margin: var(--space-2) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); text-align: left; }
 /* Compact: page-header search (service pages, all articles). Slim pill, narrower. */
 .compact { max-width: 560px; }
 .compact .box { height: 48px; gap: var(--space-2); padding: 0 6px 0 var(--space-4); border-radius: 999px; }
-.compact .invalid { padding-left: 15px; padding-right: 5px; }
 .compact .input { font-size: var(--text-small); }
 .compact .ask { width: 36px; height: 36px; }
 @media (max-width: 767px) {
   .box { height: 56px; padding-left: var(--space-4); }
-  .invalid { padding-left: 15px; }
   .ask { width: 40px; height: 40px; }
   .compact .box { height: 48px; padding-left: var(--space-4); }
   .compact .ask { width: 36px; height: 36px; }

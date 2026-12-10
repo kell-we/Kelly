@@ -20,6 +20,7 @@ export function useFlowBorder(
   layers: RefObject<HTMLElement | null>[],
   colours: string[],
   durationMs = 5000,
+  mode: "flow" | "radiate" = "flow",
 ) {
   useEffect(() => {
     const el = ref.current;
@@ -50,11 +51,13 @@ export function useFlowBorder(
     const draw = (now: number) => {
       if (!running) return;
       const shift = ((now - start) % durationMs) / durationMs; // 0..1, one lap per duration
+      const t = ((now - start) / durationMs) * 2 * Math.PI; // radiate: one "beat" per duration
       const stops: string[] = [];
       for (let k = 0; k <= SAMPLES; k++) {
         const f = k / SAMPLES; // fraction of the perimeter, starting top-centre, clockwise
         const angle = k === SAMPLES ? 360 : angleAt(f, w, h, r);
-        stops.push(`${colourAt(palette, f - shift)} ${angle.toFixed(2)}deg`);
+        const colour = mode === "radiate" ? rampAt(palette, radiance(f, t)) : colourAt(palette, f - shift);
+        stops.push(`${colour} ${angle.toFixed(2)}deg`);
       }
       const gradient = `conic-gradient(from 0deg, ${stops.join(", ")})`;
       for (const target of targets) target.style.backgroundImage = gradient;
@@ -65,11 +68,11 @@ export function useFlowBorder(
       pause(); io.disconnect(); ro.disconnect();
       for (const target of targets) target.style.removeProperty("background-image");
     };
-  }, [ref, colours, durationMs]); // layers: a fixed list of refs
+  }, [ref, colours, durationMs, mode]); // layers: a fixed list of refs
 }
 
 /** Conic angle (0deg = up, clockwise) of the point at fraction f of a rounded rectangle's perimeter. */
-function angleAt(f: number, w: number, h: number, r: number): number {
+export function angleAt(f: number, w: number, h: number, r: number): number {
   const sw = w - 2 * r, sh = h - 2 * r, arc = (Math.PI / 2) * r;
   // Clockwise from top-centre: half top, arc, right, arc, bottom, arc, left, arc, half top.
   const segs = [sw / 2, arc, sh, arc, sw, arc, sh, arc, sw / 2];
@@ -103,6 +106,32 @@ function angleAt(f: number, w: number, h: number, r: number): number {
   return (deg + 360) % 360;
 }
 
+/**
+ * Radiate mode: brightness (0..1) at fraction f of the outline at time t. A mix of soft waves with different
+ * lengths, speeds and directions (two drift one way, one the other, one swells in place), so patches of
+ * colour brighten and fade in different places instead of one band running round. Whole numbers of waves
+ * per lap, so the start/end of the outline join without a seam.
+ */
+function radiance(f: number, t: number): number {
+  const a = 2 * Math.PI * f;
+  const v =
+    0.34 * Math.sin(2 * a + 0.55 * t) +
+    0.28 * Math.sin(3 * a - 0.8 * t + 1.3) +
+    0.24 * Math.sin(5 * a + 0.4) * Math.sin(1.3 * t + 0.7) +
+    0.18 * Math.sin(a - 0.35 * t + 2.1);
+  return Math.min(1, Math.max(0, 0.5 + v / 1.6));
+}
+
+/** Colour at position v (0..1) along a palette used as a ramp (first colour = 0, last = 1), eased. */
+function rampAt(palette: Rgb[], v: number): string {
+  const p = v * (palette.length - 1);
+  const i = Math.min(Math.floor(p), palette.length - 2);
+  const t = (1 - Math.cos((p - i) * Math.PI)) / 2;
+  const a = palette[i], b = palette[i + 1];
+  const c = a.map((x, j) => Math.round(x + (b[j] - x) * t));
+  return `rgb(${c[0]} ${c[1]} ${c[2]})`;
+}
+
 type Rgb = [number, number, number];
 
 /** Colour at fraction f of a looping palette (evenly spaced, wraps back to the first colour). */
@@ -119,4 +148,69 @@ function colourAt(palette: Rgb[], f: number): string {
 function toRgb(hex: string): Rgb {
   const v = parseInt(hex.replace("#", ""), 16);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+/**
+ * Intro: the border ring draws itself once, clockwise from the top-left corner, at an even speed along the
+ * border (any panel size: distance round the rounded rectangle is turned into conic angles, like the flow),
+ * then the glow flashes brighter and settles back. Drives the --sweep / --sweep-from properties that mask the
+ * ring (CSS). Returns a cancel function.
+ */
+export function sweepBorder(panel: HTMLElement, ring: HTMLElement, glow: HTMLElement | null, durationMs = 1100): () => void {
+  const w = panel.offsetWidth, h = panel.offsetHeight;
+  const r = Math.min(parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0, w / 2, h / 2);
+  const sw = w - 2 * r, sh = h - 2 * r, arc = (Math.PI / 2) * r;
+  const total = 2 * sw + 2 * sh + 4 * arc;
+  const fStart = 1 - (sw / 2 + arc / 2) / total; // middle of the top-left corner (fractions start at top centre)
+  const from = angleAt(fStart, w, h, r);
+  ring.style.setProperty("--sweep-from", `${from}deg`);
+  ring.style.setProperty("--sweep", "0deg");
+  if (glow) glow.style.opacity = "0";
+
+  let frame = 0;
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min((now - start) / durationMs, 1);
+    const a = t >= 1 ? 360 : ((angleAt((fStart + t) % 1, w, h, r) - from + 360) % 360);
+    ring.style.setProperty("--sweep", `${(a + t * 12).toFixed(2)}deg`); // +12deg by the end: the soft edge clears
+    if (t < 1) { frame = requestAnimationFrame(step); return; }
+    // Full circle: flash brighter, then back to normal.
+    ring.animate(
+      [{ filter: "none" }, { filter: "brightness(1.35) saturate(1.3)" }, { filter: "none" }],
+      { duration: 900, easing: "ease-in-out" },
+    );
+    if (glow) {
+      glow.style.opacity = "0.35"; // its normal strength (the page's intro CSS keeps it hidden until now)
+      glow.animate(
+        // Quick rise (~400ms) to the peak, then a slow fade (~2s) back to normal.
+        [{ opacity: 0, easing: "ease-out" }, { opacity: 0.85, offset: 0.16, easing: "ease-in-out" }, { opacity: 0.35 }],
+        { duration: 2400 },
+      );
+    }
+  };
+  frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
+}
+
+/** The reverse of sweepBorder: the ring "undraws" itself back to the top-left corner at an even speed, leaving
+ *  it hidden (--sweep 0deg). No flash. Used when the chat window closes (the mirror of its opening). */
+export function unsweepBorder(panel: HTMLElement, ring: HTMLElement, durationMs = 450): () => void {
+  const w = panel.offsetWidth, h = panel.offsetHeight;
+  const r = Math.min(parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0, w / 2, h / 2);
+  const sw = w - 2 * r, sh = h - 2 * r, arc = (Math.PI / 2) * r;
+  const total = 2 * sw + 2 * sh + 4 * arc;
+  const fStart = 1 - (sw / 2 + arc / 2) / total;
+  const from = angleAt(fStart, w, h, r);
+  ring.style.setProperty("--sweep-from", `${from}deg`);
+  let frame = 0;
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min((now - start) / durationMs, 1);
+    const left = 1 - t; // share of the ring still drawn
+    const a = left >= 1 ? 360 : ((angleAt((fStart + left) % 1, w, h, r) - from + 360) % 360);
+    ring.style.setProperty("--sweep", `${(left <= 0 ? 0 : a + left * 12).toFixed(2)}deg`);
+    if (t < 1) frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
 }

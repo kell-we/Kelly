@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowUpIcon, SearchIcon } from "./Icons";
 import s from "./AskBox.module.css";
 
@@ -16,17 +16,20 @@ interface AskBoxProps {
   shortcut?: boolean;
   /** "compact": slimmer box for page headers (D2 service / all articles). Default = the big hero box. */
   size?: "default" | "compact";
+  /** Small extra shown inside the box, just left of the Ask button (e.g. the hero's "Assistant online" status). */
+  beforeAsk?: ReactNode;
+  /** Multi-line question box (grows as you type). Enter asks; Shift+Enter adds a new line. */
+  multiline?: boolean;
 }
 
 /**
  * "Ask first, search second" box (D1, D2, D4). Typing searches; Ask / Enter opens the chat
- * with the question already sent. Ask is always enabled and checks for text on click.
+ * with the question already sent. Ask is always enabled; with no text it does nothing.
  */
-export function AskBox({ label, placeholder, value, onChange, onAsk, shortcut, size = "default" }: AskBoxProps) {
+export function AskBox({ label, placeholder, value, onChange, onAsk, shortcut, size = "default", beforeAsk, multiline }: AskBoxProps) {
   const compact = size === "compact";
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState(false);
+  const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!shortcut) return;
@@ -44,38 +47,59 @@ export function AskBox({ label, placeholder, value, onChange, onAsk, shortcut, s
   function submit(e: FormEvent) {
     e.preventDefault();
     const q = value.trim();
+    // Empty question: do nothing (no message), just keep the cursor in the box.
     if (!q) {
-      setError(true);
       input.current?.focus();
       return;
     }
-    setError(false);
     onAsk(q);
   }
 
   return (
     <form role="search" className={[s.form, compact && s.compact].filter(Boolean).join(" ")} onSubmit={submit} noValidate>
       <label htmlFor={id} className="sr-only">{label}</label>
-      <div className={[s.box, error && s.invalid].filter(Boolean).join(" ")}>
+      <div className={s.box}>
         <SearchIcon className={s.icon} size={compact ? 18 : 22} />
-        <input
-          ref={input}
-          id={id}
-          className={s.input}
-          type="search"
-          enterKeyHint="send"
-          autoComplete="off"
-          placeholder={placeholder}
-          value={value}
-          aria-invalid={error || undefined}
-          aria-describedby={error ? `${id}-err` : undefined}
-          onChange={(e) => { onChange(e.target.value); if (error) setError(false); }}
-        />
+        {multiline ? (
+          // Auto-resize with the CSS "grid hack": a hidden copy of the text (::after, from data-value) sits in the
+          // same grid cell as the textarea and sets the height. One row when empty; no JavaScript measuring.
+          <div className={s.grow} data-grow="" data-value={`${value} `}>
+          <textarea
+            ref={input}
+            id={id}
+            className={[s.input, s.multiline].join(" ")}
+            rows={1}
+            enterKeyHint="send"
+            autoComplete="off"
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          </div>
+        ) : (
+          <input
+            ref={input}
+            id={id}
+            className={s.input}
+            type="search"
+            enterKeyHint="send"
+            autoComplete="off"
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        )}
+        {beforeAsk}
         <button type="submit" className={s.ask} aria-label="Ask the assistant" title="Ask the assistant">
           <ArrowUpIcon size={compact ? 16 : 20} />
         </button>
       </div>
-      {error && <p id={`${id}-err`} className={s.error} role="alert">⚠ Type your question first</p>}
     </form>
   );
 }

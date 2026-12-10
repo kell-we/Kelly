@@ -237,6 +237,16 @@ export interface Article {
   body: string;
   serviceId: ID;
   updatedAt: ISODate;
+  /** What the last change was, shown in "Recently updated" on Help home. Optional: older articles have none.
+   *  TO CONFIRM: who writes the note (support team when editing the article?) and when "new" turns into "updated". */
+  change?: ArticleChange;
+}
+
+/** The last change to an article: a brand-new guide, or an update with a one-line note of what changed. */
+export interface ArticleChange {
+  kind: "new" | "updated";
+  /** One short sentence that fits one line (~45 characters), e.g. "Bank transfers now arrive within 2 hours." */
+  note: string;
 }
 
 /** "Did this answer your question?" on an article (D3). Feeds the admin "Most asked" list. */

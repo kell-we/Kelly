@@ -64,7 +64,7 @@ export function TopicBento({ topics, articles, popular, onAsk }: TopicBentoProps
 }
 
 /**
- * Illustration of what this topic helps with: a sample bank-transfer top-up. Not the customer's real data,
+ * Illustration of what this topic helps with: a sample USDT top-up being checked. Not the customer's real data,
  * so it's hidden from screen readers. TO CONFIRM: keep as an illustration, or show the customer's own latest
  * top-up once they can sign in.
  */
@@ -73,13 +73,13 @@ function TopUpPreview() {
     <span className={s.preview} aria-hidden="true">
       <span className={s.previewTop}>
         <span>
-          <span className={s.previewTitle}>Top-up · bank transfer</span>
+          <span className={s.previewTitle}>Top-up · USDT</span>
           <span className={s.previewMeta}>$500.00 · sent today at 9:12</span>
         </span>
         <span className={s.pending}>Pending</span>
       </span>
       <span className={s.progress}><span className={s.progressFill} /></span>
-      <span className={s.previewHint}><ClockIcon size={16} /> Bank transfers usually show within 2 hours</span>
+      <span className={s.previewHint}><ClockIcon size={16} /> Being checked: transaction ID and receipt received</span>
     </span>
   );
 }

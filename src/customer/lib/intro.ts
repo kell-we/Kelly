@@ -1,0 +1,41 @@
+import { useEffect, useState } from "react";
+
+/**
+ * Intro animation: plays once, when someone first opens the website (a full page load), never again while they
+ * click around (going back to Help home, opening the chat…). Reduced motion: never plays.
+ *
+ * Smoothness: the animation must not start while the page is still busy (fonts arriving, React mounting, data
+ * loading); frames dropped then make it stutter. So parts start hidden ("wait") and all start together once the
+ * fonts are ready and the browser has painted twice ("play"), or after 900ms at the latest.
+ */
+let played = false;
+const landedOnHome = /^\/help\/?$/.test(window.location.pathname);
+
+let ready: Promise<void> | null = null;
+function whenReady(): Promise<void> {
+  if (!ready) {
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    const settled = fonts.then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    ready = Promise.race([settled, new Promise<void>((r) => setTimeout(r, 900))]);
+  }
+  return ready;
+}
+
+export type IntroPhase = "none" | "wait" | "play";
+
+/** The intro phase for one part of the page. `onHome`: only when the visit started on Help home. */
+export function useIntro(onHome = false): IntroPhase {
+  const [phase, setPhase] = useState<IntroPhase>(() => {
+    if (played || matchMedia("(prefers-reduced-motion: reduce)").matches) return "none";
+    if (onHome && !landedOnHome) return "none";
+    return "wait";
+  });
+  useEffect(() => {
+    played = true;
+    if (phase !== "wait") return;
+    let alive = true;
+    whenReady().then(() => { if (alive) setPhase("play"); });
+    return () => { alive = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- runs once on mount
+  return phase;
+}

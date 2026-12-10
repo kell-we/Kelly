@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- HiDY's bot (BotAvatar): squircle in electric → brand blue, a touch of Ecomdy red low right, two eyes -->
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="0.55" stop-color="#2f2bc6"/>
+      <stop offset="1" stop-color="#26229e"/>
+    </linearGradient>
+    <radialGradient id="r" cx="0.95" cy="0.95" r="0.6">
+      <stop offset="0" stop-color="#ff003b" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ff003b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="22" fill="url(#b)"/>
+  <rect x="2" y="2" width="60" height="60" rx="22" fill="url(#r)"/>
+  <rect x="21" y="23" width="7" height="15" rx="3.5" fill="#fff"/>
+  <rect x="36" y="23" width="7" height="15" rx="3.5" fill="#fff"/>
+</svg>

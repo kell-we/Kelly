@@ -4,32 +4,38 @@
 .sub { margin: var(--space-2) 0 0; font: 400 var(--text-body) / 1.5 var(--font-body); color: var(--color-text-secondary); }
 
 /* ---------- Steps ---------- */
-.steps { list-style: none; margin: var(--space-8) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.stepsWrap { position: relative; margin-top: var(--space-8); }
+.steps { list-style: none; margin: 0; padding: 0 0 0 var(--space-4); display: grid; gap: var(--space-2); } /* left gap: clear of the progress line */
 .step {
   position: relative; overflow: hidden; display: flex; gap: var(--space-4); padding: 20px var(--space-6);
   border: 1px solid transparent; border-radius: var(--radius-tile); cursor: pointer;
+  /* Smooth hand-over between steps: the card, its shadow and colours ease in and out together. */
+  transition: background-color 350ms var(--ease-soft), border-color 350ms var(--ease-soft), box-shadow 350ms var(--ease-soft);
+  --ease-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
 }
-.step::before { /* indigo bar on the active step */
-  content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0;
-  background: var(--color-primary); opacity: 0;
-}
+
 .stepOn { border-color: var(--color-border); background: var(--color-bg); box-shadow: 0 6px 16px -8px rgb(31 41 55 / 0.18); }
-.stepOn::before { opacity: 1; }
 .stepIcon {
   display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
   border-radius: 50%; background: var(--color-bg-subtle); color: var(--color-text-secondary);
+  transition: background-color 350ms var(--ease-soft), color 350ms var(--ease-soft);
 }
 .stepOn .stepIcon { background: var(--color-primary-light); color: var(--color-primary); }
 .stepBody { display: flex; flex-direction: column; gap: var(--space-1); }
-.stepTitle { display: flex; align-items: baseline; gap: var(--space-2); font: 600 var(--text-body) / 1.35 var(--font-heading); color: var(--color-text-secondary); }
+.stepTitle { display: flex; align-items: baseline; gap: var(--space-2); font: 600 var(--text-body) / 1.35 var(--font-heading); color: var(--color-text-secondary); transition: color 350ms var(--ease-soft); }
 .stepOn .stepTitle { color: var(--color-text); }
 .stepNum { font: 700 var(--text-small) / 1 var(--font-heading); color: var(--color-primary); }
 .stepText { font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text-secondary); }
-.timer {
-  position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; transform-origin: left;
-  background: var(--color-primary); opacity: 0.5; animation: fill linear forwards;
+/* Progress line: one bar down the left edge of all three steps (faint track), filling in indigo as the
+   steps play. The fill is animated from HowItWorks.tsx (each step fills its third over 4 s). */
+.line {
+  position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 3px; z-index: 1;
+  background: rgb(47 43 198 / 0.15); pointer-events: none;
 }
-@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.lineFill {
+  position: absolute; inset: 0; border-radius: inherit; background: var(--color-primary);
+  transform-origin: top; transform: scaleY(0); will-change: transform;
+}
 
 /* ---------- Sample chat ---------- */
 .chat {
@@ -37,19 +43,15 @@
   background: var(--color-bg); box-shadow: var(--shadow-chat); overflow: hidden;
 }
 .chatHead { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) 20px; border-bottom: 1px solid var(--color-border); }
-.chatLogo {
-  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%;
-  background: var(--color-primary-light); color: var(--color-primary);
-}
 .chatName { font: 600 var(--text-small) / 1 var(--font-heading); }
 .chatStatus { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font: 400 var(--text-caption) / 1 var(--font-body); color: var(--color-text-secondary); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-green); }
 
 .thread { display: flex; flex-direction: column; gap: var(--space-4); padding: 20px; background: var(--color-bg-subtle); min-height: 340px; }
-.stage { transition: opacity 300ms ease-out, transform 300ms ease-out; }
+.stage { transition: opacity 150ms ease-out, transform 150ms ease-out; } /* sample chat: quick switch */
 .stageOff { opacity: 0.35; }
 .stageOn { opacity: 1; transform: translateX(0); }
-@media (prefers-reduced-motion: reduce) { .stage { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .stage, .step, .stepIcon, .stepTitle { transition: none; } }
 
 .bubble { margin: 0; max-width: 82%; padding: 12px 14px; border-radius: var(--radius-card); font: 400 var(--text-small) / 1.5 var(--font-body); }
 .customer { margin-left: auto; background: var(--color-primary); color: var(--color-on-primary); }

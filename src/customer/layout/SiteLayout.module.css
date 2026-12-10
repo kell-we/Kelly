@@ -1,3 +1,22 @@
+/* Site-wide default: links, buttons and fields (and the text/icons inside them) fade between colours on hover
+   instead of switching instantly. Zero specificity (:where), so any component's own transition still wins. */
+.site { display: contents; }
+:where(.site) :where(a, button, input, textarea, select, summary, [role="button"]),
+:where(.site) :where(a, button) :where(*) {
+  transition: color 180ms ease-out, background-color 180ms ease-out, border-color 180ms ease-out,
+    box-shadow 180ms ease-out, text-decoration-color 180ms ease-out;
+}
+/* The shared Button and Chip (src/shared, also used by the admin side) set their own transition, which would
+   beat the default above. On the customer site only, give them the colour fade too (Button keeps its press). */
+.site :is([class*="_button_"], [class*="_chip_"]) {
+  transition: transform 60ms, color 180ms ease-out, background-color 180ms ease-out, border-color 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.site) :where(a, button, input, textarea, select, summary, [role="button"]),
+  :where(.site) :where(a, button) :where(*),
+  .site :is([class*="_button_"], [class*="_chip_"]) { transition: none; }
+}
+
 .skip {
   position: absolute; left: var(--space-4); top: -100px; z-index: 100;
   padding: var(--space-2) var(--space-4); background: var(--color-primary); color: var(--color-on-primary);
@@ -9,7 +28,7 @@
 .header {
   position: sticky; top: 0; z-index: 30;
   border-bottom: 1px solid var(--color-border); background: var(--color-bg);
-  transition: background-color 150ms, border-color 150ms;
+  transition: background-color 200ms ease-out, border-color 200ms ease-out;
 }
 .headerTint { border-bottom-color: transparent; background: var(--color-hero-bg); }
 /* After scrolling: white with a thin line, whatever the page, so it reads over any content. */
@@ -19,36 +38,103 @@
   max-width: 1312px; margin: 0 auto; height: 88px; padding: 0 var(--space-8); box-sizing: border-box;
 }
 .brand { display: inline-flex; align-items: center; gap: var(--space-4); text-decoration: none; border-radius: var(--radius); }
-.logo { display: block; height: 28px; width: auto; }
-.divider { width: 1.5px; height: 28px; border-radius: 1px; background: var(--color-text-secondary); opacity: 0.45; }
-.siteName { font: 400 var(--text-small) / 1 var(--font-body); color: var(--color-text-secondary); }
+/* Logo → Help home: a light fade on hover, so it reads as a link. */
+.brand { transition: opacity 180ms ease-out; }
+.brand:hover { opacity: 0.75; }
+.logo { display: block; height: var(--logo-h); width: auto; }
+.logoStack { --logo-h: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+/* "Support Center", small under the logo, lined up with the start of the "ECOMDY media" wordmark (which
+   begins 1.2 × the logo's height in, after the red mark) */
+.siteSub { margin: calc(var(--logo-h) * -0.08) 0 0 calc(var(--logo-h) * 1.2); font: 500 11px / 1 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-secondary); }
+.divider { width: 1px; height: 36px; border-radius: 1px; background: var(--color-text-secondary); opacity: 0.4; }
+/* The help center's name (brand.ts): a thin, simple text wordmark until there's a logo. */
+.siteName { font: 300 20px / 1 var(--font-heading); letter-spacing: 0.01em; color: var(--color-text); }
 .nav { margin-left: auto; display: flex; align-items: center; gap: var(--space-8); }
 .nav > a { color: var(--color-text); font: 500 var(--text-body) / 1 var(--font-body); text-decoration: none; }
 .nav > a:hover { color: var(--color-primary); }
-.navActions { display: flex; align-items: center; gap: var(--space-3); margin-left: var(--space-4); }
-.navButton { height: 44px; padding: 0 var(--space-6); font-size: var(--text-body); }
+/* Thin divider between the nav titles, centred in the gap (same line as the one after the logo) */
+.nav > * { position: relative; }
+.nav > * + *::before {
+  content: ""; position: absolute; left: calc(var(--space-8) / -2); top: 50%;
+  width: 1.5px; height: 20px; transform: translateY(-50%); background: #c5c9d1;
+  pointer-events: none;
+}
+/* "Team login": staff only, so small and muted (14px, grey) after a divider, with a thin outline so it reads
+   as a separate control. Hover: outline, text and icon turn brand blue. */
+.nav > a.teamLink {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: var(--space-2);
+  height: 44px; padding: 0 20px; box-sizing: border-box; gap: var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius); background: transparent;
+  font: 500 var(--text-small) / 1 var(--font-body); color: var(--color-text-secondary);
+  transition: color 200ms ease-out, border-color 200ms ease-out;
+}
+.nav > a.teamLink::before { left: calc(var(--space-8) / -2 - var(--space-2) / 2); height: 20px; } /* divider centred in the gap */
+.nav > a.teamLink:hover { color: var(--color-primary); border-color: var(--color-primary); }
+@media (prefers-reduced-motion: reduce) { .nav > a.teamLink { transition: none; } }
 .brand:focus-visible, .nav a:focus-visible, .menuButton:focus-visible, .mobileMenu > *:focus-visible, .launcher:focus-visible {
   outline: 2px solid var(--color-primary); outline-offset: 2px;
 }
 .menuButton { display: none; }
 
+/* "Topics" dropdown (TopicsMenu) */
+.navMenuButton {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--color-text); font: 500 var(--text-body) / 1 var(--font-body);
+}
+.navMenuButton:hover, .navMenuButton[aria-expanded="true"] { color: var(--color-primary); }
+.navMenuButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+.navChevron { transform: rotate(90deg); transition: transform 180ms ease-out; }
+.navMenuButton[aria-expanded="true"] .navChevron { transform: rotate(-90deg); }
+/* Panel hangs under "Topics", centred on it; an invisible bridge (::after) keeps hover alive across the gap.
+   Kept simple: topic rows (icon + name), a line, "All articles". Firm border + clear shadow so it sits
+   above the page, not blended into it. */
+.dropdown {
+  position: absolute; top: calc(100% + 16px); left: 50%; z-index: 60;
+  width: 248px; padding: 6px; box-sizing: border-box;
+  border: 1px solid #d1d5db; border-radius: 12px; background: var(--color-bg);
+  box-shadow: 0 12px 32px -4px rgb(31 41 55 / 0.22), 0 2px 6px rgb(31 41 55 / 0.08);
+  transform: translateX(-50%);
+  animation: dropIn 160ms ease-out;
+}
+.dropdown::after { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 18px; }
+@keyframes dropIn { from { opacity: 0; transform: translateX(-50%) translateY(-4px); } }
+.dropList { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dropItem, .dropAll {
+  display: flex; align-items: center; gap: var(--space-3); padding: 8px 10px; border-radius: var(--radius);
+  font: 500 var(--text-small) / 1.3 var(--font-body); color: var(--color-text); text-decoration: none;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.dropItem:hover, .dropAll:hover { background: var(--color-primary-light); color: var(--color-primary); }
+.dropItem:focus-visible, .dropAll:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.dropIcon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius); background: var(--color-primary-light); color: var(--color-primary); }
+.dropItem:hover .dropIcon { background: var(--color-bg); }
+.dropAll { justify-content: space-between; margin-top: 6px; position: relative; color: var(--color-primary); }
+.dropAll::before { content: ""; position: absolute; left: 4px; right: 4px; top: -4px; height: 1px; background: var(--color-border); }
+@media (prefers-reduced-motion: reduce) { .dropdown { animation: none; } .navChevron { transition: none; } }
+
 .main { outline: none; }
+/* At least a screen tall, so the footer never flashes into view while a page is still loading and then
+   jumps down when the content arrives. */
+.main { min-height: calc(100svh - 88px); }
+@media (max-width: 767px) { .main { min-height: calc(100svh - 56px); } }
 
 .launcher {
   position: fixed; right: var(--space-6); bottom: var(--space-6); z-index: 40;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 60px; height: 60px; padding: 0;
-  border: 0; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); cursor: pointer;
-  box-shadow: var(--shadow-glow);
-  transition: transform 150ms ease-out;
+  width: 68px; height: 68px; padding: 0;
+  /* The 3D assistant (BotAvatar) is the button itself. */
+  border: 0; border-radius: 36%; background: none; cursor: pointer;
+  transition: transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-.launcher:hover { background: var(--color-primary-hover); transform: scale(1.06); }
+.launcher:hover { transform: translateY(-2px) scale(1.06); }
 .launcher:active { transform: scale(0.96); }
 
 @media (max-width: 767px) {
   .bar { height: 56px; padding: 0 var(--space-4); }
-  .logo { height: 22px; }
-  .divider, .siteName { display: none; }
+  .logoStack { --logo-h: 22px; }
+  .divider { height: 30px; }
+  .siteSub { font-size: 9px; }
+  .siteName { font-size: 17px; }
   .nav { display: none; }
   .menuButton {
     display: inline-flex; align-items: center; justify-content: center; margin-left: auto;
@@ -60,7 +146,11 @@
     border: 0; border-bottom: 1px solid var(--color-border); background: none;
     color: var(--color-text); font: 500 var(--text-body) / 1 var(--font-body); text-align: left; text-decoration: none; cursor: pointer;
   }
-  .launcher { right: var(--space-4); bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+  /* Topics under "Topics", indented, quieter */
+  .mobileMenu > .mobileSub { gap: var(--space-3); padding-left: var(--space-8); font-weight: 400; font-size: var(--text-small); color: var(--color-text-secondary); }
+  .mobileMenu > .mobileSub svg { color: var(--color-primary); }
+  .launcher { right: var(--space-4); bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); width: 58px; height: 58px; }
+  .launcher > span { --s: 58px !important; }
 }
 
 /* ---------- Footer (light grey, same theme colours as the rest of the site) ---------- */
@@ -89,14 +179,11 @@
   .footBottom { margin-top: 40px; }
 }
 
-/* Signed-in customer in the header */
-.account {
-  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
-  border-radius: 50%; text-decoration: none;
-}
-.account:hover .avatar { box-shadow: 0 0 0 3px var(--color-primary-light); }
-.account:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.avatar {
-  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--color-primary); color: var(--color-on-primary); font: 600 var(--text-body) / 1 var(--font-heading);
-}
+/* ---------- Intro (first visit only, see lib/intro.ts) ---------- */
+.introWaitHeader, .introWaitLauncher { opacity: 0; }
+@keyframes intro-header { from { opacity: 0; transform: translate3d(0, -10px, 0); } }
+.introHeader { animation: intro-header 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+/* Chat button: comes in last, rising and growing softly ("backwards": its hover lift still works afterwards) */
+@keyframes intro-pop { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.7); } }
+.introLauncher { animation: intro-pop 900ms cubic-bezier(0.16, 1, 0.3, 1) 800ms backwards; }
+@media (prefers-reduced-motion: reduce) { .introHeader, .introLauncher { animation: none; } .introWaitHeader, .introWaitLauncher { opacity: 1; } }
