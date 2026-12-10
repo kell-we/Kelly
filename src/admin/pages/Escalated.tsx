@@ -13,7 +13,7 @@ import {
   byReplyDue, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
 } from "../lib/requests";
 import { requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
-import { todayLabel } from "../lib/time";
+import { fullDateText, todayLabel } from "../lib/time";
 import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
 import { useFlash, usePresent } from "../lib/motion";
 import s from "./Inbox.module.css";
@@ -338,8 +338,8 @@ function Row({ row, now, base, backSearch, assigning, onAssign, onOpen, flash }:
           </Button>
         ) : owner}
       </td>
-      <td className={s.due} title={row.dueAt && !row.done ? row.dueAt.toLocaleString() : undefined}>
-        {row.overdue && !row.done ? <strong className={s.lateText}>⚠ {dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+      <td className={s.due} title={row.dueAt && !row.done ? `Due ${fullDateText(row.dueAt)}` : undefined}>
+        {row.overdue && !row.done ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
       </td>
     </tr>
   );

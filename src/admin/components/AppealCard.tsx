@@ -11,7 +11,7 @@ interface AppealCardProps {
   /** Name of the person who decided an appeal. */
   nameOf: (agentId: ID | null) => string;
   /** A7e: "Decide by" inside the card (partner A4 keeps it in the top bar). Not shown once decided. */
-  decideBy?: { text: string; late: boolean } | null;
+  decideBy?: { text: string; late: boolean; full: string } | null;
 }
 
 const date = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -39,8 +39,9 @@ export function AppealCard({ appeal, block, blockedByName, history, nameOf, deci
         {decideBy && !decision && (
           <div>
             <dt>Decide by</dt>
-            <dd className={decideBy.late ? s.late : undefined}>
-              {decideBy.late && "⚠ Late · "}{decideBy.text}{decideBy.late && <span className="sr-only"> (late)</span>}
+            {/* Same as the Appeals list: red "Late by 1 day" or a grey date; the full date on hover. */}
+            <dd className={decideBy.late ? s.late : s.dueGrey} title={`Decide by ${decideBy.full}`}>
+              {decideBy.text}{decideBy.late && <span className="sr-only"> (decide by {decideBy.full})</span>}
             </dd>
           </div>
         )}

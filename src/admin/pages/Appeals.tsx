@@ -8,7 +8,7 @@ import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { basePath, me } from "../lib/me";
 import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
-import { todayLabel } from "../lib/time";
+import { dueDateText, fullDateText, lateByText, todayLabel } from "../lib/time";
 import { useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
@@ -57,18 +57,7 @@ interface AppealRow extends InboxRow {
 }
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
-/** "15 Dec, 12:41": day month, 24-hour clock (same short format as the other admin dates). */
-const shortDate = (d: Date | string) =>
-  new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-/** "Late by 1 day", "Late by 3 days", "Late by 5h", "Late by 20m": real time since the decide-by date. */
-function lateBy(due: Date, now: Date = new Date()): string {
-  const minutes = Math.max(1, Math.floor((now.getTime() - due.getTime()) / 60_000));
-  if (minutes < 60) return `Late by ${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Late by ${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `Late by ${days} ${days === 1 ? "day" : "days"}`;
-}
+const shortDate = dueDateText;
 const dayDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
@@ -330,9 +319,9 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
       <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
         // Same look as the Inbox's Reply due: red "Late by 1 day" when late, grey date otherwise. Wraps, never spills.
-        <td className={`${s.due} ${a.decideBy}`} title={row.dueAt ? `Decide by ${shortDate(row.dueAt)}` : undefined}>
+        <td className={`${s.due} ${a.decideBy}`} title={row.dueAt ? `Decide by ${fullDateText(row.dueAt)}` : undefined}>
           {!row.dueAt ? "—" : late
-            ? <strong className={s.lateText}>{lateBy(row.dueAt)}<span className="sr-only"> (decide by {shortDate(row.dueAt)})</span></strong>
+            ? <strong className={s.lateText}>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {shortDate(row.dueAt)})</span></strong>
             : shortDate(row.dueAt)}
         </td>
       ) : (

@@ -291,3 +291,4 @@
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
+.dueGrey { color: var(--color-text-secondary); }

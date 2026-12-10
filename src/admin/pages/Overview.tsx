@@ -232,7 +232,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                   </td>
                   <td className={s.attDue}>
                     {row.overdue
-                      ? <strong className={s.late}>⚠ {due}<span className="sr-only"> (late)</span></strong>
+                      ? <strong className={s.late}>{due}<span className="sr-only"> (late)</span></strong>
                       : due}
                   </td>
                 </tr>

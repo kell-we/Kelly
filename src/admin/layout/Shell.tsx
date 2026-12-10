@@ -12,7 +12,7 @@ import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/se
 import { inInbox, requestStatus } from "../lib/requests";
 import { signOut, switchUser, type Session } from "../lib/session";
 import { clearJustSignedIn, isJustSignedIn } from "../lib/welcome";
-import { readSidebarCollapsed, saveSidebarCollapsed } from "../lib/sidebar";
+import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib/sidebar";
 import { chevronsIcon, navIcons, type NavIcon } from "./navIcons";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
@@ -74,13 +74,22 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   const [fadeIn] = useState(isJustSignedIn);
   useEffect(() => { clearJustSignedIn(); }, []);
   /**
-   * Collapsed sidebar: 72px, icons only. Read before the first paint, so a page load never animates.
+   * Collapsed sidebar: 72px, icons only. Starts collapsed below 1100px wide (lib/sidebar).
+   * Read before the first paint, so a page load never animates.
    * The motion (labels fade, then width; width, then labels) is all CSS: AdminLayout.module.css.
    */
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   function toggleSidebar() {
     setCollapsed((c) => { saveSidebarCollapsed(!c); return !c; });
   }
+  // Window resized across 1100px: collapse below it, back to the saved choice above it.
+  useEffect(() => {
+    const mq = window.matchMedia?.(SMALL_SCREEN);
+    if (!mq) return;
+    const onChange = () => setCollapsed(readSidebarCollapsed());
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   // Name and role come with the sign-in, so they show straight away.
   const isAdmin = session.role === "admin";

@@ -49,3 +49,21 @@ export function startOfWeek(now: Date = new Date()): Date {
 /** "Wednesday 9 December" on the working clock (UTC+7), for page subtitles. */
 export const todayLabel = (now: Date = new Date()) =>
   now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Ho_Chi_Minh" });
+
+/** "15 Dec, 12:41": day month, 24-hour clock. The short due / decide-by date everywhere in the admin. */
+export const dueDateText = (d: Date | string) =>
+  new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Full date for hover: "Thursday 10 December 2026, 17:00". */
+export const fullDateText = (d: Date | string) =>
+  new Date(d).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Appeals: "Late by 1 day", "Late by 3 days", "Late by 5h", "Late by 20m" (real time since the decide-by date). */
+export function lateByText(due: Date, now: Date = new Date()): string {
+  const minutes = Math.max(1, Math.floor((now.getTime() - due.getTime()) / 60_000));
+  if (minutes < 60) return `Late by ${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Late by ${hours}h`;
+  const days = Math.floor(hours / 24);
+  return `Late by ${days} ${days === 1 ? "day" : "days"}`;
+}
