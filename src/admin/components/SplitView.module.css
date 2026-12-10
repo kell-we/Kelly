@@ -1,0 +1,271 @@
+/*
+ * Split view (Inbox, Ecomdy Inbox, Escalated). Colours: main colour, #EEEEFC, white, greys, status pills, red for late only.
+ * Text on the main colour uses --on-main / --on-main-rgb (white, or #1F2937 when a partner's main colour is light).
+ */
+
+/* ---------- Table | Split switch ---------- */
+/* Two same-width options (so nothing beside it moves) and one highlight that slides between them. */
+.switch {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: repeat(2, 88px);
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: 88px;
+  border-radius: 8px;
+  background: var(--color-main-light);
+  transition: transform var(--motion-base) var(--ease-out);
+  view-transition-name: view-switch-thumb;
+  pointer-events: none;
+}
+.switch[data-view="split"] .thumb { transform: translateX(88px); }
+/* During a view transition the browser slides it (theme.css); the CSS transition would double it. */
+:global(:root[data-list-vt]) .thumb { transition: none; }
+.switchBtn {
+  position: relative; /* above the highlight */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-body) / 1 var(--font-body);
+  cursor: pointer;
+}
+.switchBtn:hover { color: var(--color-text); }
+.switchBtn[aria-pressed="true"] { color: var(--color-main); font-weight: 600; }
+.switchBtn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Their own snapshots, so the sliding highlight passes under the words, not over them. */
+.vtTableBtn { view-transition-name: view-switch-table; }
+.vtSplitBtn { view-transition-name: view-switch-split; }
+
+/* ---------- Layout: list 38% · preview 62% ---------- */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  gap: var(--space-6);
+  min-height: 0;
+}
+.narrow { grid-template-columns: minmax(0, 1fr); }
+.narrow .listCard { contain: none; }
+
+/* ---------- Left list ---------- */
+.listCard {
+  position: relative;
+  contain: size; /* the preview (or the screen) sets the row height; the list scrolls inside it */
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.list {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+}
+.list:focus { outline: none; }
+.list:focus-visible { outline: 2px solid var(--color-main); outline-offset: 2px; }
+
+/* The selected background: one shape that slides to the selected row. */
+.highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: 12px;
+  background: var(--color-main);
+  pointer-events: none;
+}
+.slide { transition: transform var(--motion-base) var(--ease-out), height var(--motion-base) var(--ease-out); }
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: 12px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.option:not(.selected):hover { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
+.selected { color: var(--on-main); }
+
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--color-main);
+  color: #ffffff;
+  font: 700 var(--admin-card) / 1 var(--font-heading);
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.selected .tile { background: rgb(var(--on-main-rgb) / 0.2); color: var(--on-main); }
+
+.text { display: grid; flex: 1; min-width: 0; }
+.title {
+  overflow: hidden;
+  font: 600 var(--admin-body) / 1.4 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta { overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; white-space: nowrap; }
+.selected .meta { color: rgb(var(--on-main-rgb) / 0.85); }
+
+.side { display: grid; flex: none; justify-items: end; gap: 2px; }
+.due, .dueLate { display: inline-flex; align-items: center; gap: 4px; font-size: var(--admin-small); white-space: nowrap; }
+.due { color: var(--color-text-secondary); }
+.dueLate { color: var(--late-text); font-weight: 700; }
+.selected .due, .selected .dueLate { color: var(--on-main); }
+.warn { flex: none; }
+
+.listEmpty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-6) var(--space-3); color: var(--color-text-secondary); }
+.listEmpty p { margin: 0; }
+
+/* Status pill on the main colour: white pill, main-colour text. */
+.pillOnMain > span,
+.pillOnMain > span > span:first-child { background: #ffffff; color: var(--color-main); }
+.pillOnMain > span > span + span { color: rgb(var(--on-main-rgb) / 0.75); }
+
+/* ---------- Right preview (the bold panel) ---------- */
+.preview {
+  display: flex;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px;
+  border-radius: 20px;
+  background: var(--color-main);
+  color: var(--on-main);
+}
+.previewEmpty { margin: auto; font: 600 var(--admin-card) / 1.4 var(--font-body); color: var(--on-main); }
+
+.previewBody { display: flex; flex: 1; flex-direction: column; gap: 20px; min-width: 0; }
+
+.label { display: block; margin: 0; color: rgb(var(--on-main-rgb) / 0.75); font: 500 13px / 1.4 var(--font-body); }
+
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
+.idBlock { display: grid; gap: var(--space-1); min-width: 0; }
+.idLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.idLine .id { margin: 0; color: var(--on-main); font: 700 var(--admin-title) / 1.2 var(--font-heading); }
+
+.people { display: flex; gap: var(--space-6); margin: 0; min-width: 0; text-align: right; }
+.people > div { display: grid; gap: 2px; min-width: 0; justify-items: end; }
+.people dd { margin: 0; font-weight: 600; }
+.email { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 280px; }
+.email > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tick { display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #ffffff; color: var(--color-main); }
+.notFound {
+  flex: none;
+  padding: 0 var(--space-2);
+  border: 1px solid rgb(var(--on-main-rgb) / 0.4);
+  border-radius: var(--radius-round);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+  white-space: nowrap;
+}
+
+.previewTitle { margin: -8px 0 0; font: 600 18px / 1.4 var(--font-body); }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.tileBox {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid rgb(var(--on-main-rgb) / 0.2);
+  border-radius: 14px;
+  background: rgb(var(--on-main-rgb) / 0.12);
+}
+.tileValue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  overflow: hidden;
+  font: 700 20px / 1.3 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tileValue .warn { width: 18px; height: 18px; }
+
+.summary { display: grid; gap: var(--space-1); padding: var(--space-4); border-radius: 12px; background: rgb(var(--on-main-rgb) / 0.08); }
+.summary p:not(.label) { margin: 0; font-size: 15px; line-height: 1.5; }
+
+.next { display: grid; gap: var(--space-1); margin: 0; font-size: 15px; line-height: 1.5; }
+
+/* Bottom bar: icon buttons left, actions right. */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid rgb(var(--on-main-rgb) / 0.2);
+}
+.iconBtns, .actions { display: flex; align-items: center; gap: var(--space-2); }
+.iconBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgb(var(--on-main-rgb) / 0.3);
+  border-radius: 50%;
+  background: rgb(var(--on-main-rgb) / 0.12);
+  color: var(--on-main);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.iconBtn:hover { background: rgb(var(--on-main-rgb) / 0.2); }
+.outlineBtn, .primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: 8px;
+  font: 600 var(--admin-body) / 1 var(--font-body);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.outlineBtn { border: 1px solid var(--on-main); background: none; color: var(--on-main); }
+.outlineBtn:hover:not(:disabled) { background: rgb(var(--on-main-rgb) / 0.12); }
+.outlineBtn:disabled { cursor: default; opacity: 0.75; }
+.primaryBtn { border: 1px solid #ffffff; background: #ffffff; color: var(--color-main); transition: background-color var(--motion-fast) var(--ease-out); }
+.primaryBtn:hover { background: var(--color-main-light); }
+/* Keyboard ring on the main colour: white, so it shows. */
+.iconBtn:focus-visible, .outlineBtn:focus-visible, .primaryBtn:focus-visible { outline: 2px solid var(--on-main); outline-offset: 2px; }
+
+/* ---------- Table ⇄ Split view transition (timings in ../theme.css, "List view switch") ---------- */
+/* The list: the table card in Table, the left column in Split (only one exists at a time). */
+.vtList { view-transition-name: request-list; }
+.preview { view-transition-name: split-preview; }
+/* Opening only: the selected row and its background get their own snapshots, so they can fade in last.
+   (Not when closing: a row scrolled out of the list would show outside it.) */
+:global(:root[data-list-vt="split"]) .highlight { view-transition-name: split-highlight; }
+:global(:root[data-list-vt="split"]) .vtSelected { view-transition-name: split-selected; }

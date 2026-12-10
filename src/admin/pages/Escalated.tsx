@@ -6,6 +6,7 @@ import type { Agent, Conversation, ID, Partner, Product, ReplyTimeTarget } from 
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
+import { SplitView, ViewSwitch, listMorphClass, useListView } from "../components/SplitView";
 import { WhyPill } from "../components/WhyPill";
 import { basePath, me } from "../lib/me";
 import {
@@ -59,6 +60,7 @@ export function Escalated() {
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
   const toastError = usePresent(noticeError);
   const base = basePath();
+  const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -177,6 +179,13 @@ export function Escalated() {
   const allOpen = allRows.filter((r) => !r.done).length;
   const backSearch = params.toString() ? `?${params}` : "";
 
+  const emptyNode = (
+    <>
+      <p>{filtersOn ? "No escalated requests match these filters." : "No escalated requests. When a partner escalates one, it shows up here."}</p>
+      {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
+    </>
+  );
+
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
     if ((ev.target as HTMLElement).closest("a, button")) return;
     navigate(`${base}/escalated/${id}`, { state: { from: backSearch } });
@@ -222,6 +231,8 @@ export function Escalated() {
         />
       )}
 
+      <div className={s.viewRow}><ViewSwitch view={view} onChange={setView} /></div>
+
       <section className={s.panel} aria-label="Escalated requests">
         {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam("stat", "")} />}
         {toast.item && (
@@ -240,15 +251,26 @@ export function Escalated() {
 
         {state.kind === "loading" && <LoadingTable />}
 
-        {data && rows.length === 0 && (
-          <div className={s.empty}>
-            <p>{filtersOn ? "No escalated requests match these filters." : "No escalated requests. When a partner escalates one, it shows up here."}</p>
-            {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
-          </div>
+        {data && view === "split" && (
+          <SplitView
+            rows={rows}
+            team={data.team}
+            now={now}
+            hrefFor={(id) => `${base}/escalated/${id}`}
+            backSearch={backSearch}
+            canAssign={(r) => !r.assigneeId && !r.done}
+            assigningId={assigning}
+            onAssign={assignToMe}
+            notify={(text) => { setNoticeError(null); setNotice(text); }}
+            empty={emptyNode}
+          />
         )}
 
-        {data && rows.length > 0 && (
-          <div className={s.card}>
+        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass}`}>{emptyNode}</div>}
+
+        {data && view === "table" && rows.length > 0 && (
+          // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
+          <div className={`${s.card} ${listMorphClass}`}>
             <table className={`${s.table} ${e.table}`}>
               <caption className="sr-only">Escalated partner requests. Sorted by reply due, late first.</caption>
               <Head />

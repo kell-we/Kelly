@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMounted } from "../lib/motion";
 import { statLabel, type StatId } from "../lib/stats";
 import s from "./StatCards.module.css";
@@ -56,7 +56,9 @@ export function StatCards({ cards, active, onToggle }: { cards: StatCard[]; acti
 
 /** Remounted (by key) when the number changes; fades in only if the tiles were already on screen. */
 function ChangeFade({ className, animate, children }: { className: string; animate: boolean; children: ReactNode }) {
-  return <span className={animate ? `${className} motion-fade` : className}>{children}</span>;
+  // Decided once, when this number appears: a later re-render (e.g. Table ⇄ Split) must not replay the fade.
+  const [fade] = useState(animate);
+  return <span className={fade ? `${className} motion-fade` : className}>{children}</span>;
 }
 
 /** Grey tiles the same size, so nothing jumps when the data arrives. */

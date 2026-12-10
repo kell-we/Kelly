@@ -6,6 +6,7 @@ import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
+import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { withAway } from "../lib/presence";
@@ -85,6 +86,7 @@ export function Inbox() {
   const statParam = params.get("stat");
   const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
+  const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -159,7 +161,8 @@ export function Inbox() {
     tabRefs.current[next.id]?.focus();
   }
 
-  async function assignToMe(id: ID) {
+  /** Split view's toast is the plain "Assigned to you." (the row stays selected in its place). */
+  async function assignToMe(id: ID, okText = `Request #${id} is now yours. Find it in Mine.`) {
     setAssigning(id);
     setNotice(null);
     try {
@@ -169,7 +172,7 @@ export function Inbox() {
           ? { ...st, data: { ...st.data, conversations: st.data.conversations.map((c) => (c.id === id ? updated : c)) } }
           : st,
       );
-      setNotice({ kind: "ok", text: `Request #${id} is now yours. Find it in Mine.` });
+      setNotice({ kind: "ok", text: okText });
       flash(id);
     } catch (e) {
       setNotice({ kind: "error", text: errorText(e) });
@@ -230,6 +233,15 @@ export function Inbox() {
   // Header line: everything still open in this Inbox (not affected by filters), like the sidebar count.
   const openCount = allRows.filter((r) => !r.done).length;
   const sortNote = sorts.find((x) => x.id === sort)!.note;
+  // Split view: every row of the tab (no pages; the list scrolls), each with its request for the preview.
+  const byId = new Map(conversations.map((c) => [c.id, c]));
+  const splitRows: SplitRow[] = view === "split" ? rows.map((r) => ({ ...r, conversation: byId.get(r.id)! })) : [];
+  const emptyNode = (
+    <>
+      <p>{filtersOn ? "No requests match these filters." : currentTab.empty}</p>
+      {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
+    </>
+  );
 
   return (
     <main className={`${s.inbox} ${s.listPage}`}>
@@ -274,6 +286,7 @@ export function Inbox() {
         />
       )}
 
+      <div className={s.tabsRow}>
       <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Request queues">
         {tabs.map((t, i) => (
           <button
@@ -293,6 +306,8 @@ export function Inbox() {
             {data && <span className={s.count}>{counts[t.id]}</span>}
           </button>
         ))}
+      </div>
+      <ViewSwitch view={view} onChange={setView} />
       </div>
 
       {/* key: the content fades in when the tab changes. */}
@@ -315,15 +330,27 @@ export function Inbox() {
 
         {state.kind === "loading" && <LoadingTable />}
 
-        {data && rows.length === 0 && (
-          <div className={s.empty}>
-            <p>{filtersOn ? "No requests match these filters." : currentTab.empty}</p>
-            {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
-          </div>
+        {data && view === "split" && (
+          <SplitView
+            rows={splitRows}
+            team={data.team}
+            appeals={data.appeals}
+            now={now}
+            hrefFor={(id) => `${base}/requests/${id}`}
+            backSearch={backSearch}
+            canAssign={(r) => r.canAssign}
+            assigningId={assigning}
+            onAssign={(id) => assignToMe(id, "Assigned to you.")}
+            notify={(text) => setNotice({ kind: "ok", text })}
+            empty={emptyNode}
+          />
         )}
 
-        {data && rows.length > 0 && (
-          <div className={s.card}>
+        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass}`}>{emptyNode}</div>}
+
+        {data && view === "table" && rows.length > 0 && (
+          // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
+          <div className={`${s.card} ${listMorphClass}`}>
             <table className={s.table}>
               <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
               <Head />

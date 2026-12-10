@@ -77,18 +77,30 @@
   --radius-card: 12px;
   --radius-round: 999px;
 
-  /* --- Motion: the only durations and easings the admin uses --- */
-  --motion-fast: 150ms;  /* hovers, small things */
-  --motion-base: 200ms;  /* menus, tabs, toasts */
-  --motion-slow: 250ms;  /* pages, modals */
-  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* entering */
-  --ease-in: ease-in;                     /* leaving */
+  /* --- Motion: see the rule just below (shared with the page root) --- */
 
   min-height: 100vh;
   background: var(--color-page);
   color: var(--color-text);
   font: 400 var(--admin-body) / 1.5 var(--font-body);
 }
+
+/*
+ * --- Motion: the only durations and easings the admin uses ---
+ * Also set on <html> while the admin is open: view transition layers (::view-transition-*) hang off <html>,
+ * not .admin-theme, and need the same values.
+ */
+.admin-theme,
+:root:has(.admin-theme) {
+  --motion-fast: 150ms;  /* hovers, small things */
+  --motion-base: 200ms;  /* menus, tabs, toasts */
+  --motion-slow: 250ms;  /* pages, modals */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* entering */
+  --ease-in: ease-in;                     /* leaving */
+}
+
+/* The scrollbar's space is always kept, so a page getting taller (e.g. Table → Split) never shifts it sideways. */
+:root:has(.admin-theme) { scrollbar-gutter: stable; }
 
 .admin-theme h1 { margin: 0; font: 700 var(--admin-title) / 1.2 var(--font-heading); }
 .admin-theme h2 { margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); }
@@ -181,6 +193,41 @@
 @keyframes admin-flash { from { background-color: #eeeefc; } }
 
 /*
+ * List view switch (Inbox, Ecomdy Inbox, Escalated): Table ⇄ Split with the View Transitions API
+ * (components/SplitView: switchView). Names: request-list (table card / left column), split-preview,
+ * split-highlight + split-selected (opening only), view-switch-thumb / -table / -split (the switch).
+ * Everything else is the page itself and stays still (old and new are the same pixels).
+ * Only opacity and transform are animated by us; the list's own box morph is the browser's.
+ */
+/* The list isn't stretched while it morphs: each snapshot stays its real size, pinned top left, and is cut at the edge. */
+::view-transition-old(request-list),
+::view-transition-new(request-list) { height: 100%; object-fit: none; object-position: left top; }
+
+/* Opening (Table → Split), ~300ms: the table fades fast as the list narrows; the preview slides in from the
+   right 80ms later; the selected row's main-colour background comes in last. */
+:root[data-list-vt="split"]::view-transition-group(request-list) { animation-duration: 300ms; animation-timing-function: var(--ease-out); }
+:root[data-list-vt="split"]::view-transition-old(request-list) { animation: admin-vt-out 120ms var(--ease-in) both; }
+:root[data-list-vt="split"]::view-transition-new(request-list) { animation: admin-vt-in var(--motion-base) var(--ease-out) both; }
+:root[data-list-vt="split"]::view-transition-new(split-preview) { animation: admin-vt-slide-in var(--motion-slow) var(--ease-out) 80ms both; }
+:root[data-list-vt="split"]::view-transition-new(split-highlight),
+:root[data-list-vt="split"]::view-transition-new(split-selected) { animation: admin-vt-in var(--motion-fast) var(--ease-out) 150ms both; }
+
+/* Closing (Split → Table), ~250ms: the preview slides out right; the list widens; the table fades in at the end. */
+:root[data-list-vt="table"]::view-transition-group(request-list) { animation-duration: var(--motion-slow); animation-timing-function: var(--ease-out); }
+:root[data-list-vt="table"]::view-transition-old(split-preview) { animation: admin-vt-slide-out 180ms var(--ease-in) both; }
+:root[data-list-vt="table"]::view-transition-old(request-list) { animation: admin-vt-out 120ms var(--ease-in) both; }
+:root[data-list-vt="table"]::view-transition-new(request-list) { animation: admin-vt-in var(--motion-fast) var(--ease-out) 100ms both; }
+
+/* The switch: the highlight slides (transform), the words change colour in place. */
+:root[data-list-vt]::view-transition-group(view-switch-thumb) { animation-duration: var(--motion-base); animation-timing-function: var(--ease-out); }
+:root[data-list-vt]::view-transition-group(root) { animation-duration: var(--motion-base); }
+
+@keyframes admin-vt-in { from { opacity: 0; } }
+@keyframes admin-vt-out { to { opacity: 0; } }
+@keyframes admin-vt-slide-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes admin-vt-slide-out { to { opacity: 0; transform: translateX(24px); } }
+
+/*
  * Reduced motion: every admin animation and transition finishes instantly (page and menu fades, modals,
  * toasts, tabs, hovers, Overview chart, loading shimmer…). JS motion checks the same setting
  * (lib/motion: smooth scroll, exit delays, the Overview count-up).
@@ -197,4 +244,8 @@
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
+  /* The list view switch doesn't start a view transition then (SplitView); this is a safety net. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
 }

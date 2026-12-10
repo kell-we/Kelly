@@ -322,3 +322,11 @@
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
+
+/* Tabs + the "Table | Split" switch on the right (components/SplitView). */
+.tabsRow { display: flex; align-items: center; gap: var(--space-4); }
+.tabsRow > .tabs { flex: 1; min-width: 0; }
+.listPage .tabsRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
+/* Escalated has no tabs: the switch sits alone on the right. */
+.viewRow { display: flex; justify-content: flex-end; }
+.listPage .viewRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
