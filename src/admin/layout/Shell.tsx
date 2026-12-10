@@ -32,8 +32,11 @@ interface ShellProps {
   session: Session;
   /** Where this side's admin lives: "/admin" or "/admin/ecomdy". Its Inbox is here. */
   base: string;
-  /** Grey logo box until a real file is added. */
-  logo: { label: string; alt: string; url?: string };
+  /**
+   * Grey logo box until a real file is added. `brand` (Ecomdy side only, never partners: white label):
+   * the logo mark + the name, linking to `to`.
+   */
+  logo: { label: string; alt: string; url?: string; brand?: { mark: string; name: string; to: string } };
   nav: NavItem[];
   /** Under the name in the header, e.g. "Admin" or "Ecomdy admin". */
   roleLabel: string;
@@ -163,7 +166,12 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     <div className="admin-theme">
       <div className={s.shell}>
         <aside className={s.sidebar}>
-          {logo.url
+          {logo.brand ? (
+            <Link to={logo.brand.to} className={s.brand} aria-label={logo.brand.name} onClick={(e) => onNavClick(e, logo.brand!.to)}>
+              <img className={s.brandMark} src={logo.brand.mark} alt="" />
+              <span className={s.brandName} aria-hidden="true">{logo.brand.name}</span>
+            </Link>
+          ) : logo.url
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />
             : <div className={s.logo} role="img" aria-label={logo.alt}>{logo.label}</div>}
           <nav aria-label="Admin">

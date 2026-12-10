@@ -2,6 +2,7 @@ import { Navigate } from "react-router-dom";
 import { isEcomdyAppeal, isEscalatedToEcomdy, requestStatus } from "../lib/requests";
 import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, useSession } from "../lib/session";
 import { Shell, type NavItem } from "./Shell";
+import ecomdyMark from "../assets/ecomdy-logo.png";
 
 const B = ECOMDY_HOME_PATH; // "/admin/ecomdy"
 const under = (path: string) => (p: string) => p === path || p.startsWith(`${path}/`);
@@ -36,7 +37,7 @@ export function EcomdyLayout() {
       key={session.agentId}
       session={session}
       base={B}
-      logo={{ label: "Ecomdy logo", alt: "Ecomdy logo" }}
+      logo={{ label: "Ecomdy logo", alt: "Ecomdy logo", brand: { mark: ecomdyMark, name: "Ecomdy", to: `${B}/overview` } }}
       nav={nav}
       roleLabel={session.role === "admin" ? "Ecomdy admin" : "Ecomdy agent"}
     />
