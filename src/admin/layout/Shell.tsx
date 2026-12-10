@@ -34,9 +34,9 @@ interface ShellProps {
   base: string;
   /**
    * Grey logo box until a real file is added. `brand` (Ecomdy side only, never partners: white label):
-   * the logo mark + the name, linking to `to`.
+   * the logo mark + the name, linking to `to`. `to` (partner side): the logo box links to the Overview.
    */
-  logo: { label: string; alt: string; url?: string; brand?: { mark: string; name: string; to: string } };
+  logo: { label: string; alt: string; url?: string; to?: string; brand?: { mark: string; name: string; to: string } };
   nav: NavItem[];
   /** Under the name in the header, e.g. "Admin" or "Ecomdy admin". */
   roleLabel: string;
@@ -170,6 +170,13 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
             <Link to={logo.brand.to} className={s.brand} aria-label={logo.brand.name} onClick={(e) => onNavClick(e, logo.brand!.to)}>
               <img className={s.brandMark} src={logo.brand.mark} alt="" />
               <span className={s.brandName} aria-hidden="true">{logo.brand.name}</span>
+            </Link>
+          ) : logo.to ? (
+            // Partner logo: goes to the Overview, like the Ecomdy brand.
+            <Link to={logo.to} className={s.logoLink} aria-label={`${logo.alt}, go to Overview`} onClick={(e) => onNavClick(e, logo.to!)}>
+              {logo.url
+                ? <img className={s.logo} src={logo.url} alt="" />
+                : <span className={s.logo} aria-hidden="true">{logo.label}</span>}
             </Link>
           ) : logo.url
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />

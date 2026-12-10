@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { Button, Input } from "@shared/components";
 import { LoginLayout } from "../components/LoginLayout";
 import { Modal } from "../components/Modal";
-import { defaultPartnerDoor, ECOMDY_HOME_PATH, signInPartner, SignInError, useSession, type PartnerDoor } from "../lib/session";
+import { defaultPartnerDoor, ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, signInPartner, SignInError, useSession, type PartnerDoor } from "../lib/session";
 import s from "./Login.module.css";
 
 /**
@@ -20,9 +20,9 @@ export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor
   const [busy, setBusy] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
 
-  // Already signed in: go to your own Inbox.
-  if (session?.side === "partner") return <Navigate to="/admin" replace />;
-  if (session?.side === "ecomdy") return <Navigate to={ECOMDY_HOME_PATH} replace />;
+  // Already signed in: go to your own Overview (the Inbox keeps its address, /admin).
+  if (session?.side === "partner") return <Navigate to={PARTNER_OVERVIEW_PATH} replace />;
+  if (session?.side === "ecomdy") return <Navigate to={ECOMDY_OVERVIEW_PATH} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -34,7 +34,7 @@ export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor
     setBusy(true);
     try {
       await signInPartner(door, email);
-      navigate("/admin", { replace: true });
+      navigate(PARTNER_OVERVIEW_PATH, { replace: true });
     } catch (err) {
       if (err instanceof SignInError) setErrors({ email: err.message });
       else setErrors({ form: "We couldn't sign you in just now. Try again." });

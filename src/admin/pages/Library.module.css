@@ -36,15 +36,24 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* ---------- Search + product ---------- */
-.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
-.searchWrap { display: grid; gap: var(--space-1); }
+/* ---------- Search + product: a pill search and a white chip, no labels (like the other list pages) ---------- */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.searchWrap { position: relative; }
+/* Same icon place as the header search (AdminLayout): 16px in, 16px icon, 8px gap. */
+.searchIcon {
+  position: absolute;
+  left: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  color: #4b5563;
+  pointer-events: none;
+}
 .search {
   box-sizing: border-box;
   width: 320px;
   max-width: 100%;
   height: 36px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4) 0 calc(var(--space-4) + 16px + var(--space-2));
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius-round);
   background: var(--color-card);
@@ -90,38 +99,49 @@
 .panelBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .panelNote { margin: 0; color: var(--color-text-secondary); }
 
-/* ---------- Table ---------- */
+/* ---------- Table: the Inbox's card rows (Inbox.module.css .listPage): no outer box, white rounded rows, 8px apart ---------- */
 .card {
-  overflow: hidden;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  --color-text-secondary: var(--color-text-secondary-white);
-}
-.table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
-.table th {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-page);
-  color: var(--color-text-secondary);
-  font: 500 var(--admin-small) / 1.3 var(--font-body);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  text-align: left;
+  background: none;
   --color-text-secondary: var(--color-text-secondary-tint);
 }
-.table td {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  margin-top: -8px; /* the spacing above the header row */
+  table-layout: fixed;
+  font-size: var(--admin-body);
 }
-.table tbody tr:last-child td { border-bottom: 0; }
+/* Header: small, sentence case, on the page background (#4B5563: the page is tinted). */
+.table th {
+  padding: 0 var(--space-4);
+  color: var(--color-text-secondary-tint);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-align: left;
+}
+.table td {
+  height: 64px;
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+  vertical-align: middle;
+  transition: background-color var(--motion-fast) var(--ease-out);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.table td:first-child { border-radius: 12px 0 0 12px; }
+.table td:last-child { border-radius: 0 12px 12px 0; }
 
+/* Grey row hover, same as the Inbox (#F9FAFB, 150ms). */
 .row { cursor: pointer; }
-.row td { transition: background-color var(--motion-fast) var(--ease-out); }
-.row:hover td { background: var(--color-option-hover); --color-text-secondary: var(--color-text-secondary-tint); }
+.row:hover td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
+/* Most asked rows don't open, but get the same grey (like Common issues), also when their button has focus. */
+.hoverRow:hover td,
+.hoverRow:focus-within td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
+/* Keyboard: the same grey + a 2px main-colour ring around the whole rounded row. */
 .row:focus-visible { outline: none; }
-.row:focus-visible td { background: var(--color-option-hover); box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+.row:focus-visible td { background: #f9fafb; box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+.row:focus-visible td:first-child { box-shadow: inset 2px 0 0 var(--color-main), inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
+.row:focus-visible td:last-child { box-shadow: inset -2px 0 0 var(--color-main), inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
 .chevron { color: var(--color-text-secondary); font-size: 18px; text-align: right; }
 
 /* Row on/off switch: On = main colour, Off = grey */
@@ -184,7 +204,7 @@
 }
 
 .tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
-/* Small grey tags: "Not used lately", "Off", "From the dev team", "From request #c-1". */
+/* Small grey tags: "Not used lately", "From the dev team", "From request #c-1" ("Off" only for partners' read-only technical answers). */
 .tag, .tagLink {
   display: inline-block;
   padding: 0 var(--space-2);
@@ -203,6 +223,8 @@
 .yes { color: var(--status-solved-text); font-weight: 700; }
 .no { color: var(--color-text-secondary); font-weight: 700; } /* not red: red is only for late */
 .actionCell { text-align: right; }
+/* The Chatbot / Partners switch sits under its header (left, like the header text). */
+.switchCell { text-align: left; }
 
 /* Small button: keeps rows short. Scoped to beat the shared 40px. */
 .page .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); white-space: nowrap; }

@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { useMounted } from "../lib/motion";
 import { statLabel, type StatId } from "../lib/stats";
 import s from "./StatCards.module.css";
 
 /**
- * Stat tiles above a request list (Inbox, Escalated), dashboard "asset card" style:
- * number + label on top; a white icon square and a short note at the bottom, in the tile's colour.
- * Tiles with an `id` filter the list (a real button, aria-pressed when on); one without is plain info (Avg first reply).
+ * Stat tiles above a list (Inbox, Ecomdy Inbox, Escalated, Common issues), dashboard "asset card" style:
+ * plain white with a soft shadow; number + label; an icon square and a short note at the bottom, in the tile's colour.
+ * On hover (and keyboard focus) a tile glows in its own colour and lifts 2px.
+ * Tiles with an `id` filter the list (a real button, aria-pressed when on: the glow stays, with a 2px border);
+ * one without is plain info (Avg first reply, the Common issues tiles).
  */
 export interface StatCard {
   id?: StatId;
@@ -14,6 +16,8 @@ export interface StatCard {
   value: string | number;
   /** Short note at the bottom right, e.g. "Oldest 3h late". Left out when the data has nothing to say. */
   note?: string;
+  /** Icon for an info tile (no `id`). Default: the speech bubble. */
+  icon?: ReactNode;
 }
 
 /** Colour by meaning: late = red (grey at 0), solved = green, the rest = main colour. */
@@ -23,10 +27,10 @@ function toneOf(c: StatCard): string {
   return s.main;
 }
 
-export function StatCards({ cards, active, onToggle }: { cards: StatCard[]; active: StatId | null; onToggle: (id: StatId) => void }) {
+export function StatCards({ cards, active = null, onToggle }: { cards: StatCard[]; active?: StatId | null; onToggle?: (id: StatId) => void }) {
   const mounted = useMounted(); // no fade on the first paint, only on changes
   return (
-    <div className={s.tiles} role="group" aria-label="Summary">
+    <div className={s.tiles} style={tileCount(cards.length)} role="group" aria-label="Summary">
       {cards.map((c) => {
         const body = (
           <>
@@ -36,13 +40,13 @@ export function StatCards({ cards, active, onToggle }: { cards: StatCard[]; acti
               <span className={s.label}>{c.label}</span>
             </span>
             <span className={s.bottom}>
-              <span className={s.iconBox} aria-hidden="true">{icons[c.id ?? "reply"]}</span>
+              <span className={s.iconBox} aria-hidden="true">{c.id ? icons[c.id] : c.icon ?? icons.reply}</span>
               {c.note && <span className={s.note}>{c.note}</span>}
             </span>
           </>
         );
         const cls = `${s.tile} ${toneOf(c)}`;
-        return c.id ? (
+        return c.id && onToggle ? (
           <button key={c.label} type="button" className={`${cls} ${s.clickable}`} aria-pressed={active === c.id} onClick={() => onToggle(c.id!)}>
             {body}
           </button>
@@ -54,6 +58,9 @@ export function StatCards({ cards, active, onToggle }: { cards: StatCard[]; acti
   );
 }
 
+/** How many tiles sit side by side on a wide screen (4 on the request lists, 3 on Common issues). */
+const tileCount = (n: number) => ({ "--tile-count": Math.min(n, 4) }) as CSSProperties;
+
 /** Remounted (by key) when the number changes; fades in only if the tiles were already on screen. */
 function ChangeFade({ className, animate, children }: { className: string; animate: boolean; children: ReactNode }) {
   // Decided once, when this number appears: a later re-render (e.g. Table ⇄ Split) must not replay the fade.
@@ -64,7 +71,7 @@ function ChangeFade({ className, animate, children }: { className: string; anima
 /** Grey tiles the same size, so nothing jumps when the data arrives. */
 export function StatCardsLoading({ labels }: { labels: string[] }) {
   return (
-    <div className={s.tiles} aria-hidden="true">
+    <div className={s.tiles} style={tileCount(labels.length)} aria-hidden="true">
       {labels.map((label) => (
         <div key={label} className={`${s.tile} ${s.loading}`}>
           <span className={s.top}>
@@ -90,12 +97,19 @@ export function StatChip({ id, onClear, leaving = false }: { id: StatId; onClear
   );
 }
 
-// ---------- Icons (24×24, 2px stroke, main colour) ----------
+// ---------- Icons (24×24, 2px stroke, the tile's colour) ----------
 const svg = (children: ReactNode) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     {children}
   </svg>
 );
+
+/** Common issues tiles. */
+export const statIcons = {
+  requests: svg(<><path d="M4 4h16v12H8l-4 4Z" /><path d="M8 9h8M8 12h5" /></>),
+  topics: svg(<><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" /></>),
+  bot: svg(<><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4M9 14h.01M15 14h.01" /></>),
+};
 
 const icons: Record<StatId | "reply", ReactNode> = {
   late: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),

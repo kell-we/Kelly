@@ -7,7 +7,7 @@
  *
  * - requests: everyone's requests on the topic (partners + Ecomdy's own customers), Bel 8 Dec.
  * - partnersAsking: how many partners' customers asked. A number, never names. At most 2 (the fake data has 2 partners).
- * - botRate: share the chatbot answered without a person (0–1) → Mostly / Sometimes / Rarely.
+ * - botRate: share the chatbot answered without a person (0–1), shown as a % with a small bar.
  * - product: a product NAME ("Top-up"), because each partner has its own copy of each product.
  */
 import { api } from "@shared/api";
@@ -39,11 +39,6 @@ export interface MissedTopic {
   week: number;
   month: number;
 }
-
-export type BotLevel = "mostly" | "sometimes" | "rarely";
-export const botLevelLabel: Record<BotLevel, string> = { mostly: "Mostly", sometimes: "Sometimes", rarely: "Rarely" };
-/** Mostly = 70% or more, Sometimes = 30–69%, Rarely = under 30%. */
-export const botLevel = (rate: number): BotLevel => (rate >= 0.7 ? "mostly" : rate >= 0.3 ? "sometimes" : "rarely");
 
 const issues: CommonIssue[] = [
   { id: "ci-1", topic: "Bank transfer top-up not showing", product: "Top-up", issueType: "payment",

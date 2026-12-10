@@ -12,7 +12,7 @@ import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import {
   TECHNICAL_LABEL, canEditTechnical, isLibraryTab, isTechnical, issueLabel, library, libraryTabs, matchesProduct, matchesSearch,
-  notUsedLately, productLabel, shortDate, unansweredThisWeek, type AnswerInput, type LibraryTabId,
+  notUsedLately, productLabel, shortDate, unansweredThisWeek, withSampleAnswer, withSampleQuestion, type AnswerInput, type LibraryTabId,
 } from "../lib/library";
 import { usePresent, useTabIndicator } from "../lib/motion";
 import s from "./Library.module.css";
@@ -61,7 +61,10 @@ async function load(): Promise<State> {
       ? partners.find((p) => p.id === viewer.partnerId)?.productIds ?? []
       : products.map((p) => p.id).filter((id) => !partnerProducts.has(id));
     const myProducts = products.filter((p) => mine.includes(p.id) && isShownProduct(p));
-    return { kind: "ready", data: { answers, replies, mostAsked, products, myProducts } };
+    return {
+      kind: "ready",
+      data: { answers: answers.map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts },
+    };
   } catch (e) {
     return { kind: "error", message: errorText(e) };
   }
@@ -206,15 +209,19 @@ export function Library() {
 
       {data && <GapsBanner gaps={gaps} products={data.products} open={reviewOpen} onToggle={() => setReviewOpen((o) => !o)} onWrite={writeAnswerFor} />}
 
+      {/* Pill search + white product chip, like the other list pages (no labels above them). */}
       <div className={s.toolbar}>
         <div className={s.searchWrap}>
-          <label htmlFor="library-search" className="admin-label">Search</label>
+          <svg className={s.searchIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+          </svg>
           <input id="library-search" type="search" className={s.search} value={query}
+            aria-label={tab === "saved" ? "Search saved replies" : "Search answers"}
             placeholder={tab === "saved" ? "Search titles and reply text" : "Search questions and answers"}
             onChange={(e) => setParam("q", e.target.value || null)} />
         </div>
         {data && currentTab.hasProduct && (
-          <Dropdown label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
+          <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
             options={[{ value: "", label: "All products" }, ...data.myProducts.map((p) => ({ value: p.id, label: p.name }))]} />
         )}
       </div>
@@ -290,13 +297,13 @@ export function Library() {
         {data && lists[tab].length > 0 && (
           <div className={s.card}>
             {tab === "chatbot" && (
-              <Table head={["Question", "Answer", "Product", "Used", "Updated", SWITCH_HEAD, OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
+              <Table head={["Question", "Answer", "Product", "Used", "Updated", "Chatbot", OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
                 {lists.chatbot.map((b) => (
                   <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }), !b.active)}>
                     <td>
                       <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
+                      {/* No "Off" tag: the Chatbot switch shows it, and the row turns grey. */}
                       <Tags>
-                        {!b.active && <span className={s.tag}>Off</span>}
                         {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
                         {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink}>From request #{b.fromConversationId}</Link>}
                       </Tags>
@@ -305,7 +312,7 @@ export function Library() {
                     <td>{productLabel(data.products, b.productId)}</td>
                     <td>{b.timesUsed}×</td>
                     <td className={s.muted}>{shortDate(b.updatedAt)}</td>
-                    <td className={s.actionCell}>
+                    <td className={s.switchCell}>
                       <RowSwitch label="Chatbot uses this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
                     </td>
                     <Chevron />
@@ -316,7 +323,7 @@ export function Library() {
 
             {tab === "technical" && (
               <Table
-                head={editTechnical ? ["Question", "Answer", "Product", "Used", "Updated", SWITCH_HEAD, OPEN_HEAD] : ["Question", "Answer", "Product", "Used", "Updated"]}
+                head={editTechnical ? ["Question", "Answer", "Product", "Used", "Updated", "Partners", OPEN_HEAD] : ["Question", "Answer", "Product", "Used", "Updated"]}
                 widths={editTechnical ? WIDTHS_SWITCH : ["32%", "36%", "12%", "9%", "11%"]}
                 caption={editTechnical ? "Technical answers. Partners see them read only. Click a row or press Enter to edit it." : "Technical answers from the dev team. Read only."}
               >
@@ -330,7 +337,8 @@ export function Library() {
                         <button type="button" id={`q-${b.id}`} tabIndex={editTechnical ? -1 : undefined} className={s.rowTitle} onClick={open}>{b.question}</button>
                         <Tags>
                           <span className={s.tag}>{TECHNICAL_LABEL}</span>
-                          {!b.active && <span className={s.tag}>Off · partners don't see it</span>}
+                          {/* Ecomdy has the switch, so no "Off" tag there. */}
+                          {!b.active && !editTechnical && <span className={s.tag}>Off · partners don't see it</span>}
                           {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
                         </Tags>
                       </td>
@@ -339,7 +347,7 @@ export function Library() {
                       <td>{b.timesUsed}×</td>
                       <td className={s.muted}>{shortDate(b.updatedAt)}</td>
                       {editTechnical && (
-                        <td className={s.actionCell}>
+                        <td className={s.switchCell}>
                           <RowSwitch label="Partners see this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
                         </td>
                       )}
@@ -367,7 +375,7 @@ export function Library() {
             {tab === "most-asked" && (
               <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} widths={["38%", "16%", "14%", "16%", "16%"]} caption="Most asked questions this month.">
                 {lists["most-asked"].map((m) => (
-                  <tr key={m.id}>
+                  <tr key={m.id} className={s.hoverRow}>
                     <td className={s.strong}>{m.question}</td>
                     <td>{productLabel(data.products, m.productId)}</td>
                     <td>{m.timesAsked}×</td>
@@ -446,9 +454,8 @@ function rowProps(open: () => void, off: boolean) {
   };
 }
 
-const SWITCH_HEAD = <span className="sr-only">On or off</span>;
 const OPEN_HEAD = <span className="sr-only">Open</span>;
-const WIDTHS_SWITCH = ["30%", "30%", "12%", "8%", "11%", "6%", "3%"];
+const WIDTHS_SWITCH = ["29%", "29%", "12%", "7%", "11%", "9%", "3%"];
 
 /** Small on/off switch for a row: On = main colour, Off = grey. */
 function RowSwitch({ label, describedBy, checked, saving, onChange }: {

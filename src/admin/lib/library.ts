@@ -67,7 +67,27 @@ export const issueLabel: Record<IssueType, string> = {
   pre_sales: "Before buying",
 };
 
-export const shortDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+/** "20 Nov", like the other admin pages (working clock, UTC+7). */
+export const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Ho_Chi_Minh" });
+
+// ---------- Sample data fix (admin view only) ----------
+// The shared mock data (src/shared/mock/data.ts, Kelly's) has ba-8 "My top-up isn't showing" (from request #c-1),
+// a near-copy of ba-5 "My bank transfer top-up isn't showing". Bel, 10 Dec 2026: show a different top-up question.
+// Applied when the Answer library loads, only while the text is still the old one, so an edit saved from the
+// form wins. Most asked ma-10 points at ba-8, so its question changes with it. Remove once the mock data is updated.
+const OLD_TOPUP_QUESTION = "My top-up isn't showing";
+const REFUND_QUESTION = "Why was my top-up refunded?";
+const REFUND_ANSWER =
+  "We refund a top-up when the payment details don't match your account, for example a missing payment reference. " +
+  "The money goes back to where it came from in 3–5 working days. Balance → History shows the reason.";
+
+export const withSampleAnswer = (b: BotAnswer): BotAnswer =>
+  b.id === "ba-8" && b.question === OLD_TOPUP_QUESTION
+    ? { ...b, question: REFUND_QUESTION, alsoMatches: ["top-up refunded", "money sent back"], answer: REFUND_ANSWER }
+    : b;
+
+export const withSampleQuestion = (m: MostAskedItem): MostAskedItem =>
+  m.id === "ma-10" && m.question === OLD_TOPUP_QUESTION ? { ...m, question: REFUND_QUESTION } : m;
 
 // ---------- Saving ----------
 // The api's create/update types don't list the new optional fields (productId, fromConversationId) yet,

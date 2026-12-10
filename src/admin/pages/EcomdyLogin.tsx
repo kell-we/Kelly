@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Button } from "@shared/components";
 import { LoginLayout } from "../components/LoginLayout";
-import { ECOMDY_HOME_PATH, signInEcomdy, useSession } from "../lib/session";
+import { ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, signInEcomdy, useSession } from "../lib/session";
 import logoMark from "../assets/ecomdy-logo.png";
 import panelPicture from "../assets/login-preview.png";
 import s from "./Login.module.css";
@@ -21,15 +21,16 @@ export function EcomdyLogin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (session?.side === "ecomdy") return <Navigate to={ECOMDY_HOME_PATH} replace />;
-  if (session?.side === "partner") return <Navigate to="/admin" replace />;
+  // Already signed in: go to your own Overview.
+  if (session?.side === "ecomdy") return <Navigate to={ECOMDY_OVERVIEW_PATH} replace />;
+  if (session?.side === "partner") return <Navigate to={PARTNER_OVERVIEW_PATH} replace />;
 
   async function go() {
     setBusy(true);
     setError(null);
     try {
       await signInEcomdy();
-      navigate(ECOMDY_HOME_PATH, { replace: true });
+      navigate(ECOMDY_OVERVIEW_PATH, { replace: true });
     } catch {
       setError("We couldn't sign you in just now. Try again.");
       setBusy(false);

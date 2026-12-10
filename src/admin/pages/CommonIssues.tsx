@@ -4,7 +4,8 @@ import { Button } from "@shared/components";
 import type { IssueType } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
-import { botLevel, botLevelLabel, isPeriod, loadCommonIssues, markAnswered, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
+import { StatCards, StatCardsLoading, statIcons } from "../components/StatCards";
+import { isPeriod, loadCommonIssues, markAnswered, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
 import { library } from "../lib/library";
 import { me } from "../lib/me";
 import { changed, useRequestsVersion } from "../lib/store";
@@ -15,7 +16,9 @@ import c from "./CommonIssues.module.css";
 /**
  * A7c · Common issues (Ecomdy). Problems across ALL partners, without reading any private chat.
  * Privacy: topics and counts only. No customer words, emails, partner staff names or partner request ids;
- * "Partners asking" is a number, never names.
+ * "Asked by" is a number of partners, never names.
+ * Layout (Bel, 10 Dec 2026): same as the other list pages (Escalated): title + subtitle, filter chips, 3 stat tiles,
+ * then white card rows. "Chatbot answered" is a % with a small main-colour bar (no amber / red / green pills).
  * Action: "Write a technical answer": saved with Ecomdy's scope, so every partner sees it read-only under
  * Answer library → Technical answers ("From the dev team"). Partners keep writing their own chatbot answers.
  * Filters live in the address (?period=month&product=Top-up).
@@ -77,19 +80,41 @@ export function CommonIssues() {
   const missed = data ? data.missed.filter((m) => !product || m.product === product).sort((a, b) => b.count - a.count) : [];
   const periodLabel = periods.find((p) => p.id === period)!.label.toLowerCase();
 
+  const total = rows.reduce((n, r) => n + r.requests, 0);
+  // Overall share the chatbot answered: each topic weighted by its requests.
+  const botShare = total ? Math.round((rows.reduce((n, r) => n + r.requests * r.botRate, 0) / total) * 100) : 0;
+  const periodTitle = periods.find((p) => p.id === period)!.label; // "This week"
+
   return (
-    <main className={s.inbox}>
+    <main className={`${s.inbox} ${s.listPage}`}>
       <header className={s.header}>
-        <h1>Common issues</h1>
+        <div className={s.titleBlock}>
+          <h1>Common issues</h1>
+          <p className={s.subtitle}>
+            {data && `${rows.length} ${rows.length === 1 ? "topic" : "topics"} · `}{periodTitle}
+          </p>
+        </div>
         <div className={s.filters}>
-          <Dropdown label="Time" value={period} onChange={(v) => setParam("period", v === "week" ? "" : v)}
+          <Dropdown chip label="Time" value={period} onChange={(v) => setParam("period", v === "week" ? "" : v)}
             options={periods.map((p) => ({ value: p.id, label: p.label }))} />
           {data && (
-            <Dropdown label="Product" value={product} onChange={(v) => setParam("product", v)}
+            <Dropdown chip label="Product" value={product} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...data.productNames.map((n) => ({ value: n, label: n }))]} />
           )}
         </div>
       </header>
+
+      {shown.kind === "loading" && <StatCardsLoading labels={[`Requests ${periodLabel}`, "Topics", "Chatbot answered"]} />}
+      {data && (
+        <StatCards
+          cards={[
+            { label: `Requests ${periodLabel}`, value: total, icon: statIcons.requests },
+            { label: "Topics", value: rows.length, icon: statIcons.topics,
+              note: missed.length ? `${missed.length} missed by the chatbot` : undefined },
+            { label: "Chatbot answered", value: `${botShare}%`, icon: statIcons.bot },
+          ]}
+        />
+      )}
 
       <section className={s.panel} aria-label="Common issues">
         {toast.item && (
@@ -118,63 +143,68 @@ export function CommonIssues() {
               <caption className="sr-only">Common issues {periodLabel}, across all partners and Ecomdy's own customers. Most requests first.</caption>
               <Head />
               <tbody>
-                {rows.map((r) => {
-                  const level = botLevel(r.botRate);
-                  return (
-                    <tr key={r.id}>
-                      <td className={c.topic}>
-                        {r.topic}
-                        <span className={s.meta}>{r.product}</span>
-                      </td>
-                      <td className={c.num}>{r.requests}</td>
-                      <td className={c.num}>{r.partnersAsking}</td>
-                      <td><span className={`${c.level} ${c[level]}`}>{botLevelLabel[level]}</span></td>
-                      <td className={c.action}>
-                        <Button variant="secondary" onClick={() => setWriting({ topic: r.topic, issueType: r.issueType })}>
-                          Write a technical answer
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {rows.map((r) => (
+                  <tr key={r.id} className={c.hoverRow}>
+                    <TopicCell topic={r.topic} product={r.product} />
+                    <td className={c.num}>{r.requests}</td>
+                    <td>{askedBy(r.partnersAsking)}</td>
+                    <td><BotShare rate={r.botRate} /></td>
+                    <td className={c.action}>
+                      <Button variant="secondary" className={s.small} aria-label={`Write answer: ${r.topic}`}
+                        onClick={() => setWriting({ topic: r.topic, issueType: r.issueType })}>
+                        Write answer
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-            <footer className={s.footer}>
-              <span>Most requests first · Requests from partners and Ecomdy's own customers</span>
-              <span>{rows.length} {rows.length === 1 ? "topic" : "topics"}</span>
-            </footer>
           </div>
         )}
 
-        {data && (
-          <section className={c.missed} aria-labelledby="missed-title">
-            <h2 id="missed-title" className={c.missedTitle}>Questions the chatbot missed</h2>
-            <p className={c.missedIntro}>Topics the chatbot couldn't answer {periodLabel}, across all partners.</p>
-            {missed.length === 0 ? (
-              <p className={c.missedEmpty}>Nothing missed {periodLabel}{product ? ` for ${product}` : ""}. The chatbot had an answer every time.</p>
-            ) : (
-              <ul className={c.missedList}>
-                {missed.map((m) => (
-                  <li key={m.id} className={c.missedItem}>
-                    <span className={c.missedTopic}>
-                      {m.topic}
-                      <span className={s.meta}>{m.product}</span>
-                    </span>
-                    <span className={c.missedCount}>{m.count} {m.count === 1 ? "time" : "times"}</span>
-                    <Button variant="secondary" onClick={() => setWriting({ topic: m.topic, issueType: m.issueType, missedId: m.id })}>
-                      Write a technical answer
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-
-        <p className={c.privacy}>
-          <span aria-hidden="true">🔒 </span>Topics and counts only. No customer chats or emails from partners.
-        </p>
+        <p className={c.privacy}>Requests from partners and Ecomdy's own customers. Topics and counts only.</p>
       </section>
+
+      {data && (
+        <section className={`${s.panel} ${c.missed}`} aria-labelledby="missed-title">
+          <div className={s.titleBlock}>
+            <h2 id="missed-title">Questions the chatbot missed</h2>
+            <p className={c.missedIntro}>Topics the chatbot couldn't answer {periodLabel}, across all partners.</p>
+          </div>
+          {missed.length === 0 ? (
+            <div className={s.empty}>
+              <p>Nothing missed {periodLabel}{product ? ` for ${product}` : ""}. The chatbot had an answer every time.</p>
+            </div>
+          ) : (
+            <div className={s.card}>
+              <table className={`${s.table} ${c.missedTable}`}>
+                <caption className="sr-only">Questions the chatbot missed {periodLabel}. Most missed first.</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Topic</th>
+                    <th scope="col">Missed</th>
+                    <th scope="col" className={c.action}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {missed.map((m) => (
+                    <tr key={m.id} className={c.hoverRow}>
+                      <TopicCell topic={m.topic} product={m.product} />
+                      <td className={c.num}>{m.count} {m.count === 1 ? "time" : "times"}</td>
+                      <td className={c.action}>
+                        <Button variant="secondary" className={s.small} aria-label={`Write answer: ${m.topic}`}
+                          onClick={() => setWriting({ topic: m.topic, issueType: m.issueType, missedId: m.id })}>
+                          Write answer
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       <AnswerModal
         open={writing !== null}
@@ -200,11 +230,35 @@ function Head() {
       <tr>
         <th scope="col">Topic</th>
         <th scope="col">Requests</th>
-        <th scope="col">Partners asking</th>
+        <th scope="col">Asked by</th>
         <th scope="col">Chatbot answered</th>
-        <th scope="col"><span className="sr-only">Action</span></th>
+        <th scope="col" className={c.action}>Action</th>
       </tr>
     </thead>
+  );
+}
+
+/** Topic title (15px semibold) + the product under it (13px grey). */
+function TopicCell({ topic, product }: { topic: string; product: string }) {
+  return (
+    <td className={s.requestCell}>
+      <span className={c.topic} title={topic}>{topic}</span>
+      <span className={s.meta}>{product}</span>
+    </td>
+  );
+}
+
+/** "2 partners", or "Ecomdy customers" when no partner's customers asked (a number, never names). */
+const askedBy = (n: number) => (n === 0 ? "Ecomdy customers" : `${n} ${n === 1 ? "partner" : "partners"}`);
+
+/** "62%" + a small bar in the main colour. One colour for every value: no good/bad traffic lights. */
+function BotShare({ rate }: { rate: number }) {
+  const pct = Math.round(rate * 100);
+  return (
+    <span className={c.share}>
+      <span className={c.shareValue}>{pct}%</span>
+      <span className={c.track} aria-hidden="true"><span className={c.fill} style={{ width: `${pct}%` }} /></span>
+    </span>
   );
 }
 

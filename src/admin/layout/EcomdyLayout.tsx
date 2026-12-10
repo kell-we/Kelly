@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { isEcomdyAppeal, isEscalatedToEcomdy, requestStatus } from "../lib/requests";
-import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, useSession } from "../lib/session";
+import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, ECOMDY_OVERVIEW_PATH, useSession } from "../lib/session";
 import { Shell, type NavItem } from "./Shell";
 import ecomdyMark from "../assets/ecomdy-logo.png";
 
@@ -9,7 +9,7 @@ const under = (path: string) => (p: string) => p === path || p.startsWith(`${pat
 
 /** Ecomdy sidebar (sitemap v2). Every page is real; Answer library and Settings reuse the partner pages. */
 const nav: NavItem[] = [
-  // Overview first; login still lands on the Inbox.
+  // Overview first: signing in lands here (the Inbox keeps its address).
   { to: `${B}/overview`, label: "Overview", match: under(`${B}/overview`) },
   // Inbox stays active on request detail, which belongs to it.
   { to: B, label: "Inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`) },
@@ -37,7 +37,7 @@ export function EcomdyLayout() {
       key={session.agentId}
       session={session}
       base={B}
-      logo={{ label: "Ecomdy logo", alt: "Ecomdy logo", brand: { mark: ecomdyMark, name: "Ecomdy", to: `${B}/overview` } }}
+      logo={{ label: "Ecomdy logo", alt: "Ecomdy logo", brand: { mark: ecomdyMark, name: "Ecomdy", to: ECOMDY_OVERVIEW_PATH } }}
       nav={nav}
       roleLabel={session.role === "admin" ? "Ecomdy admin" : "Ecomdy agent"}
     />

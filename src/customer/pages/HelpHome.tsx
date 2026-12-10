@@ -112,7 +112,7 @@ export function HelpHome() {
     return () => cancelAnimationFrame(frame);
   }, [location.key, location.hash, location.pathname, location.search, data.data]);
 
-  useEffect(() => { document.title = tabTitle("Help home"); }, []);
+  useEffect(() => { document.title = tabTitle("Support Center"); }, []);
   // Intro animation on the first visit only (see lib/intro): the hero's parts rise in one after another.
   const intro = useIntro(true);
   const flowGlow = useRef<HTMLSpanElement>(null);

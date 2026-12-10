@@ -28,6 +28,10 @@
   --color-text-secondary: var(--color-text-secondary-tint);
 }
 
+/* Partner side: the logo box is a link to the Overview. */
+.logoLink { display: block; border-radius: var(--radius); text-decoration: none; }
+.logoLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
 /* Ecomdy side: logo mark + name (no box), same place and height as the box, lined up with the links' text. */
 .brand {
   display: flex;
