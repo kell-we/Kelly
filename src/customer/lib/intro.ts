@@ -9,7 +9,9 @@ import { useEffect, useState } from "react";
  * fonts are ready and the browser has painted twice ("play"), or after 900ms at the latest.
  */
 let played = false;
-const landedOnHome = /^\/help\/?$/.test(window.location.pathname);
+// The visit started on Help home: /help, or the bare site address (/), which redirects there. (Checking only
+// /help skipped the hero intro for anyone typing the site's address; it only showed after a refresh.)
+const landedOnHome = /^\/(help\/?)?$/.test(window.location.pathname);
 
 let ready: Promise<void> | null = null;
 function whenReady(): Promise<void> {
