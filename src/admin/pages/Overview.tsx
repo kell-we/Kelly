@@ -320,14 +320,14 @@ function Chart({ title, week, solved }: { title: string; week: (number | null)[]
               {[0, half, top].map((v) => (
                 <g key={v}>
                   <line className={s.grid} x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(v)} y2={y(v)} strokeWidth="1" />
-                  <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="11">{v}</text>
+                  <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="13">{v}</text>
                 </g>
               ))}
               {WEEK_DAYS.map((d, i) => {
                 const cx = slotX(i) + slot / 2;
                 const label = (
                   <text key="day" className={i === todayIndex ? s.dayToday : week[i] === null ? s.axisFuture : s.axis}
-                    x={cx} y={H - 4} textAnchor="middle" fontSize="11" fontWeight={i === todayIndex ? 700 : 400}>{d}</text>
+                    x={cx} y={H - 4} textAnchor="middle" fontSize="13" fontWeight={i === todayIndex ? 700 : 400}>{d}</text>
                 );
                 if (week[i] === null) {
                   // Not yet: one faint 8px placeholder.
@@ -343,7 +343,7 @@ function Chart({ title, week, solved }: { title: string; week: (number | null)[]
                       <g key={k}>
                         <path className={`${b.cls} ${s.grow}`} d={barPath(b.x, barW, y(b.n), base)} />
                         {/* The number above the bar, hidden at 0. */}
-                        {b.n > 0 && <text className={`${b.text} ${s.valueIn}`} x={b.x + barW / 2} y={y(b.n) - 4} textAnchor="middle" fontSize="12" fontWeight="600">{b.n}</text>}
+                        {b.n > 0 && <text className={`${b.text} ${s.valueIn}`} x={b.x + barW / 2} y={y(b.n) - 4} textAnchor="middle" fontSize="13" fontWeight="600">{b.n}</text>}
                       </g>
                     ))}
                     {label}

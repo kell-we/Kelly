@@ -319,9 +319,10 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
       <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>
       <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
-        <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
+        <td className={`${s.due} ${a.decideBy}`} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
+          {/* Late: "⚠ Late" over the date (two short lines), so the bigger text fits the column. */}
           {!row.dueAt ? "—" : late
-            ? <strong className={s.lateText}>⚠ Late · {shortDate(row.dueAt)}<span className="sr-only"> (late)</span></strong>
+            ? <strong className={s.lateText}>⚠ Late<span className={a.lateDate}>{shortDate(row.dueAt)}</span><span className="sr-only"> (late)</span></strong>
             : shortDate(row.dueAt)}
         </td>
       ) : (

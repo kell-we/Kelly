@@ -1,9 +1,10 @@
 /* Stat tiles (asset-card style) above the Inbox / Escalated lists. Colours come from ../theme.css. Amber is never used here (amber = Escalated). */
 
-/* 4 equal tiles: white with a 1px grey border; the colour meaning sits in the icon square, the note and the Late number. */
+/* 4 equal tiles: white with a 1px grey border and a 4px colour strip along the top; the colour meaning also sits in
+   the icon square, the note and the Late number. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tile-count, 4), minmax(0, 1fr));
   gap: var(--space-4);
 }
 @media (max-width: 1099px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -21,33 +22,49 @@
   border: 1px solid #e5e7eb;
   border-radius: 20px;
   background: var(--color-card);
+  /* The strip: an inset shadow, so it follows the rounded corners and takes no space. */
+  box-shadow: inset 0 4px 0 var(--strip);
   color: var(--color-text);
   font: inherit;
   text-align: left;
   --color-text-secondary: var(--color-text-secondary-white);
 }
 
-/* Tones: icon square background / icon + note colour. Each ≥ 4.5:1 on its background (note: on white and on hover #F9FAFB). */
-.red   { --icon-bg: #fee2e2; --tile-accent: #b91c1c; }            /* Late now above 0 */
-.grey  { --icon-bg: #f3f4f6; --tile-accent: #4b5563; }            /* Late now at 0 */
-.main  { --icon-bg: var(--color-main-light); --tile-accent: var(--color-main); } /* #EEEEFC */
-.green { --icon-bg: #dcfce7; --tile-accent: #15803d; }            /* Solved */
+/*
+ * Tones: --strip (top strip; border on hover / filter on), --tint (fill on hover / focus / filter on),
+ * --icon-bg (icon square), --tile-accent (icon + note). Notes are ≥ 4.5:1 on white and on their tint.
+ */
+.red   { --strip: #b91c1c; --tint: #fef2f2; --icon-bg: #fee2e2; --tile-accent: #b91c1c; }   /* Late now above 0 */
+.grey  { --strip: #9ca3af; --tint: #f3f4f6; --icon-bg: #f3f4f6; --tile-accent: #4b5563; }   /* Late now at 0 */
+.main  { --strip: var(--color-main); --tint: var(--color-main-light); --icon-bg: var(--color-main-light); --tile-accent: var(--color-main); } /* #EEEEFC */
+.green { --strip: #15803d; --tint: #f0fdf4; --icon-bg: #dcfce7; --tile-accent: #15803d; }   /* Solved */
 
-.clickable { cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
-.clickable:hover { border-color: #d1d5db; background-color: #f9fafb; }
-.clickable:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-/* Filter on: a 2px border in the tile's colour = the 1px border + a 1px inset ring, so nothing moves. */
-.clickable[aria-pressed="true"] { border-color: var(--tile-accent); box-shadow: inset 0 0 0 1px var(--tile-accent); }
-.clickable[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 1px var(--tile-accent), var(--focus-ring); }
+.clickable { cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out); }
+/* Hover and keyboard focus look the same: the card fills with its tint and the border takes the strip colour. */
+.clickable:hover,
+.clickable:focus-visible,
+.clickable[aria-pressed="true"] {
+  border-color: var(--strip);
+  background-color: var(--tint);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+/* The icon square turns white on the tint, so it doesn't vanish into it. */
+.clickable:hover .iconBox,
+.clickable:focus-visible .iconBox,
+.clickable[aria-pressed="true"] .iconBox { background: var(--color-card); }
+.clickable:focus-visible { outline: none; box-shadow: inset 0 4px 0 var(--strip), var(--focus-ring); }
+/* Filter on: the tint stays, plus a 2px border in the strip colour (the 1px border + a 1px inset ring, so nothing moves). */
+.clickable[aria-pressed="true"] { box-shadow: inset 0 4px 0 var(--strip), inset 0 0 0 1px var(--strip); }
+.clickable[aria-pressed="true"]:focus-visible { box-shadow: inset 0 4px 0 var(--strip), inset 0 0 0 1px var(--strip), var(--focus-ring); }
 
 .top { display: grid; gap: var(--space-1); min-width: 0; }
 .value {
   color: var(--color-text);
-  font: 700 28px / 34px var(--font-heading);
+  font: 700 32px / 38px var(--font-heading);
   font-variant-numeric: tabular-nums;
 }
 .red .value { color: #b91c1c; } /* Late now above 0; other numbers #1F2937 */
-.label { color: var(--color-text-secondary-tint); font-size: var(--admin-body); line-height: 20px; }
+.label { color: var(--color-text-secondary-tint); font-size: 15px; line-height: 20px; }
 
 .bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 .iconBox {
@@ -64,7 +81,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--tile-accent);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-align: right;
   text-overflow: ellipsis;
@@ -73,8 +90,8 @@
 }
 
 /* Loading: the same white tiles with grey placeholders. */
-.loading { --icon-bg: #f3f4f6; animation: shimmer 1.2s ease-in-out infinite; }
-.bar { display: block; width: 56px; height: 34px; border-radius: 6px; background: var(--color-border); }
+.loading { --strip: #e5e7eb; --icon-bg: #f3f4f6; animation: shimmer 1.2s ease-in-out infinite; }
+.bar { display: block; width: 56px; height: 38px; border-radius: 6px; background: var(--color-border); }
 
 /* ---------- "Showing: Late now ✕" ---------- */
 .chipRow { margin: 0; }

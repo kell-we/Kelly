@@ -66,12 +66,21 @@
   --late-border: #b91c1c;
   --late-bg: #fef2f2;
 
-  /* --- Type: only these sizes --- */
+  /*
+   * --- Type: only these sizes ---
+   * Bigger text (Bel, 10 Dec 2026): nothing in the admin is smaller than 13px. Table and list cells 15px,
+   * secondary lines (#id, product, "Auto: late") and column headers 13px, buttons in rows 14px, subtitles 16px.
+   */
   --admin-title: 28px;   /* Montserrat Bold: page title */
   --admin-section: 20px; /* Montserrat SemiBold: section */
   --admin-card: 16px;    /* Inter SemiBold: card title */
-  --admin-body: 14px;
-  --admin-small: 12px;   /* also label: Inter Medium, uppercase */
+  --admin-subtitle: 16px; /* the grey line under a page title */
+  --admin-body: 15px;    /* body, table and list cells */
+  --admin-button: 14px;  /* small buttons inside rows (Assign to me) */
+  --admin-small: 13px;   /* the smallest size: secondary lines, column headers, labels */
+  --admin-header: #6b7280; /* column headers: 13px, sentence case */
+  /* Shared components (Input hint, chat message times) use the caption size: never under 13px here. */
+  --text-caption: 13px;
 
   /* --- Shape (spacing uses --space-1…8 from tokens.css: 4/8/12/16/24/32) --- */
   --radius-card: 12px;
@@ -144,7 +153,7 @@
 .admin-theme h2 { margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); }
 .admin-theme h3 { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
 
-/* Label: 12 Inter Medium, uppercase */
+/* Label: 13 Inter Medium, uppercase */
 .admin-theme .admin-label {
   color: var(--color-text-secondary);
   font: 500 var(--admin-small) / 1.3 var(--font-body);

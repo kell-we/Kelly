@@ -81,8 +81,9 @@
 }
 
 .body { display: grid; flex: 1; gap: 2px; min-width: 0; padding-top: 1px; }
-/* One line: "Mai replied to #c-7 Top-up not showing". Only the title is cut with "…"; actor, verb and #id never are. */
-.line { display: flex; align-items: baseline; gap: 5px; min-width: 0; color: #1f2937; font-size: var(--admin-body); font-weight: 400; line-height: 20px; white-space: nowrap; }
+/* One line: "Mai replied to #c-7 Top-up not showing". Only the title is cut with "…"; actor, verb and #id never are.
+   overflow: hidden keeps a very long actor + verb inside the card in a narrow column (1280 wide, 15px text). */
+.line { display: flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; color: #1f2937; font-size: var(--admin-body); font-weight: 400; line-height: 20px; white-space: nowrap; }
 .verb { flex: none; }
 .actor { font-weight: 600; }
 /* The #id: the only link. Main colour, normal weight, no extra spacing. */
@@ -91,7 +92,7 @@ a.id:hover { text-decoration: underline; }
 a.id:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .idPlain { color: var(--color-text-secondary); }
 .reqTitle { overflow: hidden; flex: 0 1 auto; min-width: 0; color: #1f2937; text-overflow: ellipsis; }
-.meta { overflow: hidden; color: #6b7280; font-size: 12px; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.meta { overflow: hidden; color: #6b7280; font-size: var(--admin-small); line-height: 18px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .late { color: #b91c1c; font-weight: 600; }
 
 /* A new event: slides down 6px into place with a short tint highlight that fades out. */

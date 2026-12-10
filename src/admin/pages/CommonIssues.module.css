@@ -1,52 +1,50 @@
-/* A7c Common issues (Ecomdy). Table, filters and states come from Inbox.module.css; this adds 5 columns + the missed box. */
+/*
+ * A7c Common issues (Ecomdy). Header, stat tiles, card rows and states come from Inbox.module.css (.listPage)
+ * and StatCards; this adds the column widths, the "Chatbot answered" bar and the missed-questions list.
+ */
 
-/* table.table beats the Inbox's 6-column widths. */
-table.table th:nth-child(1) { width: 35%; }
+/* Topics: 5 columns. table.table beats the Inbox's 6-column widths. */
+table.table th:nth-child(1) { width: 38%; }
 table.table th:nth-child(2) { width: 12%; }
-table.table th:nth-child(3) { width: 14%; }
-table.table th:nth-child(4) { width: 15%; }
-table.table th:nth-child(5) { width: 24%; }
+table.table th:nth-child(3) { width: 17%; }
+table.table th:nth-child(4) { width: 18%; }
+table.table th:nth-child(5) { width: 15%; }
 
-.topic { font-weight: 600; }
-.num { font-variant-numeric: tabular-nums; }
-.action { text-align: right; white-space: nowrap; }
+/* Questions the chatbot missed: 3 columns. */
+table.missedTable th:nth-child(1) { width: 67%; }
+table.missedTable th:nth-child(2) { width: 18%; }
+table.missedTable th:nth-child(3) { width: 15%; }
 
-/* Chatbot answered: Mostly = Solved green, Sometimes = Escalated amber, Rarely = Blocked red (style guide). */
-.level {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-round);
-  font-size: var(--admin-small);
+/* Topic title: 15px semibold, one line; the product sits under it (Inbox .meta, 13px). */
+.topic {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.mostly { color: var(--status-solved-text); background: var(--status-solved-bg); }
-.sometimes { color: var(--status-escalated-text); background: var(--status-escalated-bg); }
-.rarely { color: var(--status-blocked-text); background: var(--status-blocked-bg); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* th.action / td.action: beats the table's left-aligned headers. */
+th.action, td.action { text-align: right; white-space: nowrap; }
 
-/* Questions the chatbot missed */
-.missed {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-6);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  --color-text-secondary: var(--color-text-secondary-white);
+/* Chatbot answered: "62%" + a 64px bar in the main colour on its light tint. One colour for every value. */
+.share { display: inline-flex; align-items: center; gap: var(--space-3); }
+.shareValue { min-width: 3.2ch; font-variant-numeric: tabular-nums; }
+.track {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-round);
+  background: var(--color-main-light); /* #EEEEFC */
 }
-/* .missed .missedTitle beats the theme's h2 size: a card title, not a section. */
-.missed .missedTitle { font: 600 var(--admin-card) / 1.4 var(--font-body); }
-.missedIntro, .missedEmpty { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
-.missedList { display: grid; margin: 0; padding: 0; list-style: none; }
-.missedItem {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--color-border);
-}
-.missedTopic { font-weight: 600; }
-.missedCount { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-main); }
 
-/* Small grey note at the bottom. */
-.privacy { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
+/* One grey line under the topics list. */
+.privacy { margin: 0; padding: 0 var(--space-1); color: var(--color-text-secondary-tint); font-size: var(--admin-small); }
+
+/* Missed section: title + intro, then the same card rows. */
+.missed { gap: var(--space-4); }
+.missedIntro { margin: 0; color: var(--color-text-secondary-tint); font-size: var(--admin-body); }

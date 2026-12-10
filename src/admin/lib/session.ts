@@ -45,6 +45,9 @@ export const defaultPartnerDoor = partnerDoors.brightway;
 
 export const ECOMDY_LOGIN_PATH = "/admin/ecomdy-login";
 export const ECOMDY_HOME_PATH = "/admin/ecomdy";
+/** Where each side lands after signing in (and where the sidebar logo goes). The Inbox keeps its own address. */
+export const PARTNER_OVERVIEW_PATH = "/admin/overview";
+export const ECOMDY_OVERVIEW_PATH = "/admin/ecomdy/overview";
 
 // ---------- Session ----------
 

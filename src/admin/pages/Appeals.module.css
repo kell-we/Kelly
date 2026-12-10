@@ -2,12 +2,12 @@
 
 /* table.table beats the Inbox's 6-column widths. */
 table.table th:nth-child(1) { width: 19%; }
-table.table th:nth-child(2) { width: 20%; }
+table.table th:nth-child(2) { width: 18%; }
 table.table th:nth-child(3) { width: 12%; }
 table.table th:nth-child(4) { width: 10%; }
 table.table th:nth-child(5) { width: 19%; }
 table.table th:nth-child(6) { width: 9%; }
-table.table th:nth-child(7) { width: 11%; }
+table.table th:nth-child(7) { width: 13%; }
 
 /* Block reason: two lines at most, full text on hover. */
 .reason {
@@ -16,6 +16,10 @@ table.table th:nth-child(7) { width: 11%; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* Decide by: may wrap (bigger text); a late date sits under "⚠ Late", red, 13px. */
+td.decideBy { white-space: normal; }
+.lateDate { display: block; font-size: var(--admin-small); font-weight: 500; }
 
 /* Small grey note under the table. */
 .privacy { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
