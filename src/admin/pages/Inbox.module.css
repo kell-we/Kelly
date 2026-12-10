@@ -295,8 +295,8 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: var(--color-main);
-  color: #ffffff;
+  background: var(--color-main-light); /* light, so the selected Split row is the only solid tile */
+  color: var(--color-main);
   font: 700 var(--admin-card) / 1 var(--font-heading);
 }
 .requestText { display: grid; min-width: 0; }

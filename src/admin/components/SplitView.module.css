@@ -121,12 +121,12 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: var(--color-main);
-  color: #ffffff;
+  background: var(--color-main-light);
+  color: var(--color-main);
   font: 700 var(--admin-card) / 1 var(--font-heading);
   transition: background-color var(--motion-fast) var(--ease-out);
 }
-.selected .tile { background: rgb(var(--on-main-rgb) / 0.2); color: var(--on-main); }
+.selected .tile { background: #ffffff; color: var(--color-main); }
 
 .text { display: grid; flex: 1; min-width: 0; }
 .title {
