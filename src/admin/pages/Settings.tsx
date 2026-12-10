@@ -246,7 +246,7 @@ function SettingsForm() {
                 {team.map((a) => (
                   <tr key={a.id}>
                     <td className={s.strong}>{a.firstName}{a.id === me.agentId && <span className={s.muted}> (you)</span>}</td>
-                    <td className={s.email}>{a.email ?? "—"}</td>
+                    <td className={s.email} title={a.email ?? undefined}>{a.email ?? "—"}</td>
                     <td>{a.role === "admin" ? "Admin" : "Agent"}</td>
                     <td><span className={a.status === "invited" ? s.tagInvited : s.tagActive}>{a.status === "invited" ? "Invited" : "Active"}</span></td>
                     <td className={s.actionCell}>

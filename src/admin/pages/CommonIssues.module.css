@@ -4,16 +4,16 @@
  */
 
 /* Topics: 5 columns. table.table beats the Inbox's 6-column widths. */
-table.table th:nth-child(1) { width: 38%; }
+table.table th:nth-child(1) { width: auto; } /* Topic takes what is left (about 38%) */
 table.table th:nth-child(2) { width: 12%; }
 table.table th:nth-child(3) { width: 17%; }
 table.table th:nth-child(4) { width: 18%; }
-table.table th:nth-child(5) { width: 15%; }
+table.table th:nth-child(5) { width: max(15%, 148px); } /* "Write answer" stays on one line; Topic gives up the room */
 
 /* Questions the chatbot missed: 3 columns. */
-table.missedTable th:nth-child(1) { width: 67%; }
+table.missedTable th:nth-child(1) { width: auto; } /* about 67% */
 table.missedTable th:nth-child(2) { width: 18%; }
-table.missedTable th:nth-child(3) { width: 15%; }
+table.missedTable th:nth-child(3) { width: max(15%, 148px); }
 
 /*
  * Row hover: the same grey as the Inbox rows (#F9FAFB, Inbox.module.css .listPage .row:hover). The td's own

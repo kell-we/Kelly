@@ -132,11 +132,6 @@ const StatusDot = ({ status }: { status: RequestStatus }) => (
   <span className={s.status}><span className={`${s.dot} ${s[`dot_${status}`]}`} aria-hidden="true" />{statusLabel[status]}</span>
 );
 
-const WarnIcon = () => (
-  <svg className={s.warn} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 3 2 21h20L12 3z" /><path d="M12 10v5M12 18h.01" />
-  </svg>
-);
 
 // ---------- Split view ----------
 
@@ -281,7 +276,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                   <span className={s.tile} aria-hidden="true">{tileLetter(r.productName, r.title)}</span>
                   <span className={s.text}>
                     <span className={s.title} title={r.title}>{r.title}</span>
-                    <span className={s.meta}>#{r.id} · {r.productName}</span>
+                    <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
                   </span>
                   <span className={s.side}>
                     {/* Escalated page: the reason replaces the Escalated pill; other statuses keep their pill there. */}
@@ -293,7 +288,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                     {!r.done && (
                       // Selected + late: a white pill with red text, so late stays red on the main colour.
                       <span className={late ? `${s.dueLate}${isSel ? ` ${s.latePill}` : ""}` : s.due}>
-                        {late && <WarnIcon />}{replyDueText(r, now)}{late && <span className="sr-only"> (late)</span>}
+                        {replyDueText(r, now)}{late && <span className="sr-only"> (late)</span>}
                       </span>
                     )}
                   </span>
@@ -380,7 +375,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, canAssign
         <div className={s.tileBox}>
           <dt className={s.label}>Reply due</dt>
           <dd className={s.tileValue}>
-            {late ? <span className={s.latePill}><WarnIcon />{due}<span className="sr-only"> (late)</span></span> : due}
+            {late ? <span className={s.latePill}>{due}<span className="sr-only"> (late)</span></span> : due}
           </dd>
         </div>
         <div className={s.tileBox}>

@@ -12,6 +12,8 @@ import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/se
 import { inInbox, requestStatus } from "../lib/requests";
 import { signOut, switchUser, type Session } from "../lib/session";
 import { clearJustSignedIn, isJustSignedIn } from "../lib/welcome";
+import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib/sidebar";
+import { chevronsIcon, navIcons, type NavIcon } from "./navIcons";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
 import s from "./AdminLayout.module.css";
@@ -19,6 +21,8 @@ import s from "./AdminLayout.module.css";
 export interface NavItem {
   to: string;
   label: string;
+  /** 20px outline icon (layout/navIcons). Alone when the sidebar is collapsed, with the label as a tooltip. */
+  icon: NavIcon;
   /** Is this link the current page? (Inbox also covers its request pages.) */
   match: (pathname: string) => boolean;
   /** Hidden from Agents (e.g. Settings). */
@@ -69,6 +73,23 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   /** Straight after a real sign-in (lib/welcome): the whole admin fades in once (250ms). Never on page moves. */
   const [fadeIn] = useState(isJustSignedIn);
   useEffect(() => { clearJustSignedIn(); }, []);
+  /**
+   * Collapsed sidebar: 72px, icons only. Starts collapsed below 1100px wide (lib/sidebar).
+   * Read before the first paint, so a page load never animates.
+   * The motion (labels fade, then width; width, then labels) is all CSS: AdminLayout.module.css.
+   */
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
+  function toggleSidebar() {
+    setCollapsed((c) => { saveSidebarCollapsed(!c); return !c; });
+  }
+  // Window resized across 1100px: collapse below it, back to the saved choice above it.
+  useEffect(() => {
+    const mq = window.matchMedia?.(SMALL_SCREEN);
+    if (!mq) return;
+    const onChange = () => setCollapsed(readSidebarCollapsed());
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   // Name and role come with the sign-in, so they show straight away.
   const isAdmin = session.role === "admin";
@@ -168,38 +189,47 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
 
   return (
     <div className="admin-theme">
-      <div className={`${s.shell} ${fadeIn ? s.signInFade : ""}`}>
+      <div className={[s.shell, collapsed && s.collapsed, fadeIn && s.signInFade].filter(Boolean).join(" ")}>
         <aside className={s.sidebar}>
+          {/* Collapsed: the logo shrinks to its mark (Ecomdy: the mark; partner: the box with its first letter). */}
           {logo.brand ? (
             <Link to={logo.brand.to} className={s.brand} aria-label={logo.brand.name} onClick={(e) => onNavClick(e, logo.brand!.to)}>
               <img className={s.brandMark} src={logo.brand.mark} alt="" />
-              <span className={s.brandName} aria-hidden="true">{logo.brand.name}</span>
+              <span className={`${s.brandName} ${s.fade}`} aria-hidden="true" data-sidebar-clip>{logo.brand.name}</span>
             </Link>
           ) : logo.to ? (
             // Partner logo: goes to the Overview, like the Ecomdy brand.
             <Link to={logo.to} className={s.logoLink} aria-label={`${logo.alt}, go to Overview`} onClick={(e) => onNavClick(e, logo.to!)}>
               {logo.url
                 ? <img className={s.logo} src={logo.url} alt="" />
-                : <span className={s.logo} aria-hidden="true">{logo.label}</span>}
+                : <LogoBox label={logo.label} />}
             </Link>
           ) : logo.url
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />
-            : <div className={s.logo} role="img" aria-label={logo.alt}>{logo.label}</div>}
-          <nav aria-label="Admin">
+            : <div role="img" aria-label={logo.alt}><LogoBox label={logo.label} /></div>}
+          <nav aria-label="Admin" className={s.nav}>
             <ul className={s.navList}>
               {/* Agents don't change Settings, so they don't see it. */}
               {nav.filter((item) => isAdmin || !item.adminsOnly).map((item) => {
                 const active = item.match(pathname);
                 const isInboxItem = item.to === base;
+                const count = isInboxItem ? (typeof openCount === "number" ? openCount : 0) : linkCounts[item.to] ?? 0;
                 return (
-                  <li key={item.to}>
+                  <li key={item.to} className={s.navItem}>
                     <Link
                       to={item.to}
                       className={[s.navLink, active && s.active].filter(Boolean).join(" ")}
                       aria-current={active ? "page" : undefined}
                       onClick={(e) => onNavClick(e, item.to)}
                     >
-                      {item.label}
+                      <span className={s.navIcon}>
+                        {navIcons[item.icon]}
+                        {/* Collapsed: the count becomes a dot on the icon (the number stays for screen readers). */}
+                        {count > 0 && <span className={s.dot} aria-hidden="true" />}
+                      </span>
+                      {/* Label + count: fade out before the sidebar narrows, clipped (never squashed) while it moves. */}
+                      <span className={`${s.navText} ${s.fade}`} data-sidebar-clip>
+                      <span className={s.navLabel}>{item.label}</span>{" "}
                       {isInboxItem && typeof openCount === "number" && (
                         <span className={s.navCount} title="Not solved yet">
                           {openCount}<span className="sr-only"> not solved yet</span>
@@ -211,12 +241,29 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
                           {linkCounts[item.to]}<span className="sr-only"> {item.countLabel ?? "not solved yet"}</span>
                         </span>
                       )}
+                      </span>
                     </Link>
+                    <span className={s.tip} aria-hidden="true">{item.label}</span>
                   </li>
                 );
               })}
             </ul>
           </nav>
+          <div className={s.navItem}>
+            <button
+              type="button"
+              className={s.collapseBtn}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={toggleSidebar}
+            >
+              <span className={`${s.navIcon} ${s.chevron}`}>{chevronsIcon}</span>
+              <span className={`${s.navText} ${s.fade}`} aria-hidden="true" data-sidebar-clip>
+                <span className={s.navLabel}>Collapse sidebar</span>
+              </span>
+            </button>
+            <span className={s.tip} aria-hidden="true">Expand sidebar</span>
+          </div>
         </aside>
 
         <div className={s.main}>
@@ -272,5 +319,15 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Partner's grey logo box (until a real file is added). Collapsed, only its first letter shows. */
+function LogoBox({ label }: { label: string }) {
+  return (
+    <span className={s.logo} aria-hidden="true">
+      <span className={`${s.logoText} ${s.fade}`} data-sidebar-clip>{label}</span>
+      <span className={`${s.logoMark} ${s.fadeIn}`}>{label.charAt(0)}</span>
+    </span>
   );
 }

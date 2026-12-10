@@ -1,66 +1,109 @@
 /* Admin shell. Colours, sizes and fonts come from ../theme.css. */
 
+/*
+ * Sidebar: 232px, or 72px collapsed (icons only). The page column follows the same width change, so the content
+ * slides over at the same time. All the motion lives here and runs on the class change only (never on page load):
+ * - Closing: labels + counts fade out (120ms), then the width shrinks (250ms ease-in-out, starts at 120ms), the
+ *   chevron turns with it, then the count dots fade in.
+ * - Opening: the width grows (250ms), then the labels fade back in (150ms, starts at 250ms).
+ * Labels never wrap or squash: they stay one line and are clipped while the width moves.
+ * Reduced motion: theme.css sets every duration and delay to ~0, so it just switches.
+ */
 .shell {
+  --sidebar-w: 232px;
+  --sidebar-pad: var(--space-3); /* 12px: a 72px sidebar centres the 48px links (14px + 20px icon + 14px) */
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100vh;
+  transition: grid-template-columns 250ms ease-in-out 0ms; /* opening: width first */
+}
+.shell.collapsed {
+  --sidebar-w: 72px;
+  transition-delay: 120ms; /* closing: after the labels have faded */
 }
 
 /* ---------- Sidebar ---------- */
 .sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 20; /* tooltips sit over the page */
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  padding: var(--space-6) var(--space-4);
+  height: 100vh;
+  min-width: 0;
+  padding: var(--space-6) var(--sidebar-pad);
   background: var(--color-card);
   border-right: 1px solid var(--color-border);
   --color-text-secondary: var(--color-text-secondary-white);
 }
 
+/* Fades with the labels: visible when open (fades in after the width grows), gone when collapsed (fades first). */
+.fade { opacity: 1; transition: opacity 150ms var(--ease-out) 250ms; }
+.collapsed .fade { opacity: 0; transition: opacity 120ms var(--ease-in) 0ms; }
+/* The other way round (the partner logo's letter): shows only when collapsed, after the width has shrunk. */
+.fadeIn { opacity: 0; transition: opacity 120ms var(--ease-in) 0ms; }
+.collapsed .fadeIn { opacity: 1; transition: opacity 150ms var(--ease-out) 370ms; }
+
 .logo {
   display: grid;
   place-items: center;
   height: 48px;
+  overflow: hidden;
   border-radius: var(--radius);
   background: var(--color-border);
   color: var(--color-text-secondary);
   font: 600 var(--admin-small) / 1 var(--font-body);
   --color-text-secondary: var(--color-text-secondary-tint);
 }
+img.logo { width: 100%; object-fit: contain; }
+span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pushes the letter off-centre */
+.logo > * { grid-area: 1 / 1; justify-self: center; max-width: 100%; }
+.logoText { overflow: hidden; white-space: nowrap; }
+.logoMark { font: 700 var(--admin-card) / 1 var(--font-heading); }
 
 /* Partner side: the logo box is a link to the Overview. */
 .logoLink { display: block; border-radius: var(--radius); text-decoration: none; }
 .logoLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* Ecomdy side: logo mark + name (no box), same place and height as the box, lined up with the links' text. */
+/* Ecomdy side: logo mark + name (no box), same height as the box. The mark's centre lines up with the icons'. */
 .brand {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   height: 48px;
-  padding: 0 var(--space-3);
+  padding: 0 10px; /* 12 + 10 + 28/2 = 36: the centre of a 72px sidebar */
+  overflow: hidden;
   border-radius: var(--radius);
   color: #1f2937;
   text-decoration: none;
 }
 .brand:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.brandMark { display: block; width: 28px; height: 28px; }
-.brandName { font: 700 20px / 1 var(--font-heading); }
+.brandMark { display: block; flex: none; width: 28px; height: 28px; }
+.brandName { font: 700 20px / 1 var(--font-heading); white-space: nowrap; }
 
+.nav { flex: 1; min-width: 0; min-height: 0; }
 .navList {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* links are as wide as the sidebar, never as wide as their label */
   gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.navItem { position: relative; min-width: 0; }
 
-.navLink {
+.navLink,
+.collapseBtn {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) 14px;
+  overflow: hidden; /* the label is clipped, never squashed, while the sidebar narrows */
   border-radius: var(--radius);
   color: var(--color-text);
   font: 500 var(--admin-body) / 1.5 var(--font-body);
@@ -69,14 +112,30 @@
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 .navLink:hover { background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
+.navLink:focus-visible,
+.collapseBtn:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-main); }
 .active,
 .active:hover {
   background: var(--color-main);
   color: #ffffff;
   font-weight: 600;
 }
+.active:focus-visible { box-shadow: inset 0 0 0 2px var(--color-main), inset 0 0 0 4px #ffffff; }
+
+.navIcon { position: relative; display: grid; flex: none; place-items: center; width: 20px; height: 20px; }
+.navText {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.navLabel { min-width: 0; }
 
 .navCount {
+  flex: none;
   min-width: 24px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-round);
@@ -88,8 +147,62 @@
 }
 .active .navCount { background: #ffffff; }
 
+/* Collapsed: a count becomes a small dot on the icon's corner. White ring so it reads on the blue active link too. */
+.dot {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-main);
+  box-shadow: 0 0 0 2px var(--color-card);
+  opacity: 0;
+  transition: opacity 120ms var(--ease-in) 0ms;
+}
+.active .dot { background: #ffffff; box-shadow: 0 0 0 2px var(--color-main); }
+.collapsed .dot { opacity: 1; transition: opacity 150ms var(--ease-out) 370ms; }
+
 /* Grey placeholder while the Inbox count loads. */
-.countLoading { animation: shimmer 1.2s ease-in-out infinite; width: 24px; height: 20px; border-radius: var(--radius-round); background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
+.countLoading { flex: none; animation: shimmer 1.2s ease-in-out infinite; width: 24px; height: 20px; border-radius: var(--radius-round); background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
+
+/* Collapse button: at the bottom, quieter than the links. */
+.collapseBtn {
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.collapseBtn:hover { background: var(--color-main-light); color: var(--color-text); }
+/* « turns into » with the width change (same 250ms; after the labels when closing). */
+.chevron { transition: transform 250ms ease-in-out 0ms; }
+.collapsed .chevron { transform: rotate(180deg); transition-delay: 120ms; }
+
+/* Collapsed only: the name in a small dark tooltip on hover or keyboard focus. Links keep their own text name. */
+.tip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--space-3));
+  z-index: 30;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 6px;
+  background: #1f2937;
+  color: #ffffff;
+  font: 500 var(--admin-small) / 1.4 var(--font-body);
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), visibility 0s linear var(--motion-fast);
+}
+.collapsed .navItem:hover > .tip,
+.collapsed .navItem:has(:focus-visible) > .tip {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition-delay: 0s;
+}
 
 /* ---------- Header bar ---------- */
 .main { display: flex; flex-direction: column; min-width: 0; }

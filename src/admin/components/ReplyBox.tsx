@@ -149,7 +149,7 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
                     onClick={() => insert(r)}
                   >
                     <span className={s.optionTitle}>{r.title}</span>
-                    <span className={s.optionBody}>{r.body}</span>
+                    <span className={s.optionBody} title={r.body}>{r.body}</span>
                   </li>
                 ))}
               </ul>

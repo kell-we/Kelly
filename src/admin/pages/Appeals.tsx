@@ -8,7 +8,7 @@ import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { basePath, me } from "../lib/me";
 import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
-import { todayLabel } from "../lib/time";
+import { dueDateText, fullDateText, lateByText, todayLabel } from "../lib/time";
 import { useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
@@ -57,8 +57,7 @@ interface AppealRow extends InboxRow {
 }
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
-const shortDate = (d: Date | string) =>
-  new Date(d).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const shortDate = dueDateText;
 const dayDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
@@ -319,9 +318,10 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
       <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>
       <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
-        <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
+        // Same look as the Inbox's Reply due: red "Late by 1 day" when late, grey date otherwise. Wraps, never spills.
+        <td className={`${s.due} ${a.decideBy}`} title={row.dueAt ? `Decide by ${fullDateText(row.dueAt)}` : undefined}>
           {!row.dueAt ? "—" : late
-            ? <strong className={s.lateText}>⚠ Late · {shortDate(row.dueAt)}<span className="sr-only"> (late)</span></strong>
+            ? <strong className={s.lateText}>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {shortDate(row.dueAt)})</span></strong>
             : shortDate(row.dueAt)}
         </td>
       ) : (

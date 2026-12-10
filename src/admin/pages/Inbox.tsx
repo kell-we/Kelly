@@ -16,7 +16,7 @@ import {
   ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel,
   statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
-import { todayLabel } from "../lib/time";
+import { fullDateText, todayLabel } from "../lib/time";
 import {
   avgFirstReply, inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, solvedTimes, statLabel, targetNote, type StatId,
 } from "../lib/stats";
@@ -436,8 +436,8 @@ function Row({ row, now, assigning, backSearch, base, onAssign, onOpen, flash }:
           </span>
         )}
       </td>
-      <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
-        {row.overdue ? <strong className={s.lateText}>⚠ {dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+      <td className={s.due} title={row.dueAt ? `Due ${fullDateText(row.dueAt)}` : undefined}>
+        {row.overdue ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
       </td>
     </tr>
   );

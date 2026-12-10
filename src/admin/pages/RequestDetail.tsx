@@ -1,3 +1,4 @@
+import { dueDateText, fullDateText, lateByText } from "../lib/time";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, ChatLog } from "@shared/components";
@@ -290,11 +291,10 @@ function RequestDetail({ id }: { id: ID }) {
             {!solved && !decided && !ecomdyAppeal && (
               <div>
                 <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
-                <dd className={row.overdue ? s.late : undefined}>
+                {/* Same as the lists: red "Late by …" (no icon) or grey; the full date on hover. */}
+                <dd className={row.overdue ? s.late : s.dueGrey} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
                   {c.appealId && row.dueAt ? (
-                    <>{row.overdue && "⚠ Late · "}{decideByDate(row.dueAt)}{row.overdue && <span className="sr-only"> (late)</span>}</>
-                  ) : row.overdue ? (
-                    <>⚠ {dueText}<span className="sr-only"> (late)</span></>
+                    row.overdue ? <>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {dueDateText(row.dueAt)})</span></> : dueDateText(row.dueAt)
                   ) : dueText}
                 </dd>
               </div>
@@ -400,7 +400,7 @@ function RequestDetail({ id }: { id: ID }) {
         <div className={s.main}>
           {appeal && (
             <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf}
-              decideBy={ecomdyAppeal && row.dueAt ? { text: decideByDate(row.dueAt), late: row.overdue } : null} />
+              decideBy={ecomdyAppeal && row.dueAt ? { text: row.overdue ? lateByText(row.dueAt) : dueDateText(row.dueAt), late: row.overdue, full: fullDateText(row.dueAt) } : null} />
           )}
 
           <section className={s.summary} aria-labelledby="summary-title">
@@ -584,7 +584,6 @@ function RequestDetail({ id }: { id: ID }) {
 const CUSTOMER_SEES = "Customer sees: Support team (your name and Ecomdy stay hidden)";
 
 /** "Decide by" for appeals: a real date, e.g. "Wed 9 Dec, 17:00". */
-const decideByDate = (d: Date) => d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function UnblockModal({ open, onClose, onUnblock }: { open: boolean; onClose: () => void; onUnblock: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
