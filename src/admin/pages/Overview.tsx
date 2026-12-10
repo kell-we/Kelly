@@ -108,7 +108,7 @@ export function Overview() {
                         <li key={agent.id} className={s.item}>
                           <span className={s.initials} aria-hidden="true">{agent.firstName.slice(0, 2).toUpperCase()}</span>
                           <span className={s.itemText}>
-                            <span className={s.itemName}>{name}</span>
+                            <span className={s.itemName} title={name}>{name}</span>
                             <span className={s.itemNote}>
                               {open} open · <span className={late > 0 ? s.late : undefined}>{late} late</span>
                             </span>
@@ -220,8 +220,8 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                       <span className={s.attId}>#{row.id}</span>
                     </span>
                   </td>
-                  {isEcomdy && <td className={s.attMuted}>{partnerName}</td>}
-                  <td className={s.attMuted}>{row.productName}</td>
+                  {isEcomdy && <td className={s.attMuted} title={partnerName ?? undefined}>{partnerName}</td>}
+                  <td className={s.attMuted} title={row.productName}>{row.productName}</td>
                   <td><StatusPill status={row.status} /></td>
                   <td>
                     {canAssign ? (

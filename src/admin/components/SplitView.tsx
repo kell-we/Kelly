@@ -281,7 +281,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                   <span className={s.tile} aria-hidden="true">{tileLetter(r.productName, r.title)}</span>
                   <span className={s.text}>
                     <span className={s.title} title={r.title}>{r.title}</span>
-                    <span className={s.meta}>#{r.id} · {r.productName}</span>
+                    <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
                   </span>
                   <span className={s.side}>
                     {/* Escalated page: the reason replaces the Escalated pill; other statuses keep their pill there. */}

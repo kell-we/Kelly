@@ -215,7 +215,7 @@
 .facts dt { color: var(--color-text-secondary); font-size: var(--admin-small); }
 .facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 
-.email { display: block; }
+.email { display: block; overflow-wrap: anywhere; } /* a long email wraps inside the card */
 .tagVerified, .tagMissing {
   display: inline-block;
   margin-top: var(--space-1);

@@ -57,8 +57,18 @@ interface AppealRow extends InboxRow {
 }
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
+/** "15 Dec, 12:41": day month, 24-hour clock (same short format as the other admin dates). */
 const shortDate = (d: Date | string) =>
-  new Date(d).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** "Late by 1 day", "Late by 3 days", "Late by 5h", "Late by 20m": real time since the decide-by date. */
+function lateBy(due: Date, now: Date = new Date()): string {
+  const minutes = Math.max(1, Math.floor((now.getTime() - due.getTime()) / 60_000));
+  if (minutes < 60) return `Late by ${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Late by ${hours}h`;
+  const days = Math.floor(hours / 24);
+  return `Late by ${days} ${days === 1 ? "day" : "days"}`;
+}
 const dayDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
@@ -319,9 +329,10 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
       <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>
       <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
-        <td className={s.due} title={row.dueAt ? row.dueAt.toLocaleString() : undefined}>
+        // Same look as the Inbox's Reply due: red "Late by 1 day" when late, grey date otherwise. Wraps, never spills.
+        <td className={`${s.due} ${a.decideBy}`} title={row.dueAt ? `Decide by ${shortDate(row.dueAt)}` : undefined}>
           {!row.dueAt ? "—" : late
-            ? <strong className={s.lateText}>⚠ Late · {shortDate(row.dueAt)}<span className="sr-only"> (late)</span></strong>
+            ? <strong className={s.lateText}>{lateBy(row.dueAt)}<span className="sr-only"> (decide by {shortDate(row.dueAt)})</span></strong>
             : shortDate(row.dueAt)}
         </td>
       ) : (

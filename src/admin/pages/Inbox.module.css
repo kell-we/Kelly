@@ -161,7 +161,8 @@
 }
 
 /* "Due in 3h" stays grey; only late is red. */
-.due { color: var(--color-text-secondary); white-space: nowrap; }
+/* Wraps at a space when the column is narrow (1024 wide), instead of spilling out of the row. */
+.due { color: var(--color-text-secondary); overflow-wrap: break-word; }
 
 /* ---------- Footer ---------- */
 .footer {
@@ -237,7 +238,9 @@
 .privacyLink:hover { text-decoration: underline; }
 .privacyLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Chips sit level with the title (38px line vs 36px chip). */
-.listPage .filters { flex: none; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
+/* If the chips don't fit next to the title (a long product name), they wrap onto a new row; nothing spills. */
+.listPage .titleBlock { flex: 0 1 auto; min-width: 220px; }
+.listPage .filters { flex: 0 1 auto; min-width: 0; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
 @media (max-width: 1099px) {
   .listPage .header { flex-direction: column; }
   .listPage .filters { justify-content: flex-start; margin-top: 0; }
@@ -270,6 +273,7 @@
   letter-spacing: 0;
 }
 .listPage .table td {
+  overflow-wrap: break-word; /* a long name breaks inside its cell rather than spilling into the next one */
   height: 64px;
   box-sizing: border-box;
   padding: 0 var(--space-4);

@@ -183,9 +183,9 @@ function Row({ e, isNew, now }: { e: ActivityEvent; isNew: boolean; now: Date })
           ) : (
             <><span className={s.verb}><span className={s.actor}>{e.isMe ? `${e.actor} (you)` : e.actor}</span> {verb}</span>{id}</>
           )}
-          <span className={s.reqTitle}>{e.requestTitle}</span>
+          <span className={s.reqTitle} title={e.requestTitle}>{e.requestTitle}</span>
         </span>
-        <span className={s.meta}>
+        <span className={s.meta} title={`${e.type === "auto_escalated" ? "Late · " : ""}${e.partner ? `${e.partner} · ` : ""}${timeAgo(e.time, now)}`}>
           {e.type === "auto_escalated" && <><span className={s.late}>Late</span> · </>}
           {e.partner && <>{e.partner} · </>}
           <time dateTime={e.time}>{timeAgo(e.time, now)}</time>

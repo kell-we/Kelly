@@ -304,8 +304,8 @@ export function Library() {
                       <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
                       {/* No "Off" tag: the Chatbot switch shows it, and the row turns grey. */}
                       <Tags>
-                        {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
-                        {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink}>From request #{b.fromConversationId}</Link>}
+                        {b.active && notUsedLately(b, now) && <span className={s.tag} title="Not used lately">Not used lately</span>}
+                        {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink} title={`From request #${b.fromConversationId}`}>From request #{b.fromConversationId}</Link>}
                       </Tags>
                     </td>
                     <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
@@ -339,7 +339,7 @@ export function Library() {
                           <span className={s.tag}>{TECHNICAL_LABEL}</span>
                           {/* Ecomdy has the switch, so no "Off" tag there. */}
                           {!b.active && !editTechnical && <span className={s.tag}>Off · partners don't see it</span>}
-                          {b.active && notUsedLately(b, now) && <span className={s.tag}>Not used lately</span>}
+                          {b.active && notUsedLately(b, now) && <span className={s.tag} title="Not used lately">Not used lately</span>}
                         </Tags>
                       </td>
                       <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
@@ -359,7 +359,7 @@ export function Library() {
             )}
 
             {tab === "saved" && (
-              <Table head={["Title", "Reply text", "Topic", "Updated", OPEN_HEAD]} widths={["26%", "46%", "13%", "12%", "3%"]} caption="Saved replies. Click a row or press Enter to edit it.">
+              <Table head={["Title", "Reply text", "Topic", "Updated", OPEN_HEAD]} widths={["auto", "46%", "13%", "12%", "max(3%, 40px)"]} caption="Saved replies. Click a row or press Enter to edit it.">
                 {lists.saved.map((r) => (
                   <tr key={r.id} {...rowProps(() => setReplyForm({ reply: r }), false)}>
                     <td><button type="button" tabIndex={-1} className={s.rowTitle} onClick={() => setReplyForm({ reply: r })}>{r.title}</button></td>
@@ -455,7 +455,9 @@ function rowProps(open: () => void, off: boolean) {
 }
 
 const OPEN_HEAD = <span className="sr-only">Open</span>;
-const WIDTHS_SWITCH = ["29%", "29%", "12%", "7%", "11%", "9%", "3%"];
+// The last column (›) is at least 40px, so the arrow fits inside its row at 1024 wide too.
+// The first column takes what is left (about 32%: room for its "From request #…" pill at 1024), so the widths never add up to more than the table.
+const WIDTHS_SWITCH = ["auto", "26%", "12%", "7%", "11%", "9%", "max(3%, 40px)"];
 
 /** Small on/off switch for a row: On = main colour, Off = grey. */
 function RowSwitch({ label, describedBy, checked, saving, onChange }: {

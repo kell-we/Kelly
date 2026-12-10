@@ -41,7 +41,7 @@ export function StatCards({ cards, active = null, onToggle }: { cards: StatCard[
             </span>
             <span className={s.bottom}>
               <span className={s.iconBox} aria-hidden="true">{c.id ? icons[c.id] : c.icon ?? icons.reply}</span>
-              {c.note && <span className={s.note}>{c.note}</span>}
+              {c.note && <span className={s.note} title={c.note}>{c.note}</span>}
             </span>
           </>
         );

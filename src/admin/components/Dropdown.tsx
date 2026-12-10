@@ -129,7 +129,7 @@ export function Dropdown({ label, value, options, onChange, chip = false }: Drop
       >
         {/* Every label sits in the same grid cell (hidden), so the button is as wide as the longest option. */}
         <span className={s.sizer}>
-          <span className={s.value}>{selected?.label ?? ""}</span>
+          <span className={s.value} title={selected?.label}>{selected?.label ?? ""}</span>
           {options.map((o) => (
             <span key={o.value} className={s.ghost} aria-hidden="true">{o.label}</span>
           ))}

@@ -241,10 +241,10 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  overflow: hidden;
+  flex-wrap: wrap; /* a long owner or product name wraps inside its tile instead of being cut */
+  min-width: 0;
   font: 700 20px / 1.3 var(--font-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .tileValue .warn { width: 18px; height: 18px; }
 
