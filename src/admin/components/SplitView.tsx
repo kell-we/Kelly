@@ -5,7 +5,7 @@ import { canAct } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID } from "@shared/types";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
-import { firstCustomerMessage, nextAction, replyDueText, requestTitle, type InboxRow } from "../lib/requests";
+import { firstCustomerMessage, nextAction, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
 import { StatusPill } from "./StatusPill";
 import s from "./SplitView.module.css";
 
@@ -126,6 +126,11 @@ function whiteContrast(color: string): number {
   const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
 }
+
+/** List rows: a small status dot + the status word (real text, so colour is never the only signal). Late stays the loud one. */
+const StatusDot = ({ status }: { status: RequestStatus }) => (
+  <span className={s.status}><span className={`${s.dot} ${s[`dot_${status}`]}`} aria-hidden="true" />{statusLabel[status]}</span>
+);
 
 const WarnIcon = () => (
   <svg className={s.warn} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -279,9 +284,12 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                     <span className={s.meta}>#{r.id} · {r.productName}</span>
                   </span>
                   <span className={s.side}>
-                    {whyText && r.status === "escalated"
-                      ? <span className={s.why}><span className="sr-only">Escalated: </span>{whyText(r)}</span>
-                      : <StatusPill status={r.status} />}
+                    {/* Escalated page: the reason replaces the Escalated pill; other statuses keep their pill there. */}
+                    {whyText
+                      ? r.status === "escalated"
+                        ? <span className={s.why}><span className="sr-only">Escalated: </span>{whyText(r)}</span>
+                        : <StatusPill status={r.status} />
+                      : <StatusDot status={r.status} />}
                     {!r.done && (
                       // Selected + late: a white pill with red text, so late stays red on the main colour.
                       <span className={late ? `${s.dueLate}${isSel ? ` ${s.latePill}` : ""}` : s.due}>

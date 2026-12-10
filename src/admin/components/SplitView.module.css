@@ -142,6 +142,17 @@
 /* Ecomdy Escalated: the reason in place of the repeated Escalated pill. Pill height, so rows don't change. */
 .why { color: #6b7280; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
 .selected .why { color: rgb(var(--on-main-rgb) / 0.75); }
+/* Inbox lists: status dot + word instead of a pill. Pill height (24px), so rows don't change. */
+.status { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.dot_open { background: #6b7280; }
+.dot_in_progress { background: #1d4ed8; }
+.dot_waiting { background: #6d28d9; }
+.dot_escalated { background: #b45309; }
+.dot_solved { background: #15803d; }
+.dot_blocked { background: #b91c1c; }
+.selected .status { color: rgb(255 255 255 / 0.85); }
+.selected .dot { box-shadow: 0 0 0 1.5px #ffffff; } /* white ring, so the dot shows on blue */
 .side { display: grid; flex: none; align-self: center; justify-items: end; align-content: center; gap: 6px; }
 /* One line height for plain and late (white pill) due text, so selected and unselected rows are the same height. */
 .due, .dueLate { display: inline-flex; align-items: center; gap: 4px; font-size: var(--admin-small); line-height: 18px; white-space: nowrap; }
