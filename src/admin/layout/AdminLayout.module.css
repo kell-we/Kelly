@@ -142,3 +142,6 @@
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
+
+/* Straight after a real sign-in (lib/welcome): the admin fades in once, 250ms. Instant with reduced motion (theme.css). */
+.signInFade { animation: admin-fade-in var(--motion-slow, 250ms) var(--ease-out) backwards; }

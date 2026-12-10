@@ -11,6 +11,7 @@ import { isAway, setAway } from "../lib/presence";
 import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/settings";
 import { inInbox, requestStatus } from "../lib/requests";
 import { signOut, switchUser, type Session } from "../lib/session";
+import { clearJustSignedIn, isJustSignedIn } from "../lib/welcome";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
 import s from "./AdminLayout.module.css";
@@ -65,6 +66,9 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   /** The signed-in person's organisation: the partner's name, or "Ecomdy" (Ecomdy's own door only). */
   const [orgName, setOrgName] = useState<string | null>(session.side === "ecomdy" ? "Ecomdy" : null);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  /** Straight after a real sign-in (lib/welcome): the whole admin fades in once (250ms). Never on page moves. */
+  const [fadeIn] = useState(isJustSignedIn);
+  useEffect(() => { clearJustSignedIn(); }, []);
 
   // Name and role come with the sign-in, so they show straight away.
   const isAdmin = session.role === "admin";
@@ -164,7 +168,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
 
   return (
     <div className="admin-theme">
-      <div className={s.shell}>
+      <div className={`${s.shell} ${fadeIn ? s.signInFade : ""}`}>
         <aside className={s.sidebar}>
           {logo.brand ? (
             <Link to={logo.brand.to} className={s.brand} aria-label={logo.brand.name} onClick={(e) => onNavClick(e, logo.brand!.to)}>
