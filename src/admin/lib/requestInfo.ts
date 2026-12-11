@@ -10,6 +10,7 @@
  * Rules the data follows:
  * - customerEmail can be null (email is optional now). null always goes with emailStatus "none".
  * - rating.team only has a number when answeredBy is "team".
+ * - ruleId links each request to the urgency rule it matched (urgency + reply time come from the rule).
  * - Not everyone rates, so many ratings are null.
  * - Partner data and Ecomdy's own data stay different (overviewStats is per side).
  */
@@ -17,7 +18,6 @@ import type { ID } from "@shared/types";
 
 /** "verified" = matches an account. "not_found" = no account with that email. "none" = no email given. */
 export type EmailStatus = "verified" | "not_found" | "none";
-export type Urgency = "urgent" | "normal" | "low";
 /** Who has answered the customer so far. (Not "handledBy": that name already means partner vs Ecomdy.) */
 export type AnsweredBy = "chatbot" | "team";
 /** 1–5 stars, or null if the customer didn't rate. */
@@ -26,9 +26,11 @@ export type Stars = 1 | 2 | 3 | 4 | 5 | null;
 export interface RequestInfo {
   customerEmail: string | null;
   emailStatus: EmailStatus;
-  urgency: Urgency;
-  /** Why the chatbot chose that urgency, in a few words. */
-  urgencyReason: string;
+  /**
+   * The urgency rule the chatbot matched (lib/urgencyRules, the request's own side's rules).
+   * Urgency and the reply deadline come from that rule, so they're never typed in here.
+   */
+  ruleId: ID;
   /** true = the chatbot has an answer for this question (the customer may still want a person). */
   chatbotCanAnswer: boolean;
   rating: { chatbot: Stars; team: Stars };
@@ -39,146 +41,146 @@ export const requestInfo: Record<ID, RequestInfo> = {
   // ---------- Brightway Ads (partner) ----------
   "c-1": {
     customerEmail: "an.nguyen@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Top-up delay, money is safe",
+    ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: 2, team: 5 }, answeredBy: "team",
   },
   "c-28": {
     customerEmail: "an.nguyen@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Refund on its way, no money lost",
+    ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: 3, team: 5 }, answeredBy: "team",
   },
   "c-2": {
     customerEmail: "an.nguyen@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Customer was charged twice",
+    ruleId: "ur-pay-failed",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
   },
   "c-5": {
     customerEmail: "chi.le@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Account blocked, ads can't run",
+    ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
   "c-6": {
     customerEmail: "dung.pham@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Money left the bank but top-up failed",
+    ruleId: "ur-pay-failed",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
   },
   "c-8": {
     customerEmail: "giang.ho@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Card declined, no money taken",
+    ruleId: "ur-pay-failed",
     chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
   },
   "c-10": {
     customerEmail: "khanh.bui@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Bank transfers can take 1 working day",
+    ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
   },
   "c-11": {
     customerEmail: "linh.mai@example.com", emailStatus: "not_found",
-    urgency: "low", urgencyReason: "Settings change, nothing is broken",
+    ruleId: "ur-howto",
     chatbotCanAnswer: true, rating: { chatbot: 3, team: null }, answeredBy: "chatbot",
   },
   "c-12": {
     customerEmail: "nam.trinh@example.com", emailStatus: "verified",
-    urgency: "low", urgencyReason: "Paperwork, no deadline given",
+    ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
   "c-13": {
     customerEmail: "phuong.ly@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Account blocked, second appeal",
+    ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
   "c-14": {
     customerEmail: "phuong.ly@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Account blocked, ads can't run",
+    ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: 2 }, answeredBy: "team",
   },
   "c-15": {
     customerEmail: "quan.vu@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Ads stopped after a paid top-up",
+    ruleId: "ur-ads-stopped",
     chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
   },
   "c-23": {
     customerEmail: "duc.nguyen@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Ad account suspended overnight",
+    ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
   },
   "c-26": {
     customerEmail: "hanh.do@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Error on download, invoice still exists",
+    ruleId: "ur-billing",
     chatbotCanAnswer: true, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
   },
 
   // ---------- Nova Growth (partner) ----------
   "c-7": {
     customerEmail: "em.vo@example.com", emailStatus: "verified",
-    urgency: "low", urgencyReason: "How-to question, nothing is broken",
+    ruleId: "ur-teammate",
     chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
   "c-9": {
     customerEmail: "hai.do@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Account blocked, invoice now paid",
+    ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
   "c-24": {
     customerEmail: "thao.pham@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Wrong name on past invoices",
+    ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
   },
   "c-25": {
     customerEmail: "khoa.lam@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Top-up pending for over a day",
+    ruleId: "ur-balance",
     chatbotCanAnswer: false, rating: { chatbot: 2, team: null }, answeredBy: "team",
   },
   "c-27": {
     customerEmail: "nhi.vu@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Bank transfers can take 1 working day",
+    ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
 
   // ---------- Ecomdy's own customers ----------
   "c-3": {
     customerEmail: "binh.tran@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Review takes up to 3 days",
+    ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: null, team: 4 }, answeredBy: "team",
   },
   "c-4": {
     customerEmail: null, emailStatus: "none",
-    urgency: "low", urgencyReason: "Question before buying",
+    ruleId: "ur-howto",
     chatbotCanAnswer: true, rating: { chatbot: 4, team: null }, answeredBy: "chatbot",
   },
   "c-16": {
     customerEmail: "tuan.vo@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Can't finish setting up a campaign",
+    ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
   },
   "c-17": {
     customerEmail: null, emailStatus: "none",
-    urgency: "low", urgencyReason: "Question before buying",
+    ruleId: "ur-howto",
     chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
   "c-18": {
     customerEmail: "lan.huynh@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Weekly report late, ads still running",
+    ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
   },
   "c-19": {
     customerEmail: "quoc.dang@example.com", emailStatus: "verified",
-    urgency: "normal", urgencyReason: "Refund request, account closing",
+    ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
   },
   "c-20": {
     customerEmail: "my.tran@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Purchases not tracked, ads lose data",
+    ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: 3, team: null }, answeredBy: "team",
   },
   "c-21": {
     customerEmail: "son.le@example.com", emailStatus: "verified",
-    urgency: "low", urgencyReason: "Address change, nothing is broken",
+    ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: 4 }, answeredBy: "team",
   },
   "c-22": {
     customerEmail: "hung.pham@example.com", emailStatus: "verified",
-    urgency: "urgent", urgencyReason: "Account blocked, ads can't run",
+    ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
   },
 };

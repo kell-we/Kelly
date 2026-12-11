@@ -375,3 +375,6 @@
   white-space: nowrap;
 }
 .kLegend .kDot + .kDot, .kLegend .kNo { margin-left: var(--space-2); }
+
+/* #id, then the urgency pill (Inbox + Escalated). */
+.metaLine { display: inline-flex; align-items: center; gap: 6px; }

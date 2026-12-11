@@ -15,8 +15,8 @@
  * In memory only, like the fake api: reloading the page resets both.
  */
 import { useSyncExternalStore } from "react";
-import { api, NotAllowedError, replyDue } from "@shared/api";
-import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message, ReplyTimeTarget } from "@shared/types";
+import { api, NotAllowedError } from "@shared/api";
+import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
 import { AUTO_ESCALATION_NOTE } from "./requests";
 import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from "./activity";
 import { logEvent } from "./chatEvents";
@@ -24,6 +24,7 @@ import { me } from "./me";
 import { awayMessage, isAway } from "./presence";
 import { getRules, markRemoved } from "./settings";
 import { businessHoursBetween } from "./time";
+import { ruleReplyDue } from "./urgencyRules";
 
 /**
  * Status changes the api can't make yet (Solve without a reply). Each remembers the request's
@@ -116,9 +117,9 @@ export async function appealsFor(conversations: Conversation[]): Promise<Map<ID,
 // ---------- Auto-escalation ----------
 
 export const AUTO_LATE_NOTE = AUTO_ESCALATION_NOTE;
-/** More than Settings' number of working hours late → escalated to Ecomdy automatically (if it's on). */
-function tooLate(c: Conversation, targets: ReplyTimeTarget[], now: Date): boolean {
-  const due = replyDue(c, targets, now);
+/** More than Settings' number of working hours past its urgency rule's reply time → escalated to Ecomdy automatically (if it's on). */
+function tooLate(c: Conversation, now: Date): boolean {
+  const due = ruleReplyDue(c, now);
   return Boolean(due.dueAt && due.overdue && businessHoursBetween(new Date(due.dueAt), now) > getRules().autoEscalateHours);
 }
 
@@ -146,10 +147,10 @@ export function runAutoEscalation(): Promise<void> {
       const actor = agents.find((a) => a.partnerId === partner.id && a.role === "admin") ?? agents.find((a) => a.partnerId === partner.id);
       if (!actor) continue;
       const asPartner: AdminViewer = { side: "partner", partnerId: partner.id, agentId: actor.id };
-      const [all, targets] = await Promise.all([api.listConversations(asPartner), api.listReplyTimeTargets(asPartner)]);
+      const all = await api.listConversations(asPartner);
       const late = all
         .map(withLocal)
-        .filter((c) => c.handledBy === "partner" && !c.appealId && !c.escalation && tooLate(c, targets, now));
+        .filter((c) => c.handledBy === "partner" && !c.appealId && !c.escalation && tooLate(c, now));
       for (const c of late) {
         const moved = await api.escalateToEcomdy(asPartner, c.id, AUTO_LATE_NOTE);
         addActivity(autoEscalatedActivity(moved));

@@ -10,6 +10,8 @@ import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } fro
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { getRequestInfo } from "../lib/requestInfo";
+import { listRules, scopeOfViewer } from "../lib/urgencyRules";
+import { UrgencyPill } from "../components/UrgencyPill";
 import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
@@ -29,7 +31,8 @@ import s from "./Inbox.module.css";
  * Every request the chatbot couldn't solve lands here.
  * Ecomdy sees only its own customers here (never a partner's request, not even in counts);
  * partner requests it handles go to Escalated and Appeals.
- * Tabs are the work queues; rows are sorted by reply deadline, late first, Solved at the bottom.
+ * Tabs are the work queues; rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group,
+ * Solved at the bottom. Late rows stay red inside their group.
  * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2&q=…),
  * so Back from a request keeps it. The search box is in the header bar (AdminLayout) and sets ?q=.
  */
@@ -82,7 +85,7 @@ export function Inbox() {
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const sortParam = params.get("sort");
-  const sort: SortId = isSortId(sortParam) ? sortParam : "due";
+  const sort: SortId = isSortId(sortParam) ? sortParam : "urgency";
   const statusParam = params.get("status") ?? "";
   const ownerParam = params.get("owner") ?? "";
   const productParam = params.get("product") ?? "";
@@ -269,7 +272,7 @@ export function Inbox() {
             <Dropdown chip label="Status" value={status} onChange={(v) => setParam("status", v)}
               options={[{ value: "", label: "All statuses" }, ...statuses.map((st) => ({ value: st, label: statusLabel[st] }))]} />
             <Dropdown chip label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
-            <Dropdown chip label="Sort" value={sort} onChange={(v) => setParam("sort", v === "due" ? null : v)}
+            <Dropdown chip label="Sort" value={sort} onChange={(v) => setParam("sort", v === "urgency" ? null : v)}
               options={sorts.map((x) => ({ value: x.id, label: x.label }))} />
             <KnowledgeLegend />
           </div>
@@ -286,7 +289,7 @@ export function Inbox() {
             { id: "late", label: statLabel.late, value: statCount("late"), note: oldestLateNote(dropdownFiltered, now) },
             { id: "today", label: statLabel.today, value: statCount("today"), note: nextDueNote(dropdownFiltered, now) },
             { id: "solved", label: statLabel.solved, value: statCount("solved"), note: lastWeekNote(dropdownFiltered, solved, now) },
-            { label: "Avg first reply", value: avgFirstReply(conversations.filter((c) => shownIds.has(c.id))), note: targetNote(data.targets) },
+            { label: "Avg first reply", value: avgFirstReply(conversations.filter((c) => shownIds.has(c.id))), note: targetNote(listRules(scopeOfViewer(me)).map((r) => r.replyHours)) },
           ]}
         />
       )}
@@ -349,6 +352,7 @@ export function Inbox() {
             notify={(text) => setNotice({ kind: "ok", text })}
             empty={emptyNode}
             titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
+            metaAfter={(r) => <UrgencyPill urgency={r.urgency} small />}
           />
         )}
 
@@ -424,7 +428,7 @@ function Row({ row, now, assigning, backSearch, base, onAssign, onOpen, flash }:
   return (
     <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow, flash && "motion-flash"].filter(Boolean).join(" ")} onClick={onOpen}>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
-      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={`#${row.id}`}
+      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} small /></span>}
         dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>

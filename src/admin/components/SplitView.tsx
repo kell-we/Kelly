@@ -141,7 +141,7 @@ export interface SplitRow extends InboxRow {
   partnerName?: string;
 }
 
-export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAssign, assigningId, onAssign, notify, empty, whyText, titleDot }: {
+export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAssign, assigningId, onAssign, notify, empty, whyText, titleDot, metaAfter }: {
   rows: SplitRow[];
   team: Agent[];
   appeals?: Map<ID, Appeal>;
@@ -158,6 +158,8 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
   whyText?: (row: SplitRow) => string;
   /** Inbox only: something before each title in the list (the chatbot knowledge dot). */
   titleDot?: (row: SplitRow) => ReactNode;
+  /** Something after the #id · product line (the urgency pill). */
+  metaAfter?: (row: SplitRow) => ReactNode;
 }) {
   const navigate = useNavigate();
   const wide = useWide();
@@ -282,7 +284,13 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                     ) : (
                       <span className={s.title} title={r.title}>{r.title}</span>
                     )}
-                    <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                    {metaAfter ? (
+                      <span className={s.metaLine}>
+                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>{metaAfter(r)}
+                      </span>
+                    ) : (
+                      <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                    )}
                   </span>
                   <span className={s.side}>
                     {/* Escalated page: the reason replaces the Escalated pill; other statuses keep their pill there. */}

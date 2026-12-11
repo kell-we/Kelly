@@ -10,19 +10,20 @@ import { SplitView, ViewSwitch, listMorphClass, useListView } from "../component
 import { WhyText } from "../components/WhyPill";
 import { basePath, me } from "../lib/me";
 import {
-  byReplyDue, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
+  byUrgency, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
 } from "../lib/requests";
 import { requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import { fullDateText, todayLabel } from "../lib/time";
 import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
 import { useFlash, usePresent } from "../lib/motion";
+import { UrgencyPill } from "../components/UrgencyPill";
 import s from "./Inbox.module.css";
 import e from "./Escalated.module.css";
 
 /**
  * A7a · Escalated (Ecomdy). Ecomdy's ONLY window into partner requests: the ones a partner escalated,
  * or that went up automatically because nobody replied in time. Privacy rule: nothing else from a partner shows.
- * Sorted by reply due, late first, Solved at the bottom. Filters live in the address (?partner=…&product=…&why=…),
+ * Sorted by urgency (Urgent → Normal → Low), oldest first in each group, Solved at the bottom. Filters live in the address (?partner=…&product=…&why=…),
  * so Back from a request keeps them.
  */
 
@@ -111,7 +112,7 @@ export function Escalated() {
     setParams(new URLSearchParams(), { replace: true });
   }
 
-  /** Same pattern as the partner Inbox: take an unowned request; the row stays where it is (sorted by reply due). */
+  /** Same pattern as the partner Inbox: take an unowned request; the row stays where it is (sorted by urgency). */
   async function assignToMe(id: ID) {
     setAssigning(id);
     setNotice(null);
@@ -174,7 +175,7 @@ export function Escalated() {
     .filter((r) => (!partnerParam || r.partnerId === partnerParam) && (!productParam || r.productId === productParam) && (!whyParam || r.why === whyParam));
   const isIn = (r: EscalatedRow, id: StatId) => inStat(r, id, solved.get(r.id) ?? null, now);
   const statCount = (id: StatId) => dropdownRows.filter((r) => isIn(r, id)).length;
-  const rows = (stat ? dropdownRows.filter((r) => isIn(r, stat)) : dropdownRows).sort(byReplyDue);
+  const rows = (stat ? dropdownRows.filter((r) => isIn(r, stat)) : dropdownRows).sort(byUrgency);
   // Header line: every open escalated request (not affected by filters), like the sidebar count.
   const allOpen = allRows.filter((r) => !r.done).length;
   const backSearch = params.toString() ? `?${params}` : "";
@@ -260,6 +261,7 @@ export function Escalated() {
             backSearch={backSearch}
             canAssign={(r) => !r.assigneeId && !r.done}
             whyText={(r) => whyLabel[whyEscalated(r.conversation)]}
+            metaAfter={(r) => <UrgencyPill urgency={r.urgency} small />}
             assigningId={assigning}
             onAssign={assignToMe}
             notify={(text) => { setNoticeError(null); setNotice(text); }}
@@ -273,7 +275,7 @@ export function Escalated() {
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
           <div className={`${s.card} ${listMorphClass}`}>
             <table className={`${s.table} ${e.table}`}>
-              <caption className="sr-only">Escalated partner requests. Sorted by reply due, late first.</caption>
+              <caption className="sr-only">Escalated partner requests. Sorted by urgency, oldest first in each group.</caption>
               <Head />
               <tbody>
                 {rows.map((r) => (
@@ -284,7 +286,7 @@ export function Escalated() {
               </tbody>
             </table>
             <footer className={s.footer}>
-              <span>Sorted by reply due · Late first</span>
+              <span>Sorted by urgency · Oldest first in each group</span>
               <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
             </footer>
           </div>
@@ -325,7 +327,8 @@ function Row({ row, now, base, backSearch, assigning, onAssign, onOpen, flash }:
   const dueText = row.done ? "Solved" : replyDueText(row, now);
   return (
     <tr className={[s.row, row.overdue && !row.done && s.late, row.done && s.solvedRow, flash && "motion-flash"].filter(Boolean).join(" ")} onClick={onOpen}>
-      <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={`#${row.id}`} />
+      <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title} product={row.productName}
+        meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} small /></span>} />
       <td>{row.partnerName}</td>
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>

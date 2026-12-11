@@ -242,3 +242,42 @@
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
+
+/* ---------- Answers | Urgency rules (Internal): a segmented switch above the category tabs ---------- */
+.views {
+  display: inline-flex;
+  justify-self: start;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+}
+.viewTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-body) / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.viewTab:hover { color: var(--color-text); }
+.viewTab[aria-selected="true"] { background: var(--color-main-light); color: var(--color-main); font-weight: 600; }
+.viewTab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* "Internal" tag next to Urgency rules. */
+.internal {
+  padding: 0 6px;
+  border-radius: var(--radius-round);
+  background: #f3f4f6;
+  color: #4b5563;
+  font: 600 11px / 18px var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.lock { flex: none; vertical-align: -2px; margin-right: 4px; }

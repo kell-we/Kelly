@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "@shared/api";
-import type { BotAnswer, ID, IssueType, MostAskedItem, Product, SavedReply } from "@shared/types";
+import type { BotAnswer, Conversation, ID, IssueType, MostAskedItem, Product, SavedReply } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
 import { Modal } from "../components/Modal";
@@ -16,6 +16,14 @@ import {
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
 import { usePresent, useTabIndicator } from "../lib/motion";
+import { useSession } from "../lib/session";
+import {
+  FALLBACK_RULE_ID, hoursLabel, linkedCount, listRules, matchedThisWeek, previewMatch, scopeOfViewer, urgencyLabel, urgencyRules,
+  type RuleInput, type Urgency, type UrgencyRule,
+} from "../lib/urgencyRules";
+import { RuleModal } from "../components/RuleModal";
+import { RulesBoard, TestMessage, columnTitle } from "../components/RulesBoard";
+import type { Category } from "../lib/library";
 import s from "./Library.module.css";
 
 /**
@@ -23,6 +31,10 @@ import s from "./Library.module.css";
  * Main filter: category tabs (All, Payment, Balance, Accounts, Ads, Other). The kind of item is the Type dropdown
  * (Chatbot answers, Technical answers, Saved replies, Most asked); each type keeps its own table.
  * Category, type, product and search live in the address (?cat=balance&tab=most-asked&product=…&q=…), so Back keeps them.
+ *
+ * Two views (?view=rules): Answers (what the bot tells customers) and Urgency rules (internal: how the bot sets
+ * each request's urgency and reply time; lib/urgencyRules). Both use the same category tabs. Each side sees only
+ * its own rules. Admins add, edit and delete rules; Agents can read them.
  *
  * Ecomdy's Chatbot knowledge (/admin/ecomdy/library): the same page with Ecomdy's data. Chatbot answers = Ecomdy's own
  * (its products + website). Technical answers are EDITABLE here (Ecomdy writes them; Common issues adds them too):
@@ -37,6 +49,8 @@ interface Loaded {
   products: Product[];
   /** Products this team runs (filter and form options). */
   myProducts: Product[];
+  /** This side's requests, to say how many use a rule before it's deleted. */
+  conversations: Conversation[];
 }
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
@@ -50,12 +64,13 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
 
 async function load(): Promise<State> {
   try {
-    const [answers, replies, mostAsked, products, partners] = await Promise.all([
+    const [answers, replies, mostAsked, products, partners, conversations] = await Promise.all([
       api.listBotAnswers(me),
       api.listSavedReplies(me),
       api.listMostAsked(me),
       api.listProducts(),
       api.listPartners(),
+      api.listConversations(me),
     ]);
     // Partner: the products it runs. Ecomdy: the products no partner runs (Ads Manager, Ecomdy Media…).
     const partnerProducts = new Set(partners.flatMap((p) => p.productIds));
@@ -66,7 +81,7 @@ async function load(): Promise<State> {
     const myProducts = products.filter((p) => mine.includes(p.id) && isShownProduct(p));
     return {
       kind: "ready",
-      data: { answers: answers.map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts },
+      data: { answers: answers.map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts, conversations },
     };
   } catch (e) {
     return { kind: "error", message: errorText(e) };
@@ -79,6 +94,14 @@ export function Library() {
   const [answerForm, setAnswerForm] = useState<AnswerForm | null>(null);
   const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
   const [viewing, setViewing] = useState<BotAnswer | null>(null);
+  const [ruleForm, setRuleForm] = useState<{ rule: UrgencyRule | null; urgency?: Urgency } | null>(null);
+  // Test a message: what's typed, and what was last previewed (the match is worked out on every render,
+  // so it stays right after a rule is edited, moved or deleted).
+  const [testInput, setTestInput] = useState("");
+  const [previewText, setPreviewText] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<UrgencyRule | null>(null);
+  const session = useSession();
+  const isAdmin = session?.role === "admin";
   const [toggling, setToggling] = useState<ID | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
@@ -86,10 +109,11 @@ export function Library() {
 
   const tabParam = params.get("tab");
   const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot"; // the Type dropdown
+  const view: "answers" | "rules" = params.get("view") === "rules" ? "rules" : "answers";
   const catParam = params.get("cat");
   const cat: CategoryTab = isCategoryTab(catParam) ? catParam : "all"; // the category tabs
   // Sliding underline (counts change tab widths, so re-measure when the data or the type changes).
-  const tabsRef = useTabIndicator(cat, state, tab, params.get("q"), params.get("product"));
+  const tabsRef = useTabIndicator(cat, state, view, tab, params.get("q"), params.get("product"));
   const query = params.get("q") ?? "";
 
   const reload = useCallback(() => {
@@ -107,7 +131,7 @@ export function Library() {
     return () => { live = false; };
   }, [version]);
 
-  function setParam(key: "tab" | "cat" | "product" | "q", value: string | null) {
+  function setParam(key: "view" | "tab" | "cat" | "product" | "q", value: string | null) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
@@ -200,8 +224,24 @@ export function Library() {
     "most-asked": data ? data.mostAsked.filter((m) => (!productId || m.productId === productId) && matchesSearch(query, m.question) && inCat(askedCat(m), want)) : [],
   });
   const lists = listsFor(cat);
-  // Tab counts: this type, per category.
-  const catCount = (want: CategoryTab) => listsFor(want)[tab].length;
+  // Urgency rules: this side's own, with the category tab and search applied.
+  const scope = scopeOfViewer(me);
+  const rulesFor = (want: CategoryTab) => listRules(scope).filter((r) => inCat(r.category, want) && matchesSearch(query, r.text));
+  const rules = rulesFor(cat);
+  const preview = previewText ? previewMatch(scope, previewText) : null;
+  // "Anything else" now: requests of a deleted rule use it (its urgency can be moved, so never a fixed "Normal · 4h").
+  const fallback = listRules(scope).find((r) => r.id === FALLBACK_RULE_ID) ?? null;
+
+  function moveRule(r: UrgencyRule, to: Urgency) {
+    try {
+      urgencyRules.move(scope, r.id, to);
+      setNotice({ kind: "ok", text: `Moved “${r.text}” to ${columnTitle[to]}. Requests that match it use the new urgency.` });
+    } catch (e) {
+      setNotice({ kind: "error", text: errorText(e) });
+    }
+  }
+  // Tab counts: this type (or the rules), per category.
+  const catCount = (want: CategoryTab) => (view === "rules" ? rulesFor(want).length : listsFor(want)[tab].length);
   const catLabel = categoryTabs.find((c) => c.id === cat)!.label;
   const filtersOn = Boolean(query || product || cat !== "all");
 
@@ -211,13 +251,41 @@ export function Library() {
         <div>
           <h1>Chatbot knowledge</h1>
           <p className={s.lead}>
-            {isEcomdy
+            {view === "rules" ? "Rules the chatbot uses to decide what's urgent."
+              : isEcomdy
               ? "The chatbot is only as good as its answers. Add what Ecomdy's customers keep asking."
               : "The chatbot is only as good as its answers. Add what your customers keep asking."}
           </p>
         </div>
-        <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
+        {/* One primary button: New answer, or New rule on the rules (admins only). */}
+        {view === "answers" ? (
+          <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
+        ) : isAdmin ? (
+          <Button onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>New rule</Button>
+        ) : null}
       </header>
+
+      {/* Answers | Urgency rules (Internal). Same category tabs below for both. */}
+      <div className={s.views} role="tablist" aria-label="Chatbot knowledge">
+        {(["answers", "rules"] as const).map((v) => (
+          <button key={v} type="button" role="tab" id={`library-view-${v}`} aria-selected={view === v} aria-controls="library-panel"
+            tabIndex={view === v ? 0 : -1} className={s.viewTab}
+            onClick={() => { setNotice(null); setParam("view", v === "answers" ? null : v); }}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+              e.preventDefault();
+              const next = v === "answers" ? "rules" : "answers";
+              setParam("view", next === "answers" ? null : next);
+              document.getElementById(`library-view-${next}`)?.focus();
+            }}>
+            {v === "answers" ? "Answers" : (
+              <>
+                <LockIcon />Urgency rules<span className={s.internal}>Internal</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
 
       {/* Pill search + white product chip, like the other list pages (no labels above them). */}
       <div className={s.toolbar}>
@@ -226,20 +294,22 @@ export function Library() {
             <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
           </svg>
           <input id="library-search" type="search" className={s.search} value={query}
-            aria-label={tab === "saved" ? "Search saved replies" : "Search answers"}
-            placeholder={tab === "saved" ? "Search titles and reply text" : "Search questions and answers"}
+            aria-label={view === "rules" ? "Search rules" : tab === "saved" ? "Search saved replies" : "Search answers"}
+            placeholder={view === "rules" ? "Search rules" : tab === "saved" ? "Search titles and reply text" : "Search questions and answers"}
             onChange={(e) => setParam("q", e.target.value || null)} />
         </div>
         {/* Type: what kind of item the table lists. The category tabs below filter it. */}
-        <Dropdown chip label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
-          options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
-        {data && currentTab.hasProduct && (
+        {view === "answers" && (
+          <Dropdown chip label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
+            options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
+        )}
+        {view === "answers" && data && currentTab.hasProduct && (
           <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
             options={[{ value: "", label: "All products" }, ...data.myProducts.map((p) => ({ value: p.id, label: p.name }))]} />
         )}
       </div>
 
-      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label={`Categories: ${currentTab.label}`}>
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label={`Categories: ${view === "rules" ? "Urgency rules" : currentTab.label}`}>
         {categoryTabs.map((c, i) => (
           <button
             key={c.id}
@@ -261,7 +331,15 @@ export function Library() {
       </div>
 
       {/* key: the content fades in when the category or the type changes. */}
-      <section key={`${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${cat}`} className={`${s.panel} motion-fade`}>
+      <section key={`${view}-${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${cat}`} className={`${s.panel} motion-fade`}>
+        {view === "rules" && (
+          <p className={s.panelNote}>
+            <LockIcon />The chatbot uses these rules to set urgency. Customers never see them.
+            {!isAdmin && " Only admins can change them."}
+          </p>
+        )}
+        {view === "answers" && (
+          <>
         {tab === "saved" && data && (
           <div className={s.panelBar}>
             <p className={s.panelNote}>Only your team sees these. Type / in a reply to insert one.</p>
@@ -277,6 +355,9 @@ export function Library() {
         )}
         {tab === "most-asked" && data && (
           <p className={s.panelNote}>Your customers' top questions this month, and whether the chatbot answers them.</p>
+        )}
+
+          </>
         )}
 
         {toast.item && (
@@ -296,7 +377,39 @@ export function Library() {
 
         {state.kind === "loading" && <LoadingTable />}
 
-        {data && lists[tab].length === 0 && (
+        {data && view === "rules" && (
+          <>
+            <TestMessage
+              value={testInput}
+              onChange={(v) => { setTestInput(v); if (!v.trim()) setPreviewText(null); }}
+              onPreview={() => setPreviewText(testInput.trim())}
+              result={preview}
+              hidden={preview !== null && !rules.some((r) => r.id === preview.id)}
+            />
+            {query && rules.length === 0 ? (
+              <div className={s.empty}>
+                <p>No rules match your search.</p>
+                <Button variant="link" onClick={() => { const n = new URLSearchParams(params); n.delete("q"); n.delete("cat"); setParams(n, { replace: true }); }}>
+                  Clear filters
+                </Button>
+              </div>
+            ) : (
+              <RulesBoard
+                rules={rules}
+                matchedThisWeek={(r) => matchedThisWeek(r, data.conversations, scope, now)}
+                isAdmin={isAdmin}
+                searching={Boolean(query)}
+                highlightId={preview?.id ?? null}
+                onEdit={(r) => { setNotice(null); setRuleForm({ rule: r }); }}
+                onMove={moveRule}
+                onDelete={(r) => { setNotice(null); setDeleting(r); }}
+                onAdd={(u) => { setNotice(null); setRuleForm({ rule: null, urgency: u }); }}
+              />
+            )}
+          </>
+        )}
+
+        {data && view === "answers" && lists[tab].length === 0 && (
           <div className={s.empty}>
             <p>
               {query || product ? "Nothing matches your search."
@@ -311,7 +424,7 @@ export function Library() {
           </div>
         )}
 
-        {data && lists[tab].length > 0 && (
+        {data && view === "answers" && lists[tab].length > 0 && (
           <div className={s.card}>
             {tab === "chatbot" && (
               <Table head={["Question", "Answer", "Product", "Used", "Updated", "Chatbot", OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
@@ -425,6 +538,47 @@ export function Library() {
             onClose={() => setAnswerForm(null)}
             onSave={saveAnswer}
           />
+          <RuleModal
+            open={ruleForm !== null}
+            rule={ruleForm?.rule ?? null}
+            startCategory={(cat === "all" ? "other" : cat) as Category}
+            startUrgency={ruleForm?.urgency}
+            onClose={() => setRuleForm(null)}
+            onSave={async (input: RuleInput) => {
+              if (ruleForm?.rule) urgencyRules.update(scope, ruleForm.rule.id, input);
+              else urgencyRules.add(scope, input);
+              setNotice({ kind: "ok", text: ruleForm?.rule ? "Rule saved. Requests that match it use the new urgency." : "Rule added. The chatbot uses it from now on." });
+              setRuleForm(null);
+            }}
+          />
+          <Modal
+            open={deleting !== null}
+            title="Delete this rule?"
+            onClose={() => setDeleting(null)}
+            actions={
+              <>
+                <Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>
+                <Button variant="secondary" className="admin-danger" onClick={() => {
+                  if (!deleting) return;
+                  urgencyRules.remove(scope, deleting.id);
+                  setNotice({ kind: "ok", text: `Rule deleted: “${deleting.text}”.` });
+                  setDeleting(null);
+                }}>Delete rule</Button>
+              </>
+            }
+          >
+            {deleting && (() => {
+              const n = linkedCount(deleting, data.conversations, scope);
+              return (
+                <div className={s.view}>
+                  <p>“{deleting.text}” · {categoryTabs.find((c) => c.id === deleting.category)?.label}</p>
+                  <p className={s.muted}>
+                    {n === 0 ? "No requests use it right now." : `${n} ${n === 1 ? "request uses" : "requests use"} it. They'll use ${fallback ? `“${fallback.text}” (${urgencyLabel[fallback.urgency]} · ${hoursLabel(fallback.replyHours)})` : "Normal · 4h"} instead.`}
+                  </p>
+                </div>
+              );
+            })()}
+          </Modal>
           <SavedReplyModal open={replyForm !== null} reply={replyForm?.reply} onClose={() => setReplyForm(null)} onSave={saveReply} />
           <Modal
             open={viewing !== null}
@@ -499,6 +653,14 @@ function RowSwitch({ label, describedBy, checked, saving, onChange }: {
 
 function Chevron() {
   return <td className={s.chevron} aria-hidden="true">›</td>;
+}
+
+function LockIcon() {
+  return (
+    <svg className={s.lock} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
 }
 
 function Tags({ children }: { children: ReactNode }) {

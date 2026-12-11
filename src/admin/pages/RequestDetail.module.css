@@ -292,3 +292,9 @@
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
 .dueGrey { color: var(--color-text-secondary); }
+
+/* Urgency under the title: pill · the rule it matched, "Change urgency" (secondary), then who changed it and why. */
+.urgencyLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.urgencyRule { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text); font-size: var(--admin-body); }
+.urgencyChange { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
+.smallBtn { height: 32px; padding: 0 var(--space-3); font-size: var(--admin-small); }

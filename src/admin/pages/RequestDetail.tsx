@@ -9,6 +9,9 @@ import type {
 import { AppealCard } from "../components/AppealCard";
 import { Dropdown } from "../components/Dropdown";
 import { SendBackModal } from "../components/SendBackModal";
+import { ChangeUrgencyModal } from "../components/ChangeUrgencyModal";
+import { UrgencyPill } from "../components/UrgencyPill";
+import { changeUrgency, urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
@@ -132,6 +135,7 @@ function RequestDetail({ id }: { id: ID }) {
   const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
   const [botOpen, setBotOpen] = useState(false);
   const [sendBackOpen, setSendBackOpen] = useState(false);
+  const [urgencyOpen, setUrgencyOpen] = useState(false);
   const version = useRequestsVersion();
   const location = useLocation();
   const navigate = useNavigate();
@@ -243,6 +247,17 @@ function RequestDetail({ id }: { id: ID }) {
   const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
   const staffReplied = hasRealReply(c); // a question from "Ask for more info" doesn't count
   const dueText = replyDueText(row);
+  // Urgency: from the rule the chatbot matched, or changed by hand. A partner's rule text stays on the partner's
+  // side: Ecomdy sees the urgency on a partner request, not the partner's internal rule.
+  const urg = urgencyOf(c);
+  const ruleText = partnerCustomer ? "Set by the partner's urgency rules" : urg.rule.text;
+  const changedBy = (agentId: ID) => {
+    const a = agents.find((x) => x.id === agentId);
+    if (!a) return ESCALATION_OWNER;
+    if (a.team !== me.side) return me.side === "partner" ? ESCALATION_OWNER : `${a.firstName} · ${partnerName}`;
+    return a.id === me.agentId ? `${a.firstName} (you)` : a.firstName;
+  };
+  const canChangeUrgency = mine && !solved && !decided;
   const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
 
   const canAssign = mine && !c.assigneeId && !solved && !escalatedView;
@@ -300,6 +315,20 @@ function RequestDetail({ id }: { id: ID }) {
               </div>
             )}
           </dl>
+          <div className={s.urgencyLine}>
+            <p className={s.urgencyRule}>
+              <UrgencyPill urgency={urg.urgency} />
+              <span>· {ruleText}</span>
+            </p>
+            {canChangeUrgency && (
+              <Button variant="secondary" className={s.smallBtn} onClick={() => setUrgencyOpen(true)}>Change urgency</Button>
+            )}
+          </div>
+          {urg.change && (
+            <p className={s.urgencyChange}>
+              Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}: {urg.change.reason}
+            </p>
+          )}
         </div>
 
         {mine && (
@@ -527,6 +556,16 @@ function RequestDetail({ id }: { id: ID }) {
         }}
       />
 
+      <ChangeUrgencyModal
+        open={urgencyOpen}
+        current={urg.urgency}
+        onClose={() => setUrgencyOpen(false)}
+        onSave={async (to, reason) => {
+          changeUrgency(c, to, reason, me.agentId);
+          setUrgencyOpen(false);
+          setNotice({ kind: "ok", text: `Urgency changed to ${urgencyLabel[to]}. The reply time follows it.` });
+        }}
+      />
       <SendBackModal
         open={sendBackOpen}
         partnerName={partnerName}

@@ -16,10 +16,12 @@
  * Ecomdy Escalated (A7a/A7b): partner requests escalated to Ecomdy, Ecomdy's ONLY window into partner requests.
  * Ecomdy Appeals (A7e): appeals of blocks Ecomdy placed, on its own customers AND partner customers.
  * Privacy rule (Bel): Ecomdy sees a partner request only if it's escalated, or it's an appeal of a block Ecomdy placed.
- * "Late by" / "Due in" count working hours, like the reply-time targets.
+ * "Late by" / "Due in" count working hours. The reply deadline comes from the request's urgency rule (lib/urgencyRules).
+ * Lists sort by urgency (Urgent → Normal → Low), oldest first inside each group; late rows stay red in their group.
  */
-import { canAct, replyDue } from "@shared/api";
+import { canAct } from "@shared/api";
 import { businessHoursBetween } from "./time";
+import { ruleReplyDue, urgencyOf, urgencyRank, type Urgency } from "./urgencyRules";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Partner, Product, ReplyTimeTarget } from "@shared/types";
 
 export type RequestStatus = "open" | "in_progress" | "waiting" | "escalated" | "solved" | "blocked";
@@ -95,6 +97,9 @@ export interface InboxRow {
   canAssign: boolean;
   dueAt: Date | null;
   overdue: boolean;
+  /** From the urgency rule it matched (or a hand change on Request detail). */
+  urgency: Urgency;
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -176,7 +181,9 @@ export const firstCustomerMessage = (c: Conversation) => c.messages.find((m) => 
 export const requestTitle = (c: Conversation) => c.title?.trim() || firstCustomerMessage(c) || "(No message)";
 
 type RowData = {
-  team: Agent[]; products: Product[]; targets: ReplyTimeTarget[];
+  team: Agent[]; products: Product[];
+  /** Not used any more: reply deadlines come from the urgency rules. Kept until Settings' reply-time targets go. */
+  targets?: ReplyTimeTarget[];
   /** Appeals by id, so decided appeals show right. Missing = treated as not decided yet. */
   appeals?: Map<ID, Appeal>;
 };
@@ -185,7 +192,7 @@ type RowData = {
 export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): InboxRow {
   const appeal = c.appealId ? data.appeals?.get(c.appealId) : undefined;
   const status = requestStatus(c);
-  const due = replyDue(c, data.targets);
+  const due = ruleReplyDue(c);
   const product = data.products.find((p) => p.id === c.productId);
   const website = !c.productId && c.entry === "website";
   return {
@@ -206,6 +213,8 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
         canAssign: status === "open" && canAct(viewer, c),
         dueAt: due.dueAt ? new Date(due.dueAt) : null,
         overdue: due.overdue,
+        urgency: urgencyOf(c).urgency,
+        createdAt: c.createdAt,
         updatedAt: c.updatedAt,
   };
 }
@@ -256,10 +265,11 @@ export function inTab(row: InboxRow, tab: TabId, myId: ID): boolean {
   }
 }
 
-export type SortId = "due" | "newest" | "oldest";
+export type SortId = "urgency" | "due" | "newest" | "oldest";
 
-/** Sort dropdown options + the line under the table. Solved always stays at the bottom. */
+/** Sort dropdown options + the line under the table. Solved always stays at the bottom. Default: urgency. */
 export const sorts: { id: SortId; label: string; note: string }[] = [
+  { id: "urgency", label: "Urgency", note: "Sorted by urgency · Oldest first in each group" },
   { id: "due", label: "Reply deadline", note: "Sorted by reply deadline · Late first" },
   { id: "newest", label: "Newest activity", note: "Sorted by newest activity" },
   { id: "oldest", label: "Oldest activity", note: "Sorted by oldest activity" },
@@ -276,7 +286,15 @@ export function byReplyDue(a: InboxRow, b: InboxRow): number {
   return b.updatedAt.localeCompare(a.updatedAt);
 }
 
+/** Urgent → Normal → Low, oldest first inside each group, Solved at the bottom. Late rows stay in their group. */
+export function byUrgency(a: InboxRow, b: InboxRow): number {
+  return Number(a.done) - Number(b.done)
+    || urgencyRank[a.urgency] - urgencyRank[b.urgency]
+    || a.createdAt.localeCompare(b.createdAt);
+}
+
 export function sortRows(rows: InboxRow[], sort: SortId): InboxRow[] {
+  if (sort === "urgency") return [...rows].sort(byUrgency);
   if (sort === "due") return [...rows].sort(byReplyDue);
   const solvedLast = (r: InboxRow) => (r.done ? 1 : 0);
   return [...rows].sort((a, b) =>

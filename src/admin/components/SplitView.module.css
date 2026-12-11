@@ -139,6 +139,8 @@
 /* Inbox: the chatbot knowledge dot before the title. On the selected (main colour) row it gets a white ring. */
 .titleLine { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .selected .titleLine > [role="img"] { box-shadow: 0 0 0 2px #ffffff; }
+/* #id · product, then the urgency pill. */
+.metaLine { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .selected .meta { color: rgb(var(--on-main-rgb) / 0.85); }
 
 /* Right column: pill over reply due, 6px apart, right-aligned, centred on the 2 text lines (12px from them: .option gap). */

@@ -1,0 +1,13 @@
+/* Urgency pills (Bel's colours): Urgent #B91C1C on #FEE2E2, Normal #1D4ED8 on #DBEAFE, Low #6B7280 on #F3F4F6. */
+.pill {
+  display: inline-block;
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  font: 600 var(--admin-small) / 20px var(--font-body);
+  white-space: nowrap;
+}
+.small { padding: 0 6px; font-size: 11px; line-height: 18px; }
+.urgent { color: #b91c1c; background: #fee2e2; }
+.normal { color: #1d4ed8; background: #dbeafe; }
+.low { color: #6b7280; background: #f3f4f6; }
