@@ -567,11 +567,11 @@ function RequestDetail({ id }: { id: ID }) {
         answer={lastStaffReply}
         onClose={() => setBotOpen(false)}
         onAdd={async ({ question, answer }) => {
-          // Shows in Answer library → Chatbot answers as "From request #c-…".
+          // Shows in Chatbot knowledge (type: Chatbot answers) as "From request #c-…".
           await library.createAnswer(me, { question, alsoMatches: [], answer, issueType: c.issueType, productId: c.productId, fromConversationId: c.id });
           addActivity(activityFrom(me, "added_to_chatbot", c));
           setBotOpen(false);
-          setNotice({ kind: "ok", text: "Added to chatbot answers. Find it in Answer library." });
+          setNotice({ kind: "ok", text: "Added to chatbot answers. Find it in Chatbot knowledge." });
         }}
       />
     </main>

@@ -5,10 +5,10 @@ import type { IssueType } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
 import { StatCards, StatCardsLoading, statIcons } from "../components/StatCards";
-import { isPeriod, loadCommonIssues, markAnswered, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
+import { isPeriod, loadCommonIssues, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
 import { library } from "../lib/library";
 import { me } from "../lib/me";
-import { changed, useRequestsVersion } from "../lib/store";
+import { useRequestsVersion } from "../lib/store";
 import { usePresent } from "../lib/motion";
 import s from "./Inbox.module.css";
 import c from "./CommonIssues.module.css";
@@ -20,15 +20,15 @@ import c from "./CommonIssues.module.css";
  * Layout (Bel, 10 Dec 2026): same as the other list pages (Escalated): title + subtitle, filter chips, 3 stat tiles,
  * then white card rows. "Chatbot answered" is a % with a small main-colour bar (no amber / red / green pills).
  * Action: "Write a technical answer": saved with Ecomdy's scope, so every partner sees it read-only under
- * Answer library → Technical answers ("From the dev team"). Partners keep writing their own chatbot answers.
+ * Chatbot knowledge, type Technical answers ("From the dev team"). Partners keep writing their own chatbot answers.
  * Filters live in the address (?period=month&product=Top-up).
  */
 
 /** `period`: which period the state belongs to. A new period never shows the old period's numbers. */
 type State = { kind: "loading" } | { kind: "error"; message: string; period: Period } | { kind: "ready"; data: CommonIssuesData; period: Period };
 
-/** What the modal is answering: a topic in the table, or a missed question (which then leaves the box). */
-interface Writing { topic: string; issueType: IssueType | null; missedId?: string }
+/** What the modal is answering: a topic in the table. */
+interface Writing { topic: string; issueType: IssueType | null }
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 
@@ -77,7 +77,6 @@ export function CommonIssues() {
   const data = shown.kind === "ready" ? shown.data : null;
   const product = data?.productNames.includes(params.get("product") ?? "") ? params.get("product")! : "";
   const rows = data ? data.issues.filter((r) => !product || r.product === product).sort((a, b) => b.requests - a.requests) : [];
-  const missed = data ? data.missed.filter((m) => !product || m.product === product).sort((a, b) => b.count - a.count) : [];
   const periodLabel = periods.find((p) => p.id === period)!.label.toLowerCase();
 
   const total = rows.reduce((n, r) => n + r.requests, 0);
@@ -109,8 +108,7 @@ export function CommonIssues() {
         <StatCards
           cards={[
             { label: `Requests ${periodLabel}`, value: total, icon: statIcons.requests },
-            { label: "Topics", value: rows.length, icon: statIcons.topics,
-              note: missed.length ? `${missed.length} missed by the chatbot` : undefined },
+            { label: "Topics", value: rows.length, icon: statIcons.topics },
             { label: "Chatbot answered", value: `${botShare}%`, icon: statIcons.bot },
           ]}
         />
@@ -165,47 +163,6 @@ export function CommonIssues() {
         <p className={c.privacy}>Requests from partners and Ecomdy's own customers. Topics and counts only.</p>
       </section>
 
-      {data && (
-        <section className={`${s.panel} ${c.missed}`} aria-labelledby="missed-title">
-          <div className={s.titleBlock}>
-            <h2 id="missed-title">Questions the chatbot missed</h2>
-            <p className={c.missedIntro}>Topics the chatbot couldn't answer {periodLabel}, across all partners.</p>
-          </div>
-          {missed.length === 0 ? (
-            <div className={s.empty}>
-              <p>Nothing missed {periodLabel}{product ? ` for ${product}` : ""}. The chatbot had an answer every time.</p>
-            </div>
-          ) : (
-            <div className={s.card}>
-              <table className={`${s.table} ${c.missedTable}`}>
-                <caption className="sr-only">Questions the chatbot missed {periodLabel}. Most missed first.</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Topic</th>
-                    <th scope="col">Missed</th>
-                    <th scope="col" className={c.action}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {missed.map((m) => (
-                    <tr key={m.id} className={c.hoverRow}>
-                      <TopicCell topic={m.topic} product={m.product} />
-                      <td className={c.num}>{m.count} {m.count === 1 ? "time" : "times"}</td>
-                      <td className={c.action}>
-                        <Button variant="secondary" className={s.small} aria-label={`Write answer: ${m.topic}`}
-                          onClick={() => setWriting({ topic: m.topic, issueType: m.issueType, missedId: m.id })}>
-                          Write answer
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
-
       <AnswerModal
         open={writing !== null}
         kind="technical"
@@ -215,9 +172,8 @@ export function CommonIssues() {
         onSave={async (values) => {
           // Saved with Ecomdy's scope = a technical answer every partner sees read-only. All products.
           await library.createAnswer(me, { ...values, productId: null, technical: true });
-          if (writing?.missedId) { markAnswered(writing.missedId); changed(); }
           setWriting(null);
-          setNotice("Technical answer added. Every partner sees it under Answer library → Technical answers.");
+          setNotice("Technical answer added. Every partner sees it in Chatbot knowledge (type: Technical answers).");
         }}
       />
     </main>

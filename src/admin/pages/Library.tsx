@@ -11,19 +11,22 @@ import { basePath, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import {
-  TECHNICAL_LABEL, canEditTechnical, isLibraryTab, isTechnical, issueLabel, library, libraryTabs, matchesProduct, matchesSearch,
-  notUsedLately, productLabel, shortDate, unansweredThisWeek, withSampleAnswer, withSampleQuestion, type AnswerInput, type LibraryTabId,
+  TECHNICAL_LABEL, canEditTechnical, categoryOf, categoryTabs, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
+  matchesProduct, matchesSearch, notUsedLately, productLabel, shortDate, withSampleAnswer, withSampleQuestion,
+  type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
 import { usePresent, useTabIndicator } from "../lib/motion";
 import s from "./Library.module.css";
 
 /**
- * A5 · Answer library. The chatbot is only as good as its answers: this is where the team feeds it.
- * Tab, product and search live in the address (?tab=most-asked&product=…&q=…), so Back keeps them.
+ * A5 · Chatbot knowledge. The chatbot is only as good as its answers: this is where the team feeds it.
+ * Main filter: category tabs (All, Payment, Balance, Accounts, Ads, Other). The kind of item is the Type dropdown
+ * (Chatbot answers, Technical answers, Saved replies, Most asked); each type keeps its own table.
+ * Category, type, product and search live in the address (?cat=balance&tab=most-asked&product=…&q=…), so Back keeps them.
  *
- * Ecomdy Answer library (/admin/ecomdy/library): the same page with Ecomdy's data. Chatbot answers = Ecomdy's own
+ * Ecomdy's Chatbot knowledge (/admin/ecomdy/library): the same page with Ecomdy's data. Chatbot answers = Ecomdy's own
  * (its products + website). Technical answers are EDITABLE here (Ecomdy writes them; Common issues adds them too):
- * editing or turning one off changes what every partner sees. The missed-questions banner = Ecomdy's own customers.
+ * editing or turning one off changes what every partner sees.
  */
 
 interface Loaded {
@@ -73,8 +76,6 @@ async function load(): Promise<State> {
 export function Library() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [params, setParams] = useSearchParams();
-  // ?review=1 (from the Overview) opens the missed-questions list straight away.
-  const [reviewOpen, setReviewOpen] = useState(() => params.get("review") === "1");
   const [answerForm, setAnswerForm] = useState<AnswerForm | null>(null);
   const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
   const [viewing, setViewing] = useState<BotAnswer | null>(null);
@@ -84,9 +85,11 @@ export function Library() {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const tabParam = params.get("tab");
-  const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot";
-  // Sliding underline (counts change tab widths, so re-measure when the data changes).
-  const tabsRef = useTabIndicator(tab, state);
+  const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot"; // the Type dropdown
+  const catParam = params.get("cat");
+  const cat: CategoryTab = isCategoryTab(catParam) ? catParam : "all"; // the category tabs
+  // Sliding underline (counts change tab widths, so re-measure when the data or the type changes).
+  const tabsRef = useTabIndicator(cat, state, tab, params.get("q"), params.get("product"));
   const query = params.get("q") ?? "";
 
   const reload = useCallback(() => {
@@ -104,7 +107,7 @@ export function Library() {
     return () => { live = false; };
   }, [version]);
 
-  function setParam(key: "tab" | "product" | "q", value: string | null) {
+  function setParam(key: "tab" | "cat" | "product" | "q", value: string | null) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
@@ -115,8 +118,8 @@ export function Library() {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = libraryTabs[(index + step + libraryTabs.length) % libraryTabs.length];
-    setParam("tab", next.id);
+    const next = categoryTabs[(index + step + categoryTabs.length) % categoryTabs.length];
+    setParam("cat", next.id === "all" ? null : next.id);
     tabRefs.current[next.id]?.focus();
   }
 
@@ -184,20 +187,29 @@ export function Library() {
   const isEcomdy = me.side === "ecomdy";
   const byUse = (a: BotAnswer, b: BotAnswer) => Number(b.active) - Number(a.active) || b.timesUsed - a.timesUsed;
   const answerMatch = (b: BotAnswer, p: string) => matchesProduct(b.productId, p) && matchesSearch(query, b.question, b.answer, ...b.alsoMatches);
-  const lists = {
-    chatbot: own.filter((b) => answerMatch(b, productId)).sort(byUse),
-    technical: technical.filter((b) => answerMatch(b, productId)).sort(byUse),
-    saved: data ? data.replies.filter((r) => matchesSearch(query, r.title, r.body)).sort((a, b) => a.title.localeCompare(b.title)) : [],
-    "most-asked": data ? data.mostAsked.filter((m) => (!productId || m.productId === productId) && matchesSearch(query, m.question)) : [],
-  };
-  const gaps = data ? unansweredThisWeek(data.mostAsked) : [];
-  const filtersOn = Boolean(query || product);
+  // Category of each item (sample data map, else guessed from its topic: lib/library).
+  const answerCat = (b: BotAnswer) => categoryOf(b.id, b.issueType, b.question, ...b.alsoMatches);
+  const replyCat = (r: SavedReply) => categoryOf(r.id, r.issueType, r.title, r.body);
+  const askedCat = (m: MostAskedItem) => categoryOf(m.id, m.issueType, m.question);
+  const inCat = (c: string, want: CategoryTab) => want === "all" || c === want;
+  // Every type's list for one category (product + search applied).
+  const listsFor = (want: CategoryTab) => ({
+    chatbot: own.filter((b) => answerMatch(b, productId) && inCat(answerCat(b), want)).sort(byUse),
+    technical: technical.filter((b) => answerMatch(b, productId) && inCat(answerCat(b), want)).sort(byUse),
+    saved: data ? data.replies.filter((r) => matchesSearch(query, r.title, r.body) && inCat(replyCat(r), want)).sort((a, b) => a.title.localeCompare(b.title)) : [],
+    "most-asked": data ? data.mostAsked.filter((m) => (!productId || m.productId === productId) && matchesSearch(query, m.question) && inCat(askedCat(m), want)) : [],
+  });
+  const lists = listsFor(cat);
+  // Tab counts: this type, per category.
+  const catCount = (want: CategoryTab) => listsFor(want)[tab].length;
+  const catLabel = categoryTabs.find((c) => c.id === cat)!.label;
+  const filtersOn = Boolean(query || product || cat !== "all");
 
   return (
     <main className={s.page}>
       <header className={s.header}>
         <div>
-          <h1>Answer library</h1>
+          <h1>Chatbot knowledge</h1>
           <p className={s.lead}>
             {isEcomdy
               ? "The chatbot is only as good as its answers. Add what Ecomdy's customers keep asking."
@@ -206,8 +218,6 @@ export function Library() {
         </div>
         <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
       </header>
-
-      {data && <GapsBanner gaps={gaps} products={data.products} open={reviewOpen} onToggle={() => setReviewOpen((o) => !o)} onWrite={writeAnswerFor} />}
 
       {/* Pill search + white product chip, like the other list pages (no labels above them). */}
       <div className={s.toolbar}>
@@ -220,35 +230,38 @@ export function Library() {
             placeholder={tab === "saved" ? "Search titles and reply text" : "Search questions and answers"}
             onChange={(e) => setParam("q", e.target.value || null)} />
         </div>
+        {/* Type: what kind of item the table lists. The category tabs below filter it. */}
+        <Dropdown chip label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
+          options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
         {data && currentTab.hasProduct && (
           <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
             options={[{ value: "", label: "All products" }, ...data.myProducts.map((p) => ({ value: p.id, label: p.name }))]} />
         )}
       </div>
 
-      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Answer library">
-        {libraryTabs.map((t, i) => (
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label={`Categories: ${currentTab.label}`}>
+        {categoryTabs.map((c, i) => (
           <button
-            key={t.id}
-            ref={(el) => { tabRefs.current[t.id] = el; }}
+            key={c.id}
+            ref={(el) => { tabRefs.current[c.id] = el; }}
             type="button"
             role="tab"
-            id={`library-tab-${t.id}`}
-            aria-selected={tab === t.id}
+            id={`library-tab-${c.id}`}
+            aria-selected={cat === c.id}
             aria-controls="library-panel"
-            tabIndex={tab === t.id ? 0 : -1}
+            tabIndex={cat === c.id ? 0 : -1}
             className={s.tab}
-            onClick={() => setParam("tab", t.id)}
+            onClick={() => setParam("cat", c.id === "all" ? null : c.id)}
             onKeyDown={(e) => onTabKey(e, i)}
           >
-            {t.label}
-            {data && <span className={s.count}>{lists[t.id].length}</span>}
+            {c.label}
+            {data && <span className={s.count}>{catCount(c.id)}</span>}
           </button>
         ))}
       </div>
 
-      {/* key: the content fades in when the tab changes. */}
-      <section key={tab} id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${tab}`} className={`${s.panel} motion-fade`}>
+      {/* key: the content fades in when the category or the type changes. */}
+      <section key={`${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${cat}`} className={`${s.panel} motion-fade`}>
         {tab === "saved" && data && (
           <div className={s.panelBar}>
             <p className={s.panelNote}>Only your team sees these. Type / in a reply to insert one.</p>
@@ -276,7 +289,7 @@ export function Library() {
 
         {state.kind === "error" && (
           <div className={s.error} role="alert">
-            <p>⚠ Couldn't load the answer library. {state.message}</p>
+            <p>⚠ Couldn't load chatbot knowledge. {state.message}</p>
             <Button variant="secondary" onClick={reload}>Try again</Button>
           </div>
         )}
@@ -285,10 +298,14 @@ export function Library() {
 
         {data && lists[tab].length === 0 && (
           <div className={s.empty}>
-            <p>{filtersOn ? "Nothing matches your search." : tab === "technical" && editTechnical ? "No technical answers yet. Write one from Common issues." : currentTab.empty}</p>
+            <p>
+              {query || product ? "Nothing matches your search."
+                : cat !== "all" ? `No ${currentTab.label.toLowerCase()} in ${catLabel} yet.`
+                : tab === "technical" && editTechnical ? "No technical answers yet. Write one from Common issues." : currentTab.empty}
+            </p>
             {filtersOn && (
-              <Button variant="link" onClick={() => { const n = new URLSearchParams(params); n.delete("q"); n.delete("product"); setParams(n, { replace: true }); }}>
-                Clear search
+              <Button variant="link" onClick={() => { const n = new URLSearchParams(params); n.delete("q"); n.delete("product"); n.delete("cat"); setParams(n, { replace: true }); }}>
+                Clear filters
               </Button>
             )}
           </div>
@@ -484,52 +501,6 @@ function Chevron() {
   return <td className={s.chevron} aria-hidden="true">›</td>;
 }
 
-function GapsBanner({ gaps, products, open, onToggle, onWrite }: {
-  gaps: MostAskedItem[]; products: Product[]; open: boolean; onToggle: () => void; onWrite: (m: MostAskedItem) => void;
-}) {
-  if (gaps.length === 0) {
-    return (
-      <section className={s.banner} role="note">
-        <div className={s.bannerRow}><ChatIcon /><strong className={s.bannerText}>The chatbot answered every question this week.</strong></div>
-      </section>
-    );
-  }
-  return (
-    <section className={s.banner} aria-labelledby="gaps-title">
-      <div className={s.bannerRow}>
-        <ChatIcon />
-        <p id="gaps-title" className={s.bannerText}>
-          <strong className={s.bannerCount}>{gaps.length} {gaps.length === 1 ? "question" : "questions"}</strong> the chatbot couldn't answer this week
-        </p>
-        <Button variant="secondary" className={s.small} aria-expanded={open} aria-controls="gaps-list" onClick={onToggle}>
-          {open ? "Hide" : "Review"}
-        </Button>
-      </div>
-      {open && (
-        <ul id="gaps-list" className={s.gaps}>
-          {gaps.map((m) => (
-            <li key={m.id} className={s.gap}>
-              <span>
-                <span className={s.strong}>{m.question}</span>
-                <span className={s.muted}> · {productLabel(products, m.productId)} · asked {m.timesThisWeek}× this week</span>
-              </span>
-              <Button variant="secondary" className={s.small} onClick={() => onWrite(m)}>Write an answer</Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <svg className={s.bannerIcon} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-    </svg>
-  );
-}
-
 function Tags({ children }: { children: ReactNode }) {
   return <span className={s.tags}>{children}</span>;
 }
@@ -551,7 +522,7 @@ function LoadingTable() {
   return (
     <div className={s.card}>
       <table className={s.table} aria-busy="true">
-        <caption className="sr-only">Loading the answer library…</caption>
+        <caption className="sr-only">Loading chatbot knowledge…</caption>
         <tbody aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => (
             <tr key={i}>
@@ -560,7 +531,7 @@ function LoadingTable() {
           ))}
         </tbody>
       </table>
-      <span className="sr-only" role="status">Loading the answer library…</span>
+      <span className="sr-only" role="status">Loading chatbot knowledge…</span>
     </div>
   );
 }

@@ -1,5 +1,8 @@
 /**
- * A5 Answer library: the rules behind the page, kept out of the components.
+ * A5 Chatbot knowledge: the rules behind the page, kept out of the components.
+ *
+ * Category is the main filter (tabs: All, Payment, Balance, Accounts, Ads, Other). The kind of item is the
+ * Type dropdown (Chatbot answers, Technical answers, Saved replies, Most asked):
  *
  * - Chatbot answers  = this team's own answers: what the bot tells customers. Add, edit, turn off.
  * - Technical answers = Ecomdy answers marked technical: product facts every partner sees read only
@@ -15,6 +18,7 @@ import { changed } from "./store";
 
 export type LibraryTabId = "chatbot" | "technical" | "saved" | "most-asked";
 
+/** The Type dropdown (in the address as ?tab=, so older links still work). */
 export const libraryTabs: { id: LibraryTabId; label: string; empty: string; hasProduct: boolean }[] = [
   { id: "chatbot", label: "Chatbot answers", empty: "No chatbot answers yet. Add one with New answer.", hasProduct: true },
   { id: "technical", label: "Technical answers", empty: "The dev team hasn't shared any answers yet.", hasProduct: true },
@@ -23,6 +27,46 @@ export const libraryTabs: { id: LibraryTabId; label: string; empty: string; hasP
 ];
 
 export const isLibraryTab = (v: string | null): v is LibraryTabId => libraryTabs.some((t) => t.id === v);
+
+// ---------- Categories (the main filter) ----------
+// Payment = charges, cards, refunds, invoices · Balance = top-ups and the balance
+// Accounts = ad account setup, access, review, settings · Ads = ads running or stopping · Other = everything else.
+export type Category = "payment" | "balance" | "accounts" | "ads" | "other";
+export type CategoryTab = "all" | Category;
+
+export const categoryTabs: { id: CategoryTab; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "payment", label: "Payment" },
+  { id: "balance", label: "Balance" },
+  { id: "accounts", label: "Accounts" },
+  { id: "ads", label: "Ads" },
+  { id: "other", label: "Other" },
+];
+export const isCategoryTab = (v: string | null): v is CategoryTab => categoryTabs.some((t) => t.id === v);
+
+/**
+ * A category for every item in the sample data (admin only: the items themselves live in src/shared, Kelly's).
+ * Chatbot + technical answers (ba-*), saved replies (sr-*), most asked (ma-*).
+ */
+const sampleCategory: Record<ID, Category> = {
+  "ba-1": "balance", "ba-2": "accounts", "ba-3": "other", "ba-5": "balance", "ba-6": "payment",
+  "ba-7": "accounts", "ba-8": "balance", "ba-9": "accounts",
+  "sr-1": "payment", "sr-2": "balance", "sr-3": "accounts", "sr-4": "accounts", "sr-5": "payment", "sr-6": "accounts",
+  "ma-1": "balance", "ma-2": "payment", "ma-3": "accounts", "ma-4": "accounts", "ma-5": "balance", "ma-6": "payment",
+  "ma-7": "payment", "ma-8": "ads", "ma-9": "accounts", "ma-10": "balance",
+};
+
+/**
+ * An item's category: from the list above, else guessed for items added in the app
+ * (top-up / balance words → Balance, then by topic: payment → Payment, ad account or block → Accounts).
+ */
+export function categoryOf(id: ID, issueType: IssueType | null | undefined, ...texts: (string | null | undefined)[]): Category {
+  if (sampleCategory[id]) return sampleCategory[id];
+  if (/top.?up|balance/i.test(texts.filter(Boolean).join(" "))) return "balance";
+  if (issueType === "payment") return "payment";
+  if (issueType === "ad_account" || issueType === "account_blocked") return "accounts";
+  return "other";
+}
 
 export const TECHNICAL_LABEL = "From the dev team";
 export const NOT_USED_DAYS = 30;
@@ -37,11 +81,6 @@ export function notUsedLately(b: BotAnswer, now: Date = new Date()): boolean {
   const since = b.lastUsedAt ?? b.updatedAt; // never used: count from when it was written
   return now.getTime() - new Date(since).getTime() >= NOT_USED_DAYS * 86400_000;
 }
-
-/** This week's questions the bot couldn't answer: topics and counts only, never who asked. */
-export const unansweredThisWeek = (items: MostAskedItem[]) =>
-  items.filter((m) => m.botAnswerId === null && (m.timesThisWeek ?? 0) > 0)
-    .sort((a, b) => (b.timesThisWeek ?? 0) - (a.timesThisWeek ?? 0));
 
 /** Product name, "All products" when an answer isn't tied to one, "—" for a product we don't show. */
 export function productLabel(products: Product[], id: ID | null | undefined): string {
@@ -73,7 +112,7 @@ export const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-G
 // ---------- Sample data fix (admin view only) ----------
 // The shared mock data (src/shared/mock/data.ts, Kelly's) has ba-8 "My top-up isn't showing" (from request #c-1),
 // a near-copy of ba-5 "My bank transfer top-up isn't showing". Bel, 10 Dec 2026: show a different top-up question.
-// Applied when the Answer library loads, only while the text is still the old one, so an edit saved from the
+// Applied when Chatbot knowledge loads, only while the text is still the old one, so an edit saved from the
 // form wins. Most asked ma-10 points at ba-8, so its question changes with it. Remove once the mock data is updated.
 const OLD_TOPUP_QUESTION = "My top-up isn't showing";
 const REFUND_QUESTION = "Why was my top-up refunded?";

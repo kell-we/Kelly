@@ -9,7 +9,7 @@ const nav: NavItem[] = [
   { to: PARTNER_OVERVIEW_PATH, label: "Overview", icon: "overview", match: (p) => p.startsWith("/admin/overview") },
   // Inbox stays active on request detail, which belongs to it.
   { to: "/admin", label: "Inbox", icon: "inbox", match: (p) => isInbox(p) || p.startsWith("/admin/requests") },
-  { to: "/admin/library", label: "Answer library", icon: "library", match: (p) => p.startsWith("/admin/library") },
+  { to: "/admin/library", label: "Chatbot knowledge", icon: "library", match: (p) => p.startsWith("/admin/library") },
   { to: "/admin/settings", label: "Settings", icon: "settings", match: (p) => p.startsWith("/admin/settings"), adminsOnly: true },
 ];
 

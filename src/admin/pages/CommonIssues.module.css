@@ -1,6 +1,6 @@
 /*
  * A7c Common issues (Ecomdy). Header, stat tiles, card rows and states come from Inbox.module.css (.listPage)
- * and StatCards; this adds the column widths, the "Chatbot answered" bar and the missed-questions list.
+ * and StatCards; this adds the column widths and the "Chatbot answered" bar.
  */
 
 /* Topics: 5 columns. table.table beats the Inbox's 6-column widths. */
@@ -10,10 +10,6 @@ table.table th:nth-child(3) { width: 17%; }
 table.table th:nth-child(4) { width: 18%; }
 table.table th:nth-child(5) { width: max(15%, 148px); } /* "Write answer" stays on one line; Topic gives up the room */
 
-/* Questions the chatbot missed: 3 columns. */
-table.missedTable th:nth-child(1) { width: auto; } /* about 67% */
-table.missedTable th:nth-child(2) { width: 18%; }
-table.missedTable th:nth-child(3) { width: max(15%, 148px); }
 
 /*
  * Row hover: the same grey as the Inbox rows (#F9FAFB, Inbox.module.css .listPage .row:hover). The td's own
@@ -55,6 +51,3 @@ th.action, td.action { text-align: right; white-space: nowrap; }
 /* One grey line under the topics list. */
 .privacy { margin: 0; padding: 0 var(--space-1); color: var(--color-text-secondary-tint); font-size: var(--admin-small); }
 
-/* Missed section: title + intro, then the same card rows. */
-.missed { gap: var(--space-4); }
-.missedIntro { margin: 0; color: var(--color-text-secondary-tint); font-size: var(--admin-body); }

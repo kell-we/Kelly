@@ -141,7 +141,7 @@ export interface SplitRow extends InboxRow {
   partnerName?: string;
 }
 
-export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAssign, assigningId, onAssign, notify, empty, whyText }: {
+export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAssign, assigningId, onAssign, notify, empty, whyText, titleDot }: {
   rows: SplitRow[];
   team: Agent[];
   appeals?: Map<ID, Appeal>;
@@ -156,6 +156,8 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
   empty: ReactNode;
   /** Ecomdy Escalated: an Escalated row shows this reason as plain text instead of its (repeated) status pill. */
   whyText?: (row: SplitRow) => string;
+  /** Inbox only: something before each title in the list (the chatbot knowledge dot). */
+  titleDot?: (row: SplitRow) => ReactNode;
 }) {
   const navigate = useNavigate();
   const wide = useWide();
@@ -275,7 +277,11 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                 >
                   <span className={s.tile} aria-hidden="true">{tileLetter(r.productName, r.title)}</span>
                   <span className={s.text}>
-                    <span className={s.title} title={r.title}>{r.title}</span>
+                    {titleDot ? (
+                      <span className={s.titleLine}>{titleDot(r)}<span className={s.title} title={r.title}>{r.title}</span></span>
+                    ) : (
+                      <span className={s.title} title={r.title}>{r.title}</span>
+                    )}
                     <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
                   </span>
                   <span className={s.side}>

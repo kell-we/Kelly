@@ -14,15 +14,15 @@ import { RequestDetailRoute } from "./pages/RequestDetail";
 import { Settings } from "./pages/Settings";
 
 // Admin view (owner: Bel). Planned from the admin sitemap: Inbox with tabs (incl. Appeals),
-// Request detail, Answer library, Ecomdy Escalated / Appeals tabs.
-// Done: A0/A1 logins, A2 Inbox, A3 Request detail, A4 Appeal, A5 Answer library, A6 Settings (partner), A7d Ecomdy Inbox, A7a/A7b Escalated, A7e Appeals, A7c Common issues, Ecomdy Answer library + Settings.
+// Request detail, Chatbot knowledge, Ecomdy Escalated / Appeals tabs.
+// Done: A0/A1 logins, A2 Inbox, A3 Request detail, A4 Appeal, A5 Chatbot knowledge, A6 Settings (partner), A7d Ecomdy Inbox, A7a/A7b Escalated, A7e Appeals, A7c Common issues, Ecomdy Chatbot knowledge + Settings.
 export function AdminRoutes() {
   return (
     <Routes>
       {/* Two doors, same admin view (Sơn's decision). Partners never see Ecomdy's name. */}
       <Route path="login" element={<PartnerLogin />} />
       <Route path="ecomdy-login" element={<EcomdyLogin />} />
-      {/* Ecomdy staff (sitemap v2). every page is real (the partner Answer library and Settings are reused with Ecomdy's data). */}
+      {/* Ecomdy staff (sitemap v2). every page is real (the partner Chatbot knowledge and Settings are reused with Ecomdy's data). */}
       <Route path="ecomdy" element={<EcomdyLayout />}>
         <Route index element={<Inbox />} />
         <Route path="overview" element={<Overview />} />

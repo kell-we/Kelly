@@ -1,7 +1,7 @@
 /**
  * A7c Common issues: problems across ALL partners (+ Ecomdy's own customers), as TOPICS AND COUNTS ONLY.
  *
- * Stand-in for an api the backend doesn't have yet (to ask Kelly: api.listCommonIssues / api.listMissedTopics).
+ * Stand-in for an api the backend doesn't have yet (to ask Kelly: api.listCommonIssues).
  * The real one must count on the server, so no partner chat, email, staff name or request id ever reaches
  * Ecomdy's screen. This file follows the same rule: labels and numbers, nothing else.
  *
@@ -31,15 +31,6 @@ export interface CommonIssue {
   month: Counts;
 }
 
-export interface MissedTopic {
-  id: string;
-  topic: string;
-  product: string;
-  issueType: IssueType | null;
-  week: number;
-  month: number;
-}
-
 const issues: CommonIssue[] = [
   { id: "ci-1", topic: "Bank transfer top-up not showing", product: "Top-up", issueType: "payment",
     week: { requests: 31, partnersAsking: 2, botRate: 0.55 }, month: { requests: 118, partnersAsking: 2, botRate: 0.6 } },
@@ -62,22 +53,8 @@ const issues: CommonIssue[] = [
     week: { requests: 0, partnersAsking: 0, botRate: 0 }, month: { requests: 11, partnersAsking: 1, botRate: 0.9 } },
 ];
 
-const missed: MissedTopic[] = [
-  { id: "mt-1", topic: "Invoice missing tax number", product: "Billing", issueType: "general", week: 6, month: 18 },
-  { id: "mt-2", topic: "Move balance between ad accounts", product: "Ads account", issueType: "ad_account", week: 5, month: 9 },
-  { id: "mt-3", topic: "Refund to a closed card", product: "Top-up", issueType: "payment", week: 4, month: 11 },
-  // Not "time zone": the dev team already has a technical answer for it (data must agree with itself).
-  { id: "mt-4", topic: "Spending limit on a new ad account", product: "Ads account", issueType: "ad_account", week: 3, month: 7 },
-  { id: "mt-5", topic: "Ads Manager report export", product: "Ads Manager", issueType: "general", week: 0, month: 4 },
-];
-
-/** Missed topics that got a technical answer in this session: they leave the box (in memory, like the fake api). */
-const answered = new Set<string>();
-export const markAnswered = (missedId: string) => { answered.add(missedId); };
-
 export interface CommonIssuesData {
   issues: (Omit<CommonIssue, "week" | "month"> & Counts)[];
-  missed: (Omit<MissedTopic, "week" | "month"> & { count: number })[];
   /** Product names that have anything in this period (the Product filter). */
   productNames: string[];
 }
@@ -91,10 +68,6 @@ export async function loadCommonIssues(period: Period): Promise<CommonIssuesData
   const rows = issues
     .map(({ week, month, ...rest }) => ({ ...rest, ...(period === "week" ? week : month) }))
     .filter((r) => r.requests > 0);
-  const gaps = missed
-    .filter((m) => !answered.has(m.id))
-    .map(({ week, month, ...rest }) => ({ ...rest, count: period === "week" ? week : month }))
-    .filter((m) => m.count > 0);
-  const productNames = [...new Set([...rows, ...gaps].map((r) => r.product))].sort((a, b) => a.localeCompare(b));
-  return { issues: rows, missed: gaps, productNames };
+  const productNames = [...new Set(rows.map((r) => r.product))].sort((a, b) => a.localeCompare(b));
+  return { issues: rows, productNames };
 }

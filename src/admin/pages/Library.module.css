@@ -1,4 +1,4 @@
-/* A5 Answer library. Colours, sizes and fonts come from ../theme.css (admin style guide). */
+/* A5 Chatbot knowledge. Colours, sizes and fonts come from ../theme.css (admin style guide). */
 
 .page { display: grid; gap: var(--space-4); }
 
@@ -11,32 +11,7 @@
 }
 .lead { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
 
-/* ---------- Banner: questions the chatbot couldn't answer ---------- */
-.banner {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--color-main-light);
-  --color-text-secondary: var(--color-text-secondary-tint);
-}
-/* Chat icon · text · Review (right) */
-.bannerRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.bannerIcon { flex: none; color: var(--color-main); }
-.bannerText { flex: 1; margin: 0; }
-.bannerCount { color: var(--color-main); font-weight: 700; }
-.gaps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.gap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--color-border);
-}
-
-/* ---------- Search + product: a pill search and a white chip, no labels (like the other list pages) ---------- */
+/* ---------- Search + type + product: a pill search and white chips, no labels (like the other list pages) ---------- */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .searchWrap { position: relative; }
 /* Same icon place as the header search (AdminLayout): 16px in, 16px icon, 8px gap. */

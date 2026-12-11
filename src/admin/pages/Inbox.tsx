@@ -4,11 +4,12 @@ import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
-import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
+import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
+import { getRequestInfo } from "../lib/requestInfo";
 import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
@@ -60,6 +61,9 @@ function matchesSearch(row: InboxRow, q: string): boolean {
   const hay = `${row.id} ${row.title} ${row.email} ${row.productName}`.toLowerCase();
   return words.every((w) => hay.includes(w));
 }
+
+/** The chatbot knowledge dot: true when the chatbot has an answer (lib/requestInfo). Unknown (e.g. a new request) = no. */
+const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
 
 export function Inbox() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -267,6 +271,7 @@ export function Inbox() {
             <Dropdown chip label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
             <Dropdown chip label="Sort" value={sort} onChange={(v) => setParam("sort", v === "due" ? null : v)}
               options={sorts.map((x) => ({ value: x.id, label: x.label }))} />
+            <KnowledgeLegend />
           </div>
         )}
       </header>
@@ -343,6 +348,7 @@ export function Inbox() {
             onAssign={(id) => assignToMe(id, "Assigned to you.")}
             notify={(text) => setNotice({ kind: "ok", text })}
             empty={emptyNode}
+            titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
           />
         )}
 
@@ -418,7 +424,8 @@ function Row({ row, now, assigning, backSearch, base, onAssign, onOpen, flash }:
   return (
     <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow, flash && "motion-flash"].filter(Boolean).join(" ")} onClick={onOpen}>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
-      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={`#${row.id}`} />
+      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={`#${row.id}`}
+        dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
