@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { ChatProvider, useChat } from "../chat/ChatContext";
-import { ArrowUpRightIcon, ChevronRightIcon, LockIcon, TopicIcon } from "../components/Icons";
+import { ChevronRightIcon, LockIcon, TopicIcon } from "../components/Icons";
+import { Footer } from "./Footer";
 import { api } from "../../shared/api";
 import type { HelpService } from "../../shared/types";
 import { useIntro } from "../lib/intro";
@@ -272,79 +273,6 @@ function TopicsMenu({ topics }: { topics: HelpService[] }) {
   );
 }
 
-/**
- * Site footer, modelled on Ecomdy's official sites (ecomdy.com: tagline + logo, link columns, legal line;
- * ecomdymedia.com: Product & Tools, Partnership, About, Open Account / Login, Blog, Terms and Policy).
- * Only links that exist today. No email, phone or social links: none are on the official sites (TO CONFIRM).
- */
-const ECOMDY_MEDIA = "https://ecomdymedia.com";
-const ACCOUNT_SITE = "https://tiktok.ecomdymedia.com";
-
-function Footer() {
-  const ext = (href: string, label: string) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      <ArrowUpRightIcon size={14} className={s.extIcon} />{label}<span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  );
-  return (
-    <footer className={s.footer}>
-      <div className={s.footInner}>
-        <div className={s.footTop}>
-          <div className={s.footBrand}>
-            <Link to="/help" className={s.brand} aria-label={`${SITE_NAME}, Ecomdy Media Support Center home`}>
-              {/* Ecomdy Media logo with "Support Center" small underneath | the help center's name (brand.ts) */}
-              <span className={s.logoStack}>
-                <img src={logo} alt="" className={s.logo} />
-                <span className={s.siteSub}>Support Center</span>
-              </span>
-              <span className={s.divider} aria-hidden="true" />
-              <span className={s.siteName}>{SITE_NAME}</span>
-            </Link>
-            <p className={s.tagline}>Official TikTok agency. Stable ad accounts, expert support and help whenever you need it.</p>
-          </div>
-
-          <nav aria-label="Footer" className={s.footCols}>
-            <div>
-              <h2 className={s.footHead}>Help</h2>
-              <ul>
-                <li><Link to="/help#popular">FAQ</Link></li>
-                <li><Link to="/help#how-it-works">How it works</Link></li>
-                <li><Link to="/help#topics">Topics</Link></li>
-                <li><Link to="/help/articles">All articles</Link></li>
-                <li><Link to="/help#new-here">New to Ecomdy</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h2 className={s.footHead}>Accounts</h2>
-              <ul>
-                <li>{ext(`${ACCOUNT_SITE}/register`, "Open an ad account")}</li>
-                <li>{ext(`${ACCOUNT_SITE}/login`, "Log in to Ecomdy Media")}</li>
-                <li><Link to={TEAM_LOGIN}>Support team sign in</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h2 className={s.footHead}>Ecomdy Media</h2>
-              <ul>
-                <li>{ext(`${ECOMDY_MEDIA}/tools`, "Product & tools")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/strategic-partner`, "Partnership")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/casestudy/textiles`, "Case studies")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/blog`, "Blog")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/company-about-us`, "About us")}</li>
-              </ul>
-            </div>
-          </nav>
-        </div>
-
-        <div className={s.footBottom}>
-          <span>© {new Date().getFullYear()} Ecomdy Media. All rights reserved.</span>
-          <span className={s.footLegal}>
-            {ext(`${ECOMDY_MEDIA}/terms-policy`, "Terms and policy")}
-          </span>
-        </div>
-      </div>
-    </footer>
-  );
-}
 
 /** Floating chat button (icon only, labelled "Chat with us" for screen readers), bottom-right on every page. Hidden while the chat is open. */
 function Launcher() {
