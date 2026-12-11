@@ -34,6 +34,9 @@
   opacity: 0.1;
   pointer-events: none;
 }
+/* Two areas: the welcome text on the left, the rating chips on the right (over the circle, in see-through pills). */
+.banner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-6); container-type: inline-size; }
+.bannerText { position: relative; display: grid; gap: var(--space-1); min-width: 0; }
 .welcome { position: relative; margin: 0; color: #ffffff; font: 700 36px / 1.1 var(--font-heading); }
 .sub { position: relative; margin: 0; font-size: 17px; line-height: 1.3; }
 .mini { position: relative; display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-2); min-height: 32px; }
@@ -59,6 +62,145 @@
   color: var(--color-main);
 }
 .miniValue { font: 700 20px / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
+/* ---------- Your rating: flip card (this month) over the "Last month" card ---------- */
+/* Room under the front card for "Last month" to peek out. */
+.rateStack { position: relative; width: 320px; padding-bottom: 38px; }
+/* Back card: just below and behind, not tilted, see-through white. Only its bottom strip shows. */
+.lastMonth {
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  left: 16px;
+  z-index: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  height: 72px;
+  box-sizing: border-box;
+  padding: 0 16px 9px;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.2);
+  color: #ffffff;
+  transition: opacity 200ms ease;
+}
+.lastValue { font: 600 18px / 1 var(--font-body); font-variant-numeric: tabular-nums; }
+.lastLabel { color: rgb(255 255 255 / 0.8); font: 400 12px / 1 var(--font-body); }
+
+/* The tilt lives on this wrapper; the flip on .flipper inside, so they don't fight. */
+.tilt { position: relative; z-index: 1; transform: rotate(-3deg); perspective: 1000px; border-radius: 16px; }
+.flipper {
+  position: relative;
+  display: block;
+  height: 148px;
+  border-radius: 16px;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.5s ease;
+  outline: none;
+}
+.tilt:has(.flipper:focus-visible) { outline: 2px solid #ffffff; outline-offset: 3px; }
+/* Both faces: white, opaque, same size; the hidden side never shows (backface hidden). */
+.face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgb(17 24 39 / 0.18), 0 2px 6px rgb(17 24 39 / 0.08);
+  color: #1f2937;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.faceFront { display: flex; align-items: center; gap: var(--space-3); padding: 16px; }
+.faceBack { display: grid; align-content: center; gap: 8px; padding: 12px 18px; transform: rotateY(180deg); }
+
+/* Flipped: hover + keyboard focus (devices that can hover), or pinned by a click / tap. */
+.flipped .flipper { transform: rotateY(180deg); }
+.flipped .lastMonth { opacity: 0; }
+@media (hover: hover) {
+  .tilt:hover .flipper, .flipper:focus-visible { transform: rotateY(180deg); }
+  .rateStack:has(.tilt:hover) .lastMonth, .rateStack:has(.flipper:focus-visible) .lastMonth { opacity: 0; }
+}
+.flipper:focus-visible { transform: rotateY(180deg); }
+.rateStack:has(.flipper:focus-visible) .lastMonth { opacity: 0; }
+
+/* Front: star dot · "4.5 / 5" + label · change on the right. */
+.starDot { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #2f2bc6; color: #ffffff; }
+.frontText { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.bigRating { color: #1f2937; font: 700 28px / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
+.outOf { color: #6b7280; font: 600 14px / 1 var(--font-body); }
+.rateLabel { color: #6b7280; font: 400 12px / 1.3 var(--font-body); }
+.change { display: grid; flex: none; justify-items: end; font: 500 12px / 1.3 var(--font-body); white-space: nowrap; }
+.change b { font: 700 14px / 1.2 var(--font-body); font-variant-numeric: tabular-nums; }
+.changeUp { color: #15803d; }
+.changeDown { color: #b91c1c; }
+.changeSame { color: #6b7280; }
+
+/* Back: "44 supported · 31 rated", 5 bars (5★ to 1★), best topic. */
+.backTitle { font: 600 14px / 1.2 var(--font-body); }
+.bars { display: grid; gap: 2px; }
+.barRow { display: grid; grid-template-columns: 22px 1fr 20px; align-items: center; gap: var(--space-2); height: 12px; color: #6b7280; font: 500 11px / 12px var(--font-body); font-variant-numeric: tabular-nums; }
+.barStar { display: inline-flex; align-items: center; gap: 2px; }
+.barStarIcon { display: inline-flex; color: #9ca3af; }
+.barStarIcon svg { width: 9px; height: 9px; }
+.barCount { text-align: right; }
+.track { height: 6px; border-radius: 3px; background: #eeeefc; overflow: hidden; }
+.fill { display: block; height: 100%; border-radius: 3px; background: #2f2bc6; }
+
+/* Reduced motion: no flip, the faces cross-fade. The theme turns transitions off with !important;
+   a fade doesn't move anything, so this one is allowed back (more specific + !important). */
+@media (prefers-reduced-motion: reduce) {
+  .flipper, .flipped .flipper, .tilt:hover .flipper, .flipper:focus-visible { transform: none !important; }
+  .faceBack { transform: none; opacity: 0; }
+  .face { transition: opacity 200ms ease; }
+  :global(.admin-theme) .face, :global(.admin-theme) .lastMonth { transition-duration: 200ms !important; }
+  .flipped .faceBack, .flipper:focus-visible .faceBack { opacity: 1; }
+  .flipped .faceFront, .flipper:focus-visible .faceFront { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  .tilt:hover .faceBack { opacity: 1; }
+  .tilt:hover .faceFront { opacity: 0; }
+}
+
+/* Narrow banner (small screen, or the sidebar open on a laptop): the stack goes under the text, no tilt. */
+@container (max-width: 860px) {
+  .bannerText, .rateStack { grid-column: 1 / -1; }
+  .rateStack { margin-top: var(--space-4); }
+  .tilt { transform: none; }
+}
+/* Very narrow: full width, and the change goes under the rating (one line) so nothing gets squeezed. */
+@container (max-width: 360px) {
+  .rateStack { width: 100%; }
+  .faceFront { flex-wrap: wrap; align-content: center; row-gap: var(--space-2); }
+  .change { box-sizing: border-box; flex-basis: 100%; grid-auto-flow: column; justify-content: start; gap: 4px; padding-left: 52px; }
+}
+.frontText > span { white-space: nowrap; }
+
+/* ---------- Chatbot rating: a small tile at the top of the right column (same look as the stat tiles) ---------- */
+.botTile {
+  flex: none;
+  display: grid;
+  gap: var(--space-1);
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: var(--color-card);
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.06), 0 4px 12px rgba(17, 24, 39, 0.05);
+  transition:
+    box-shadow var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.botTile:hover { border-color: var(--color-main); box-shadow: 0 6px 24px color-mix(in srgb, var(--color-main) 22%, transparent); transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .botTile:hover { transform: none; } }
+.botHead { display: flex; align-items: center; gap: var(--space-2); }
+.botIcon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--color-main-light); color: var(--color-main); }
+.botTile .botTitle { margin: 0; color: var(--color-text-secondary-white); font: 500 var(--admin-small) / 1.3 var(--font-body); }
+.botValue { margin: 0; color: var(--color-text); font: 700 28px / 34px var(--font-heading); font-variant-numeric: tabular-nums; }
+.botOutOf { color: var(--color-text-secondary-white); font: 600 16px / 1 var(--font-body); }
+.botNote { margin: 0; color: var(--color-text-secondary-white); font-size: var(--admin-small); }
+
 .miniPlaceholder { animation: shimmer 1.2s ease-in-out infinite; width: 140px; height: 32px; border-radius: var(--radius-round); background: rgb(255 255 255 / 0.25); }
 
 /* ---------- Layout: 2 columns (~62 / 38, gap 24) under the banner, ending on the same bottom line ---------- */

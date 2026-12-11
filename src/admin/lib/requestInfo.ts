@@ -1,0 +1,294 @@
+/**
+ * Extra fake data for each request (admin only). Not used by any screen yet.
+ *
+ * Why a separate file: the requests themselves live in src/shared (Kelly's customer side uses them too).
+ * This file adds new fields next to them, matched by request id, without touching src/shared.
+ *
+ * Not here yet (on purpose): owner + assignedBy (auto-assign). Today's owner field (assigneeId) would
+ * disagree with a second one. We add them when we update the screens.
+ *
+ * Rules the data follows:
+ * - customerEmail can be null (email is optional now). null always goes with emailStatus "none".
+ * - rating.team only has a number when answeredBy is "team".
+ * - Not everyone rates, so many ratings are null.
+ * - Partner data and Ecomdy's own data stay different (overviewStats is per side).
+ */
+import type { ID } from "@shared/types";
+
+/** "verified" = matches an account. "not_found" = no account with that email. "none" = no email given. */
+export type EmailStatus = "verified" | "not_found" | "none";
+export type Urgency = "urgent" | "normal" | "low";
+/** Who has answered the customer so far. (Not "handledBy": that name already means partner vs Ecomdy.) */
+export type AnsweredBy = "chatbot" | "team";
+/** 1–5 stars, or null if the customer didn't rate. */
+export type Stars = 1 | 2 | 3 | 4 | 5 | null;
+
+export interface RequestInfo {
+  customerEmail: string | null;
+  emailStatus: EmailStatus;
+  urgency: Urgency;
+  /** Why the chatbot chose that urgency, in a few words. */
+  urgencyReason: string;
+  /** true = the chatbot has an answer for this question (the customer may still want a person). */
+  chatbotCanAnswer: boolean;
+  rating: { chatbot: Stars; team: Stars };
+  answeredBy: AnsweredBy;
+}
+
+export const requestInfo: Record<ID, RequestInfo> = {
+  // ---------- Brightway Ads (partner) ----------
+  "c-1": {
+    customerEmail: "an.nguyen@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Top-up delay, money is safe",
+    chatbotCanAnswer: true, rating: { chatbot: 2, team: 5 }, answeredBy: "team",
+  },
+  "c-28": {
+    customerEmail: "an.nguyen@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Refund on its way, no money lost",
+    chatbotCanAnswer: false, rating: { chatbot: 3, team: 5 }, answeredBy: "team",
+  },
+  "c-2": {
+    customerEmail: "an.nguyen@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Customer was charged twice",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+  },
+  "c-5": {
+    customerEmail: "chi.le@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Account blocked, ads can't run",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+  "c-6": {
+    customerEmail: "dung.pham@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Money left the bank but top-up failed",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+  },
+  "c-8": {
+    customerEmail: "giang.ho@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Card declined, no money taken",
+    chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
+  },
+  "c-10": {
+    customerEmail: "khanh.bui@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Bank transfers can take 1 working day",
+    chatbotCanAnswer: true, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
+  },
+  "c-11": {
+    customerEmail: "linh.mai@example.com", emailStatus: "not_found",
+    urgency: "low", urgencyReason: "Settings change, nothing is broken",
+    chatbotCanAnswer: true, rating: { chatbot: 3, team: null }, answeredBy: "chatbot",
+  },
+  "c-12": {
+    customerEmail: "nam.trinh@example.com", emailStatus: "verified",
+    urgency: "low", urgencyReason: "Paperwork, no deadline given",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+  "c-13": {
+    customerEmail: "phuong.ly@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Account blocked, second appeal",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+  "c-14": {
+    customerEmail: "phuong.ly@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Account blocked, ads can't run",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: 2 }, answeredBy: "team",
+  },
+  "c-15": {
+    customerEmail: "quan.vu@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Ads stopped after a paid top-up",
+    chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
+  },
+  "c-23": {
+    customerEmail: "duc.nguyen@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Ad account suspended overnight",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+  },
+  "c-26": {
+    customerEmail: "hanh.do@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Error on download, invoice still exists",
+    chatbotCanAnswer: true, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
+  },
+
+  // ---------- Nova Growth (partner) ----------
+  "c-7": {
+    customerEmail: "em.vo@example.com", emailStatus: "verified",
+    urgency: "low", urgencyReason: "How-to question, nothing is broken",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+  "c-9": {
+    customerEmail: "hai.do@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Account blocked, invoice now paid",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+  "c-24": {
+    customerEmail: "thao.pham@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Wrong name on past invoices",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+  },
+  "c-25": {
+    customerEmail: "khoa.lam@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Top-up pending for over a day",
+    chatbotCanAnswer: false, rating: { chatbot: 2, team: null }, answeredBy: "team",
+  },
+  "c-27": {
+    customerEmail: "nhi.vu@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Bank transfers can take 1 working day",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+
+  // ---------- Ecomdy's own customers ----------
+  "c-3": {
+    customerEmail: "binh.tran@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Review takes up to 3 days",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+  },
+  "c-4": {
+    customerEmail: null, emailStatus: "none",
+    urgency: "low", urgencyReason: "Question before buying",
+    chatbotCanAnswer: true, rating: { chatbot: 4, team: null }, answeredBy: "chatbot",
+  },
+  "c-16": {
+    customerEmail: "tuan.vo@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Can't finish setting up a campaign",
+    chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
+  },
+  "c-17": {
+    customerEmail: null, emailStatus: "none",
+    urgency: "low", urgencyReason: "Question before buying",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+  "c-18": {
+    customerEmail: "lan.huynh@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Weekly report late, ads still running",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+  },
+  "c-19": {
+    customerEmail: "quoc.dang@example.com", emailStatus: "verified",
+    urgency: "normal", urgencyReason: "Refund request, account closing",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+  },
+  "c-20": {
+    customerEmail: "my.tran@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Purchases not tracked, ads lose data",
+    chatbotCanAnswer: false, rating: { chatbot: 3, team: null }, answeredBy: "team",
+  },
+  "c-21": {
+    customerEmail: "son.le@example.com", emailStatus: "verified",
+    urgency: "low", urgencyReason: "Address change, nothing is broken",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+  },
+  "c-22": {
+    customerEmail: "hung.pham@example.com", emailStatus: "verified",
+    urgency: "urgent", urgencyReason: "Account blocked, ads can't run",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+  },
+};
+
+/** The extra fields for one request, or null if it has none (e.g. a new request made in the app). */
+export const getRequestInfo = (id: ID): RequestInfo | null => requestInfo[id] ?? null;
+
+// ---------- Overview stats ----------
+
+export interface SupportStats {
+  /** How many times they helped a customer in the period. */
+  timesSupported: number;
+  /** Average stars (1–5), one decimal. null = nobody rated yet. */
+  avgRating: number | null;
+}
+
+/** How many ratings gave 5, 4, 3, 2 and 1 stars. */
+export type StarBreakdown = Record<1 | 2 | 3 | 4 | 5, number>;
+
+/** One support person's own numbers. Only that side's own staff (agent ids from the fake data). */
+export interface PersonStats extends SupportStats {
+  agentId: ID;
+  /** First name, as the rest of the admin shows it. */
+  name: string;
+  /** How many customers rated them. Always the sum of starBreakdown, never more than timesSupported. */
+  ratedCount: number;
+  starBreakdown: StarBreakdown;
+  /** Average stars last month (one decimal), to show the change. null = no ratings last month. */
+  lastMonthRating: number | null;
+  /** The topic with their best ratings, e.g. "Payment". */
+  bestTopic: string;
+}
+
+/**
+ * Builds one person's numbers. ratedCount and avgRating are worked out from the star breakdown,
+ * so they always agree with it. Throws if more people rated than were supported (bad fake data).
+ */
+function person(
+  agentId: ID, name: string, timesSupported: number, starBreakdown: StarBreakdown,
+  lastMonthRating: number | null, bestTopic: string,
+): PersonStats {
+  const stars = [5, 4, 3, 2, 1] as const;
+  const ratedCount = stars.reduce((n, s) => n + starBreakdown[s], 0);
+  if (ratedCount > timesSupported) throw new Error(`${name}: rated ${ratedCount} > supported ${timesSupported}`);
+  const total = stars.reduce((n, s) => n + s * starBreakdown[s], 0);
+  const avgRating = ratedCount ? Math.round((total / ratedCount) * 10) / 10 : null;
+  return { agentId, name, timesSupported, avgRating, ratedCount, starBreakdown, lastMonthRating, bestTopic };
+}
+
+/**
+ * Change from last month, one decimal (e.g. +0.2 or -0.2). null when either month has no ratings.
+ * Works on the shown (rounded) numbers, so "4.5 vs 4.3" always says +0.2.
+ */
+export function ratingChange(p: PersonStats): number | null {
+  if (p.avgRating === null || p.lastMonthRating === null) return null;
+  return Math.round((p.avgRating - p.lastMonthRating) * 10) / 10;
+}
+
+export interface OverviewStats {
+  chatbot: SupportStats;
+  /** Each support person on this side (active staff only; invited people who haven't joined aren't here). */
+  people: PersonStats[];
+  period: "Last 30 days";
+}
+
+/** "ecomdy" = Ecomdy's own customers. Partners by partner id. Each side sees only its own numbers. */
+export type StatsScope = "ecomdy" | ID;
+
+/*
+ * Matches the requests where a person replied (answeredBy "team" above): Hoa on c-1, c-2, c-6, c-14, c-28
+ * (c-1 rated 5, c-14 rated 2), Mai on c-23, Tuan on c-25, Vy on c-24, Linh on c-3, c-18, c-20, c-28
+ * (c-3 rated 4; c-28 rated 5, Linh solved it), Minh on c-19, c-21 (c-21 rated 4).
+ * The rest of the 30 days isn't in the sample list.
+ */
+export const overviewStats: Record<StatsScope, OverviewStats> = {
+  ecomdy: {
+    chatbot: { timesSupported: 1284, avgRating: 4.1 },
+    people: [
+      // 31 rated → 4.5. Up from 4.3.
+      person("a-linh", "Linh", 44, { 5: 20, 4: 8, 3: 2, 2: 1, 1: 0 }, 4.3, "Payment"),
+      // 22 rated → 4.2. Down from 4.4 (shows the red "−" case).
+      person("a-minh", "Minh", 31, { 5: 11, 4: 7, 3: 2, 2: 1, 1: 1 }, 4.4, "Invoices"),
+    ],
+    period: "Last 30 days",
+  },
+  "pt-bright": {
+    chatbot: { timesSupported: 736, avgRating: 3.8 },
+    people: [
+      // 27 rated → 4.6 (the one 2-star is c-14, the kept block). Up from 4.4.
+      person("a-hoa", "Hoa", 38, { 5: 20, 4: 5, 3: 1, 2: 1, 1: 0 }, 4.4, "Top-ups"),
+      // 14 rated → 4.3. Same as last month.
+      person("a-mai", "Mai", 21, { 5: 6, 4: 6, 3: 2, 2: 0, 1: 0 }, 4.3, "Ad accounts"),
+    ],
+    period: "Last 30 days",
+  },
+  "pt-nova": {
+    chatbot: { timesSupported: 318, avgRating: 3.9 },
+    people: [
+      // 18 rated → 4.3. Up from 4.1.
+      person("a-tuan", "Tuan", 26, { 5: 9, 4: 6, 3: 2, 2: 1, 1: 0 }, 4.1, "Top-ups"),
+      // 11 rated → 4.0. Down from 4.2.
+      person("a-vy", "Vy", 17, { 5: 4, 4: 4, 3: 2, 2: 1, 1: 0 }, 4.2, "Invoices"),
+    ],
+    period: "Last 30 days",
+  },
+};
+
+/** Stats for one side: an Ecomdy viewer gets "ecomdy", a partner viewer gets its own partner id. */
+export const getOverviewStats = (scope: StatsScope): OverviewStats | null => overviewStats[scope] ?? null;
+
+/** One person's own numbers on their side, or null (e.g. someone new with no numbers yet). */
+export const getPersonStats = (scope: StatsScope, agentId: ID): PersonStats | null =>
+  getOverviewStats(scope)?.people.find((p) => p.agentId === agentId) ?? null;

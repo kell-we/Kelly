@@ -8,6 +8,7 @@ import { basePath, me } from "../lib/me";
 import { loadOverview, WEEK_DAYS, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
 import { replyDueText } from "../lib/requests";
+import { getOverviewStats, getPersonStats, ratingChange } from "../lib/requestInfo";
 import { requests, useRequestsVersion } from "../lib/store";
 import { useFlash, usePresent } from "../lib/motion";
 import s from "./Overview.module.css";
@@ -60,19 +61,22 @@ export function Overview() {
 
       <section className={s.banner} aria-label="Today">
         <span className={s.circle} aria-hidden="true" />
-        <p className={s.welcome}>Welcome back, {session?.firstName ?? ""}</p>
-        <p className={s.sub}>Here's what's happening with your support today · {today()}</p>
-        <div className={s.mini}>
-          {data
-            ? data.mini.map((m) => (
-                <Link key={m.stat} to={statLink(m.stat)} className={s.miniStat}>
-                  <span className={s.miniIcon} aria-hidden="true">{m.stat === "late" ? clockIcon : m.stat === "today" ? calendarIcon : personIcon}</span>
-                  <CountUp value={m.value} className={s.miniValue} />
-                  <span>{m.label}</span>
-                </Link>
-              ))
-            : [0, 1].map((i) => <span key={i} className={s.miniPlaceholder} aria-hidden="true" />)}
+        <div className={s.bannerText}>
+          <p className={s.welcome}>Welcome back, {session?.firstName ?? ""}</p>
+          <p className={s.sub}>Here's what's happening with your support today · {today()}</p>
+          <div className={s.mini}>
+            {data
+              ? data.mini.map((m) => (
+                  <Link key={m.stat} to={statLink(m.stat)} className={s.miniStat}>
+                    <span className={s.miniIcon} aria-hidden="true">{m.stat === "late" ? clockIcon : m.stat === "today" ? calendarIcon : personIcon}</span>
+                    <CountUp value={m.value} className={s.miniValue} />
+                    <span>{m.label}</span>
+                  </Link>
+                ))
+              : [0, 1].map((i) => <span key={i} className={s.miniPlaceholder} aria-hidden="true" />)}
+          </div>
         </div>
+        <YourRating />
       </section>
 
       {state.kind === "error" && (
@@ -93,6 +97,7 @@ export function Overview() {
           </div>
 
           <div className={s.right}>
+            <ChatbotTile />
             {data ? (
               <section className={s.card} aria-labelledby="ov-team">
                 <div className={s.cardHead}>
@@ -147,6 +152,91 @@ export function Overview() {
         </div>
       )}
     </main>
+  );
+}
+
+// ---------- Your rating (banner, right side): this month (flip card) over last month ----------
+const STARS = [5, 4, 3, 2, 1] as const;
+
+/**
+ * The signed-in person's own rating, for this side only (lib/requestInfo, fake numbers). No company name.
+ * Front card (tilted -3deg on the wrapper, so tilt and flip don't fight): this month + change vs last month.
+ * Its back: supported · rated, a 5★–1★ breakdown and the best topic. Flips on hover, keyboard focus, click/tap.
+ * Behind it: "Last month", which fades out while the card is flipped so it never shows through.
+ * Reduced motion: a cross-fade instead of the flip (CSS). Hidden for someone with no numbers yet.
+ */
+function YourRating() {
+  const [pinned, setPinned] = useState(false);
+  const mine = getPersonStats(me.side === "ecomdy" ? "ecomdy" : me.partnerId, me.agentId);
+  if (!mine || mine.avgRating === null) return null;
+  const change = ratingChange(mine);
+  // Two lines on the card: "+0.2" over "vs last month" ("Same as" over "last month" when it didn't move).
+  const changeText = change === null ? null
+    : change === 0 ? ["Same as", "last month"]
+    : [`${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}`, "vs last month"];
+  const changeClass = change === null || change === 0 ? s.changeSame : change > 0 ? s.changeUp : s.changeDown;
+  const most = Math.max(1, ...STARS.map((n) => mine.starBreakdown[n]));
+  const label = [
+    `Your rating this month: ${mine.avgRating.toFixed(1)} out of 5`,
+    change === null ? "" : change === 0 ? ", same as last month" : `, ${change > 0 ? "up" : "down"} ${Math.abs(change).toFixed(1)} from last month`,
+    `. Other side: ${mine.timesSupported} supported, ${mine.ratedCount} rated; `,
+    STARS.map((n) => `${n} star${n === 1 ? "" : "s"}: ${mine.starBreakdown[n]}`).join(", "),
+    `; best topic: ${mine.bestTopic}. Press to flip.`,
+  ].join("");
+
+  return (
+    <div className={`${s.rateStack} ${pinned ? s.flipped : ""}`}>
+      {mine.lastMonthRating !== null && (
+        <div className={s.lastMonth}>
+          <span className={s.lastValue}>{mine.lastMonthRating.toFixed(1)}</span>
+          <span className={s.lastLabel}>Last month</span>
+        </div>
+      )}
+      <div className={s.tilt}>
+        <div role="button" tabIndex={0} className={s.flipper} aria-pressed={pinned} aria-label={label}
+          onClick={() => setPinned((v) => !v)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPinned((v) => !v); } }}>
+          <div className={`${s.face} ${s.faceFront}`} aria-hidden="true">
+            <span className={s.starDot}>{starIcon}</span>
+            <span className={s.frontText}>
+              <span><b className={s.bigRating}>{mine.avgRating.toFixed(1)}</b> <span className={s.outOf}>/ 5</span></span>
+              <span className={s.rateLabel}>Your rating · this month</span>
+            </span>
+            {changeText && <span className={`${s.change} ${changeClass}`}><b>{changeText[0]}</b><span>{changeText[1]}</span></span>}
+          </div>
+          <div className={`${s.face} ${s.faceBack}`} aria-hidden="true">
+            <span className={s.backTitle}>{mine.timesSupported} supported · {mine.ratedCount} rated</span>
+            <span className={s.bars}>
+              {STARS.map((n) => (
+                <span key={n} className={s.barRow}>
+                  <span className={s.barStar}>{n}<span className={s.barStarIcon}>{starIcon}</span></span>
+                  <span className={s.track}><span className={s.fill} style={{ width: `${(mine.starBreakdown[n] / most) * 100}%` }} /></span>
+                  <span className={s.barCount}>{mine.starBreakdown[n]}</span>
+                </span>
+              ))}
+            </span>
+            <span className={s.rateLabel}>Best topic: {mine.bestTopic}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Chatbot rating tile (top of the right column; stat-tile style, no buttons) ----------
+function ChatbotTile() {
+  const stats = getOverviewStats(me.side === "ecomdy" ? "ecomdy" : me.partnerId);
+  if (!stats) return null;
+  const { avgRating, timesSupported } = stats.chatbot;
+  return (
+    <section className={s.botTile} aria-labelledby="ov-bot">
+      <span className={s.botHead}>
+        <span className={s.botIcon} aria-hidden="true">{starIcon}</span>
+        <h2 id="ov-bot" className={s.botTitle}>Chatbot rating</h2>
+      </span>
+      <p className={s.botValue}>{avgRating === null ? "No ratings yet" : <>{avgRating.toFixed(1)} <span className={s.botOutOf}>/ 5</span></>}</p>
+      <p className={s.botNote}>{timesSupported.toLocaleString("en-GB")} supported · {stats.period}</p>
+    </section>
   );
 }
 
@@ -447,4 +537,5 @@ const icon = (d: ReactNode) => (
 );
 const clockIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
 const calendarIcon = icon(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>);
+const starIcon = icon(<path fill="currentColor" d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z" />);
 const personIcon = icon(<><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a8 8 0 0 1 16 0v1" /></>);
