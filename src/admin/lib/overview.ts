@@ -10,7 +10,7 @@ import type { Agent, ID } from "@shared/types";
 import { me } from "./me";
 import { isActiveMember } from "./settings";
 import { byReplyDue, inInbox, inTab, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
-import { inStat, solvedTimes, type StatId } from "./stats";
+import { inStat, solvedTimes, statLabel, type StatId } from "./stats";
 import { appealsFor, runAutoEscalation, withLocal } from "./store";
 import { startOfWeek } from "./time";
 
@@ -18,13 +18,16 @@ export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as co
 
 export interface Workload { agent: Agent; open: number; late: number }
 /** One row of "Needs attention". */
-export interface AttentionRow { row: InboxRow; partnerName: string | null; canAssign: boolean }
+export interface AttentionRow { row: InboxRow; partnerName: string | null }
 
 /** At most this many rows in "Needs attention" ("See all" opens the full list in the same order). */
 const ATTENTION_MAX = 8;
 
 export interface OverviewData {
-  /** Banner mini stats: [Late now, Due today] (partner) or [Late escalations, Unassigned] (Ecomdy). */
+  /**
+   * Banner mini stats: [Late now, Due today, Assigned to you] (partner) or [Late escalations, Assigned to you] (Ecomdy).
+   * "Assigned to you" replaced "Unassigned": every request has an owner from the start (auto-assign).
+   */
   mini: { stat: StatId; label: string; value: number }[];
   team: Workload[];
   /**
@@ -35,8 +38,8 @@ export interface OverviewData {
   /** For the title: "2 late · 1 due today" (same rules as the stat tiles). */
   lateCount: number;
   todayCount: number;
-  /** Partner: the Inbox's Unassigned tab. Ecomdy: unassigned escalations. */
-  unassigned: number;
+  /** Partner: the Inbox's Mine tab. Ecomdy: escalations assigned to you (the Escalated page's card). */
+  assignedToMe: number;
   /** Chart: requests per day, Mon–Sun. null = that day hasn't come yet. */
   week: (number | null)[];
   /** Chart: requests solved per day, Mon–Sun (null = not yet). Adds up to `solvedThisWeek`. */
@@ -99,12 +102,13 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
       mini: [
         { stat: "late", label: "Late now", value: count(inboxRows, "late") },
         { stat: "today", label: "Due today", value: count(inboxRows, "today") },
+        { stat: "mine", label: statLabel.mine, value: count(inboxRows, "mine") },
       ],
       team: workload(inboxRows, team),
-      attention: openByDue(inboxRows).map((row) => ({ row, partnerName: null, canAssign: row.canAssign })),
+      attention: openByDue(inboxRows).map((row) => ({ row, partnerName: null })),
       lateCount: count(inboxRows, "late"),
       todayCount: count(inboxRows, "today"),
-      unassigned: inboxRows.filter((r) => inTab(r, "unassigned", viewer.agentId)).length,
+      assignedToMe: inboxRows.filter((r) => inTab(r, "mine", viewer.agentId)).length,
       // New = requests that reached the Inbox each day (created); Solved = the same solved times as "Solved this week".
       week: perDay(inboxConvs.map((c) => c.createdAt), now),
       solvedWeek: perDay(solvedOn(inboxRows), now),
@@ -119,17 +123,16 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   return {
     mini: [
       { stat: "late", label: "Late escalations", value: count(escRows, "late") },
-      { stat: "unassigned", label: "Unassigned", value: count(escRows, "unassigned") },
+      { stat: "mine", label: statLabel.mine, value: count(escRows, "mine") },
     ],
     // Ecomdy Inbox only, so "View" (the Inbox's Owner filter) shows the same requests.
     team: workload(inboxRows, team),
-    // Same rule as the Escalated page's "Assign to me": nobody owns it and it isn't solved.
     attention: openByDue(escRows).map((row) => ({
-      row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null), canAssign: !row.assigneeId && !row.done,
+      row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null),
     })),
     lateCount: count(escRows, "late"),
     todayCount: count(escRows, "today"),
-    unassigned: count(escRows, "unassigned"),
+    assignedToMe: count(escRows, "mine"),
     // Own requests count the day they arrive; escalated ones the day they reached Ecomdy.
     week: perDay([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], now),
     solvedWeek: perDay([...solvedOn(inboxRows), ...solvedOn(escRows)], now),

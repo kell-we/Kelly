@@ -10,7 +10,9 @@ import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { isAway, setAway } from "../lib/presence";
 import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/settings";
-import { inInbox, requestStatus } from "../lib/requests";
+import { inInbox, requestPath, requestStatus } from "../lib/requests";
+import { isRead, markRead, notificationsFor } from "../lib/notifications";
+import { NotificationBell } from "../components/NotificationBell";
 import { signOut, switchUser, type Session } from "../lib/session";
 import { clearJustSignedIn, isJustSignedIn } from "../lib/welcome";
 import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib/sidebar";
@@ -69,6 +71,9 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   const [pendingNav, setPendingNav] = useState<string | null>(null);
   /** This side's team: the user menu's email and the Switch user list. */
   const [team, setTeam] = useState<Agent[]>([]);
+  // This side's requests, for the bell (worked out in lib/notifications: only your own, never the other side's).
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [, setReadTick] = useState(0); // re-render after "read" changes
   /** The signed-in person's organisation: the partner's name, or "Ecomdy" (Ecomdy's own door only). */
   const [orgName, setOrgName] = useState<string | null>(session.side === "ecomdy" ? "Ecomdy" : null);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -109,6 +114,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
         const notSolved = conversations.map(withLocal).filter((c) => inInbox(me, c) && requestStatus(c) !== "solved");
         setOpenCount(notSolved.length);
         const all = conversations.map(withLocal);
+        setConversations(all);
         setLinkCounts(Object.fromEntries(nav.flatMap((item) => (item.count ? [[item.to, item.count(all)]] : []))));
       })
       // The count is an extra: if it fails, it's hidden (a quiet re-count keeps the last number).
@@ -132,6 +138,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     return () => { live = false; };
   }, [session]);
   const roleWord = session.role === "admin" ? "Admin" : "Agent";
+  const notices = notificationsFor(me, conversations, team);
   const self = team.find((a) => a.id === session.agentId);
   const switchable = team
     .filter((a) => a.id !== session.agentId && isActiveMember(a))
@@ -286,6 +293,18 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
                 onChange={(e) => search(e.target.value)}
               />
             </form>
+            <div className={s.topRight}>
+            <NotificationBell
+              notices={notices}
+              isRead={(key) => isRead(session.agentId, key)}
+              onOpen={(n) => {
+                markRead(session.agentId, [n.key]);
+                setReadTick((t) => t + 1);
+                const c = conversations.find((x) => x.id === n.requestId);
+                navigate(c ? requestPath(me, c) : `${base}/requests/${n.requestId}`);
+              }}
+              onMarkAllRead={() => { markRead(session.agentId, notices.map((n) => n.key)); setReadTick((t) => t + 1); }}
+            />
             <UserMenu
               name={session.firstName}
               role={roleLabel}
@@ -299,6 +318,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               onSwitch={askSwitch}
               onSignOut={askSignOut}
             />
+            </div>
           </header>
           <div className={s.page}>
             {/* A new route fades in and moves up 6px (theme.css .motion-page). The sidebar and top bar stay put. */}

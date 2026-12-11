@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
-import type { ID } from "@shared/types";
 import { RecentActivity } from "../components/RecentActivity";
+import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { loadOverview, WEEK_DAYS, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
 import { replyDueText } from "../lib/requests";
 import { getOverviewStats, getPersonStats, ratingChange } from "../lib/requestInfo";
-import { requests, useRequestsVersion } from "../lib/store";
-import { useFlash, usePresent } from "../lib/motion";
+import { useRequestsVersion } from "../lib/store";
 import s from "./Overview.module.css";
 
 /**
@@ -36,8 +35,9 @@ export function Overview() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
-  // Partner: the Inbox (All tab, so no row hides behind another tab). Ecomdy: Escalated.
-  const statLink = (stat: string) => (isEcomdy ? `${base}/escalated?stat=${stat}` : `${base}?tab=all&stat=${stat}`);
+  // Partner: the Inbox (All tab, so no row hides behind another tab; "Assigned to you" = the Mine tab). Ecomdy: Escalated.
+  const statLink = (stat: string) =>
+    isEcomdy ? `${base}/escalated?stat=${stat}` : stat === "mine" ? `${base}?tab=mine` : `${base}?tab=all&stat=${stat}`;
 
   const load = useCallback(async (): Promise<State> => {
     try { return { kind: "ready", data: await loadOverview(me) }; }
@@ -73,7 +73,7 @@ export function Overview() {
                     <span>{m.label}</span>
                   </Link>
                 ))
-              : [0, 1].map((i) => <span key={i} className={s.miniPlaceholder} aria-hidden="true" />)}
+              : (isEcomdy ? [0, 1] : [0, 1, 2]).map((i) => <span key={i} className={s.miniPlaceholder} aria-hidden="true" />)}
           </div>
         </div>
         <YourRating />
@@ -128,13 +128,13 @@ export function Overview() {
                 )}
                 <div className={s.cardFoot}>
                   <p className={s.footRow}>
-                    <span>{isEcomdy ? "Unassigned escalations" : "Unassigned"} · <span className={s.num}>{data.unassigned}</span></span>
+                    <span>{isEcomdy ? "Escalations assigned to you" : "Assigned to you"} · <span className={s.num}>{data.assignedToMe}</span></span>
                     <Link
-                      to={isEcomdy ? `${base}/escalated?stat=unassigned` : `${base}?tab=unassigned`}
+                      to={isEcomdy ? `${base}/escalated?stat=mine` : `${base}?tab=mine`}
                       className={s.seeAll}
-                      aria-label={isEcomdy ? "Assign unassigned escalations" : "Assign unassigned requests"}
+                      aria-label={isEcomdy ? "View escalations assigned to you" : "View requests assigned to you"}
                     >
-                      Assign
+                      View
                     </Link>
                   </p>
                   {/* Settings is for admins only, so Agents don't get a link they can't use. */}
@@ -242,20 +242,7 @@ function ChatbotTile() {
 
 // ---------- Needs attention ----------
 function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
-  const [assigning, setAssigning] = useState<ID | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [flashId, flash] = useFlash(); // the row just assigned
-  const toastError = usePresent(error);
   const now = new Date();
-
-  // Same as the Inbox: take it; the store tells every screen, so the Overview re-reads by itself.
-  async function assign(id: ID) {
-    setAssigning(id);
-    setError(null);
-    try { await requests.assignToMe(id); flash(id); }
-    catch (e) { setError(errorText(e)); }
-    finally { setAssigning(null); }
-  }
 
   return (
     <section className={s.attention} aria-labelledby="ov-attention">
@@ -269,10 +256,6 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
         {/* The full list in the same order (reply deadline, late first). */}
         <Link to={isEcomdy ? `${base}/escalated` : `${base}?tab=all`} className={s.seeAll}>See all</Link>
       </div>
-      {toastError.item && (
-        <p key={toastError.item} className={`${s.attentionError} ${toastError.leaving ? "motion-leave" : "motion-toast"}`}
-          role={toastError.leaving ? undefined : "alert"}>⚠ {toastError.item}</p>
-      )}
       {data.attention.length === 0 ? (
         <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
       ) : (
@@ -298,11 +281,10 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
             </tr>
           </thead>
           <tbody>
-            {data.attention.map(({ row, partnerName, canAssign }) => {
-              const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
+            {data.attention.map(({ row, partnerName }) => {
               const due = replyDueText(row, now);
               return (
-                <tr key={row.id} className={flashId === row.id ? "motion-flash" : undefined}>
+                <tr key={row.id}>
                   <td>
                     {/* The title is cut with "…"; the #id never is. */}
                     <span className={s.attTitleCell}>
@@ -313,13 +295,8 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                   {isEcomdy && <td className={s.attMuted} title={partnerName ?? undefined}>{partnerName}</td>}
                   <td className={s.attMuted} title={row.productName}>{row.productName}</td>
                   <td><StatusPill status={row.status} /></td>
-                  <td>
-                    {canAssign ? (
-                      <Button variant="secondary" className={s.small} loading={assigning === row.id} loadingLabel="Assigning…" onClick={() => assign(row.id)}>
-                        Assign to me
-                      </Button>
-                    ) : owner}
-                  </td>
+                  {/* Every request has an owner from the start (auto-assign). */}
+                  <td><OwnerName row={row} /></td>
                   <td className={s.attDue}>
                     {row.overdue
                       ? <strong className={s.late}>{due}<span className="sr-only"> (late)</span></strong>

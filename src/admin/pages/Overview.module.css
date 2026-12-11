@@ -345,7 +345,6 @@
 
 /* ---------- Needs attention ---------- */
 .headCount { margin-left: var(--space-2); color: var(--color-text-secondary); font: 400 var(--admin-small) / 1 var(--font-body); font-variant-numeric: tabular-nums; }
-.attentionError { margin: 0; color: var(--color-text); font-weight: 600; }
 
 .attentionTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
 .attentionTable td { padding: 12px var(--space-2); border-top: 1px solid #f3f4f6; vertical-align: middle; transition: background-color var(--motion-fast) var(--ease-out); }
@@ -374,8 +373,6 @@
 .attId { flex: none; margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); }
 .attMuted { overflow: hidden; color: var(--color-text-secondary); white-space: nowrap; text-overflow: ellipsis; }
 .attDue { color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
-/* Small "Assign to me", like the Inbox rows. Scoped to beat the shared 40px. */
-.attentionTable .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); transition: background-color var(--motion-fast) var(--ease-out); }
 
 /* ---------- Loading / error ---------- */
 .greyRow { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 20px; margin: 10px 0; border-radius: 4px; background: var(--color-border); }

@@ -1,0 +1,81 @@
+/* Bell + notifications list (top bar, next to the user menu). Colours and sizes from ../theme.css. */
+.root { position: relative; }
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.bell:hover { background: var(--color-option-hover); color: var(--color-text); }
+.bell:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Unread count: red, like late numbers. */
+.count {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--color-card);
+  border-radius: var(--radius-round);
+  background: #b91c1c;
+  color: #fff;
+  font: 600 11px / 14px var(--font-body);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 20;
+  width: 340px;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  box-shadow: 0 8px 24px rgb(17 24 39 / 0.12);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.title { margin: 0; font: 600 var(--admin-body) / 20px var(--font-body); }
+.markAll {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-main);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+  cursor: pointer;
+}
+.markAll:hover { text-decoration: underline; }
+.markAll:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
+.empty { margin: 0; padding: var(--space-2) var(--space-3) var(--space-3); color: var(--color-text-secondary); font-size: var(--admin-small); }
+
+.list { margin: 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 20px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.item:hover, .item:focus-visible { outline: none; background: var(--color-option-hover); --color-text-secondary: var(--color-text-secondary-tint); }
+.dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: var(--radius-round); background: transparent; }
+.unread .dot { background: var(--color-main); }
+.unread .line { font-weight: 600; }
+.text { display: grid; min-width: 0; }
+.time { color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 18px; }

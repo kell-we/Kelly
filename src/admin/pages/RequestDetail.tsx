@@ -7,9 +7,11 @@ import type {
   AccountBlock, Agent, Appeal, Conversation, ID, InternalNote, Message, Partner, Product, ReplyTimeTarget, SavedReply,
 } from "@shared/types";
 import { AppealCard } from "../components/AppealCard";
-import { Dropdown } from "../components/Dropdown";
 import { SendBackModal } from "../components/SendBackModal";
 import { ChangeUrgencyModal } from "../components/ChangeUrgencyModal";
+import { OwnerName } from "../components/OwnerName";
+import { ReassignModal } from "../components/ReassignModal";
+import { isTeamLeader, ownerOf } from "../lib/owners";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { changeUrgency, urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { WhyPill } from "../components/WhyPill";
@@ -19,7 +21,6 @@ import { StatusPill } from "../components/StatusPill";
 import { activityFrom, addActivity } from "../lib/activity";
 import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
-import { withAway } from "../lib/presence";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, me } from "../lib/me";
 import {
@@ -37,7 +38,8 @@ import s from "./RequestDetail.module.css";
  *
  * A7b · Escalated request (Ecomdy, /admin/ecomdy/escalated/:id): the same page for a partner request escalated to
  * Ecomdy. Adds "Why it came up" + "What the partner tried", the FULL history (partner staff as "Hoa · Brightway Ads",
- * partner notes in their own colour), Assign to teammate, Reply & solve and Send back to partner.
+ * partner notes in their own colour), Reply & solve and Send back to partner.
+ * Owner: every request has one from the start (auto-assign, lib/owners). Only the team leader sees Reassign.
  * Ecomdy's own internal notes never show on the partner side.
  *
  * A7e · Ecomdy appeal (/admin/ecomdy/appeals/:id): the A4 appeal page for a block Ecomdy placed, on its own customer
@@ -130,7 +132,8 @@ function RequestDetail({ id }: { id: ID }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
-  const [busy, setBusy] = useState<"assign" | "solve" | null>(null);
+  const [busy, setBusy] = useState<"solve" | null>(null);
+  const [reassignOpen, setReassignOpen] = useState(false);
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
   const [botOpen, setBotOpen] = useState(false);
@@ -186,7 +189,7 @@ function RequestDetail({ id }: { id: ID }) {
     });
   }
 
-  async function act(kind: "assign" | "solve", run: () => Promise<Conversation>, ok: string) {
+  async function act(kind: "solve", run: () => Promise<Conversation>, ok: string) {
     setBusy(kind);
     setNotice(null);
     try {
@@ -258,21 +261,13 @@ function RequestDetail({ id }: { id: ID }) {
     return a.id === me.agentId ? `${a.firstName} (you)` : a.firstName;
   };
   const canChangeUrgency = mine && !solved && !decided;
-  const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
-
-  const canAssign = mine && !c.assigneeId && !solved && !escalatedView;
-  // A7b: Ecomdy takes an unowned escalated request in one click (next to "Assign to teammate").
-  const canAssignEscalated = me.side === "ecomdy" && escalatedView && mine && !c.assigneeId && !solved;
+  // Every request has an owner from the start (auto-assign). Only the team leader can Reassign, with a reason.
+  const ownerInfo = mine ? ownerOf(c) : null;
+  const canReassign = mine && isTeamLeader(me) && !solved && !decided;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
   const canSolve = mine && !solved && status !== "blocked" && !escalatedView; // Ecomdy uses Reply & solve
-  // A7b: Linh / Minh (joined teammates only).
-  const assignOptions = [
-    { value: "", label: "Unassigned" },
-    // "· Away": the store refuses new requests for someone who's Away (you can still take one yourself).
-    ...team.filter(isActiveMember).map((a) => ({ value: a.id, label: withAway(a.id === me.agentId ? `${a.firstName} (you)` : a.firstName, a.id) })),
-  ];
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
   const noReplyReason = isEscalated
@@ -302,7 +297,7 @@ function RequestDetail({ id }: { id: ID }) {
                 <dd className={s.handledBy}><span aria-hidden="true">🔒 </span>Handled by Ecomdy · view only</dd>
               )}
             </div>
-            <div><dt>Owner</dt><dd>{owner}</dd></div>
+            <div><dt>Owner</dt><dd><OwnerName row={row} /></dd></div>
             {!solved && !decided && !ecomdyAppeal && (
               <div>
                 <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
@@ -329,36 +324,21 @@ function RequestDetail({ id }: { id: ID }) {
               Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}: {urg.change.reason}
             </p>
           )}
+          {ownerInfo?.reassign && (
+            <p className={s.urgencyChange}>
+              Reassigned by {changedBy(ownerInfo.reassign.byAgentId)}: {ownerInfo.reassign.reason}
+            </p>
+          )}
         </div>
 
         {mine && (
           <div className={s.actionsWrap}>
           {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{CUSTOMER_SEES}</p>}
           <div className={s.actions}>
-            {canAssign && (
-              <Button variant="secondary" loading={busy === "assign"} loadingLabel="Assigning…"
-                onClick={() => act("assign", () => requests.assignToMe(c.id), "Assigned to you.")}>
-                Assign to me
-              </Button>
-            )}
+            {canReassign && <Button variant="secondary" onClick={() => setReassignOpen(true)}>Reassign</Button>}
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
             {escalatedView && !solved && (
               <div className={s.escalatedActions}>
-                {canAssignEscalated && (
-                  <Button variant="secondary" loading={busy === "assign"} loadingLabel="Assigning…"
-                    onClick={() => act("assign", () => requests.assignToMe(c.id), "Assigned to you.")}>
-                    Assign to me
-                  </Button>
-                )}
-                <Dropdown
-                  label="Assign to teammate"
-                  value={c.assigneeId ?? ""}
-                  options={assignOptions}
-                  onChange={(v) => {
-                    const who = v === me.agentId ? "you" : team.find((a) => a.id === v)?.firstName ?? "";
-                    act("assign", () => requests.assignTo(c.id, v || null), v ? `Assigned to ${who}.` : "Nobody owns it now.");
-                  }}
-                />
                 <Button variant="secondary" onClick={() => setSendBackOpen(true)}>Send back to partner</Button>
               </div>
             )}
@@ -556,6 +536,22 @@ function RequestDetail({ id }: { id: ID }) {
         }}
       />
 
+      {ownerInfo && (
+        <ReassignModal
+          open={reassignOpen}
+          people={team.filter(isActiveMember)}
+          currentId={ownerInfo.agentId}
+          meId={me.agentId}
+          onClose={() => setReassignOpen(false)}
+          onSave={async (agentId, reason) => {
+            await requests.reassign(c, agentId, reason);
+            setReassignOpen(false);
+            const who = team.find((a) => a.id === agentId)?.firstName ?? "them";
+            setNotice({ kind: "ok", text: agentId === me.agentId ? "Reassigned to you." : `Reassigned to ${who}. They get a notification.` });
+          }}
+        />
+      )}
+
       <ChangeUrgencyModal
         open={urgencyOpen}
         current={urg.urgency}
@@ -749,7 +745,7 @@ function eventText(e: ChatEvent, nameOf: (agentId: ID) => string | null): string
   switch (e.kind) {
     case "passed": return "Passed to the team";
     case "appeal_sent": return "Appeal sent";
-    case "assigned": { const who = e.agentId ? nameOf(e.agentId) : null; return who ? `Assigned to ${who}` : null; }
+    case "assigned": { const who = e.agentId ? nameOf(e.agentId) : null; return who ? `${e.auto ? "Auto-assigned" : "Assigned"} to ${who}` : null; }
     case "escalated": return "Escalated to Ecomdy";
     case "sent_back": return "Sent back to partner";
     case "solved": return "Solved";

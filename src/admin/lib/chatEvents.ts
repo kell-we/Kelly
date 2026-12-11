@@ -5,10 +5,12 @@
  * The api keeps no event history, so:
  * - Actions taken in this session are logged here by lib/store, at the moment they happen.
  * - The rest comes from the data: the bot's handover, the appeal's sentAt, the latest escalation step,
- *   the owner's first reply or note (assigned) and the status (solved).
+ *   the owner from lib/owners (assigned: when the chatbot handed over, when it changed side, or the leader's
+ *   reassign) and the status (solved).
  * In memory only, like the fake api: reloading the page resets both.
  */
 import type { Appeal, Conversation, ID, InternalNote } from "@shared/types";
+import { ownerOf } from "./owners";
 
 export type ChatEventKind = "passed" | "appeal_sent" | "assigned" | "escalated" | "sent_back" | "solved";
 
@@ -17,6 +19,8 @@ export interface ChatEvent {
   at: string;
   /** Only for "assigned": who owns it now. */
   agentId?: ID;
+  /** Only for "assigned": picked by the auto-assign rule ("Auto-assigned to Hoa"). */
+  auto?: boolean;
 }
 
 const logged = new Map<ID, ChatEvent[]>();
@@ -27,7 +31,7 @@ export function logEvent(conversationId: ID, event: ChatEvent) {
 }
 
 /** Every event for this request, oldest first. `solved` = the request's status is Solved right now. */
-export function chatEvents(c: Conversation, notes: InternalNote[], appeal: Appeal | null, solved: boolean): ChatEvent[] {
+export function chatEvents(c: Conversation, _notes: InternalNote[], appeal: Appeal | null, solved: boolean): ChatEvent[] {
   const log = logged.get(c.id) ?? [];
   const has = (kind: ChatEventKind) => log.some((e) => e.kind === kind);
   const events: ChatEvent[] = [...log];
@@ -42,13 +46,14 @@ export function chatEvents(c: Conversation, notes: InternalNote[], appeal: Appea
     events.push({ kind: "passed", at: handover?.sentAt ?? c.createdAt });
   }
 
-  // The owner, if this session didn't assign it: just before the first reply or note they wrote.
-  if (c.assigneeId && !has("assigned")) {
-    const times = [
-      ...c.messages.filter((m) => m.from === "team" && m.agentId === c.assigneeId).map((m) => m.sentAt),
-      ...notes.filter((n) => n.agentId === c.assigneeId).map((n) => n.createdAt),
-    ].sort();
-    if (times[0]) events.push({ kind: "assigned", at: times[0], agentId: c.assigneeId });
+  // The owner (lib/owners), if this session didn't log an assignment. Auto-assigned when the chatbot handed it over
+  // (or when it last changed side: escalated / sent back); a team leader's reassign shows at its own time.
+  if (!has("assigned")) {
+    const o = ownerOf(c);
+    const handover = events.find((e) => e.kind === "passed" || e.kind === "appeal_sent")?.at ?? c.createdAt;
+    // One second after the step it follows, so "Passed to the team" / "Escalated" show first.
+    const at = o.reassign?.at ?? new Date(Date.parse(c.escalation ? c.escalation.at : handover) + 1000).toISOString();
+    events.push({ kind: "assigned", at, agentId: o.agentId, auto: o.assignedBy === "auto" });
   }
 
   // The latest escalation step (the api keeps only that one). Skipped if this session already logged it.

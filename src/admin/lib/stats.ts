@@ -2,22 +2,24 @@
  * Stat cards above the Inbox and Escalated lists. Same rules as the rows, so the numbers always match them:
  * - Late now:         open (not Solved) and past its reply deadline (the red rows).
  * - Due today:        open, not late, reply due before midnight tonight (UTC+7, the working clock).
- * - Unassigned:       open with no owner (the rows with "Assign to me" on Escalated).
+ * - Assigned to you:  open and owned by the signed-in person (auto-assign or a team leader's reassign).
+ *                     Replaced "Unassigned": every request has an owner from the start.
  * - Solved this week: Solved since Monday 00:00. Solved time = the same one the chat's "Solved" divider uses.
  * - Avg first reply:  created → first real staff reply ("Ask for more info" questions don't count), in working hours.
  */
 import type { Appeal, Conversation, ID } from "@shared/types";
 import { chatEvents } from "./chatEvents";
 import { byReplyDue, replyDueText, type InboxRow } from "./requests";
+import { me } from "./me";
 import { isQuestion } from "./store";
 import { businessHoursBetween, endOfToday, startOfWeek } from "./time";
 
-export type StatId = "late" | "today" | "unassigned" | "solved";
+export type StatId = "late" | "today" | "mine" | "solved";
 
 export const statLabel: Record<StatId, string> = {
   late: "Late now",
   today: "Due today",
-  unassigned: "Unassigned",
+  mine: "Assigned to you",
   solved: "Solved this week",
 };
 
@@ -35,7 +37,7 @@ export function inStat(row: InboxRow, stat: StatId, solved: Date | null, now: Da
   switch (stat) {
     case "late": return !row.done && row.overdue;
     case "today": return !row.done && !row.overdue && !!row.dueAt && row.dueAt < endOfToday(now);
-    case "unassigned": return !row.done && !row.assigneeId;
+    case "mine": return !row.done && row.ownerId === me.agentId;
     case "solved": return row.done && !!solved && solved >= startOfWeek(now);
   }
 }

@@ -35,7 +35,7 @@ export function StatCards({ cards, active = null, onToggle }: { cards: StatCard[
         const body = (
           <>
             <span className={s.top}>
-              {/* key: a changed number (e.g. after Assign to me) fades in quickly. */}
+              {/* key: a changed number (e.g. after a reassign) fades in quickly. */}
               <ChangeFade key={String(c.value)} animate={mounted.current} className={s.value}>{c.value}</ChangeFade>
               <span className={s.label}>{c.label}</span>
             </span>
@@ -114,7 +114,7 @@ export const statIcons = {
 const icons: Record<StatId | "reply", ReactNode> = {
   late: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
   today: svg(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>),
-  unassigned: svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 12 0v1M19 8v6M16 11h6" /></>),
+  mine: svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 12 0v1M19 8v6M16 11h6" /></>),
   solved: svg(<><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>),
   reply: svg(<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />),
 };

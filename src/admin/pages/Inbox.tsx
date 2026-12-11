@@ -7,6 +7,7 @@ import { Dropdown } from "../components/Dropdown";
 import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
+import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { getRequestInfo } from "../lib/requestInfo";
@@ -14,7 +15,7 @@ import { listRules, scopeOfViewer } from "../lib/urgencyRules";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
-import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
+import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
   ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel,
   statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
@@ -23,7 +24,7 @@ import { fullDateText, todayLabel } from "../lib/time";
 import {
   avgFirstReply, inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, solvedTimes, statLabel, targetNote, type StatId,
 } from "../lib/stats";
-import { useFlash, usePresent, useTabIndicator } from "../lib/motion";
+import { usePresent, useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 
 /**
@@ -31,7 +32,9 @@ import s from "./Inbox.module.css";
  * Every request the chatbot couldn't solve lands here.
  * Ecomdy sees only its own customers here (never a partner's request, not even in counts);
  * partner requests it handles go to Escalated and Appeals.
- * Tabs are the work queues; rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group,
+ * Tabs are the work queues: Mine (the default), Waiting, Escalated, Appeals, All. No Unassigned tab and no
+ * "Assign to me": every request gets an owner from the start (auto-assign, lib/owners).
+ * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group,
  * Solved at the bottom. Late rows stay red inside their group.
  * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2&q=…),
  * so Back from a request keeps it. The search box is in the header bar (AdminLayout) and sets ?q=.
@@ -72,14 +75,12 @@ export function Inbox() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const [assigning, setAssigning] = useState<ID | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [flashId, flash] = useFlash(); // the row just assigned
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
 
   const tabs = tabsFor(me);
-  const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "unassigned";
+  const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "mine";
   // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
   const tabsRef = useTabIndicator(tab, state, params.toString());
   const isEcomdy = me.side === "ecomdy";
@@ -168,26 +169,6 @@ export function Inbox() {
     tabRefs.current[next.id]?.focus();
   }
 
-  /** Split view's toast is the plain "Assigned to you." (the row stays selected in its place). */
-  async function assignToMe(id: ID, okText = `Request #${id} is now yours. Find it in Mine.`) {
-    setAssigning(id);
-    setNotice(null);
-    try {
-      const updated = await requests.assignToMe(id);
-      setState((st) =>
-        st.kind === "ready"
-          ? { ...st, data: { ...st.data, conversations: st.data.conversations.map((c) => (c.id === id ? updated : c)) } }
-          : st,
-      );
-      setNotice({ kind: "ok", text: okText });
-      flash(id);
-    } catch (e) {
-      setNotice({ kind: "error", text: errorText(e) });
-    } finally {
-      setAssigning(null);
-    }
-  }
-
   function openRow(e: MouseEvent<HTMLTableRowElement>, id: ID) {
     // Links and buttons inside the row do their own thing.
     if ((e.target as HTMLElement).closest("a, button")) return;
@@ -207,7 +188,6 @@ export function Inbox() {
     // "· Away" next to anyone who's Away (user menu): no new requests go to them.
     { value: me.agentId, label: withAway(`${data?.team.find((a) => a.id === me.agentId)?.firstName ?? "Me"} (you)`, me.agentId) },
     ...others.map((a) => ({ value: a.id, label: withAway(a.firstName, a.id) })),
-    { value: "none", label: "Unassigned" },
     // Ecomdy's Inbox has no "Ecomdy team" owner: that's everyone here.
     ...(isEcomdy ? [] : [{ value: "escalation", label: ESCALATION_OWNER }]),
   ];
@@ -346,9 +326,6 @@ export function Inbox() {
             now={now}
             hrefFor={(id) => `${base}/requests/${id}`}
             backSearch={backSearch}
-            canAssign={(r) => r.canAssign}
-            assigningId={assigning}
-            onAssign={(id) => assignToMe(id, "Assigned to you.")}
             notify={(text) => setNotice({ kind: "ok", text })}
             empty={emptyNode}
             titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
@@ -370,12 +347,9 @@ export function Inbox() {
                     key={r.id}
                     row={r}
                     now={now}
-                    assigning={assigning === r.id}
                     backSearch={backSearch}
                     base={base}
-                    onAssign={() => assignToMe(r.id)}
                     onOpen={(e) => openRow(e, r.id)}
-                    flash={flashId === r.id}
                   />
                 ))}
               </tbody>
@@ -419,34 +393,20 @@ function Head() {
   );
 }
 
-function Row({ row, now, assigning, backSearch, base, onAssign, onOpen, flash }: {
-  flash: boolean;
-  row: InboxRow; now: Date; assigning: boolean; backSearch: string; base: string; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+function Row({ row, now, backSearch, base, onOpen }: {
+  row: InboxRow; now: Date; backSearch: string; base: string; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   const dueText = replyDueText(row, now);
-  const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
   return (
-    <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow, flash && "motion-flash"].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
       <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} small /></span>}
         dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
-      <td>
-        {/* Nobody owns it: only the button (no "—" before it). */}
-        {row.canAssign ? (
-          <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…" onClick={onAssign}>
-            Assign to me
-          </Button>
-        ) : (
-          <span>
-            {row.ownerLabel === ESCALATION_OWNER && <span className={s.lock}><LockIcon /> </span>}
-            {owner}
-            {row.ownerLabel === ESCALATION_OWNER && <span className="sr-only"> (handled by Ecomdy, view only)</span>}
-          </span>
-        )}
-      </td>
+      {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
+      <td><OwnerName row={row} /></td>
       <td className={s.due} title={row.dueAt ? `Due ${fullDateText(row.dueAt)}` : undefined}>
         {row.overdue ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
       </td>

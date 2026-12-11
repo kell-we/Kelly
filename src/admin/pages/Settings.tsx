@@ -10,6 +10,7 @@ import {
 } from "../lib/settings";
 import { useSession } from "../lib/session";
 import { openRequestsOf, settingsSaved, team as teamActions, useRequestsVersion } from "../lib/store";
+import { leaderOf, sideOfViewer } from "../lib/owners";
 import { usePresent } from "../lib/motion";
 import s from "./Settings.module.css";
 
@@ -193,11 +194,13 @@ function SettingsForm() {
       kind: "ok",
       text: agent.status === "invited"
         ? `Invite to ${agent.email} cancelled.`
-        : `${agent.firstName} removed.${moved ? ` ${moved} open ${moved === 1 ? "request is" : "requests are"} back in Unassigned.` : ""}`,
+        : `${agent.firstName} removed.${moved ? ` ${moved} open ${moved === 1 ? "request is" : "requests are"} auto-assigned to the least busy teammate.` : ""}`,
     });
   }
 
   const team = data ? teamWithLocal(data.team, me) : [];
+  const leaderId = leaderOf(sideOfViewer(me));
+  const leaderName = team.find((a) => a.id === leaderId)?.firstName ?? "Not set";
 
   return (
     <main className={s.page}>
@@ -245,19 +248,34 @@ function SettingsForm() {
               <tbody>
                 {team.map((a) => (
                   <tr key={a.id}>
-                    <td className={s.strong}>{a.firstName}{a.id === me.agentId && <span className={s.muted}> (you)</span>}</td>
+                    <td className={s.strong}>{a.firstName}{a.id === me.agentId && <span className={s.muted}> (you)</span>}{a.id === leaderId && <span className={s.muted}> · Team leader</span>}</td>
                     <td className={s.email} title={a.email ?? undefined}>{a.email ?? "—"}</td>
                     <td>{a.role === "admin" ? "Admin" : "Agent"}</td>
                     <td><span className={a.status === "invited" ? s.tagInvited : s.tagActive}>{a.status === "invited" ? "Invited" : "Active"}</span></td>
                     <td className={s.actionCell}>
-                      {a.id === me.agentId
-                        ? <span className={s.muted} title="You can't remove yourself">—</span>
+                      {a.id === me.agentId || a.id === leaderId
+                        ? <span className={s.muted} title={a.id === me.agentId ? "You can't remove yourself" : "You can't remove the team leader"}>—</span>
                         : <Button variant="secondary" className={s.small} onClick={() => askRemove(a)}>Remove</Button>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </section>
+
+          {/* 1b. Auto-assign (read-only for now): how every request gets its owner, and who can reassign. */}
+          <section className={s.card} aria-labelledby="auto-title">
+            <div className={s.cardHead}>
+              <div>
+                <h2 id="auto-title">Auto-assign</h2>
+                <p className={s.cardNote}>Every new request gets an owner straight away. Nobody has to pick requests.</p>
+              </div>
+              <span className={s.tagActive}>On</span>
+            </div>
+            <dl className={s.autoList}>
+              <div><dt>Rule</dt><dd>Urgent first, to the least busy person. People who are Away get no new requests.</dd></div>
+              <div><dt>Team leader</dt><dd>{leaderName}{leaderId === me.agentId && <span className={s.muted}> (you)</span>} · the only one who can reassign a request, with a reason.</dd></div>
+            </dl>
           </section>
 
           {/* 2–4 in a 2-column grid: Reply times | Pings, then Escalation rules (partners) */}
@@ -303,7 +321,7 @@ function SettingsForm() {
               legend="Who gets pinged"
               value={rules.pingWho}
               options={[
-                { value: "owner", label: "Owner only", hint: "Unassigned requests ping the whole team." },
+                { value: "owner", label: "Owner only", hint: "Every request has an owner (auto-assign), so only that person is pinged." },
                 { value: "team", label: "Whole team" },
               ]}
               onChange={(v) => { setRules({ ...rules, pingWho: v }); setNotice(null); }}

@@ -1,11 +1,11 @@
 /**
- * Extra fake data for each request (admin only). Not used by any screen yet.
+ * Extra fake data for each request (admin only), matched by request id.
  *
  * Why a separate file: the requests themselves live in src/shared (Kelly's customer side uses them too).
  * This file adds new fields next to them, matched by request id, without touching src/shared.
  *
- * Not here yet (on purpose): owner + assignedBy (auto-assign). Today's owner field (assigneeId) would
- * disagree with a second one. We add them when we update the screens.
+ * The owner lives HERE (assignedTo + assignedBy), not in the shared assigneeId field: admin screens read it
+ * through lib/owners (ownerOf), so every screen agrees. The shared field is left as it is for Kelly's side.
  *
  * Rules the data follows:
  * - customerEmail can be null (email is optional now). null always goes with emailStatus "none".
@@ -13,6 +13,11 @@
  * - ruleId links each request to the urgency rule it matched (urgency + reply time come from the rule).
  * - Not everyone rates, so many ratings are null.
  * - Partner data and Ecomdy's own data stay different (overviewStats is per side).
+ * - Every request has an owner (assignedTo), always someone on the side handling it now:
+ *   the partner's own staff, or Ecomdy staff for Ecomdy's customers and escalated partner requests. Never mixed.
+ * - Owners were given by the auto-assign rule (lib/owners): urgent first, to the least busy person on that side.
+ *   People who already replied in the chat keep their request.
+ * - assignedBy "team leader" always comes with `reassign` (who, why, when). c-10 and c-19 show it.
  */
 import type { ID } from "@shared/types";
 
@@ -22,6 +27,16 @@ export type EmailStatus = "verified" | "not_found" | "none";
 export type AnsweredBy = "chatbot" | "team";
 /** 1–5 stars, or null if the customer didn't rate. */
 export type Stars = 1 | 2 | 3 | 4 | 5 | null;
+
+/** "auto" = the auto-assign rule picked the owner. "team leader" = the side's team leader reassigned it. */
+export type AssignedBy = "auto" | "team leader";
+
+/** A team leader's reassignment: shown as "Reassigned by Hoa: reason" on Request detail. */
+export interface Reassign {
+  byAgentId: ID;
+  reason: string;
+  at: string;
+}
 
 export interface RequestInfo {
   customerEmail: string | null;
@@ -35,6 +50,11 @@ export interface RequestInfo {
   chatbotCanAnswer: boolean;
   rating: { chatbot: Stars; team: Stars };
   answeredBy: AnsweredBy;
+  /** The owner: a staff member's id on the side handling the request (shown by first name). Never empty. */
+  assignedTo: ID;
+  assignedBy: AssignedBy;
+  /** Only when assignedBy is "team leader". */
+  reassign?: Reassign;
 }
 
 export const requestInfo: Record<ID, RequestInfo> = {
@@ -43,71 +63,86 @@ export const requestInfo: Record<ID, RequestInfo> = {
     customerEmail: "an.nguyen@example.com", emailStatus: "verified",
     ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: 2, team: 5 }, answeredBy: "team",
+    assignedTo: "a-hoa", assignedBy: "auto",
   },
   "c-28": {
     customerEmail: "an.nguyen@example.com", emailStatus: "verified",
     ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: 3, team: 5 }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
   "c-2": {
     customerEmail: "an.nguyen@example.com", emailStatus: "verified",
     ruleId: "ur-pay-failed",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
   "c-5": {
     customerEmail: "chi.le@example.com", emailStatus: "verified",
     ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
   "c-6": {
     customerEmail: "dung.pham@example.com", emailStatus: "verified",
     ruleId: "ur-pay-failed",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-hoa", assignedBy: "auto",
   },
   "c-8": {
     customerEmail: "giang.ho@example.com", emailStatus: "verified",
     ruleId: "ur-pay-failed",
     chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-hoa", assignedBy: "auto",
   },
   "c-10": {
     customerEmail: "khanh.bui@example.com", emailStatus: "verified",
     ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-mai", assignedBy: "team leader",
+    reassign: { byAgentId: "a-hoa", reason: "Mai knows the balance screens best.", at: "2026-12-03T02:10:00Z" },
   },
   "c-11": {
     customerEmail: "linh.mai@example.com", emailStatus: "not_found",
     ruleId: "ur-howto",
     chatbotCanAnswer: true, rating: { chatbot: 3, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-mai", assignedBy: "auto",
   },
   "c-12": {
     customerEmail: "nam.trinh@example.com", emailStatus: "verified",
     ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-hoa", assignedBy: "auto",
   },
   "c-13": {
     customerEmail: "phuong.ly@example.com", emailStatus: "verified",
     ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-hoa", assignedBy: "auto",
   },
   "c-14": {
     customerEmail: "phuong.ly@example.com", emailStatus: "verified",
     ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: 2 }, answeredBy: "team",
+    assignedTo: "a-hoa", assignedBy: "auto",
   },
   "c-15": {
     customerEmail: "quan.vu@example.com", emailStatus: "verified",
     ruleId: "ur-ads-stopped",
     chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-mai", assignedBy: "auto",
   },
   "c-23": {
     customerEmail: "duc.nguyen@example.com", emailStatus: "verified",
     ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
   "c-26": {
     customerEmail: "hanh.do@example.com", emailStatus: "verified",
     ruleId: "ur-billing",
     chatbotCanAnswer: true, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
 
   // ---------- Nova Growth (partner) ----------
@@ -115,26 +150,31 @@ export const requestInfo: Record<ID, RequestInfo> = {
     customerEmail: "em.vo@example.com", emailStatus: "verified",
     ruleId: "ur-teammate",
     chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-vy", assignedBy: "auto",
   },
   "c-9": {
     customerEmail: "hai.do@example.com", emailStatus: "verified",
     ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-tuan", assignedBy: "auto",
   },
   "c-24": {
     customerEmail: "thao.pham@example.com", emailStatus: "verified",
     ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
   "c-25": {
     customerEmail: "khoa.lam@example.com", emailStatus: "verified",
     ruleId: "ur-balance",
     chatbotCanAnswer: false, rating: { chatbot: 2, team: null }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
   "c-27": {
     customerEmail: "nhi.vu@example.com", emailStatus: "verified",
     ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
 
   // ---------- Ecomdy's own customers ----------
@@ -142,47 +182,67 @@ export const requestInfo: Record<ID, RequestInfo> = {
     customerEmail: "binh.tran@example.com", emailStatus: "verified",
     ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
   "c-4": {
     customerEmail: null, emailStatus: "none",
     ruleId: "ur-howto",
     chatbotCanAnswer: true, rating: { chatbot: 4, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
   "c-16": {
     customerEmail: "tuan.vo@example.com", emailStatus: "verified",
     ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
   "c-17": {
     customerEmail: null, emailStatus: "none",
     ruleId: "ur-howto",
     chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
   "c-18": {
     customerEmail: "lan.huynh@example.com", emailStatus: "verified",
     ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
   "c-19": {
     customerEmail: "quoc.dang@example.com", emailStatus: "verified",
     ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-minh", assignedBy: "team leader",
+    reassign: { byAgentId: "a-linh", reason: "Minh handles bank refunds.", at: "2026-12-03T02:03:00Z" },
   },
   "c-20": {
     customerEmail: "my.tran@example.com", emailStatus: "verified",
     ruleId: "ur-other",
     chatbotCanAnswer: false, rating: { chatbot: 3, team: null }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
   },
   "c-21": {
     customerEmail: "son.le@example.com", emailStatus: "verified",
     ruleId: "ur-billing",
     chatbotCanAnswer: false, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
   "c-22": {
     customerEmail: "hung.pham@example.com", emailStatus: "verified",
     ruleId: "ur-blocked",
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
+};
+
+/**
+ * One team leader per side: the only person who can Reassign (Request detail), and named on Settings > Team.
+ * Keys like StatsScope below: "ecomdy" or a partner id.
+ */
+export const teamLeaders: Record<"ecomdy" | ID, ID> = {
+  ecomdy: "a-linh",
+  "pt-bright": "a-hoa",
+  "pt-nova": "a-tuan",
 };
 
 /** The extra fields for one request, or null if it has none (e.g. a new request made in the app). */

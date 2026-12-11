@@ -270,3 +270,6 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 /* Own keyframes: CSS Modules renames names used in this file, so theme.css's admin-fade-in can't be used here. */
 @keyframes shell-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .signInFade { animation: shell-fade-in var(--motion-slow, 250ms) var(--ease-out) backwards; }
+
+/* Top bar, right side: the notifications bell, then the user menu. */
+.topRight { display: flex; align-items: center; gap: var(--space-2); }

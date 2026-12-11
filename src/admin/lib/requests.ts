@@ -3,8 +3,9 @@
  * The api speaks "conversation"; the screen always says "Request".
  *
  * Admin statuses (design): Open → In progress → Waiting for customer → Escalated → Solved, plus Blocked.
- *   Open         = no owner.
- *   In progress  = has an owner.
+ *   Open         = assigned, not started yet: it has an owner (auto-assign), nobody on that side has replied yet.
+ *   In progress  = the owner's side has replied in the chat.
+ *   (Only these two are worked out in src/admin, from lib/owners. The rest come from the api, unchanged.)
  *   Waiting      = team asked the customer something; the reply-time clock pauses.
  *   Escalated    = sent up and being handled there; owner shows as "Ecomdy team".
  *   Solved       = done; no reply due; sorted to the bottom.
@@ -12,14 +13,16 @@
  *                  a small line under the pill says what happened to the account.
  * Appeals of blocks the other side placed are never shown (they go straight to that side).
  * Ecomdy Inbox (A7d): only Ecomdy's own customers, never a partner's request, and no appeals
- * (those go to Ecomdy Appeals). Tabs: Unassigned, Mine, Waiting, All.
+ * (those go to Ecomdy Appeals). Tabs: Mine, Waiting, All.
+ * Every request has an owner from the start (lib/owners), so there's no Unassigned tab and no self-assign.
  * Ecomdy Escalated (A7a/A7b): partner requests escalated to Ecomdy, Ecomdy's ONLY window into partner requests.
  * Ecomdy Appeals (A7e): appeals of blocks Ecomdy placed, on its own customers AND partner customers.
  * Privacy rule (Bel): Ecomdy sees a partner request only if it's escalated, or it's an appeal of a block Ecomdy placed.
  * "Late by" / "Due in" count working hours. The reply deadline comes from the request's urgency rule (lib/urgencyRules).
  * Lists sort by urgency (Urgent → Normal → Low), oldest first inside each group; late rows stay red in their group.
  */
-import { canAct } from "@shared/api";
+import { hasStarted, ownerOf } from "./owners";
+import type { AssignedBy } from "./requestInfo";
 import { businessHoursBetween } from "./time";
 import { ruleReplyDue, urgencyOf, urgencyRank, type Urgency } from "./urgencyRules";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Partner, Product, ReplyTimeTarget } from "@shared/types";
@@ -48,10 +51,9 @@ export const isShownProduct = (p: Product) => !HIDDEN_PRODUCT_NAMES.includes(p.n
 /** Requests started on the website without a product: "Website" in the Product column and filter. */
 export const WEBSITE_PRODUCT: Product = { id: "website", name: "Website" };
 
-export type TabId = "unassigned" | "mine" | "waiting" | "escalated" | "appeals" | "all";
+export type TabId = "mine" | "waiting" | "escalated" | "appeals" | "all";
 
 export const tabs: { id: TabId; label: string; empty: string }[] = [
-  { id: "unassigned", label: "Unassigned", empty: "No unassigned requests. Every request has an owner." },
   { id: "mine", label: "Mine", empty: "Nothing is assigned to you right now." },
   { id: "waiting", label: "Waiting", empty: "No requests are waiting for a customer reply." },
   { id: "escalated", label: "Escalated", empty: "No escalated requests." },
@@ -60,7 +62,7 @@ export const tabs: { id: TabId; label: string; empty: string }[] = [
 ];
 
 /** Ecomdy's own customers can't be escalated to Ecomdy, and its appeals have their own page. */
-const ECOMDY_TABS: TabId[] = ["unassigned", "mine", "waiting", "all"];
+const ECOMDY_TABS: TabId[] = ["mine", "waiting", "all"];
 export const tabsFor = (viewer: AdminViewer) => (viewer.side === "ecomdy" ? tabs.filter((t) => ECOMDY_TABS.includes(t.id)) : tabs);
 export const isTabId = (v: string | null, viewer: AdminViewer): v is TabId => tabsFor(viewer).some((t) => t.id === v);
 
@@ -71,8 +73,8 @@ export const statusesFor = (viewer: AdminViewer): RequestStatus[] =>
 /** Owner text for requests handled by the team above the partner. Allowed on partner screens (Bel, 7 Dec). */
 export const ESCALATION_OWNER = "Ecomdy team";
 
-/** Who owns it, for the Owner filter: an agent id, "none" (unassigned) or "escalation" (the other team). */
-export type OwnerKey = ID | "none" | "escalation";
+/** Who owns it, for the Owner filter: an agent id, or "escalation" (the other team). */
+export type OwnerKey = ID | "escalation";
 
 export interface InboxRow {
   id: ID;
@@ -85,7 +87,10 @@ export interface InboxRow {
   productKey: ID | null;
   productName: string;
   status: RequestStatus;
-  assigneeId: ID | null;
+  /** The owner on the viewer's side (lib/owners). null when the other side handles it ("Ecomdy team"). */
+  ownerId: ID | null;
+  /** How the owner got it, for the "Auto" tag. null when the other side handles it. */
+  assignedBy: AssignedBy | null;
   ownerKey: OwnerKey;
   ownerLabel: string;
   isAppeal: boolean;
@@ -93,8 +98,6 @@ export interface InboxRow {
   done: boolean;
   /** Under the Solved pill of a decided appeal: "Account unblocked" / "Account stays blocked". */
   accountNote: string | null;
-  /** Only the team handling it can assign; Open rows only. */
-  canAssign: boolean;
   dueAt: Date | null;
   overdue: boolean;
   /** From the urgency rule it matched (or a hand change on Request detail). */
@@ -156,22 +159,27 @@ export function requestPath(viewer: AdminViewer, c: Conversation): string {
 export function requestStatus(c: Conversation): RequestStatus {
   if (c.status === "solved" || c.status === "closed") return "solved";
   if (c.appealId) return "blocked";
-  // Both sides see "Escalated" (Bel): on Ecomdy's side the Owner ("—" or a name) shows whether someone picked it up.
+  // Both sides see "Escalated" (Bel): on Ecomdy's side the Owner shows who has it.
   if (isEscalatedToEcomdy(c)) return "escalated";
   if (c.status === "waiting_for_customer") return "waiting";
-  return c.assigneeId ? "in_progress" : "open";
+  // Only Open vs In progress is worked out here: the owner always exists, so it's "has the team started?".
+  return hasStarted(c) ? "in_progress" : "open";
+}
+
+/** The owner's id when the viewer's side handles it; null when the other side does (never show their names). */
+export function ownerIdFor(viewer: AdminViewer, c: Conversation): ID | null {
+  return c.handledBy === viewer.side ? ownerOf(c).agentId : null;
 }
 
 function ownerKey(viewer: AdminViewer, c: Conversation): OwnerKey {
-  if (c.handledBy !== viewer.side) return "escalation";
-  return c.assigneeId ?? "none";
+  return ownerIdFor(viewer, c) ?? "escalation";
 }
 
 function ownerLabel(viewer: AdminViewer, c: Conversation, team: Agent[]): string {
   // The other side is handling it: never show their staff names, just the team.
-  if (c.handledBy !== viewer.side) return ESCALATION_OWNER;
-  if (!c.assigneeId) return "—";
-  return team.find((a) => a.id === c.assigneeId)?.firstName ?? "—";
+  const id = ownerIdFor(viewer, c);
+  if (!id) return ESCALATION_OWNER;
+  return team.find((a) => a.id === id)?.firstName ?? "Teammate";
 }
 
 /** The customer's first message (what they asked the bot). */
@@ -204,13 +212,13 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
         productKey: c.productId ?? (website ? WEBSITE_PRODUCT.id : null),
         productName: website ? WEBSITE_PRODUCT.name : product && isShownProduct(product) ? product.name : "—",
         status,
-        assigneeId: c.assigneeId,
+        ownerId: ownerIdFor(viewer, c),
+        assignedBy: c.handledBy === viewer.side ? ownerOf(c).assignedBy : null,
         ownerKey: ownerKey(viewer, c),
         ownerLabel: ownerLabel(viewer, c, data.team),
         isAppeal: c.appealId !== null,
         done: status === "solved",
         accountNote: accountNote(appeal),
-        canAssign: status === "open" && canAct(viewer, c),
         dueAt: due.dueAt ? new Date(due.dueAt) : null,
         overdue: due.overdue,
         urgency: urgencyOf(c).urgency,
@@ -243,12 +251,10 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
       : "Ecomdy's turn: they reply in the customer's chat. You can add internal notes.";
   }
   if (status === "solved") return "Done. If the customer says it isn't solved, it comes back to you.";
-  // Ecomdy on an escalated request: the pill says "Escalated", so go by the owner and the api status.
-  if (status === "open" || (status === "escalated" && !c.assigneeId)) return "Your turn: assign it to yourself, then reply to the customer.";
   if (status === "waiting" || c.status === "waiting_for_customer") return "Customer's turn: waiting for their answer. The reply clock is paused.";
-  // An appeal nobody owns yet: same first step as an Open request.
-  if (status === "blocked" && !c.assigneeId) return "Your turn: assign it to yourself, then decide this appeal (Unblock or Keep block).";
-  const who = c.assigneeId === viewer.agentId ? "Your" : `${team.find((a) => a.id === c.assigneeId)?.firstName ?? "The owner"}'s`;
+  // Every request has an owner (auto-assign), so it's always someone's turn.
+  const owner = ownerOf(c).agentId;
+  const who = owner === viewer.agentId ? "Your" : `${team.find((a) => a.id === owner)?.firstName ?? "The owner"}'s`;
   if (status === "blocked") return `${who} turn: decide this appeal (Unblock or Keep block).`;
   if (c.status === "team_replied") return "Customer's turn: waiting to hear if the reply solved it.";
   return `${who} turn: reply to the customer.`;
@@ -256,8 +262,7 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
 
 export function inTab(row: InboxRow, tab: TabId, myId: ID): boolean {
   switch (tab) {
-    case "unassigned": return row.status === "open";
-    case "mine": return row.assigneeId === myId && !row.done;
+    case "mine": return row.ownerId === myId && !row.done;
     case "waiting": return row.status === "waiting";
     case "escalated": return row.status === "escalated";
     case "appeals": return row.isAppeal && !row.done; // waiting for a decision

@@ -203,7 +203,7 @@
 /* Menus (dropdowns, user menu): fade + scale 0.98 → 1 from the top edge; leave with a 100ms fade. */
 .admin-theme .motion-pop { transform-origin: top center; animation: admin-pop-in var(--motion-fast, 150ms) var(--ease-out) backwards; }
 .admin-theme .motion-pop-leave { animation: admin-fade-out 100ms var(--ease-in) forwards; pointer-events: none; }
-/* A row that just changed (Assign to me): starts main tint, fades back to normal over 800ms. */
+/* A row that just changed: starts main tint, fades back to normal over 800ms. */
 .admin-theme .motion-flash > td { animation: admin-flash 800ms var(--ease-in) backwards; }
 
 /* Tabs: one underline that slides to the active tab (position set by useTabIndicator). */
