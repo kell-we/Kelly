@@ -118,6 +118,20 @@
 .panelFade { position: absolute; right: 0; bottom: 0; left: 0; height: 45%; background: linear-gradient(to bottom, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.45) 100%); pointer-events: none; }
 .panelWithImage .panelText { padding-top: 0; }
 
+/*
+ * Partner door with its own picture (white label, inline SVG): it fills the whole rounded panel (cover, never stretched),
+ * and a dark gradient over its bottom part keeps the white caption readable on any photo (about 0.75 black under the text).
+ */
+.panelWithPhoto { background: #111827; }
+.panelPhoto { position: absolute; inset: 0; }
+.panelPhoto svg { display: block; width: 100%; height: 100%; } /* preserveAspectRatio="xMidYMid slice" = cover */
+.photoFade {
+  position: absolute; right: 0; bottom: 0; left: 0; height: 55%;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.78) 100%);
+  pointer-events: none;
+}
+.panelWithPhoto .panelText { text-shadow: 0 1px 2px rgb(0 0 0 / 0.35); }
+
 .panelText { position: relative; display: grid; gap: var(--space-2); padding: var(--space-8); color: #ffffff; }
 .panelText p { margin: 0; }
 .panelTitle { font: 600 var(--admin-section) / 1.3 var(--font-heading); }
@@ -198,6 +212,16 @@
   .card { grid-template-columns: 1fr; min-height: 0; padding: var(--space-4); }
   .panel { display: none; }
 }
+
+/* Partner door with a photo: below 1100px the photo panel hides, form only (the photo needs the width). */
+@media (max-width: 1099px) {
+  .card:has(.panelWithPhoto) { grid-template-columns: 1fr; min-height: 0; }
+  .panelWithPhoto { display: none; }
+}
+
+/* Partner door: its own logo (inline SVG, follows --color-main), 32px tall, centred. */
+.partnerLogo { display: flex; justify-content: center; height: 40px; align-items: center; }
+.partnerLogo svg { display: block; width: auto; height: 32px; }
 
 /* Ecomdy door: sign-in icon before "Continue with Lark". */
 .withIcon { display: inline-flex; align-items: center; gap: var(--space-2); }

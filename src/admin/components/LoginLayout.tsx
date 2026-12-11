@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { InlineLogo } from "./InlineLogo";
 import type { WelcomePhase } from "../lib/welcome";
 import "../theme.css";
 import s from "../pages/Login.module.css";
@@ -12,6 +13,9 @@ import s from "../pages/Login.module.css";
  * `panelImage` (Ecomdy door only): a picture fills the panel instead of the colour + circles. It ends just above the
  * text and fades into the panel's dark colour, so the picture's bright parts never sit behind the white text
  * (with the picture behind the text, its glass icons left only 2.7:1). The partner door never passes one: white label.
+ * `panelPhoto` (partner door, optional: the partner's own picture, never Ecomdy's): SVG text drawn inline (follows
+ * --color-main), filling the whole rounded panel like object-fit: cover (the SVG's preserveAspectRatio "slice"),
+ * with a dark gradient at the bottom so the white caption on it stays readable. It has alt text. Below 1100px this panel hides (the photo needs the room).
  * `welcome` (both doors, after a real sign-in; lib/welcome): the card fades out, then the door's logo +
  * "Welcome back, <name>" fades in on the same background, stays, and fades out. Screen readers hear "Signed in"
  * from lib/welcome instead, so this text is hidden from them (no double reading).
@@ -20,8 +24,8 @@ import s from "../pages/Login.module.css";
  * Behind the card: a soft blurred glow (Login.module.css .page::after). Partner door: from --color-main, so it
  * follows the partner's colour. `ecomdyGlow` (Ecomdy door only): Ecomdy indigo + a lighter violet instead.
  */
-export function LoginLayout({ panelTitle, panelLine, panelImage, ecomdyGlow, welcome, back, children }: {
-  panelTitle: string; panelLine: string; panelImage?: string; ecomdyGlow?: boolean;
+export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, ecomdyGlow, welcome, back, children }: {
+  panelTitle: string; panelLine: string; panelImage?: string; panelPhoto?: { svg: string; alt: string }; ecomdyGlow?: boolean;
   welcome?: { phase: WelcomePhase; name: string; logo: ReactNode };
   back?: { to: string };
   children: ReactNode;
@@ -49,8 +53,13 @@ export function LoginLayout({ panelTitle, panelLine, panelImage, ecomdyGlow, wel
         )}
         {/* Fading out after sign-in: can't be clicked (inert) while it goes. */}
         <div className={`${s.card} ${leaving ? s.cardOut : ""}`} inert={leaving || undefined}>
-          <section className={`${s.panel} ${panelImage ? s.panelWithImage : ""}`} aria-label="About the Support Center">
-            {panelImage ? (
+          <section className={`${s.panel} ${panelPhoto ? s.panelWithPhoto : panelImage ? s.panelWithImage : ""}`} aria-label="About the Support Center">
+            {panelPhoto ? (
+              <>
+                <InlineLogo className={s.panelPhoto} svg={panelPhoto.svg} alt={panelPhoto.alt} />
+                <span className={s.photoFade} aria-hidden="true" />
+              </>
+            ) : panelImage ? (
               <>
                 {/* Decorative: alt="". */}
                 <span className={s.panelPicture}><img className={s.panelImage} src={panelImage} alt="" /></span>

@@ -63,6 +63,16 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 .logoText { overflow: hidden; white-space: nowrap; }
 .logoMark { font: 700 var(--admin-card) / 1 var(--font-heading); }
 
+/*
+ * Partner logo as inline SVG (follows --color-main): no grey box, the logo sits on the white sidebar.
+ * Both layers start 10px in, like the Ecomdy brand, so collapsed (48px box) the 28px mark is centred over the icons.
+ * Open: the full logo (mark + name). Collapsed: the name fades, then the mark alone fades in at the same spot.
+ */
+.logoSvg { justify-items: start; background: transparent; }
+.logo > .logoFull, .logo > .logoSvgMark { justify-self: start; margin-left: 10px; height: 28px; max-width: calc(100% - 10px); }
+.logoFull svg { display: block; width: auto; height: 28px; max-width: 100%; }
+.logoSvgMark svg { display: block; width: 28px; height: 28px; }
+
 /* Partner side: the logo box is a link to the Overview. */
 .logoLink { display: block; border-radius: var(--radius); text-decoration: none; }
 .logoLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }

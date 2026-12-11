@@ -14,6 +14,9 @@ import type { Agent, ID } from "@shared/types";
 import { setMe } from "./me";
 import { isRemoved, teamWithLocal } from "./settings";
 import { changed } from "./store";
+import brightwayLogo from "../assets/brightway-logo.svg?raw";
+import brightwayMark from "../assets/brightway-mark.svg?raw";
+import brightwayIllustration from "../assets/brightway-illustration.svg?raw";
 
 // ---------- Doors ----------
 
@@ -28,6 +31,18 @@ export interface PartnerDoor {
   logoLabel: string;
   /** Real logo file (optional): shown instead of the grey box. */
   logoUrl?: string;
+  /**
+   * The partner's logo as SVG text (optional; preferred over logoUrl): drawn inline so var(--color-main) follows the
+   * partner colour. `full`: mark + name (login, welcome, open sidebar). `mark`: the mark alone (collapsed sidebar).
+   */
+  logoSvg?: { full: string; mark: string };
+  /** What screen readers hear for the logo, e.g. "Brightway Ads". */
+  logoAlt?: string;
+  /**
+   * The partner's own picture for the login's left panel (optional), as SVG text drawn inline (so var(--color-main)
+   * gives it the partner's colour), with its alt text and caption.
+   */
+  photo?: { svg: string; alt: string; title: string; line: string };
   /** Prototype only: which fake emails work at this door. */
   demoHint?: string;
 }
@@ -36,7 +51,17 @@ export const partnerDoors: Record<string, PartnerDoor> = {
   brightway: {
     partnerId: "pt-bright",
     loginPath: "/admin/login",
-    logoLabel: "Partner logo",
+    logoLabel: "Brightway Ads",
+    // Made-up logo for the made-up sample partner (assets/brightway-*.svg). Not any real company's logo.
+    logoSvg: { full: brightwayLogo, mark: brightwayMark },
+    logoAlt: "Brightway Ads",
+    photo: {
+      // Made-up illustration (assets/brightway-illustration.svg): a desk, a chart, chat bubbles. No real photo.
+      svg: brightwayIllustration,
+      alt: "Brightway Ads team at work",
+      title: "Every customer request, in one place.",
+      line: "Brightway Ads support team",
+    },
     demoHint: "Use hoa.nguyen@brightway.example (Admin) or mai.tran@brightway.example (Agent), with any password.",
   },
 };

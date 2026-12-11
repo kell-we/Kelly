@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Made-up mark for the sample partner "Brightway Ads": a rising sun over a road. Colour: var(--color-main) (inline). -->
+  <rect width="32" height="32" rx="8" style="fill: var(--color-main, #2f2bc6)"/>
+  <path d="M9 20a7 7 0 0 1 14 0z" fill="#ffffff"/>
+  <path d="M16 6.5v3M8.6 9.6l2.1 2.1M23.4 9.6l-2.1 2.1" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <path d="M6 23.5h20" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+</svg>
