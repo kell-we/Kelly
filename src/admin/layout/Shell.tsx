@@ -6,6 +6,7 @@ import type { Agent, Conversation } from "@shared/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Modal } from "../components/Modal";
 import { UserMenu } from "../components/UserMenu";
+import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { isAway, setAway } from "../lib/presence";
 import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/settings";
@@ -40,8 +41,9 @@ interface ShellProps {
   /**
    * Grey logo box until a real file is added. `brand` (Ecomdy side only, never partners: white label):
    * the logo mark + the name, linking to `to`. `to` (partner side): the logo box links to the Overview.
+   * `svg` (partner side, optional): the partner's logo drawn inline (follows --color-main); collapsed, only its mark.
    */
-  logo: { label: string; alt: string; url?: string; to?: string; brand?: { mark: string; name: string; to: string } };
+  logo: { label: string; alt: string; url?: string; svg?: { full: string; mark: string }; to?: string; brand?: { mark: string; name: string; to: string } };
   nav: NavItem[];
   /** Under the name in the header, e.g. "Admin" or "Ecomdy admin". */
   roleLabel: string;
@@ -200,9 +202,11 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
           ) : logo.to ? (
             // Partner logo: goes to the Overview, like the Ecomdy brand.
             <Link to={logo.to} className={s.logoLink} aria-label={`${logo.alt}, go to Overview`} onClick={(e) => onNavClick(e, logo.to!)}>
-              {logo.url
-                ? <img className={s.logo} src={logo.url} alt="" />
-                : <LogoBox label={logo.label} />}
+              {logo.svg
+                ? <SvgLogoBox svg={logo.svg} />
+                : logo.url
+                  ? <img className={s.logo} src={logo.url} alt="" />
+                  : <LogoBox label={logo.label} />}
             </Link>
           ) : logo.url
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />
@@ -319,6 +323,16 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Partner's logo (inline SVG) in the logo box: the full logo when open; collapsed, it fades to the mark alone. */
+function SvgLogoBox({ svg }: { svg: { full: string; mark: string } }) {
+  return (
+    <span className={`${s.logo} ${s.logoSvg}`} aria-hidden="true">
+      <InlineLogo svg={svg.full} className={`${s.logoFull} ${s.fade}`} />
+      <InlineLogo svg={svg.mark} className={`${s.logoSvgMark} ${s.fadeIn}`} />
+    </span>
   );
 }
 

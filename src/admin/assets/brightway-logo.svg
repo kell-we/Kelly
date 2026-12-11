@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 32">
+  <!-- Made-up logo for the sample partner "Brightway Ads": the mark (a rising sun over a road) + the name.
+       Inline it (not <img>) so var(--color-main) follows the partner's colour. -->
+  <rect width="32" height="32" rx="8" style="fill: var(--color-main, #2f2bc6)"/>
+  <path d="M9 20a7 7 0 0 1 14 0z" fill="#ffffff"/>
+  <path d="M16 6.5v3M8.6 9.6l2.1 2.1M23.4 9.6l-2.1 2.1" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <path d="M6 23.5h20" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <text x="42" y="23" textLength="154" lengthAdjust="spacingAndGlyphs"
+    style="font: 700 20px Montserrat, system-ui, sans-serif"><tspan fill="#1f2937">Brightway</tspan><tspan style="fill: var(--color-main, #2f2bc6)"> Ads</tspan></text>
+</svg>

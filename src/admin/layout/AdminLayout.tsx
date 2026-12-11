@@ -28,7 +28,7 @@ export function AdminLayout() {
       key={session.agentId}
       session={session}
       base="/admin"
-      logo={{ label: door.logoLabel, alt: "Partner logo", url: door.logoUrl, to: PARTNER_OVERVIEW_PATH }}
+      logo={{ label: door.logoLabel, alt: door.logoAlt ?? "Partner logo", url: door.logoUrl, svg: door.logoSvg, to: PARTNER_OVERVIEW_PATH }}
       nav={nav}
       roleLabel={session.role === "admin" ? "Admin" : "Agent"}
     />

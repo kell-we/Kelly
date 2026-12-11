@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { Button, Input } from "@shared/components";
 import { LoginLayout } from "../components/LoginLayout";
+import { InlineLogo } from "../components/InlineLogo";
 import { Modal } from "../components/Modal";
 import { defaultPartnerDoor, ECOMDY_LOGIN_PATH, ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, signInPartner, SignInError, useSession, type PartnerDoor } from "../lib/session";
 import { useSignInWelcome } from "../lib/welcome";
@@ -10,8 +11,10 @@ import s from "./Login.module.css";
 /**
  * A1 · Partner login (white label). The partner's own door: their logo, never Ecomdy's name or logo.
  * Clickable prototype: any active teammate's email at this partner + any password signs you in.
- * Layout: LoginLayout (colour panel from the partner's main colour + the form). No Ecomdy text anywhere.
- * After signing in: the soft welcome (lib/welcome) with the partner's logo, then the Overview.
+ * Layout: LoginLayout, like the Ecomdy door: the partner's own picture (inline SVG) + caption on the left (door.photo; without one,
+ * the colour panel from the partner's main colour), the form on the right. No Ecomdy text, logo or Lark anywhere.
+ * Logo: door.logoSvg drawn inline (follows --color-main); the sample partner is the made-up "Brightway Ads".
+ * After signing in: the soft welcome (lib/welcome) with the same partner logo, then the Overview.
  * ?from=staff (only the Ecomdy door's link adds it): a "← Back" link to the Ecomdy door, top left. Without it
  * (a partner opening their own door) there's no Back link, so nothing on this page points to Ecomdy.
  */
@@ -49,14 +52,17 @@ export function PartnerLogin({ door = defaultPartnerDoor }: { door?: PartnerDoor
     }
   }
 
-  const logo = door.logoUrl
+  const logo = door.logoSvg
+    ? <InlineLogo className={s.partnerLogo} svg={door.logoSvg.full} alt={door.logoAlt ?? "Partner logo"} />
+    : door.logoUrl
     ? <img className={s.logo} src={door.logoUrl} alt="Partner logo" />
     : <div className={s.logo} role="img" aria-label="Partner logo">{door.logoLabel}</div>;
 
   return (
     <LoginLayout
-      panelTitle="Every customer request, in one place."
-      panelLine="Your team, your rules."
+      panelTitle={door.photo?.title ?? "Every customer request, in one place."}
+      panelLine={door.photo?.line ?? "Your team, your rules."}
+      panelPhoto={door.photo ? { svg: door.photo.svg, alt: door.photo.alt } : undefined}
       welcome={session?.side === "partner" ? { phase, name: session.firstName, logo } : undefined}
       back={fromStaff ? { to: ECOMDY_LOGIN_PATH } : undefined}
     >
