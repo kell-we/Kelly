@@ -22,7 +22,7 @@ import {
   type RuleInput, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
 import { RuleModal } from "../components/RuleModal";
-import { RulesBoard, TestMessage, columnTitle } from "../components/RulesBoard";
+import { RulesBoard, TestMessage, urgencyLine } from "../components/RulesBoard";
 import type { Category } from "../lib/library";
 import s from "./Library.module.css";
 
@@ -99,6 +99,15 @@ export function Library() {
   // so it stays right after a rule is edited, moved or deleted).
   const [testInput, setTestInput] = useState("");
   const [previewText, setPreviewText] = useState<string | null>(null);
+  // Counts Preview presses, so the same message previewed again still animates as a new result.
+  const [previewNo, setPreviewNo] = useState(0);
+  // The matched card's indigo border, for 3 seconds after Preview (`at` restarts the timer on a repeat Preview).
+  const [flash, setFlash] = useState<{ id: ID; at: number } | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [flash]);
   const [deleting, setDeleting] = useState<UrgencyRule | null>(null);
   const session = useSession();
   const isAdmin = session?.role === "admin";
@@ -235,7 +244,7 @@ export function Library() {
   function moveRule(r: UrgencyRule, to: Urgency) {
     try {
       urgencyRules.move(scope, r.id, to);
-      setNotice({ kind: "ok", text: `Moved “${r.text}” to ${columnTitle[to]}. Requests that match it use the new urgency.` });
+      setNotice({ kind: "ok", text: `Moved “${r.text}” to ${urgencyLine(to)}. Requests that match it use the new urgency.` });
     } catch (e) {
       setNotice({ kind: "error", text: errorText(e) });
     }
@@ -256,6 +265,11 @@ export function Library() {
               ? "The chatbot is only as good as its answers. Add what Ecomdy's customers keep asking."
               : "The chatbot is only as good as its answers. Add what your customers keep asking."}
           </p>
+          {view === "rules" && (
+            <p className={s.internalLine}>
+              <LockIcon />Internal: customers never see these rules.{!isAdmin && " Only admins can change them."}
+            </p>
+          )}
         </div>
         {/* One primary button: New answer, or New rule on the rules (admins only). */}
         {view === "answers" ? (
@@ -309,6 +323,21 @@ export function Library() {
         )}
       </div>
 
+      {/* Urgency rules: "Test a message" (full width, under the search); its result is a row inside it. */}
+      {view === "rules" && data && (
+        <TestMessage
+          value={testInput}
+          onChange={(v) => { setTestInput(v); if (!v.trim()) { setPreviewText(null); setFlash(null); } }}
+          onPreview={() => {
+            const text = testInput.trim();
+            setPreviewText(text);
+            setPreviewNo((n) => n + 1);
+            setFlash({ id: previewMatch(scope, text).id, at: Date.now() });
+          }}
+          result={preview ? { key: previewNo, rule: preview, hidden: !rules.some((r) => r.id === preview.id) } : null}
+        />
+      )}
+
       <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label={`Categories: ${view === "rules" ? "Urgency rules" : currentTab.label}`}>
         {categoryTabs.map((c, i) => (
           <button
@@ -332,12 +361,6 @@ export function Library() {
 
       {/* key: the content fades in when the category or the type changes. */}
       <section key={`${view}-${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${cat}`} className={`${s.panel} motion-fade`}>
-        {view === "rules" && (
-          <p className={s.panelNote}>
-            <LockIcon />The chatbot uses these rules to set urgency. Customers never see them.
-            {!isAdmin && " Only admins can change them."}
-          </p>
-        )}
         {view === "answers" && (
           <>
         {tab === "saved" && data && (
@@ -379,13 +402,6 @@ export function Library() {
 
         {data && view === "rules" && (
           <>
-            <TestMessage
-              value={testInput}
-              onChange={(v) => { setTestInput(v); if (!v.trim()) setPreviewText(null); }}
-              onPreview={() => setPreviewText(testInput.trim())}
-              result={preview}
-              hidden={preview !== null && !rules.some((r) => r.id === preview.id)}
-            />
             {query && rules.length === 0 ? (
               <div className={s.empty}>
                 <p>No rules match your search.</p>
@@ -399,7 +415,7 @@ export function Library() {
                 matchedThisWeek={(r) => matchedThisWeek(r, data.conversations, scope, now)}
                 isAdmin={isAdmin}
                 searching={Boolean(query)}
-                highlightId={preview?.id ?? null}
+                flashId={flash?.id ?? null}
                 onEdit={(r) => { setNotice(null); setRuleForm({ rule: r }); }}
                 onMove={moveRule}
                 onDelete={(r) => { setNotice(null); setDeleting(r); }}
