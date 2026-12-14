@@ -57,8 +57,8 @@ type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: 
 
 type ParamKey = "tab" | "product" | "status" | "owner" | "sort" | "page" | "stat";
 
-/** Stat cards that filter the list (Avg first reply is info only). */
-const INBOX_STATS: StatId[] = ["late", "today", "solved"];
+/** Filters from ?stat=: the stat cards here (Avg first reply is info only), plus "urgent" from the Overview's Urgent card. */
+const INBOX_STATS: StatId[] = ["late", "today", "solved", "urgent"];
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 

@@ -23,13 +23,12 @@ export const replyTopics: { issueType: IssueType; label: string; example: string
 
 // ---------- Pings and escalation ----------
 
-export type PingKey = "newRequest" | "almostLate" | "late" | "customerReplied" | "sentBack" | "escalatedIn";
+/** No "late" / "almost late" pings: urgency comes from the urgency rules, not from time. */
+export type PingKey = "newRequest" | "customerReplied" | "sentBack" | "escalatedIn";
 type Side = AdminViewer["side"];
 
 const commonPings: { key: PingKey; label: string; hint: string }[] = [
   { key: "newRequest", label: "New request", hint: "The chatbot passed a request to the team." },
-  { key: "almostLate", label: "Almost late", hint: "1 working hour before the reply is due." },
-  { key: "late", label: "Late", hint: "The reply is past its due time." },
   { key: "customerReplied", label: "Customer replied", hint: "The customer wrote again on a request." },
 ];
 
@@ -50,7 +49,7 @@ export interface Rules {
   whoCanEscalate: "admins" | "everyone";
 }
 
-const allPingsOn: Record<PingKey, boolean> = { newRequest: true, almostLate: true, late: true, customerReplied: true, sentBack: true, escalatedIn: true };
+const allPingsOn: Record<PingKey, boolean> = { newRequest: true, customerReplied: true, sentBack: true, escalatedIn: true };
 
 /** The partner set. The prototype has one for every partner; lib/store's auto-escalation reads it. */
 let rules: Rules = {

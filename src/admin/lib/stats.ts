@@ -6,6 +6,8 @@
  *                     Replaced "Unassigned": every request has an owner from the start.
  * - Solved this week: Solved since Monday 00:00. Solved time = the same one the chat's "Solved" divider uses.
  * - Avg first reply:  created → first real staff reply ("Ask for more info" questions don't count), in working hours.
+ * - Urgent:           open (not Solved) and Urgent (from the urgency rules, not from time). Overview only.
+ * - Waiting for customer: status Waiting (the clock is paused). Overview only.
  */
 import type { Appeal, Conversation, ID } from "@shared/types";
 import { chatEvents } from "./chatEvents";
@@ -14,13 +16,15 @@ import { me } from "./me";
 import { isQuestion } from "./store";
 import { businessHoursBetween, endOfToday, startOfWeek } from "./time";
 
-export type StatId = "late" | "today" | "mine" | "solved";
+export type StatId = "late" | "today" | "mine" | "solved" | "urgent" | "waiting";
 
 export const statLabel: Record<StatId, string> = {
   late: "Late now",
   today: "Due today",
   mine: "Assigned to you",
   solved: "Solved this week",
+  urgent: "Urgent",
+  waiting: "Waiting for customer",
 };
 
 export const isStatId = (v: string | null, allowed: StatId[]): v is StatId => allowed.some((id) => id === v);
@@ -39,6 +43,8 @@ export function inStat(row: InboxRow, stat: StatId, solved: Date | null, now: Da
     case "today": return !row.done && !row.overdue && !!row.dueAt && row.dueAt < endOfToday(now);
     case "mine": return !row.done && row.ownerId === me.agentId;
     case "solved": return row.done && !!solved && solved >= startOfWeek(now);
+    case "urgent": return !row.done && row.urgency === "urgent";
+    case "waiting": return row.status === "waiting";
   }
 }
 

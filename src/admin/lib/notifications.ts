@@ -1,60 +1,118 @@
 /**
- * Notifications (the bell in the top bar). Fake, but worked out from the same data as the lists, so they agree:
- * - "New urgent request assigned to you · #c-12": an urgent request auto-assigned to you (when it arrived or was escalated).
- * - "Reply due in 15 min · #c-7": 15 minutes before the reply deadline of a request you own (not solved, not paused).
- * - "Reassigned to you by Hoa · #c-3": your team leader gave it to you.
+ * Notifications (the bell in the top bar). Fake, but every one points at a real request and takes its time from
+ * that request's own data (messages, escalation, reassign), so the bell agrees with the lists and Request detail.
  *
- * Privacy: only requests your side handles AND you own. A partner never gets Ecomdy's, and the other way round.
- * Read / unread is kept in memory per person (resets on refresh, like the fake api).
+ * Types (icon colour in components/NotificationBell):
+ * - urgent      "New urgent request"            a new Urgent request auto-assigned to you (urgency comes from the rules)
+ * - assigned    "Assigned to you"               a new Normal / Low request auto-assigned to you
+ * - reassigned  "Linh reassigned #c-19 to you"  your team leader gave it to you (matches requestInfo's `reassign`)
+ * - replied     "Customer replied"              the customer wrote back in the chat
+ * - escalated   "Escalated to you"              a partner request reached Ecomdy (Ecomdy staff only)
+ * - sent_back   "Sent back to you"              Ecomdy returned your escalated request (partner only)
+ * - appeal      "Appeal received"               a customer appealed a block
+ * No "late" or "almost late" notifications: urgency comes from rules, not from time.
+ *
+ * Privacy: each notification goes to one person, about a request their own side handles. Never the other side's.
+ * Read / unread is kept in memory per person (resets on refresh, like the fake api). Some start as read.
  */
 import type { AdminViewer, Agent, Conversation, ID } from "@shared/types";
 import { ownerOf } from "./owners";
-import { ruleReplyDue, urgencyOf } from "./urgencyRules";
+import { requestTitle } from "./requests";
 
-export type NoticeKind = "urgent" | "due" | "reassigned";
+export type NoticeKind = "urgent" | "assigned" | "reassigned" | "replied" | "escalated" | "sent_back" | "appeal";
 
 export interface Notice {
-  /** Stable id: kind + request + when, so a new reassign is a new unread item. */
+  /** Stable id: kind + request. */
   key: string;
   kind: NoticeKind;
-  text: string;
+  /** Bold line, e.g. "Customer replied" or "Linh reassigned #c-19 to you". */
+  title: string;
   requestId: ID;
+  /** The request's title (second line, with its #id). */
+  requestTitle: string;
   at: string;
 }
 
-/** At most this many in the list (newest first). */
-const MAX = 8;
-const DUE_SOON_MS = 15 * 60_000;
+/** One fake notification: who gets it, about which request, and whether it starts as read. */
+interface Seed { to: ID; kind: NoticeKind; requestId: ID; read?: boolean }
+
+/*
+ * 10 notifications, all on requests the person owns now (lib/owners):
+ * - Hoa (Brightway): her urgent appeal c-13, c-8 sent back by Ecomdy, new urgent c-6 and c-8, c-12 assigned,
+ *   customers confirming on c-32 and c-34 (solved this week).
+ * - Mai (Brightway): Hoa reassigned c-10 to her.
+ * - Minh (Ecomdy): Linh reassigned c-19 to him; Hoa's c-2 escalated to him.
+ */
+const SEEDS: Seed[] = [
+  { to: "a-hoa", kind: "appeal", requestId: "c-13" },
+  { to: "a-hoa", kind: "sent_back", requestId: "c-8" },
+  { to: "a-hoa", kind: "urgent", requestId: "c-6" },
+  { to: "a-hoa", kind: "assigned", requestId: "c-12", read: true },
+  { to: "a-hoa", kind: "urgent", requestId: "c-8", read: true },
+  { to: "a-hoa", kind: "replied", requestId: "c-32", read: true },
+  { to: "a-hoa", kind: "replied", requestId: "c-34", read: true },
+  { to: "a-mai", kind: "reassigned", requestId: "c-10" },
+  { to: "a-minh", kind: "reassigned", requestId: "c-19" },
+  { to: "a-minh", kind: "escalated", requestId: "c-2" },
+];
+
+const keyOf = (s: Seed) => `${s.kind}:${s.requestId}`;
 
 const read = new Map<ID, Set<string>>();
-const readSet = (agentId: ID) => read.get(agentId) ?? read.set(agentId, new Set()).get(agentId)!;
+const readSet = (agentId: ID) => {
+  let set = read.get(agentId);
+  if (!set) {
+    set = new Set(SEEDS.filter((s) => s.to === agentId && s.read).map(keyOf));
+    read.set(agentId, set);
+  }
+  return set;
+};
 
 export const isRead = (agentId: ID, key: string) => readSet(agentId).has(key);
 export const markRead = (agentId: ID, keys: string[]) => { const s = readSet(agentId); keys.forEach((k) => s.add(k)); };
 
-const isDone = (c: Conversation) => c.status === "solved" || c.status === "closed" || c.status === "bot_answering";
+const lastCustomerAt = (c: Conversation) => [...c.messages].reverse().find((m) => m.from === "customer")?.sentAt ?? c.updatedAt;
+
+/** When it happened, from the request's own data. null = the data doesn't support it (then it's left out). */
+function whenOf(kind: NoticeKind, c: Conversation): string | null {
+  switch (kind) {
+    case "urgent":
+    case "assigned": return c.createdAt;
+    case "replied":
+    case "appeal": return lastCustomerAt(c);
+    case "escalated": return c.escalation?.state === "escalated" ? c.escalation.at : null;
+    case "sent_back": return c.escalation?.state === "sent_back" ? c.escalation.at : null;
+    case "reassigned": return ownerOf(c).reassign?.at ?? null;
+  }
+}
+
+/** The bold line. Reassigned names the team leader: "Linh reassigned #c-19 to you". */
+function titleOf(kind: NoticeKind, c: Conversation, team: Agent[]): string {
+  switch (kind) {
+    case "urgent": return "New urgent request";
+    case "assigned": return "Assigned to you";
+    case "replied": return "Customer replied";
+    case "escalated": return "Escalated to you";
+    case "sent_back": return "Sent back to you";
+    case "appeal": return "Appeal received";
+    case "reassigned": {
+      const leader = team.find((a) => a.id === ownerOf(c).reassign?.byAgentId)?.firstName ?? "Your team leader";
+      return `${leader} reassigned #${c.id} to you`;
+    }
+  }
+}
 
 /** This person's notifications, newest first. `team`: their own side's people (for the leader's name). */
 export function notificationsFor(viewer: AdminViewer, conversations: Conversation[], team: Agent[], now: Date = new Date()): Notice[] {
   const out: Notice[] = [];
-  for (const c of conversations) {
-    if (c.handledBy !== viewer.side || isDone(c)) continue;
-    const owner = ownerOf(c);
-    if (owner.agentId !== viewer.agentId) continue;
-    const add = (kind: NoticeKind, text: string, at: string) => {
-      if (at <= now.toISOString()) out.push({ key: `${kind}:${c.id}:${at}`, kind, text: `${text} · #${c.id}`, requestId: c.id, at });
-    };
-
-    if (owner.assignedBy === "auto" && urgencyOf(c).urgency === "urgent") {
-      // Assigned when the chatbot handed it over, or when it reached this side (escalated / sent back).
-      add("urgent", "New urgent request assigned to you", c.escalation?.at ?? c.createdAt);
-    }
-    if (owner.reassign && owner.reassign.byAgentId !== viewer.agentId) {
-      const leader = team.find((a) => a.id === owner.reassign!.byAgentId)?.firstName ?? "your team leader";
-      add("reassigned", `Reassigned to you by ${leader}`, owner.reassign.at);
-    }
-    const due = ruleReplyDue(c, now).dueAt;
-    if (due) add("due", "Reply due in 15 min", new Date(new Date(due).getTime() - DUE_SOON_MS).toISOString());
+  for (const seed of SEEDS) {
+    if (seed.to !== viewer.agentId) continue;
+    const c = conversations.find((x) => x.id === seed.requestId);
+    // Only requests this side handles and this person owns (privacy + data agree with the lists).
+    if (!c || c.handledBy !== viewer.side || ownerOf(c).agentId !== viewer.agentId) continue;
+    const at = whenOf(seed.kind, c);
+    if (!at || at > now.toISOString()) continue;
+    out.push({ key: keyOf(seed), kind: seed.kind, title: titleOf(seed.kind, c, team), requestId: c.id, requestTitle: requestTitle(c), at });
   }
-  return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX);
+  return out.sort((a, b) => b.at.localeCompare(a.at));
 }

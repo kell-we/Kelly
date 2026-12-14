@@ -92,7 +92,6 @@ a.id:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .idPlain { color: var(--color-text-secondary); }
 .reqTitle { overflow: hidden; flex: 0 1 auto; min-width: 0; color: #1f2937; text-overflow: ellipsis; }
 .meta { overflow: hidden; color: #6b7280; font-size: 12px; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.late { color: #b91c1c; font-weight: 600; }
 
 /* A new event: slides down 6px into place with a short tint highlight that fades out. */
 .isNew { animation: act-in var(--motion-base) var(--ease-out) backwards, act-flash 800ms var(--ease-in) backwards; }

@@ -12,7 +12,7 @@ import s from "./RecentActivity.module.css";
  *   "See all" shows up to 20 in place; the card grows and the page scrolls. One column (below 1100px): 8, natural height.
  * - New events slide in on top with a short tint highlight (off with reduced motion).
  * - aria-live="polite" is switched on only after the first load, so screen readers hear new events, not the first 8.
- * Colours: main colour + tint, greys, red only for "Late", green only for the solved check.
+ * Colours: main colour + tint, greys, green only for the solved check. No "Late" tag: urgency comes from rules, not time.
  */
 
 const SHORT = 8, LONG = 20;
@@ -185,8 +185,7 @@ function Row({ e, isNew, now }: { e: ActivityEvent; isNew: boolean; now: Date })
           )}
           <span className={s.reqTitle} title={e.requestTitle}>{e.requestTitle}</span>
         </span>
-        <span className={s.meta} title={`${e.type === "auto_escalated" ? "Late · " : ""}${e.partner ? `${e.partner} · ` : ""}${timeAgo(e.time, now)}`}>
-          {e.type === "auto_escalated" && <><span className={s.late}>Late</span> · </>}
+        <span className={s.meta} title={`${e.partner ? `${e.partner} · ` : ""}${timeAgo(e.time, now)}`}>
           {e.partner && <>{e.partner} · </>}
           <time dateTime={e.time}>{timeAgo(e.time, now)}</time>
         </span>

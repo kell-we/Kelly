@@ -144,7 +144,8 @@ export function Escalated() {
   const productParam = productOptions.some((p) => p.value === params.get("product")) ? params.get("product")! : "";
   const whyParam = params.get("why") === "auto" || params.get("why") === "partner" ? params.get("why")! : "";
   const statParam = params.get("stat");
-  const stat: StatId | null = isStatId(statParam, ESCALATED_STATS) ? statParam : null;
+  // Also "urgent" and "waiting", from the Overview's cards (no tile here for them).
+  const stat: StatId | null = isStatId(statParam, [...ESCALATED_STATS, "urgent", "waiting"]) ? statParam : null;
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const filtersOn = Boolean(partnerParam || productParam || whyParam || stat);
   const now = new Date();

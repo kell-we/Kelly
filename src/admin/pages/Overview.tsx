@@ -2,25 +2,27 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
 import { RecentActivity } from "../components/RecentActivity";
+import { StatCards, StatCardsLoading } from "../components/StatCards";
 import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { basePath, me } from "../lib/me";
 import { loadOverview, WEEK_DAYS, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
-import { replyDueText } from "../lib/requests";
 import { getOverviewStats, getPersonStats, ratingChange } from "../lib/requestInfo";
+import { statLabel } from "../lib/stats";
 import { useRequestsVersion } from "../lib/store";
 import s from "./Overview.module.css";
 
 /**
  * Overview (both sides): a dashboard above the lists. Every number links to the list it came from,
  * and uses the same rules, so they always match. Login still lands on the Inbox.
- * Colours: only the main colour (and tints mixed from it), white, greys, and red for late numbers.
+ * Colours: only the main colour (and tints mixed from it), white, greys, red for urgent numbers, green for solved.
+ * No "late" or "due" anywhere: urgency comes from the urgency rules (message context), not from time.
  *
- * Layout: banner on top; then 2 columns (~62 / 38, gap 24) that end on the same line.
+ * Layout: banner on top; 4 stat cards (Urgent, Waiting for customer, Assigned to you, Solved this week); then 2 columns (~62 / 38, gap 24) that end on the same line.
  * Left: Needs attention (up to 8 rows). Right: Team workload, then Recent activity filling the rest of the column.
- * Order: banner → one full-width chart card ("Requests this week" / Ecomdy: "Escalations this week") → the columns, 24px apart.
+ * Order: banner → stat cards → one full-width chart card ("Requests this week" / Ecomdy: "Escalations this week") → the columns, 24px apart.
  * Below 1100px: one column. Recent activity loads on its own (lib/activity), so it stays mounted while the rest loads.
  */
 
@@ -36,9 +38,11 @@ export function Overview() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
-  // Partner: the Inbox (All tab, so no row hides behind another tab; "Assigned to you" = the Mine tab). Ecomdy: Escalated.
-  const statLink = (stat: string) =>
-    isEcomdy ? `${base}/escalated?stat=${stat}` : stat === "mine" ? `${base}?tab=mine` : `${base}?tab=all&stat=${stat}`;
+  // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter). Ecomdy: Escalated.
+  // Ecomdy's Solved card also counts its own Inbox (like the chart), so it isn't a link.
+  const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
+    isEcomdy ? (stat === "solved" ? undefined : `${base}/escalated?stat=${stat}`)
+    : stat === "mine" ? `${base}?tab=mine` : stat === "waiting" ? `${base}?tab=waiting` : `${base}?tab=all&stat=${stat}`;
 
   const load = useCallback(async (): Promise<State> => {
     try { return { kind: "ready", data: await loadOverview(me) }; }
@@ -65,17 +69,6 @@ export function Overview() {
         <div className={s.bannerText}>
           <p className={s.welcome}>Welcome back, {session?.firstName ?? ""}</p>
           <p className={s.sub}>Here's what's happening with your support today · {today()}</p>
-          <div className={s.mini}>
-            {data
-              ? data.mini.map((m) => (
-                  <Link key={m.stat} to={statLink(m.stat)} className={s.miniStat}>
-                    <span className={s.miniIcon} aria-hidden="true">{m.stat === "late" ? clockIcon : m.stat === "today" ? calendarIcon : personIcon}</span>
-                    <CountUp value={m.value} className={s.miniValue} />
-                    <span>{m.label}</span>
-                  </Link>
-                ))
-              : (isEcomdy ? [0, 1] : [0, 1, 2]).map((i) => <span key={i} className={s.miniPlaceholder} aria-hidden="true" />)}
-          </div>
         </div>
         <YourRating />
       </section>
@@ -87,7 +80,20 @@ export function Overview() {
         </div>
       )}
 
-      {/* Full-width chart right under the banner, then the 2 columns. */}
+      {/* 4 stat cards (the lists' tile style), each opening the list it counts. */}
+      {state.kind === "loading" && <StatCardsLoading labels={[statLabel.urgent, statLabel.waiting, statLabel.mine, statLabel.solved]} />}
+      {data && (
+        <StatCards
+          cards={[
+            { id: "urgent", label: statLabel.urgent, value: data.cards.urgent, note: "Reply to these first", to: statLink("urgent") },
+            { id: "waiting", label: statLabel.waiting, value: data.cards.waiting, note: "Paused until they reply", to: statLink("waiting") },
+            { id: "mine", label: statLabel.mine, value: data.cards.mine, note: `${data.cards.mineUrgent} urgent`, to: statLink("mine") },
+            { id: "solved", label: statLabel.solved, value: data.cards.solved, note: data.cards.lastWeek, to: statLink("solved") },
+          ]}
+        />
+      )}
+
+      {/* Full-width chart under the stat cards, then the 2 columns. */}
       {data && <Chart title={isEcomdy ? "Escalations this week" : "Requests this week"} week={data.week} solved={data.solvedWeek} />}
       {state.kind === "loading" && <div className={`${s.chartCard} ${s.greyChart}`} aria-hidden="true" />}
 
@@ -108,7 +114,7 @@ export function Overview() {
                   <p className={s.empty}>No active teammates yet.</p>
                 ) : (
                   <ul className={s.list}>
-                    {data.team.map(({ agent, open, late }) => {
+                    {data.team.map(({ agent, open, urgent }) => {
                       const name = agent.id === me.agentId ? `${agent.firstName} (you)` : agent.firstName;
                       return (
                         <li key={agent.id} className={s.item}>
@@ -116,7 +122,7 @@ export function Overview() {
                           <span className={s.itemText}>
                             <span className={s.itemName} title={name}>{name}</span>
                             <span className={s.itemNote}>
-                              {open} open · <span className={late > 0 ? s.late : undefined}>{late} late</span>
+                              {open} open · <span className={urgent > 0 ? s.late : undefined}>{urgent} urgent</span>
                             </span>
                           </span>
                           <Link to={`${base}?tab=all&owner=${agent.id}`} className={s.view} aria-label={`View ${agent.firstName}'s requests`}>
@@ -243,22 +249,22 @@ function ChatbotTile() {
 
 // ---------- Needs attention ----------
 /**
- * Urgency first (the Inbox's dot + word), then most late first. Header: "Needs attention · 3 urgent · 4 normal".
+ * Urgency first (the Inbox's dot + word), then oldest first in each level. No time column: urgency comes from rules,
+ * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request "See all" opens).
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
  * Status column: partners only. Ecomdy's card lists only escalated requests, so every row would say "Escalated":
  * the column is dropped there. A partner's card mixes Open, In progress, Waiting, Escalated and Blocked, so it stays.
  */
 function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
-  const now = new Date();
   const showStatus = !isEcomdy;
 
   return (
     <section className={s.attention} aria-labelledby="ov-attention">
       <div className={s.cardHead}>
         <h2 id="ov-attention" className={s.cardTitle}>
-          Needs attention{" "}
+          Needs attention
           <span className={s.headCount}>
-            · <span className={data.urgentCount > 0 ? s.urgentCount : undefined}>{data.urgentCount} urgent</span> · {data.normalCount} normal
+            {" · "}<span className={data.urgentCount > 0 ? s.urgentCount : undefined}>{data.urgentCount} urgent</span>{" · "}{data.normalCount} normal
           </span>
         </h2>
         {/* The full list, sorted by urgency like here. */}
@@ -268,7 +274,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
         <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
       ) : (
         <table className={`${s.attentionTable} ${isEcomdy ? s.withPartner : ""}`}>
-          <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), most late first in each group.</caption>
+          <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), oldest first in each group.</caption>
           <thead className="sr-only">
             <tr>
               <th scope="col">Urgency</th>
@@ -276,13 +282,10 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
               {isEcomdy && <th scope="col">Partner</th>}
               {showStatus && <th scope="col">Status</th>}
               <th scope="col">Owner</th>
-              <th scope="col">Reply due</th>
             </tr>
           </thead>
           <tbody>
-            {data.attention.map(({ row, partnerName }) => {
-              const due = replyDueText(row, now);
-              return (
+            {data.attention.map(({ row, partnerName }) => (
                 <tr key={row.id}>
                   <td><UrgencyPill urgency={row.urgency} dot /></td>
                   <td className={s.attRequest}>
@@ -296,14 +299,8 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                   {showStatus && <td><StatusPill status={row.status} /></td>}
                   {/* Every request has an owner from the start (auto-assign); a tag only when it was reassigned. */}
                   <td><OwnerName row={row} /></td>
-                  <td className={s.attDue}>
-                    {row.overdue
-                      ? <strong className={s.late}>{due}<span className="sr-only"> (late)</span></strong>
-                      : due}
-                  </td>
                 </tr>
-              );
-            })}
+            ))}
           </tbody>
         </table>
       )}
@@ -475,43 +472,8 @@ function LoadingCard({ rows }: { rows: number }) {
   );
 }
 
-// ---------- Count-up (banner mini stats) ----------
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-/**
- * Counts from 0 to the value once, 500ms ease-out, the first time it shows. Later changes just show the new number.
- * Screen readers get the final value straight away (the moving number is hidden from them; no live region).
- */
-function CountUp({ value, className }: { value: number; className: string }) {
-  const [shown, setShown] = useState(() => (reducedMotion() ? value : 0));
-  const done = useRef(reducedMotion());
-  useEffect(() => {
-    if (done.current) { setShown(value); return; }
-    const start = performance.now();
-    let frame = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / 500);
-      setShown(Math.round(value * (1 - (1 - p) ** 3))); // ease-out
-      if (p < 1) frame = requestAnimationFrame(tick);
-      else done.current = true; // once only
-    };
-    frame = requestAnimationFrame(tick);
-    // Cut short (unmount, or React's dev double-run): the next run starts over.
-    return () => cancelAnimationFrame(frame);
-  }, [value]);
-  return (
-    <span className={className}>
-      <span aria-hidden="true">{shown}</span>
-      <span className="sr-only">{value}</span>
-    </span>
-  );
-}
-
-// ---------- Mini stat icons (main colour on a 32px white circle) ----------
+// ---------- Star icon (rating card and chatbot tile) ----------
 const icon = (d: ReactNode) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
 );
-const clockIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
-const calendarIcon = icon(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>);
 const starIcon = icon(<path fill="currentColor" d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z" />);
-const personIcon = icon(<><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a8 8 0 0 1 16 0v1" /></>);

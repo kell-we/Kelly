@@ -145,6 +145,50 @@ export const requestInfo: Record<ID, RequestInfo> = {
     assignedTo: "a-linh", assignedBy: "auto",
   },
 
+  // Solved (this week: c-32–c-34, last week: c-35–c-38).
+  "c-32": {
+    customerEmail: "mai.ngo@example.com", emailStatus: "verified",
+    ruleId: "ur-balance",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 5 }, answeredBy: "team",
+    assignedTo: "a-hoa", assignedBy: "auto",
+  },
+  "c-33": {
+    customerEmail: "tien.dang@example.com", emailStatus: "verified",
+    ruleId: "ur-teammate",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-mai", assignedBy: "auto",
+  },
+  "c-34": {
+    customerEmail: "yen.phan@example.com", emailStatus: "verified",
+    ruleId: "ur-billing",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+    assignedTo: "a-hoa", assignedBy: "auto",
+  },
+  "c-35": {
+    customerEmail: "long.vu@example.com", emailStatus: "verified",
+    ruleId: "ur-balance",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 5 }, answeredBy: "team",
+    assignedTo: "a-mai", assignedBy: "auto",
+  },
+  "c-36": {
+    customerEmail: "kim.tran@example.com", emailStatus: "verified",
+    ruleId: "ur-howto",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-hoa", assignedBy: "auto",
+  },
+  "c-37": {
+    customerEmail: "hieu.le@example.com", emailStatus: "verified",
+    ruleId: "ur-billing",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+    assignedTo: "a-mai", assignedBy: "auto",
+  },
+  "c-38": {
+    customerEmail: "nga.bui@example.com", emailStatus: "verified",
+    ruleId: "ur-pay-failed",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 5 }, answeredBy: "team",
+    assignedTo: "a-hoa", assignedBy: "auto",
+  },
+
   // ---------- Nova Growth (partner) ----------
   "c-7": {
     customerEmail: "em.vo@example.com", emailStatus: "verified",
@@ -175,6 +219,20 @@ export const requestInfo: Record<ID, RequestInfo> = {
     ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
     assignedTo: "a-minh", assignedBy: "auto",
+  },
+
+  // Solved (this week: c-44, last week: c-45).
+  "c-44": {
+    customerEmail: "son.mai@example.com", emailStatus: "verified",
+    ruleId: "ur-balance",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 5 }, answeredBy: "team",
+    assignedTo: "a-tuan", assignedBy: "auto",
+  },
+  "c-45": {
+    customerEmail: "khang.ly@example.com", emailStatus: "verified",
+    ruleId: "ur-billing",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+    assignedTo: "a-vy", assignedBy: "auto",
   },
 
   // ---------- Ecomdy's own customers ----------
@@ -250,6 +308,36 @@ export const requestInfo: Record<ID, RequestInfo> = {
     customerEmail: "bao.lam@example.com", emailStatus: "verified",
     ruleId: "ur-howto",
     chatbotCanAnswer: true, rating: { chatbot: 3, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-linh", assignedBy: "auto",
+  },  // Solved (this week: c-39, c-40; last week: c-41–c-43).
+  "c-39": {
+    customerEmail: "duy.ho@example.com", emailStatus: "verified",
+    ruleId: "ur-howto",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
+  },
+  "c-40": {
+    customerEmail: "trang.do@example.com", emailStatus: "verified",
+    ruleId: "ur-billing",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 4 }, answeredBy: "team",
+    assignedTo: "a-minh", assignedBy: "auto",
+  },
+  "c-41": {
+    customerEmail: "phat.nguyen@example.com", emailStatus: "verified",
+    ruleId: "ur-other",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 5 }, answeredBy: "team",
+    assignedTo: "a-linh", assignedBy: "auto",
+  },
+  "c-42": {
+    customerEmail: "ha.vo@example.com", emailStatus: "verified",
+    ruleId: "ur-pay-failed",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-minh", assignedBy: "auto",
+  },
+  "c-43": {
+    customerEmail: "quynh.lam@example.com", emailStatus: "verified",
+    ruleId: "ur-howto",
+    chatbotCanAnswer: true, rating: { chatbot: null, team: 4 }, answeredBy: "team",
     assignedTo: "a-linh", assignedBy: "auto",
   },
 };
@@ -332,6 +420,8 @@ export type StatsScope = "ecomdy" | ID;
  * Matches the requests where a person replied (answeredBy "team" above): Hoa on c-1, c-2, c-6, c-14, c-28
  * (c-1 rated 5, c-14 rated 2), Mai on c-23, Tuan on c-25, Vy on c-24, Linh on c-3, c-18, c-20, c-28
  * (c-3 rated 4; c-28 rated 5, Linh solved it), Minh on c-19, c-21, c-30 (c-21 rated 4).
+ * Solved this week / last week: Hoa c-32, c-34, c-36, c-38 · Mai c-33, c-35, c-37 · Linh c-39, c-41, c-43 ·
+ * Minh c-40, c-42 · Tuan c-44 · Vy c-45.
  * The rest of the 30 days isn't in the sample list.
  */
 export const overviewStats: Record<StatsScope, OverviewStats> = {
