@@ -95,12 +95,12 @@ export function Library() {
   const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
   const [viewing, setViewing] = useState<BotAnswer | null>(null);
   const [ruleForm, setRuleForm] = useState<{ rule: UrgencyRule | null; urgency?: Urgency } | null>(null);
-  // Test a message: what's typed, and what was last previewed (the match is worked out on every render,
+  // Test a message: what's typed. The result shows while typing (the match is worked out on every render,
   // so it stays right after a rule is edited, moved or deleted).
   const [testInput, setTestInput] = useState("");
-  const [previewText, setPreviewText] = useState<string | null>(null);
-  // Counts Preview presses, so the same message previewed again still animates as a new result.
+  // Goes up each time the matched rule changes, so a new result animates in (not on every key press).
   const [previewNo, setPreviewNo] = useState(0);
+  const lastMatchRef = useRef<ID | null>(null);
   // The matched card's indigo border, for 3 seconds after Preview (`at` restarts the timer on a repeat Preview).
   const [flash, setFlash] = useState<{ id: ID; at: number } | null>(null);
   useEffect(() => {
@@ -237,7 +237,7 @@ export function Library() {
   const scope = scopeOfViewer(me);
   const rulesFor = (want: CategoryTab) => listRules(scope).filter((r) => inCat(r.category, want) && matchesSearch(query, r.text));
   const rules = rulesFor(cat);
-  const preview = previewText ? previewMatch(scope, previewText) : null;
+  const preview = testInput.trim() ? previewMatch(scope, testInput.trim()) : null;
   // "Anything else" now: requests of a deleted rule use it (its urgency can be moved, so never a fixed "Normal · 4h").
   const fallback = listRules(scope).find((r) => r.id === FALLBACK_RULE_ID) ?? null;
 
@@ -260,22 +260,17 @@ export function Library() {
         <div>
           <h1>Chatbot knowledge</h1>
           <p className={s.lead}>
-            {view === "rules" ? "Rules the chatbot uses to decide what's urgent."
+            {view === "rules" ? "What the chatbot knows and how it decides what's urgent."
               : isEcomdy
               ? "The chatbot is only as good as its answers. Add what Ecomdy's customers keep asking."
               : "The chatbot is only as good as its answers. Add what your customers keep asking."}
           </p>
-          {view === "rules" && (
-            <p className={s.internalLine}>
-              <LockIcon />Internal: customers never see these rules.{!isAdmin && " Only admins can change them."}
-            </p>
-          )}
         </div>
-        {/* One primary button: New answer, or New rule on the rules (admins only). */}
+        {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules). */}
         {view === "answers" ? (
           <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
         ) : isAdmin ? (
-          <Button onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>New rule</Button>
+          <Button onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>Add rule</Button>
         ) : null}
       </header>
 
@@ -327,13 +322,14 @@ export function Library() {
       {view === "rules" && data && (
         <TestMessage
           value={testInput}
-          onChange={(v) => { setTestInput(v); if (!v.trim()) { setPreviewText(null); setFlash(null); } }}
-          onPreview={() => {
-            const text = testInput.trim();
-            setPreviewText(text);
-            setPreviewNo((n) => n + 1);
-            setFlash({ id: previewMatch(scope, text).id, at: Date.now() });
+          onChange={(v) => {
+            setTestInput(v);
+            const text = v.trim();
+            const id = text ? previewMatch(scope, text).id : null;
+            if (!id) setFlash(null);
+            if (id !== lastMatchRef.current) { lastMatchRef.current = id; if (id) setPreviewNo((n) => n + 1); }
           }}
+          onPreview={() => setFlash({ id: previewMatch(scope, testInput.trim()).id, at: Date.now() })}
           result={preview ? { key: previewNo, rule: preview, hidden: !rules.some((r) => r.id === preview.id) } : null}
         />
       )}

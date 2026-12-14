@@ -133,13 +133,19 @@ function RuleCard({ rule, matched, isAdmin, flashing, dragging, onDragStart, onD
         <p className={s.ruleText}>{rule.text}</p>
         {isAdmin && <CardMenu rule={rule} isDefault={isDefault} onEdit={onEdit} onMove={onMove} onDelete={onDelete} />}
       </div>
+      {/* 2–3 things a customer might write that trigger it. */}
+      {rule.examples && rule.examples.length > 0 && (
+        <p className={s.examples}>
+          <span className="sr-only">For example: </span>
+          {rule.examples.map((e) => `“${e}”`).join(" · ")}
+        </p>
+      )}
+      {/* Category (the same one its tab counts it under) · real matches from this side's requests this week. */}
       <p className={s.meta}>
-        {isDefault ? "Default · used when nothing else matches" : (
-          <>
-            {categoryName(rule)} ·{" "}
-            {matched === 0 ? <span className={s.unused}>Not used this week</span> : `${matched} this week`}
-          </>
-        )}
+        {categoryName(rule)}{isDefault && <span title="Used when nothing else matches"> · Default</span>} ·{" "}
+        <span title="Requests that matched this rule in the last 7 days">
+          {matched === 0 ? <span className={s.unused}>Not used this week</span> : `Used ${matched} ${matched === 1 ? "time" : "times"} this week`}
+        </span>
       </p>
     </li>
   );
@@ -223,17 +229,19 @@ function CardMenu({ rule, isDefault, onEdit, onMove, onDelete }: {
 
 const PREVIEW_NOTE = "Preview only. The real chatbot reads the whole chat.";
 
-/** A preview to show. `key` changes on every Preview press, so a new result always animates in. */
+/** A preview to show. `key` changes when the matched rule changes, so a new result animates in. */
 export interface PreviewShown { key: number; rule: UrgencyRule; hidden: boolean }
 /** What the result row draws (a copy, so the old result can fade out after the rules change). */
-interface ResultView { key: number; text: string; category: string; urgency: Urgency; hidden: boolean }
+interface ResultView { key: number; text: string; urgency: Urgency; hidden: boolean }
 
 /** How long the old result takes to fade out before the new one fades in. */
 const SWAP_MS = 120;
 
 /**
  * "Test a message" (prototype), full width above the category tabs: type what a customer might write
- * and see which rule it matches (lib/urgencyRules previewMatch). Enter or Preview runs it.
+ * and see which rule it matches (lib/urgencyRules previewMatch). The result shows while typing:
+ * urgency dot + level, the rule it matched, the reply time ("Anything else · Normal · reply in 4h" when no
+ * rule matches). Enter or Preview also outlines the matched card on the board.
  * The result is a second row inside the box, hidden until the first preview: the box grows to show it,
  * the result fades and slides in, and a new result replaces the old one with a fade (instant with reduced motion).
  */
@@ -246,7 +254,7 @@ export function TestMessage({ value, onChange, onPreview, result }: {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const next: ResultView | null = result
-    ? { key: result.key, text: result.rule.text, category: categoryName(result.rule), urgency: result.rule.urgency, hidden: result.hidden }
+    ? { key: result.key, text: result.rule.text, urgency: result.rule.urgency, hidden: result.hidden }
     : null;
   // The result on screen. While a new one waits for the old to fade out, or while the row closes, the last one stays.
   const [shownKey, setShownKey] = useState<number | null>(next?.key ?? null);
@@ -279,7 +287,7 @@ export function TestMessage({ value, onChange, onPreview, result }: {
       </div>
       <div className={s.testRow}>
         <label htmlFor={`${id}-input`} className="sr-only">Customer message</label>
-        <input ref={inputRef} id={`${id}-input`} className={s.testInput} value={value} placeholder="Type a customer message to preview…"
+        <input ref={inputRef} id={`${id}-input`} className={s.testInput} value={value} placeholder="Type a customer message to see its urgency…"
           aria-describedby={`${id}-note`} onChange={(e) => onChange(e.target.value)} />
         <button type="submit" className={s.previewButton}>Preview</button>
       </div>
@@ -290,12 +298,14 @@ export function TestMessage({ value, onChange, onPreview, result }: {
           {view && (
             <div className={s.resultDivider}>
               <div key={view.key} className={`${s.resultRow}${swapping ? ` ${s.leaving}` : ""}`}>
+                {/* "Anything else · Normal · reply in 4h": rule · dot + level (the board's style) · reply time. */}
                 <p className={s.headline}>
-                  This would be <span className={s[`word_${view.urgency}`]}>{urgencyLabel[view.urgency]}</span> · {replyIn(view.urgency)}
-                </p>
-                <p className={s.chips}>
-                  <span className="sr-only">Matched rule: </span><span className={s.chip}>{view.text}</span>
-                  <span className="sr-only">, category: </span><span className={s.chip}>{view.category}</span>
+                  <span className="sr-only">Matched rule: </span>{view.text} ·{" "}
+                  <span className={s.level}>
+                    <span className={`${s.dot} ${s[view.urgency]}`} aria-hidden="true" />
+                    <span className={s[`word_${view.urgency}`]}>{urgencyLabel[view.urgency]}</span>
+                  </span>{" "}
+                  · {replyIn(view.urgency)}
                 </p>
                 <p className={s.resultNote}>
                   {view.hidden && "Not shown with the current filters. "}The real chatbot reads the whole chat.

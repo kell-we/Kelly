@@ -13,6 +13,7 @@ import { byReplyDue, inInbox, inTab, isEscalatedToEcomdy, toRow, type InboxRow }
 import { inStat, solvedTimes, statLabel, type StatId } from "./stats";
 import { appealsFor, runAutoEscalation, withLocal } from "./store";
 import { startOfWeek } from "./time";
+import { urgencyRank } from "./urgencyRules";
 
 export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
@@ -31,13 +32,13 @@ export interface OverviewData {
   mini: { stat: StatId; label: string; value: number }[];
   team: Workload[];
   /**
-   * Open requests by reply deadline, like the Inbox's default sort: late first (most late on top), then due today,
-   * then the next ones due. At most 8. Ecomdy: open escalated requests.
+   * Open requests by urgency first (Urgent → Normal → Low), then most late first inside each group (then soonest
+   * due, then no reply due). At most 8. Ecomdy: open escalated requests.
    */
   attention: AttentionRow[];
-  /** For the title: "2 late · 1 due today" (same rules as the stat tiles). */
-  lateCount: number;
-  todayCount: number;
+  /** For the title: "3 urgent · 4 normal": ALL open requests of that urgency in the list "See all" opens, not just the 8 shown. */
+  urgentCount: number;
+  normalCount: number;
   /** Partner: the Inbox's Mine tab. Ecomdy: escalations assigned to you (the Escalated page's card). */
   assignedToMe: number;
   /** Chart: requests per day, Mon–Sun. null = that day hasn't come yet. */
@@ -92,7 +93,10 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   const count = (rows: InboxRow[], stat: StatId) => rows.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)).length;
   // Solved time per row, only for rows that count as solved (same rule as the tile).
   const solvedOn = (rows: InboxRow[]) => rows.flatMap((r) => (inStat(r, "solved", solved.get(r.id) ?? null, now) ? [solved.get(r.id)!.toISOString()] : []));
-  const openByDue = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byReplyDue).slice(0, ATTENTION_MAX);
+  // Needs attention: urgency first, then most late first (byReplyDue: late on top, most late first, then soonest due).
+  const byAttention = (a: InboxRow, b: InboxRow) => urgencyRank[a.urgency] - urgencyRank[b.urgency] || byReplyDue(a, b);
+  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byAttention).slice(0, ATTENTION_MAX);
+  const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && r.urgency === u).length;
 
   const inboxConvs = conversations.filter((c) => inInbox(viewer, c));
   const inboxRows = inboxConvs.map((c) => toRow(viewer, c, data));
@@ -105,9 +109,9 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
         { stat: "mine", label: statLabel.mine, value: count(inboxRows, "mine") },
       ],
       team: workload(inboxRows, team),
-      attention: openByDue(inboxRows).map((row) => ({ row, partnerName: null })),
-      lateCount: count(inboxRows, "late"),
-      todayCount: count(inboxRows, "today"),
+      attention: openByUrgency(inboxRows).map((row) => ({ row, partnerName: null })),
+      urgentCount: openWith(inboxRows, "urgent"),
+      normalCount: openWith(inboxRows, "normal"),
       assignedToMe: inboxRows.filter((r) => inTab(r, "mine", viewer.agentId)).length,
       // New = requests that reached the Inbox each day (created); Solved = the same solved times as "Solved this week".
       week: perDay(inboxConvs.map((c) => c.createdAt), now),
@@ -127,11 +131,11 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     ],
     // Ecomdy Inbox only, so "View" (the Inbox's Owner filter) shows the same requests.
     team: workload(inboxRows, team),
-    attention: openByDue(escRows).map((row) => ({
+    attention: openByUrgency(escRows).map((row) => ({
       row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null),
     })),
-    lateCount: count(escRows, "late"),
-    todayCount: count(escRows, "today"),
+    urgentCount: openWith(escRows, "urgent"),
+    normalCount: openWith(escRows, "normal"),
     assignedToMe: count(escRows, "mine"),
     // Own requests count the day they arrive; escalated ones the day they reached Ecomdy.
     week: perDay([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], now),

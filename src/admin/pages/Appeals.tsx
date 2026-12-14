@@ -310,7 +310,7 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
   const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
   return (
     <tr className={[s.row, late && s.late].filter(Boolean).join(" ")} onClick={onOpen}>
-      <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title} product={row.productName}
+      <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title}
         meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.partnerLabel}</td>

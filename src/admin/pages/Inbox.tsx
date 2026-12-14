@@ -329,7 +329,7 @@ export function Inbox() {
             notify={(text) => setNotice({ kind: "ok", text })}
             empty={emptyNode}
             titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
-            metaAfter={(r) => <UrgencyPill urgency={r.urgency} small />}
+            metaAfter={(r) => <UrgencyPill urgency={r.urgency} dot />}
           />
         )}
 
@@ -338,7 +338,7 @@ export function Inbox() {
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
           <div className={`${s.card} ${listMorphClass}`}>
-            <table className={s.table}>
+            <table className={`${s.table} ${s.withUrgency}`}>
               <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
               <Head />
               <tbody>
@@ -382,6 +382,7 @@ function Head() {
   return (
     <thead>
       <tr>
+        <th scope="col">Urgency</th>
         <th scope="col">Request</th>
         <th scope="col">Customer email</th>
         <th scope="col">Product</th>
@@ -399,8 +400,10 @@ function Row({ row, now, backSearch, base, onOpen }: {
   const dueText = replyDueText(row, now);
   return (
     <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+      {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
+      <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
-      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} small /></span>}
+      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} meta={<span className={s.metaLine}>#{row.id}</span>}
         dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
@@ -417,13 +420,13 @@ function Row({ row, now, backSearch, base, onOpen }: {
 function LoadingTable() {
   return (
     <div className={s.card}>
-      <table className={s.table} aria-busy="true">
+      <table className={`${s.table} ${s.withUrgency}`} aria-busy="true">
         <caption className="sr-only">Loading requests…</caption>
         <Head />
         <tbody aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 6 }, (_, j) => (
+              {Array.from({ length: 7 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

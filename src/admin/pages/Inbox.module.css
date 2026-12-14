@@ -80,12 +80,22 @@
   table-layout: fixed;
   font-size: var(--admin-body);
 }
+/* Escalated and Appeals: Request, Customer email, Product, Status, Owner, Reply due. */
 .table th:nth-child(1) { width: 28%; }
 .table th:nth-child(2) { width: 22%; }
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
 .table th:nth-child(5) { width: 12%; }
 .table th:nth-child(6) { width: 12%; }
+/* Inbox: Urgency first, then the same six. */
+.withUrgency th:nth-child(1) { width: 8%; }
+.withUrgency th:nth-child(2) { width: 24%; }
+.withUrgency th:nth-child(3) { width: 20%; }
+.withUrgency th:nth-child(4) { width: 12%; }
+.withUrgency th:nth-child(5) { width: 15%; }
+.withUrgency th:nth-child(6) { width: 11%; }
+.withUrgency th:nth-child(7) { width: 10%; }
+.urgencyCell { white-space: nowrap; }
 
 .table th {
   padding: var(--space-3) var(--space-4);
@@ -290,19 +300,7 @@
 .listPage .late td,
 .listPage .late:hover td { background: var(--late-bg); --color-text-secondary: var(--color-text-secondary-tint); }
 
-/* Request cell: product letter tile, then title + #id. */
-.requestInner { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.productTile {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--color-main-light); /* light, so the selected Split row is the only solid tile */
-  color: var(--color-main);
-  font: 700 var(--admin-card) / 1 var(--font-heading);
-}
+/* Request cell: title + #id (no letter tile). */
 .requestText { display: grid; min-width: 0; }
 .listPage .requestTitle { font-size: var(--admin-body); }
 
@@ -336,7 +334,7 @@
 .listPage .viewRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
 
 /* ---------- Chatbot knowledge dot (Inbox titles) + its legend ---------- */
-/* Green filled = has an answer; grey hollow = no answer yet (shape differs, not only colour). */
+/* Green dot = the chatbot has an answer; no dot = no answer yet. */
 .titleLine { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .titleLine .requestTitle { min-width: 0; }
 .kDot {
@@ -349,7 +347,6 @@
   outline: none;
 }
 .kYes { background: #15803d; }
-.kNo { border: 1.5px solid #9ca3af; background: transparent; }
 .kDot:focus-visible { box-shadow: var(--focus-ring); }
 /* Tooltip: fixed, above the dot, drawn in <body> (so set its own font). */
 .kTip {
@@ -374,7 +371,6 @@
   font-size: var(--admin-small);
   white-space: nowrap;
 }
-.kLegend .kDot + .kDot, .kLegend .kNo { margin-left: var(--space-2); }
 
-/* #id, then the urgency pill (Inbox + Escalated). */
+/* #id (Inbox), then the urgency pill (Escalated). */
 .metaLine { display: inline-flex; align-items: center; gap: 6px; }

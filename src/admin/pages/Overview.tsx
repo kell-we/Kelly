@@ -4,6 +4,7 @@ import { Button } from "@shared/components";
 import { RecentActivity } from "../components/RecentActivity";
 import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
+import { UrgencyPill } from "../components/UrgencyPill";
 import { basePath, me } from "../lib/me";
 import { loadOverview, WEEK_DAYS, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
@@ -241,8 +242,15 @@ function ChatbotTile() {
 }
 
 // ---------- Needs attention ----------
+/**
+ * Urgency first (the Inbox's dot + word), then most late first. Header: "Needs attention · 3 urgent · 4 normal".
+ * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
+ * Status column: partners only. Ecomdy's card lists only escalated requests, so every row would say "Escalated":
+ * the column is dropped there. A partner's card mixes Open, In progress, Waiting, Escalated and Blocked, so it stays.
+ */
 function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
   const now = new Date();
+  const showStatus = !isEcomdy;
 
   return (
     <section className={s.attention} aria-labelledby="ov-attention">
@@ -250,32 +258,23 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
         <h2 id="ov-attention" className={s.cardTitle}>
           Needs attention{" "}
           <span className={s.headCount}>
-            <span className={data.lateCount > 0 ? s.late : undefined}>{data.lateCount} late</span> · {data.todayCount} due today
+            · <span className={data.urgentCount > 0 ? s.urgentCount : undefined}>{data.urgentCount} urgent</span> · {data.normalCount} normal
           </span>
         </h2>
-        {/* The full list in the same order (reply deadline, late first). */}
+        {/* The full list, sorted by urgency like here. */}
         <Link to={isEcomdy ? `${base}/escalated` : `${base}?tab=all`} className={s.seeAll}>See all</Link>
       </div>
       {data.attention.length === 0 ? (
         <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
       ) : (
         <table className={`${s.attentionTable} ${isEcomdy ? s.withPartner : ""}`}>
-          <caption className="sr-only">Open requests by reply deadline: late first, then due today, then the next ones due.</caption>
-          {/* Column widths (the header row is screen-reader only, so the fixed layout takes them from here). */}
-          <colgroup>
-            <col className={s.colTitle} />
-            {isEcomdy && <col className={s.colPartner} />}
-            <col className={s.colProduct} />
-            <col className={s.colStatus} />
-            <col className={s.colOwner} />
-            <col className={s.colDue} />
-          </colgroup>
+          <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), most late first in each group.</caption>
           <thead className="sr-only">
             <tr>
-              <th scope="col">Request</th>
+              <th scope="col">Urgency</th>
+              <th scope="col">Request · product</th>
               {isEcomdy && <th scope="col">Partner</th>}
-              <th scope="col">Product</th>
-              <th scope="col">Status</th>
+              {showStatus && <th scope="col">Status</th>}
               <th scope="col">Owner</th>
               <th scope="col">Reply due</th>
             </tr>
@@ -285,17 +284,17 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
               const due = replyDueText(row, now);
               return (
                 <tr key={row.id}>
-                  <td>
-                    {/* The title is cut with "…"; the #id never is. */}
+                  <td><UrgencyPill urgency={row.urgency} dot /></td>
+                  <td className={s.attRequest}>
+                    {/* Title (cut with "…") over "#id · product" (the Inbox's request cell pattern). */}
                     <span className={s.attTitleCell}>
                       <Link to={`${base}/${isEcomdy ? "escalated" : "requests"}/${row.id}`} className={s.attTitle} title={row.title}>{row.title}</Link>
-                      <span className={s.attId}>#{row.id}</span>
+                      <span className={s.attId} title={`#${row.id} · ${row.productName}`}>#{row.id} · {row.productName}</span>
                     </span>
                   </td>
-                  {isEcomdy && <td className={s.attMuted} title={partnerName ?? undefined}>{partnerName}</td>}
-                  <td className={s.attMuted} title={row.productName}>{row.productName}</td>
-                  <td><StatusPill status={row.status} /></td>
-                  {/* Every request has an owner from the start (auto-assign). */}
+                  {isEcomdy && <td className={s.attMuted}>{partnerName}</td>}
+                  {showStatus && <td><StatusPill status={row.status} /></td>}
+                  {/* Every request has an owner from the start (auto-assign); a tag only when it was reassigned. */}
                   <td><OwnerName row={row} /></td>
                   <td className={s.attDue}>
                     {row.overdue

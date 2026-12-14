@@ -1,4 +1,4 @@
-/* Owner cell: "Mai" + a small grey "Auto" tag when the auto-assign rule picked the owner. */
+/* Owner cell: "Mai" + a small grey "Reassigned" tag only when the team leader reassigned it (auto = no tag). */
 .owner { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auto {

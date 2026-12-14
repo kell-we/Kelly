@@ -298,7 +298,7 @@ function Row({ row, now, base, backSearch, onOpen }: {
   const dueText = row.done ? "Solved" : replyDueText(row, now);
   return (
     <tr className={[s.row, row.overdue && !row.done && s.late, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
-      <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title} product={row.productName}
+      <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title}
         meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} small /></span>} />
       <td>{row.partnerName}</td>
       <EmailCell email={row.email} verified={row.emailVerified} />

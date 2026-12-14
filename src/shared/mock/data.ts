@@ -10,7 +10,8 @@ import type {
 
 export const products: Product[] = [
   { id: "p-wl", name: "White Label" },
-  { id: "p-tta", name: "TikTok Ads agency account" },
+  // Ecomdy's ad accounts. One product name everywhere: "Ads account" (Bel, 14 Dec).
+  { id: "p-tta", name: "Ads account" },
   // Partner products with real names (Brightway's new requests use these).
   { id: "p-topup", name: "Top-up" },
   { id: "p-ads", name: "Ads account" },
@@ -22,12 +23,13 @@ export const products: Product[] = [
   // Nova Growth's own products.
   { id: "p-nova-billing", name: "Billing" },
   { id: "p-nova-topup", name: "Top-up" },
+  { id: "p-nova-ads", name: "Ads account" },
 ];
 
 /** Two made-up white-label partners, so the privacy rule can be tested. */
 export const partners: Partner[] = [
   { id: "pt-bright", name: "Brightway Ads", productIds: ["p-wl", "p-topup", "p-ads", "p-billing"] },
-  { id: "pt-nova", name: "Nova Growth", productIds: ["p-wl", "p-nova-billing", "p-nova-topup"] },
+  { id: "pt-nova", name: "Nova Growth", productIds: ["p-wl", "p-nova-billing", "p-nova-topup", "p-nova-ads"] },
 ];
 
 export const agents: Agent[] = [
@@ -597,8 +599,8 @@ export const conversations: Conversation[] = [
   // Another partner's customer. Brightway must NOT see this one.
   {
     id: "c-7", title: "Add a teammate to an ad account", summary: "Customer wants to add a teammate to their ad account.",
-    customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-wl"], accountId: "AC-10419" },
-    productId: "p-wl", partnerId: "pt-nova", handledBy: "partner", escalation: null,
+    customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-nova-ads"], accountId: "AC-10419" },
+    productId: "p-nova-ads", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
     createdAt: "2026-12-07T00:30:00Z", updatedAt: "2026-12-07T00:30:05Z",
@@ -916,6 +918,53 @@ export const conversations: Conversation[] = [
       { id: "m-53", conversationId: "c-14", from: "team", agentId: "a-hoa", text: "Your account stays blocked: The statement doesn't show the card owner's name. Send a full statement with your name on it.", sentAt: "2026-12-03T02:00:00Z" },
     ],
   },
+  // ---------- More of Ecomdy's own customers: Urgent and Low, so the urgency sort shows (Bel, 14 Dec). ----------
+  // Urgent (rule: Ads stopped after a payment), Open: nobody has replied yet.
+  {
+    id: "c-29", title: "Ads stopped after a top-up", summary: "Customer topped up their ad account, but their ads stopped running right after.",
+    customer: { email: "vinh.cao@example.com", knownAccount: true, productIds: ["p-tta"], accountId: "AC-20188" },
+    productId: "p-tta", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-07T02:00:00Z", updatedAt: "2026-12-07T02:06:00Z",
+    messages: [
+      { id: "m-120", conversationId: "c-29", from: "customer", text: "I topped up my ad account and my ads stopped running right after.", sentAt: "2026-12-07T02:00:00Z" },
+      { id: "m-121", conversationId: "c-29", from: "bot", text: "Ads can pause while a new top-up is checked. They usually start again within a few minutes.", sentAt: "2026-12-07T02:02:00Z" },
+      { id: "m-122", conversationId: "c-29", from: "customer", text: "It's been over an hour and they're still stopped. I still need help.", sentAt: "2026-12-07T02:04:00Z" },
+      { id: "m-123", conversationId: "c-29", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-07T02:06:00Z" },
+    ],
+  },
+  // Urgent (rule: Payment charged twice or failed), In progress (Minh replied) and late.
+  {
+    id: "c-30", title: "Charged twice for one invoice", summary: "Customer's card was charged twice for the same invoice.",
+    customer: { email: "thu.ha@example.com", knownAccount: true, productIds: ["p-ecomdy-billing"], accountId: "AC-20193" },
+    productId: "p-ecomdy-billing", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "waiting_for_team",
+    assigneeId: "a-minh", appealId: null,
+    createdAt: "2026-12-07T02:00:00Z", updatedAt: "2026-12-07T02:08:00Z",
+    messages: [
+      { id: "m-124", conversationId: "c-30", from: "customer", text: "My card was charged twice for the same invoice.", sentAt: "2026-12-07T02:00:00Z" },
+      { id: "m-125", conversationId: "c-30", from: "bot", text: "A second charge is often a hold that drops off in 3–5 working days. Billing → History shows which ones went through.", sentAt: "2026-12-07T02:02:00Z" },
+      { id: "m-126", conversationId: "c-30", from: "customer", text: "Both went through. I still need help.", sentAt: "2026-12-07T02:04:00Z" },
+      { id: "m-127", conversationId: "c-30", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-07T02:06:00Z" },
+      { id: "m-128", conversationId: "c-30", from: "team", agentId: "a-minh", text: "Hi Thu, I can see both charges. I'm checking with our payment provider and will update you here.", sentAt: "2026-12-07T02:08:00Z" },
+    ],
+  },
+  // Low (rule: How-to question), Open.
+  {
+    id: "c-31", title: "How to export a campaign report", summary: "Customer wants to export their Ecomdy Media campaign report as a file.",
+    customer: { email: "bao.lam@example.com", knownAccount: true, productIds: ["p-media"], accountId: "AC-20201" },
+    productId: "p-media", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "general", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-07T02:00:00Z", updatedAt: "2026-12-07T02:06:00Z",
+    messages: [
+      { id: "m-129", conversationId: "c-31", from: "customer", text: "How do I export my campaign report?", sentAt: "2026-12-07T02:00:00Z" },
+      { id: "m-130", conversationId: "c-31", from: "bot", text: "Open Reports, pick the campaign, then choose Download.", sentAt: "2026-12-07T02:02:00Z" },
+      { id: "m-131", conversationId: "c-31", from: "customer", text: "I don't see Download, only Share. I still need help.", sentAt: "2026-12-07T02:04:00Z" },
+      { id: "m-132", conversationId: "c-31", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-07T02:06:00Z" },
+    ],
+  },
 ];
 
 export const blocks: AccountBlock[] = [
@@ -1118,6 +1167,9 @@ moveRequest("c-20", "updated", businessHoursAgo(2));           // Linh asked 2 h
 moveRequest("c-21", "updated", businessHoursAgo(20));          // Solved a few days ago
 moveRequest("c-22", "lastCustomer", businessHoursAgo(4));      // Appeal (Ecomdy Appeals, later)
 moveRequest("c-3", "updated", businessHoursAgo(6));            // Linh replied, waiting to hear back
+moveRequest("c-29", "lastCustomer", businessHoursAgo(0.5));    // Urgent, Open, due in ~30m
+moveRequest("c-30", "lastCustomer", businessHoursAgo(2));      // Urgent, Minh replied, ~1h late
+moveRequest("c-31", "lastCustomer", businessHoursAgo(1));      // Low, Open, due in ~23h
 
 // Escalated to Ecomdy. Ecomdy's reply clock starts when it was escalated (targets: payment 4 h, ad account / general 8 h).
 moveRequest("c-23", "escalation", businessHoursAgo(3));        // Brightway, escalated 3 h ago: Ecomdy due in ~5 h

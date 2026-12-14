@@ -16,7 +16,6 @@ import type { AdminViewer, Conversation, ID, ReplyDue } from "@shared/types";
 import type { Category } from "./library";
 import { getRequestInfo } from "./requestInfo";
 import { changed } from "./store";
-import { startOfWeek } from "./time";
 
 export type Urgency = "urgent" | "normal" | "low";
 export const urgencyOrder: Urgency[] = ["urgent", "normal", "low"];
@@ -37,10 +36,12 @@ export interface UrgencyRule {
   urgency: Urgency;
   /** Always URGENCY_HOURS[urgency]: set by add / update / move, never typed in. */
   replyHours: ReplyHours;
+  /** 2–3 things a customer might write that trigger it (shown small on the card; Test a message matches them too). */
+  examples?: string[];
 }
 
-/** What the rule form sends. The reply time comes from the urgency. */
-export type RuleInput = Omit<UrgencyRule, "id" | "replyHours">;
+/** What the rule form sends. The reply time comes from the urgency. Examples are kept when a rule is edited. */
+export type RuleInput = Omit<UrgencyRule, "id" | "replyHours" | "examples">;
 
 /** Whose rules: "ecomdy" or a partner id. */
 export type RuleScope = "ecomdy" | ID;
@@ -55,21 +56,29 @@ export const FALLBACK_RULE_ID = "ur-other";
  * (appeals and suspensions, invoices and refunds, anything else).
  */
 const seed: UrgencyRule[] = [
-  { id: "ur-pay-failed", category: "payment", text: "Payment charged twice or failed", urgency: "urgent", replyHours: 1 },
-  { id: "ur-ads-stopped", category: "ads", text: "Ads stopped after a payment", urgency: "urgent", replyHours: 1 },
-  { id: "ur-balance", category: "balance", text: "Balance not updated after a top-up", urgency: "urgent", replyHours: 1 },
-  { id: "ur-teammate", category: "accounts", text: "Can't add a teammate", urgency: "normal", replyHours: 4 },
-  { id: "ur-howto", category: "other", text: "How-to question", urgency: "low", replyHours: 24 },
-  { id: "ur-blocked", category: "accounts", text: "Account blocked or suspended", urgency: "urgent", replyHours: 1 },
-  { id: "ur-billing", category: "payment", text: "Invoice, refund or billing details", urgency: "normal", replyHours: 4 },
-  { id: FALLBACK_RULE_ID, category: "other", text: "Anything else", urgency: "normal", replyHours: 4 },
+  { id: "ur-pay-failed", category: "payment", text: "Payment charged twice or failed", urgency: "urgent", replyHours: 1,
+    examples: ["I was charged twice for one top-up", "My card payment failed", "Every card top-up gets declined"] },
+  { id: "ur-ads-stopped", category: "ads", text: "Ads stopped after a payment", urgency: "urgent", replyHours: 1,
+    examples: ["My ads stopped running after I paid", "Campaigns paused even though the payment went through"] },
+  { id: "ur-balance", category: "balance", text: "Balance not updated after a top-up", urgency: "urgent", replyHours: 1,
+    examples: ["My top-up isn't in my balance", "Bank transfer top-up still missing", "Top-up stuck as pending"] },
+  { id: "ur-teammate", category: "accounts", text: "Can't add a teammate", urgency: "normal", replyHours: 4,
+    examples: ["How do I add my teammate to the ad account?", "Teammate invite never arrived"] },
+  { id: "ur-howto", category: "other", text: "How-to question", urgency: "low", replyHours: 24,
+    examples: ["How do I change my ad account time zone?", "Which service should I start with?", "How do I export a report?"] },
+  { id: "ur-blocked", category: "accounts", text: "Account blocked or suspended", urgency: "urgent", replyHours: 1,
+    examples: ["My account was blocked", "Ad account suspended with no reason", "I'd like to appeal a block"] },
+  { id: "ur-billing", category: "payment", text: "Invoice, refund or billing details", urgency: "normal", replyHours: 4,
+    examples: ["I need an invoice with my tax number", "Refund my unused balance", "Can't download last month's invoice"] },
+  { id: FALLBACK_RULE_ID, category: "other", text: "Anything else", urgency: "normal", replyHours: 4,
+    examples: ["Dashboard keeps logging me out", "Pixel not tracking purchases", "The dashboard won't load on my phone"] },
 ];
 
 /** Each side starts with its own copy. Changing one side's rules never touches another side's. */
 const rulesByScope = new Map<RuleScope, UrgencyRule[]>();
 function rulesOf(scope: RuleScope): UrgencyRule[] {
   let list = rulesByScope.get(scope);
-  if (!list) { list = seed.map((r) => ({ ...r })); rulesByScope.set(scope, list); }
+  if (!list) { list = seed.map((r) => ({ ...r, examples: r.examples && [...r.examples] })); rulesByScope.set(scope, list); }
   return list;
 }
 
@@ -85,14 +94,16 @@ export function linkedCount(rule: UrgencyRule, conversations: Conversation[], sc
 }
 
 /**
- * How many of this side's requests matched the rule this week (created since Monday 00:00, the same week as the
- * Overview chart's "Requests this week"). Only requests with a ruleId count (lib/requestInfo).
+ * How many of this side's requests matched the rule "this week": created in the last 7 days (a rolling week, so
+ * the count doesn't drop to 0 every Monday morning). Only requests the chatbot handed over (not still with the bot)
+ * and linked to the rule (lib/requestInfo ruleId) count. Note: the Overview chart's week starts on Monday instead.
  */
 export function matchedThisWeek(rule: UrgencyRule, conversations: Conversation[], scope: RuleScope, now: Date = new Date()): number {
-  const from = startOfWeek(now).getTime();
+  const from = now.getTime() - 7 * 86400_000;
   return conversations.filter((c) => {
     const at = new Date(c.createdAt).getTime();
-    return scopeOfRequest(c) === scope && getRequestInfo(c.id)?.ruleId === rule.id && at >= from && at <= now.getTime();
+    return c.status !== "bot_answering" && scopeOfRequest(c) === scope && getRequestInfo(c.id)?.ruleId === rule.id
+      && at >= from && at <= now.getTime();
   }).length;
 }
 
@@ -106,8 +117,9 @@ const words = (text: string) => text.toLowerCase().split(/[^a-z]+/).filter((w) =
 const sameWord = (a: string, b: string) => (a.length < 5 || b.length < 5 ? a === b : a.slice(0, 5) === b.slice(0, 5));
 
 /**
- * Preview only: which rule a customer message would match, by shared keywords with the rule text.
- * Most shared words wins; a tie goes to the more urgent rule. No shared word → "Anything else".
+ * Preview only: which rule a customer message would match, by shared keywords with the rule text or one of its
+ * example phrases (the best of them counts). Most shared words wins; a tie goes to the more urgent rule.
+ * No shared word → "Anything else" (its examples are only shown, never matched: it's what's left over).
  * (The real chatbot reads the whole chat.)
  */
 export function previewMatch(scope: RuleScope, message: string): UrgencyRule {
@@ -115,7 +127,8 @@ export function previewMatch(scope: RuleScope, message: string): UrgencyRule {
   let best: { rule: UrgencyRule; score: number } | null = null;
   for (const rule of listRules(scope)) { // Urgent first, so the first of a tie is the most urgent
     if (rule.id === FALLBACK_RULE_ID) continue;
-    const score = words(rule.text).filter((w) => said.some((m) => sameWord(w, m))).length;
+    const shared = (text: string) => words(text).filter((w) => said.some((m) => sameWord(w, m))).length;
+    const score = Math.max(shared(rule.text), ...(rule.examples ?? []).map(shared));
     if (score > 0 && (!best || score > best.score)) best = { rule, score };
   }
   const list = rulesOf(scope);
@@ -188,10 +201,21 @@ export function urgencyOf(c: Conversation): RequestUrgency {
  * When a reply is due, from the request's urgency. Same clock as before (Kelly's replyDue: starts at the
  * customer's latest message or the escalation, paused while waiting for the customer, working hours);
  * only the number of hours comes from the rule now.
+ *
+ * In progress after the team replied ("team_replied": the team said it would follow up, e.g. c-3): Kelly's clock
+ * stops there, but In progress always needs a reply due (Bel's rule). So the clock runs again from the latest
+ * message in the chat, with the same urgency hours. Waiting for customer stays paused; Solved has none.
  */
 export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue {
   const hours = urgencyOf(c).replyHours;
-  return replyDue(c, [{ scope: { side: "ecomdy" }, issueType: c.issueType ?? "general", businessHours: hours }], now);
+  const target = [{ scope: { side: "ecomdy" as const }, issueType: c.issueType ?? "general", businessHours: hours }];
+  if (c.status === "team_replied") {
+    const last = c.messages.at(-1);
+    // Same clock, started at the team's reply: as if the customer's turn ended there.
+    const from = last ? [...c.messages, { ...last, from: "customer" as const }] : c.messages;
+    return replyDue({ ...c, status: "waiting_for_team", messages: from }, target, now);
+  }
+  return replyDue(c, target, now);
 }
 
 /** Request detail → Change urgency. A reason is required. */

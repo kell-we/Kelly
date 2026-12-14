@@ -233,6 +233,25 @@ export const requestInfo: Record<ID, RequestInfo> = {
     chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "chatbot",
     assignedTo: "a-minh", assignedBy: "auto",
   },
+  // Urgent and Low, so the Ecomdy Inbox's urgency sort shows all three groups.
+  "c-29": {
+    customerEmail: "vinh.cao@example.com", emailStatus: "verified",
+    ruleId: "ur-ads-stopped",
+    chatbotCanAnswer: false, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-linh", assignedBy: "auto",
+  },
+  "c-30": {
+    customerEmail: "thu.ha@example.com", emailStatus: "verified",
+    ruleId: "ur-pay-failed",
+    chatbotCanAnswer: false, rating: { chatbot: null, team: null }, answeredBy: "team",
+    assignedTo: "a-minh", assignedBy: "auto",
+  },
+  "c-31": {
+    customerEmail: "bao.lam@example.com", emailStatus: "verified",
+    ruleId: "ur-howto",
+    chatbotCanAnswer: true, rating: { chatbot: 3, team: null }, answeredBy: "chatbot",
+    assignedTo: "a-linh", assignedBy: "auto",
+  },
 };
 
 /**
@@ -312,7 +331,7 @@ export type StatsScope = "ecomdy" | ID;
 /*
  * Matches the requests where a person replied (answeredBy "team" above): Hoa on c-1, c-2, c-6, c-14, c-28
  * (c-1 rated 5, c-14 rated 2), Mai on c-23, Tuan on c-25, Vy on c-24, Linh on c-3, c-18, c-20, c-28
- * (c-3 rated 4; c-28 rated 5, Linh solved it), Minh on c-19, c-21 (c-21 rated 4).
+ * (c-3 rated 4; c-28 rated 5, Linh solved it), Minh on c-19, c-21, c-30 (c-21 rated 4).
  * The rest of the 30 days isn't in the sample list.
  */
 export const overviewStats: Record<StatsScope, OverviewStats> = {

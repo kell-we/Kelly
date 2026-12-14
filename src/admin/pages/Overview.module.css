@@ -344,34 +344,26 @@
 .view:hover { border-color: var(--color-main); background-color: var(--ov-tint); }
 
 /* ---------- Needs attention ---------- */
+.urgentCount { color: #b91c1c; font-weight: 600; }
 .headCount { margin-left: var(--space-2); color: var(--color-text-secondary); font: 400 var(--admin-small) / 1 var(--font-body); font-variant-numeric: tabular-nums; }
 
-.attentionTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
-.attentionTable td { padding: 12px var(--space-2); border-top: 1px solid #f3f4f6; vertical-align: middle; transition: background-color var(--motion-fast) var(--ease-out); }
+/* Auto layout: every column is as wide as its content (no wrapping); the request column takes what's left and cuts
+   its title with "…". So pills, owners and "Late by" never overlap, whatever the card's width. */
+.attentionTable { width: 100%; border-collapse: collapse; table-layout: auto; font-size: var(--admin-body); }
+.attentionTable td { width: 1%; padding: 10px var(--space-2); border-top: 1px solid #f3f4f6; vertical-align: middle; white-space: nowrap; transition: background-color var(--motion-fast) var(--ease-out); }
 .attentionTable tbody tr:hover td { background-color: #f9fafb; }
 .attentionTable tbody tr:first-child td { border-top: 0; }
 .attentionTable td:first-child { padding-left: 0; }
 .attentionTable td:last-child { padding-right: 0; }
-/* Columns (<colgroup>): request (~40%) · product · status · owner · reply due (+ partner on Ecomdy). */
-.colTitle { width: 40%; }
-.colProduct { width: 12%; }
-.colStatus { width: 15%; }
-.colOwner { width: 18%; }
-.colDue { width: 15%; }
-.withPartner .colTitle { width: 34%; }
-.withPartner .colPartner { width: 13%; }
-.withPartner .colProduct { width: 10%; }
-.withPartner .colStatus { width: 13%; }
-.withPartner .colOwner { width: 17%; }
-.withPartner .colDue { width: 13%; }
+.attentionTable td.attRequest { width: 100%; max-width: 0; }
 
-/* Title shrinks with "…"; the #id keeps its full width. */
-.attTitleCell { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+/* Request: title (cut with "…") over a small grey line "#id · product", like the Inbox's request cell. */
+.attTitleCell { display: grid; min-width: 0; }
 .attTitle { overflow: hidden; min-width: 0; color: var(--color-text); font-weight: 600; text-decoration: none; text-overflow: ellipsis; border-radius: 4px; }
 .attTitle:hover { color: var(--color-main); text-decoration: underline; }
 .attTitle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.attId { flex: none; margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); }
-.attMuted { overflow: hidden; color: var(--color-text-secondary); white-space: nowrap; text-overflow: ellipsis; }
+.attId { overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; }
+.attMuted { color: var(--color-text-secondary); }
 .attDue { color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
 
 /* ---------- Loading / error ---------- */
