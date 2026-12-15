@@ -246,3 +246,32 @@ export const library = {
     return r;
   },
 };
+
+// ---------- Chatbot settings (Chatbot knowledge → Chatbot settings tab) ----------
+// Each side has its own (a partner's never changes Ecomdy's). In memory, like the rest of the fake data.
+
+export const QUESTION_LIMIT_DEFAULT = 10;
+export const QUESTION_LIMIT_MIN = 3;
+export const QUESTION_LIMIT_MAX = 30;
+/** What customers see as the sender of bot replies (and of staff replies): the same name, not editable. */
+export const BOT_DISPLAY_NAME = "Support team";
+
+export interface ChatbotSettings {
+  /** How many questions a customer can ask in one chat before the chatbot hands the chat to the team. */
+  questionLimit: number;
+}
+
+const chatbotSettingsBySide = new Map<string, ChatbotSettings>();
+const sideKey = (viewer: AdminViewer) => (viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId);
+
+export const getChatbotSettings = (viewer: AdminViewer): ChatbotSettings =>
+  ({ ...(chatbotSettingsBySide.get(sideKey(viewer)) ?? { questionLimit: QUESTION_LIMIT_DEFAULT }) });
+
+/** Throws with a message the form shows if the limit is out of range. */
+export function saveChatbotSettings(viewer: AdminViewer, next: ChatbotSettings): void {
+  const n = next.questionLimit;
+  if (!Number.isInteger(n) || n < QUESTION_LIMIT_MIN || n > QUESTION_LIMIT_MAX) {
+    throw new Error(`Enter a whole number from ${QUESTION_LIMIT_MIN} to ${QUESTION_LIMIT_MAX}.`);
+  }
+  chatbotSettingsBySide.set(sideKey(viewer), { ...next });
+}

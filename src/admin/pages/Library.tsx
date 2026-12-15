@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
@@ -12,7 +12,7 @@ import { basePath, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import {
-  TECHNICAL_LABEL, canEditTechnical, categoryOf, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
+  BOT_DISPLAY_NAME, QUESTION_LIMIT_MAX, QUESTION_LIMIT_MIN, TECHNICAL_LABEL, canEditTechnical, getChatbotSettings, saveChatbotSettings, categoryOf, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
   matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, withExtraAnswers, withSampleAnswer, withSampleQuestion,
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
@@ -43,6 +43,10 @@ import s from "./Library.module.css";
  * (its products + website). Technical answers are EDITABLE here (Ecomdy writes them; Common issues adds them too):
  * editing or turning one off changes what every partner sees.
  */
+
+type View = "answers" | "rules" | "settings";
+/** The page tabs, in order (?view=rules / ?view=settings; Answers has no param). */
+const VIEWS: View[] = ["answers", "rules", "settings"];
 
 interface Loaded {
   answers: BotAnswer[];
@@ -120,7 +124,8 @@ export function Library() {
 
   const tabParam = params.get("tab");
   const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot"; // the Type dropdown
-  const view: "answers" | "rules" = params.get("view") === "rules" ? "rules" : "answers";
+  const viewParam = params.get("view");
+  const view: View = viewParam === "rules" || viewParam === "settings" ? viewParam : "answers";
   const catParam = params.get("cat");
   const cat: CategoryTab = isCategoryTab(catParam) ? catParam : "all"; // the category tabs
   // Sliding underline under the page tab (Answers | Urgency rules).
@@ -254,34 +259,37 @@ export function Library() {
           <p className={s.lead}>The chatbot is only as good as its answers.</p>
           <BotStats />
         </div>
-        {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules). */}
-        {view === "answers" ? (
+        {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules).
+            Chatbot settings has its own primary button (Save changes), so none here. */}
+        {view === "settings" ? null : view === "answers" ? (
           <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
         ) : isAdmin ? (
           <Button onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>Add rule</Button>
         ) : null}
       </header>
 
-      {/* Answers | Urgency rules 🔒: plain underline tabs (internal rules: the lock says customers never see them). */}
+      {/* Answers | Urgency rules 🔒 | Chatbot settings: plain underline tabs (the lock: customers never see the rules). */}
       <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Chatbot knowledge">
-        {(["answers", "rules"] as const).map((v) => (
+        {VIEWS.map((v, i) => (
           <button key={v} type="button" role="tab" id={`library-view-${v}`} aria-selected={view === v} aria-controls="library-panel"
             tabIndex={view === v ? 0 : -1} className={s.tab}
             onClick={() => { setNotice(null); setParam("view", v === "answers" ? null : v); }}
             onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
               e.preventDefault();
-              const next = v === "answers" ? "rules" : "answers";
+              const next = VIEWS[(i + (e.key === "ArrowRight" ? 1 : -1) + VIEWS.length) % VIEWS.length];
               setParam("view", next === "answers" ? null : next);
               document.getElementById(`library-view-${next}`)?.focus();
             }}>
-            {v === "answers" ? "Answers" : <><LockIcon />Urgency rules<span className="sr-only"> (internal: customers never see these)</span></>}
+            {v === "answers" ? "Answers"
+              : v === "rules" ? <><LockIcon />Urgency rules<span className="sr-only"> (internal: customers never see these)</span></>
+              : "Chatbot settings"}
           </button>
         ))}
       </div>
 
-      {/* One filter row: category chips (with counts) on the left; search, product and type on the right. */}
-      <div className={s.filters}>
+      {/* One filter row: category chips (with counts) on the left; search, product and type on the right. Not on Chatbot settings. */}
+      {view !== "settings" && <div className={s.filters}>
         <div className={s.chips} role="group" aria-label="Category">
           {categoryTabs.map((c) => (
             <button key={c.id} type="button" className={s.chip} aria-pressed={cat === c.id}
@@ -311,7 +319,7 @@ export function Library() {
               options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
           )}
         </div>
-      </div>
+      </div>}
 
       {/* Urgency rules: "Test a message" (full width, under the search); its result is a row inside it. */}
       {view === "rules" && data && (
@@ -361,14 +369,16 @@ export function Library() {
           </p>
         )}
 
-        {state.kind === "error" && (
+        {view === "settings" && <ChatbotSettingsForm canEdit={isAdmin} />}
+
+        {view !== "settings" && state.kind === "error" && (
           <div className={s.error} role="alert">
             <p>⚠ Couldn't load chatbot knowledge. {state.message}</p>
             <Button variant="secondary" onClick={reload}>Try again</Button>
           </div>
         )}
 
-        {state.kind === "loading" && <LoadingTable />}
+        {view !== "settings" && state.kind === "loading" && <LoadingTable />}
 
         {data && view === "rules" && (
           <>
@@ -698,5 +708,63 @@ function LoadingTable() {
       </table>
       <span className="sr-only" role="status">Loading chatbot knowledge…</span>
     </div>
+  );
+}
+
+/**
+ * Chatbot settings tab: this side's own (lib/library). Question limit (3–30, default 10) and the name bot replies
+ * show as (read only: "Support team"). One primary button, Save changes; "Saved" shows after saving.
+ * Admins change it; Agents see it read only, like the Urgency rules.
+ */
+function ChatbotSettingsForm({ canEdit }: { canEdit: boolean }) {
+  const [saved, setSaved] = useState(() => getChatbotSettings(me));
+  const [limit, setLimit] = useState(String(saved.questionLimit));
+  const [error, setError] = useState<string | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+  const id = useId();
+  const changed = limit.trim() !== String(saved.questionLimit);
+
+  function save() {
+    try {
+      saveChatbotSettings(me, { questionLimit: /^\d+$/.test(limit.trim()) ? Number(limit) : NaN });
+      const next = getChatbotSettings(me);
+      setSaved(next);
+      setLimit(String(next.questionLimit));
+      setError(null);
+      setJustSaved(true);
+    } catch (e) {
+      setError(errorText(e));
+      setJustSaved(false);
+    }
+  }
+
+  return (
+    <section className={s.settingsCard} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="sr-only">Chatbot settings</h2>
+      <div className={s.field}>
+        <label htmlFor={`${id}-limit`} className={s.fieldLabel}>Question limit</label>
+        <input id={`${id}-limit`} type="number" inputMode="numeric" className={s.numberInput}
+          min={QUESTION_LIMIT_MIN} max={QUESTION_LIMIT_MAX} step={1} value={limit} disabled={!canEdit}
+          aria-invalid={error ? true : undefined} aria-describedby={`${id}-limit-help${error ? ` ${id}-limit-err` : ""}`}
+          onChange={(e) => { setLimit(e.target.value); setError(null); setJustSaved(false); }} />
+        <p id={`${id}-limit-help`} className={s.fieldHelp}>
+          How many questions a customer can ask in one chat. After that, the chatbot hands the chat to your team.
+        </p>
+        {error && <p id={`${id}-limit-err`} className={s.fieldError} role="alert">⚠ {error}</p>}
+      </div>
+      <div className={s.field}>
+        <span id={`${id}-name`} className={s.fieldLabel}>Bot replies show as</span>
+        <p className={s.readOnly} aria-labelledby={`${id}-name`} aria-describedby={`${id}-name-help`}>{BOT_DISPLAY_NAME}</p>
+        <p id={`${id}-name-help`} className={s.fieldHelp}>Customers see the same name for the chatbot and your team.</p>
+      </div>
+      {canEdit ? (
+        <div className={s.saveRow}>
+          <Button onClick={save} disabled={!changed}>Save changes</Button>
+          {justSaved && <span className={s.saved} role="status">✓ Saved</span>}
+        </div>
+      ) : (
+        <p className={s.fieldHelp}>Only admins can change these.</p>
+      )}
+    </section>
   );
 }

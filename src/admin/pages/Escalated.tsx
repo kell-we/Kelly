@@ -10,7 +10,7 @@ import { SplitView, ViewSwitch, listMorphClass, useListView } from "../component
 import { WhyText } from "../components/WhyPill";
 import { basePath, me } from "../lib/me";
 import {
-  byUrgency, isEscalatedToEcomdy, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
+  byUrgency, isEscalatedToEcomdy, redLate, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
 } from "../lib/requests";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import { fullDateText, todayLabel } from "../lib/time";
@@ -298,7 +298,7 @@ function Row({ row, now, base, backSearch, onOpen }: {
 }) {
   const dueText = row.done ? "Solved" : replyDueText(row, now);
   return (
-    <tr className={[s.row, row.overdue && !row.done && s.late, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={[s.row, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
       <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title}
         meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} small /></span>} />
       <td>{row.partnerName}</td>
@@ -308,7 +308,8 @@ function Row({ row, now, base, backSearch, onOpen }: {
       {/* Auto-assigned to Ecomdy staff when it arrives ("Auto"), or reassigned by the team leader. */}
       <td><OwnerName row={row} /></td>
       <td className={s.due} title={row.dueAt && !row.done ? `Due ${fullDateText(row.dueAt)}` : undefined}>
-        {row.overdue && !row.done ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+        {/* Red "Late by" only for Urgent; Normal and Low stay grey. No row tint. */}
+        {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
       </td>
     </tr>
   );

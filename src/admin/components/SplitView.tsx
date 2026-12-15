@@ -5,7 +5,7 @@ import { canAct } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID } from "@shared/types";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
-import { firstCustomerMessage, nextAction, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
+import { firstCustomerMessage, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
 import { OwnerName } from "./OwnerName";
 import { StatusPill } from "./StatusPill";
 import s from "./SplitView.module.css";
@@ -263,7 +263,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
             )}
             {rows.map((r) => {
               const isSel = r.id === selected?.id;
-              const late = r.overdue && !r.done;
+              const late = redLate(r); // red only for Urgent (Normal and Low: grey)
               return (
                 <li
                   key={r.id}
@@ -331,7 +331,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
 }) {
   const c = row.conversation;
   const appeal = c.appealId ? appeals?.get(c.appealId) : undefined;
-  const late = row.overdue && !row.done;
+  const late = redLate(row); // red only for Urgent (Normal and Low: grey)
   const due = row.done ? "Solved" : replyDueText(row, now);
   const first = firstCustomerMessage(c);
   // Handled by the other team (e.g. a partner looking at a request Ecomdy took): nothing to do here but look.

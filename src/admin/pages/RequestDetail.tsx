@@ -13,7 +13,7 @@ import { OwnerName } from "../components/OwnerName";
 import { ReassignModal } from "../components/ReassignModal";
 import { isTeamLeader, ownerOf } from "../lib/owners";
 import { UrgencyPill } from "../components/UrgencyPill";
-import { changeUrgency, urgencyLabel, urgencyOf } from "../lib/urgencyRules";
+import { changeUrgency, scopeOfRequest, urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
@@ -24,7 +24,7 @@ import { library } from "../lib/library";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, me } from "../lib/me";
 import {
-  ESCALATION_OWNER, accountNote, ecomdySection, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, replyDueText, requestPath, requestStatus,
+  ESCALATION_OWNER, accountNote, ecomdySection, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
@@ -302,8 +302,8 @@ function RequestDetail({ id }: { id: ID }) {
             {!solved && !decided && !ecomdyAppeal && (
               <div>
                 <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
-                {/* Same as the lists: red "Late by …" (no icon) or grey; the full date on hover. */}
-                <dd className={row.overdue ? s.late : s.dueGrey} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
+                {/* Same as the lists: red "Late by …" only for Urgent (appeals: when the decision is late), else grey; the full date on hover. */}
+                <dd className={(c.appealId ? row.overdue : redLate(row)) ? s.late : s.dueGrey} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
                   {c.appealId && row.dueAt ? (
                     row.overdue ? <>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {dueDateText(row.dueAt)})</span></> : dueDateText(row.dueAt)
                   ) : dueText}
@@ -556,6 +556,7 @@ function RequestDetail({ id }: { id: ID }) {
       <ChangeUrgencyModal
         open={urgencyOpen}
         current={urg.urgency}
+        scope={scopeOfRequest(c)}
         onClose={() => setUrgencyOpen(false)}
         onSave={async (to, reason) => {
           changeUrgency(c, to, reason, me.agentId);

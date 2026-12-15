@@ -7,11 +7,16 @@
  * - A request is linked to the rule it matched (lib/requestInfo ruleId). Its urgency and reply deadline come
  *   from that rule, so editing a rule changes every request linked to it.
  * - "Change urgency" on Request detail overrides one request (new urgency + a required reason); the reply time
- *   then follows the new urgency (Urgent 1h, Normal 4h, Low 24h).
- * - Reply times are working hours, like the rest of the admin (9:00–17:00, Mon–Fri, UTC+7).
+ *   then follows the new urgency.
+ * - Reply time per urgency (Sơn: urgency, not time, is the one source): each side sets its own hours in
+ *   Settings → "Reply time per urgency" (defaults Urgent 1h, Normal 4h, Low 24h). The board, the rule form,
+ *   Change urgency and every reply due read them, so saving Settings changes all of them.
+ * - Reply due = when the request was created + its urgency's reply time. Working hours, like the rest of the admin
+ *   (9:00–17:00, Mon–Fri, UTC+7). Paused while waiting for the customer; none once solved.
+ * - Appeals don't use this: they have their own "Decide by" (APPEAL_DECIDE_HOURS after the appeal was sent).
  * - Fake and in memory, like the fake api: a page refresh resets everything.
  */
-import { replyDue } from "@shared/api";
+import { addBusinessHours } from "@shared/api";
 import type { AdminViewer, Conversation, ID, ReplyDue } from "@shared/types";
 import type { Category } from "./library";
 import { getRequestInfo } from "./requestInfo";
@@ -24,9 +29,14 @@ export const urgencyLabel: Record<Urgency, string> = { urgent: "Urgent", normal:
 export const urgencyRank: Record<Urgency, number> = { urgent: 0, normal: 1, low: 2 };
 
 /** Reply times, in working hours. */
-export type ReplyHours = 1 | 4 | 24;
-/** Reply time that goes with each urgency. A rule's reply time always follows its urgency (the board's columns). */
-export const URGENCY_HOURS: Record<Urgency, ReplyHours> = { urgent: 1, normal: 4, low: 24 };
+export type ReplyHours = number;
+/** Default reply time per urgency, until a side changes it in Settings. */
+export const DEFAULT_URGENCY_HOURS: Record<Urgency, ReplyHours> = { urgent: 1, normal: 4, low: 24 };
+/** Settings' limits for one reply time (working hours). */
+export const REPLY_HOURS_MIN = 1;
+export const REPLY_HOURS_MAX = 80; // two working weeks, like the other hour boxes in Settings
+/** Appeals: decide within this many working hours of the appeal being sent (their own clock, not the urgency's). */
+export const APPEAL_DECIDE_HOURS = 24;
 
 export interface UrgencyRule {
   id: ID;
@@ -34,7 +44,7 @@ export interface UrgencyRule {
   /** Plain text, e.g. "Payment charged twice or failed". */
   text: string;
   urgency: Urgency;
-  /** Always URGENCY_HOURS[urgency]: set by add / update / move, never typed in. */
+  /** Always this side's reply time for its urgency (Settings): set by add / update / move / Settings, never typed in. */
   replyHours: ReplyHours;
   /** 2–3 things a customer might write that trigger it (shown small on the card; Test a message matches them too). */
   examples?: string[];
@@ -74,11 +84,33 @@ const seed: UrgencyRule[] = [
     examples: ["Dashboard keeps logging me out", "Pixel not tracking purchases", "The dashboard won't load on my phone"] },
 ];
 
+// ---------- Reply time per urgency (Settings) ----------
+
+const hoursByScope = new Map<RuleScope, Record<Urgency, ReplyHours>>();
+/** This side's reply time for each urgency. */
+export const replyHoursOf = (scope: RuleScope): Record<Urgency, ReplyHours> => ({ ...(hoursByScope.get(scope) ?? DEFAULT_URGENCY_HOURS) });
+/** This side's reply time for one urgency. */
+export const hoursFor = (scope: RuleScope, u: Urgency): ReplyHours => (hoursByScope.get(scope) ?? DEFAULT_URGENCY_HOURS)[u];
+
+/** Settings → Reply time per urgency → Save. Every rule, reply due and the board follow at once. */
+export function setReplyHours(scope: RuleScope, hours: Record<Urgency, ReplyHours>): void {
+  for (const u of urgencyOrder) {
+    const h = hours[u];
+    if (!Number.isInteger(h) || h < REPLY_HOURS_MIN || h > REPLY_HOURS_MAX) throw new Error(`Reply times must be whole hours from ${REPLY_HOURS_MIN} to ${REPLY_HOURS_MAX}.`);
+  }
+  hoursByScope.set(scope, { ...hours });
+  rulesOf(scope).forEach((r) => { r.replyHours = hours[r.urgency]; });
+  changed();
+}
+
 /** Each side starts with its own copy. Changing one side's rules never touches another side's. */
 const rulesByScope = new Map<RuleScope, UrgencyRule[]>();
 function rulesOf(scope: RuleScope): UrgencyRule[] {
   let list = rulesByScope.get(scope);
-  if (!list) { list = seed.map((r) => ({ ...r, examples: r.examples && [...r.examples] })); rulesByScope.set(scope, list); }
+  if (!list) {
+    list = seed.map((r) => ({ ...r, replyHours: hoursFor(scope, r.urgency), examples: r.examples && [...r.examples] }));
+    rulesByScope.set(scope, list);
+  }
   return list;
 }
 
@@ -138,7 +170,7 @@ export function previewMatch(scope: RuleScope, message: string): UrgencyRule {
 let nextId = 1;
 export const urgencyRules = {
   add(scope: RuleScope, input: RuleInput): UrgencyRule {
-    const rule = { ...input, replyHours: URGENCY_HOURS[input.urgency], id: `ur-new-${nextId++}` };
+    const rule = { ...input, replyHours: hoursFor(scope, input.urgency), id: `ur-new-${nextId++}` };
     rulesOf(scope).push(rule);
     changed(); // lists and deadlines re-read
     return rule;
@@ -146,7 +178,7 @@ export const urgencyRules = {
   update(scope: RuleScope, id: ID, input: RuleInput): void {
     const rule = rulesOf(scope).find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
-    Object.assign(rule, input, { replyHours: URGENCY_HOURS[input.urgency] });
+    Object.assign(rule, input, { replyHours: hoursFor(scope, input.urgency) });
     changed();
   },
   /** Board: drag to a column, or "Move to". The reply time follows the new urgency. */
@@ -154,7 +186,7 @@ export const urgencyRules = {
     const rule = rulesOf(scope).find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
     rule.urgency = urgency;
-    rule.replyHours = URGENCY_HOURS[urgency];
+    rule.replyHours = hoursFor(scope, urgency);
     changed();
   },
   /** Requests linked to it fall back to "Anything else" (or Normal 4h if that's gone too). */
@@ -193,29 +225,20 @@ export function ruleFor(c: Conversation): UrgencyRule {
 export function urgencyOf(c: Conversation): RequestUrgency {
   const rule = ruleFor(c);
   const change = changes.get(c.id) ?? null;
-  if (change) return { urgency: change.to, replyHours: URGENCY_HOURS[change.to], rule, change };
-  return { urgency: rule.urgency, replyHours: rule.replyHours, rule, change: null };
+  const urgency = change ? change.to : rule.urgency;
+  return { urgency, replyHours: hoursFor(scopeOfRequest(c), urgency), rule, change };
 }
 
 /**
- * When a reply is due, from the request's urgency. Same clock as before (Kelly's replyDue: starts at the
- * customer's latest message or the escalation, paused while waiting for the customer, working hours);
- * only the number of hours comes from the rule now.
- *
- * In progress after the team replied ("team_replied": the team said it would follow up, e.g. c-3): Kelly's clock
- * stops there, but In progress always needs a reply due (Bel's rule). So the clock runs again from the latest
- * message in the chat, with the same urgency hours. Waiting for customer stays paused; Solved has none.
+ * When a reply is due (Sơn: urgency, not time): created time + the reply time of the request's urgency
+ * (this side's Settings), in working hours. One rule for every request that needs a reply (Needs reply and
+ * In progress, escalated ones too). Waiting for customer: paused (no due). Solved, closed or still with the chatbot: none.
+ * Appeals use their own "Decide by" instead (lib/requests appealDecideBy).
  */
 export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue {
-  const hours = urgencyOf(c).replyHours;
-  const target = [{ scope: { side: "ecomdy" as const }, issueType: c.issueType ?? "general", businessHours: hours }];
-  if (c.status === "team_replied") {
-    const last = c.messages.at(-1);
-    // Same clock, started at the team's reply: as if the customer's turn ended there.
-    const from = last ? [...c.messages, { ...last, from: "customer" as const }] : c.messages;
-    return replyDue({ ...c, status: "waiting_for_team", messages: from }, target, now);
-  }
-  return replyDue(c, target, now);
+  if (c.status !== "waiting_for_team" && c.status !== "team_replied") return { dueAt: null, overdue: false };
+  const due = addBusinessHours(c.createdAt, urgencyOf(c).replyHours);
+  return { dueAt: due.toISOString(), overdue: due.getTime() < now.getTime() };
 }
 
 /** Request detail → Change urgency. A reason is required. */

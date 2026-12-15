@@ -3,13 +3,14 @@ import type { ID } from "@shared/types";
 import { categoryTabs } from "../lib/library";
 import { prefersReducedMotion } from "../lib/motion";
 import {
-  FALLBACK_RULE_ID, URGENCY_HOURS, hoursLabel, urgencyLabel, urgencyOrder, type Urgency, type UrgencyRule,
+  FALLBACK_RULE_ID, hoursFor, hoursLabel, scopeOfViewer, urgencyLabel, urgencyOrder, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
+import { me } from "../lib/me";
 import s from "./RulesBoard.module.css";
 import { NotUsedTag } from "./NotUsedTag";
 
-/** "reply in 1h": the reply time comes from the column, so cards don't repeat it. */
-const replyIn = (u: Urgency) => `reply in ${hoursLabel(URGENCY_HOURS[u])}`;
+/** "reply in 1h": the reply time comes from the column (this side's Settings → Reply time per urgency), so cards don't repeat it. */
+const replyIn = (u: Urgency) => `reply in ${hoursLabel(hoursFor(scopeOfViewer(me), u))}`;
 /** "Urgent · reply in 1h" (preview result, toasts). */
 export const urgencyLine = (u: Urgency) => `${urgencyLabel[u]} · ${replyIn(u)}`;
 

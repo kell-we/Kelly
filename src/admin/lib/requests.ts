@@ -24,7 +24,8 @@
 import { hasStarted, ownerOf } from "./owners";
 import type { AssignedBy } from "./requestInfo";
 import { businessHoursBetween } from "./time";
-import { ruleReplyDue, urgencyOf, urgencyRank, type Urgency } from "./urgencyRules";
+import { addBusinessHours } from "@shared/api";
+import { APPEAL_DECIDE_HOURS, ruleReplyDue, urgencyOf, urgencyRank, type Urgency } from "./urgencyRules";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Partner, Product, ReplyTimeTarget } from "@shared/types";
 
 export type RequestStatus = "open" | "in_progress" | "waiting" | "escalated" | "solved" | "blocked";
@@ -190,17 +191,30 @@ export const requestTitle = (c: Conversation) => c.title?.trim() || firstCustome
 
 type RowData = {
   team: Agent[]; products: Product[];
-  /** Not used any more: reply deadlines come from the urgency rules. Kept until Settings' reply-time targets go. */
+  /** Not used any more: reply deadlines come from the urgency (Settings → Reply time per urgency). */
   targets?: ReplyTimeTarget[];
   /** Appeals by id, so decided appeals show right. Missing = treated as not decided yet. */
   appeals?: Map<ID, Appeal>;
 };
 
+/**
+ * Appeals' own "Decide by": APPEAL_DECIDE_HOURS working hours after the appeal was sent (the request's created time
+ * if the appeal isn't loaded). Not from the urgency. None once it's decided or solved.
+ */
+export function appealDecideBy(c: Conversation, appeal: Appeal | undefined, now: Date = new Date()): { dueAt: string | null; overdue: boolean } {
+  if (c.status === "solved" || c.status === "closed" || (appeal && (appeal.status === "unblocked" || appeal.status === "kept_blocked"))) return { dueAt: null, overdue: false };
+  const due = addBusinessHours(appeal?.sentAt ?? c.createdAt, APPEAL_DECIDE_HOURS);
+  return { dueAt: due.toISOString(), overdue: due.getTime() < now.getTime() };
+}
+
+/** "Late by" is red only for Urgent requests (Sơn: urgency, not time). Normal and Low show it in grey. */
+export const redLate = (row: Pick<InboxRow, "overdue" | "urgency" | "done">) => row.overdue && !row.done && row.urgency === "urgent";
+
 /** One request as the admin screens show it (status, owner, product, reply due). Pass it through withLocal() first. */
 export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): InboxRow {
   const appeal = c.appealId ? data.appeals?.get(c.appealId) : undefined;
   const status = requestStatus(c);
-  const due = ruleReplyDue(c);
+  const due = c.appealId ? appealDecideBy(c, appeal) : ruleReplyDue(c);
   const product = data.products.find((p) => p.id === c.productId);
   const website = !c.productId && c.entry === "website";
   return {

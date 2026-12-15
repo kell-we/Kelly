@@ -4,8 +4,9 @@ import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
 import { categoryTabs, type Category } from "../lib/library";
 import {
-  URGENCY_HOURS, hoursLabel, urgencyLabel, urgencyOrder, type RuleInput, type Urgency, type UrgencyRule,
+  hoursFor, hoursLabel, scopeOfViewer, urgencyLabel, urgencyOrder, type RuleInput, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
+import { me } from "../lib/me";
 import s from "./LibraryForm.module.css";
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
@@ -79,7 +80,7 @@ export function RuleModal({ open, rule, startCategory, startUrgency = "normal", 
         </div>
         <div className={s.field}>
           <Dropdown label="Urgency" value={urgency} onChange={(v) => setUrgency(v as Urgency)}
-            options={urgencyOrder.map((u) => ({ value: u, label: `${urgencyLabel[u]} · reply in ${hoursLabel(URGENCY_HOURS[u])}` }))} />
+            options={urgencyOrder.map((u) => ({ value: u, label: `${urgencyLabel[u]} · reply in ${hoursLabel(hoursFor(scopeOfViewer(me), u))}` }))} />
         </div>
         {error && <p className={s.error} role="alert">⚠ {error}</p>}
       </div>

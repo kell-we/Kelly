@@ -1,18 +1,20 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "@shared/components";
 import { Modal } from "./Modal";
-import { URGENCY_HOURS, hoursLabel, urgencyLabel, urgencyOrder, type Urgency } from "../lib/urgencyRules";
+import { hoursFor, hoursLabel, urgencyLabel, urgencyOrder, type RuleScope, type Urgency } from "../lib/urgencyRules";
 import s from "./LibraryForm.module.css";
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
  * Request detail → Change urgency: pick a new urgency and say why (required).
- * The reply time follows the new urgency (Urgent 1h, Normal 4h, Low 24h, working hours).
+ * The reply time follows the new urgency (the request's side's Settings → Reply time per urgency, working hours).
  */
-export function ChangeUrgencyModal({ open, current, onClose, onSave }: {
+export function ChangeUrgencyModal({ open, current, scope, onClose, onSave }: {
   open: boolean;
   current: Urgency;
+  /** Whose reply times: the request's own side. */
+  scope: RuleScope;
   onClose: () => void;
   onSave: (urgency: Urgency, reason: string) => Promise<void>;
 }) {
@@ -63,7 +65,7 @@ export function ChangeUrgencyModal({ open, current, onClose, onSave }: {
               <input type="radio" name={`${id}-u`} value={u} checked={urgency === u}
                 onChange={() => { setUrgency(u); setError(null); }} />
               <span>
-                {urgencyLabel[u]} · reply within {hoursLabel(URGENCY_HOURS[u])}
+                {urgencyLabel[u]} · reply within {hoursLabel(hoursFor(scope, u))}
                 {u === current && <span className={s.hint}> (now)</span>}
               </span>
             </label>

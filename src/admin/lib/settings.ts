@@ -1,25 +1,13 @@
 /**
  * A6 Settings: this team's own rules. Each partner runs its own team, so the rules are theirs.
  *
- * Reply-time targets live in the fake api (updateReplyTimeTarget), so the Inbox and Request detail
- * read them. Kelly's api has nothing yet for invites, removals, pings or escalation rules, so those
- * live here, in memory (they reset on refresh, like all fake data). lib/store reads the escalation rules.
+ * Reply time per urgency lives in lib/urgencyRules (the one source for reply due: Sơn, urgency not time).
+ * Kelly's api has nothing yet for invites, removals, pings or escalation rules, so those live here, in memory (they reset on refresh, like all fake data). lib/store reads the escalation rules.
  *
  * Ecomdy Settings (A7) uses the same page with its own set of rules: saving Ecomdy's pings never changes
  * a partner's. Ecomdy has no escalation rules (it can't escalate to itself). Invites stay on the inviter's team.
  */
-import type { AdminViewer, Agent, ID, IssueType } from "@shared/types";
-
-// ---------- Reply-time topics ----------
-
-/** The api sets reply times per issue type; these are the names the team sees. */
-export const replyTopics: { issueType: IssueType; label: string; example: string }[] = [
-  { issueType: "payment", label: "Payment & top-up", example: "2" },
-  { issueType: "ad_account", label: "Ads account", example: "4" },
-  { issueType: "general", label: "General & billing", example: "4" },
-  { issueType: "pre_sales", label: "Before buying", example: "4" },
-  { issueType: "account_blocked", label: "Appeals", example: "24" },
-];
+import type { AdminViewer, Agent, ID } from "@shared/types";
 
 // ---------- Pings and escalation ----------
 
