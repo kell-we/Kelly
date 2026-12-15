@@ -6,7 +6,7 @@
  * Chart = the last 7 days (6 days ago → today) on the working clock (UTC+7): the real requests in the list, plus
  * lib/requestInfo chartExtras (requests that aren't in the sample list), so no day is empty.
  */
-import { api } from "@shared/api";
+import { api } from "./adminApi";
 import type { ID } from "@shared/types";
 import { me } from "./me";
 import { byUrgency, inInbox, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";

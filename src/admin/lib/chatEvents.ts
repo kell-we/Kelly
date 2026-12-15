@@ -4,12 +4,13 @@
  *
  * The api keeps no event history, so:
  * - Actions taken in this session are logged here by lib/store, at the moment they happen.
- * - The rest comes from the data: the bot's handover, the appeal's sentAt, the latest escalation step,
+ * - The rest comes from the data: the chatbot's handover (lib/adminApi handoverAt), the appeal's sentAt, the latest escalation step,
  *   the owner from lib/owners (assigned: when the chatbot handed over, when it changed side, or the leader's
  *   reassign) and the status (solved).
  * In memory only, like the fake api: reloading the page resets both.
  */
 import type { Appeal, Conversation, ID, InternalNote } from "@shared/types";
+import { handoverAt } from "./adminApi";
 import { ownerOf } from "./owners";
 
 export type ChatEventKind = "passed" | "appeal_sent" | "assigned" | "escalated" | "sent_back" | "solved";
@@ -36,14 +37,13 @@ export function chatEvents(c: Conversation, _notes: InternalNote[], appeal: Appe
   const has = (kind: ChatEventKind) => log.some((e) => e.kind === kind);
   const events: ChatEvent[] = [...log];
 
-  // How it reached the team: an appeal, or the chatbot handing over (its last message before the first staff reply).
+  // How it reached the team: an appeal, or the chatbot handing over: right after the last message before the
+  // first staff reply (the customer's "I still need help", or the chatbot's last answer). The chatbot no longer
+  // posts its own "passed to the team" bubble, so this divider is what shows the handover.
   if (appeal) {
     events.push({ kind: "appeal_sent", at: appeal.sentAt });
   } else {
-    const firstStaff = c.messages.findIndex((m) => m.from === "team");
-    const before = firstStaff === -1 ? c.messages : c.messages.slice(0, firstStaff);
-    const handover = [...before].reverse().find((m) => m.from === "bot");
-    events.push({ kind: "passed", at: handover?.sentAt ?? c.createdAt });
+    events.push({ kind: "passed", at: handoverAt(c) });
   }
 
   // The owner (lib/owners), if this session didn't log an assignment. Auto-assigned when the chatbot handed it over

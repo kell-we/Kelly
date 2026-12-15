@@ -18,7 +18,7 @@
  * In memory only, like the fake api: reloading the page resets it.
  */
 import { useSyncExternalStore } from "react";
-import { api } from "@shared/api";
+import { api } from "./adminApi";
 import type { AdminViewer, Agent, Conversation, ID } from "@shared/types";
 import { ESCALATION_OWNER, isEcomdyAppeal, isEscalatedToEcomdy, isShownTo, requestPath, requestTitle } from "./requests";
 
@@ -149,13 +149,14 @@ const SEEDS: Seed[] = [
   { type: "asked_info", by: "a-hoa", id: "c-6", at: firstReplyBy("a-hoa") },
   { type: "escalated", by: "a-hoa", id: "c-2", at: escalatedAt },
   { type: "escalated", by: "a-mai", id: "c-23", at: escalatedAt },
+  { type: "escalated", by: "a-mai", id: "c-15", at: escalatedAt },
   { type: "auto_escalated", by: "system", id: "c-26", at: escalatedAt },
   { type: "sent_back", by: "a-minh", id: "c-8", at: escalatedAt },
   // Nova Growth
   { type: "new_request", by: "chatbot", id: "c-7", at: created },
   { type: "escalated", by: "a-vy", id: "c-24", at: escalatedAt },
   { type: "escalated", by: "a-tuan", id: "c-25", at: escalatedAt },
-  { type: "auto_escalated", by: "system", id: "c-27", at: escalatedAt },
+  { type: "escalated", by: "a-tuan", id: "c-27", at: escalatedAt },
   // Ecomdy's own customers
   { type: "new_request", by: "chatbot", id: "c-16", at: created },
   { type: "new_request", by: "chatbot", id: "c-17", at: created },

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
-import { api } from "@shared/api";
+import { api } from "../lib/adminApi";
 import type { Agent, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";

@@ -2,7 +2,7 @@ import { dueDateText, fullDateText, lateByText } from "../lib/time";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, ChatLog } from "@shared/components";
-import { api, canAct, NotFoundError } from "@shared/api";
+import { api, canAct, NotFoundError } from "../lib/adminApi";
 import type {
   AccountBlock, Agent, Appeal, Conversation, ID, InternalNote, Message, Partner, Product, ReplyTimeTarget, SavedReply,
 } from "@shared/types";
@@ -242,8 +242,9 @@ function RequestDetail({ id }: { id: ID }) {
   const isEscalated = c.escalation?.state === "escalated" && c.handledBy !== me.side;
   const solved = status === "solved";
   const decided = isDecided(appeal);
-  // White-label hint (partner customers): above Unblock / Keep block and above the reply box.
-  const customerSeesHint = partnerCustomer && mine && !solved && !decided;
+  // White-label hint (partner customers: on the partner's own screens, and on Ecomdy's when it handles one):
+  // above Unblock / Keep block and above the reply box.
+  const customerSeesHint = (me.side === "partner" || partnerCustomer) && mine && !solved && !decided;
   // A4: only the team that placed the block decides, and only once.
   const canDecide = mine && Boolean(appeal) && !decided && block?.blockedBy === me.side;
   const blockedByName = !block ? "—" : block.blockedBy !== me.side ? "Ecomdy" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? (me.side === "ecomdy" ? "Ecomdy team" : "Your team"); // matches the Appeals list
@@ -333,7 +334,7 @@ function RequestDetail({ id }: { id: ID }) {
 
         {mine && (
           <div className={s.actionsWrap}>
-          {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{CUSTOMER_SEES}</p>}
+          {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{customerSees()}</p>}
           <div className={s.actions}>
             {canReassign && <Button variant="secondary" onClick={() => setReassignOpen(true)}>Reassign</Button>}
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
@@ -464,7 +465,7 @@ function RequestDetail({ id }: { id: ID }) {
             </ChatLog>
           </section>
 
-          {customerSeesHint && <p className={s.customerSees}>{CUSTOMER_SEES}</p>}
+          {customerSeesHint && <p className={s.customerSees}>{customerSees()}</p>}
           <ReplyBox
             canReply={mine && !solved && !decided}
             sendVariant={canDecide ? "secondary" : "primary"}
@@ -615,8 +616,14 @@ function RequestDetail({ id }: { id: ID }) {
 
 // ---------- Pieces ----------
 
-/** White label: a partner's customer never sees Ecomdy's name or the staff member's. */
-const CUSTOMER_SEES = "Customer sees: Support team (your name and Ecomdy stay hidden)";
+/**
+ * White label: a partner's customer never sees Ecomdy's name or the staff member's.
+ * Partner screens never name Ecomdy, so there it only says the name stays hidden.
+ */
+const customerSees = () =>
+  me.side === "partner"
+    ? "Customer sees: Support team (your name stays hidden)"
+    : "Customer sees: Support team (your name and Ecomdy stay hidden)";
 
 /** "Decide by" for appeals: a real date, e.g. "Wed 9 Dec, 17:00". */
 

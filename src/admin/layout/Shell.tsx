@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { api } from "@shared/api";
+import { api } from "../lib/adminApi";
 import type { Agent, Conversation } from "@shared/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Modal } from "../components/Modal";

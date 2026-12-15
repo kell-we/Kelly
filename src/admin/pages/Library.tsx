@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
-import { api } from "@shared/api";
+import { api } from "../lib/adminApi";
 import type { BotAnswer, Conversation, ID, IssueType, MostAskedItem, Product, SavedReply } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
@@ -29,9 +29,10 @@ import s from "./Library.module.css";
 
 /**
  * A5 · Chatbot knowledge. The chatbot is only as good as its answers: this is where the team feeds it.
- * Main filter: category tabs (All, Payment, Balance, Accounts, Ads, Other). The kind of item is the small "Type" filter
- * next to the product filter (Chatbot answers, Technical answers, Saved replies, Most asked); each type keeps its own table.
- * Answers view: one grey strip under the subtitle with this side's chatbot rating and customers helped this month.
+ * Layout (Bel, 15 Dec: fewer layers): header (title, subtitle, chatbot stats; one primary button on the right) →
+ * underline page tabs (Answers | Urgency rules 🔒) → one filter row (category chips with counts on the left;
+ * search, product and Type on the right) → one bordered table. Both page tabs share the header and the filter row.
+ * Type (Chatbot answers, Technical answers, Saved replies, Most asked): each type keeps its own table.
  * Category, type, product and search live in the address (?cat=balance&tab=most-asked&product=…&q=…), so Back keeps them.
  *
  * Two views (?view=rules): Answers (what the bot tells customers) and Urgency rules (internal: how the bot sets
@@ -116,15 +117,14 @@ export function Library() {
   const [toggling, setToggling] = useState<ID | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const tabParam = params.get("tab");
   const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot"; // the Type dropdown
   const view: "answers" | "rules" = params.get("view") === "rules" ? "rules" : "answers";
   const catParam = params.get("cat");
   const cat: CategoryTab = isCategoryTab(catParam) ? catParam : "all"; // the category tabs
-  // Sliding underline (counts change tab widths, so re-measure when the data or the type changes).
-  const tabsRef = useTabIndicator(cat, state, view, tab, params.get("q"), params.get("product"));
+  // Sliding underline under the page tab (Answers | Urgency rules).
+  const tabsRef = useTabIndicator(view, state);
   const query = params.get("q") ?? "";
 
   const reload = useCallback(() => {
@@ -147,15 +147,6 @@ export function Library() {
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
     if (key === "tab") setNotice(null);
-  }
-
-  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = categoryTabs[(index + step + categoryTabs.length) % categoryTabs.length];
-    setParam("cat", next.id === "all" ? null : next.id);
-    tabRefs.current[next.id]?.focus();
   }
 
   // ---------- Saving ----------
@@ -219,7 +210,6 @@ export function Library() {
   const own = data ? data.answers.filter((b) => !isTechnical(b)) : [];
   const technical = data ? data.answers.filter((b) => isTechnical(b)) : [];
   const editTechnical = canEditTechnical(me);
-  const isEcomdy = me.side === "ecomdy";
   const byUse = (a: BotAnswer, b: BotAnswer) => Number(b.active) - Number(a.active) || b.timesUsed - a.timesUsed;
   const answerMatch = (b: BotAnswer, p: string) => matchesProduct(b.productId, p) && matchesSearch(query, b.question, b.answer, ...b.alsoMatches);
   // Category of each item (sample data map, else guessed from its topic: lib/library).
@@ -261,13 +251,8 @@ export function Library() {
       <header className={s.header}>
         <div>
           <h1>Chatbot knowledge</h1>
-          <p className={s.lead}>
-            {view === "rules" ? "What the chatbot knows and how it decides what's urgent."
-              : isEcomdy
-              ? "The chatbot is only as good as its answers. Add what Ecomdy's customers keep asking."
-              : "The chatbot is only as good as its answers. Add what your customers keep asking."}
-          </p>
-          {view === "answers" && <BotStrip />}
+          <p className={s.lead}>The chatbot is only as good as its answers.</p>
+          <BotStats />
         </div>
         {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules). */}
         {view === "answers" ? (
@@ -277,11 +262,11 @@ export function Library() {
         ) : null}
       </header>
 
-      {/* Answers | Urgency rules (Internal). Same category tabs below for both. */}
-      <div className={s.views} role="tablist" aria-label="Chatbot knowledge">
+      {/* Answers | Urgency rules 🔒: plain underline tabs (internal rules: the lock says customers never see them). */}
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Chatbot knowledge">
         {(["answers", "rules"] as const).map((v) => (
           <button key={v} type="button" role="tab" id={`library-view-${v}`} aria-selected={view === v} aria-controls="library-panel"
-            tabIndex={view === v ? 0 : -1} className={s.viewTab}
+            tabIndex={view === v ? 0 : -1} className={s.tab}
             onClick={() => { setNotice(null); setParam("view", v === "answers" ? null : v); }}
             onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -290,35 +275,42 @@ export function Library() {
               setParam("view", next === "answers" ? null : next);
               document.getElementById(`library-view-${next}`)?.focus();
             }}>
-            {v === "answers" ? "Answers" : (
-              <>
-                <LockIcon />Urgency rules<span className={s.internal}>Internal</span>
-              </>
-            )}
+            {v === "answers" ? "Answers" : <><LockIcon />Urgency rules<span className="sr-only"> (internal: customers never see these)</span></>}
           </button>
         ))}
       </div>
 
-      {/* Pill search + white product chip, like the other list pages (no labels above them). */}
-      <div className={s.toolbar}>
-        <div className={s.searchWrap}>
-          <svg className={s.searchIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
-          </svg>
-          <input id="library-search" type="search" className={s.search} value={query}
-            aria-label={view === "rules" ? "Search rules" : tab === "saved" ? "Search saved replies" : "Search answers"}
-            placeholder={view === "rules" ? "Search rules" : tab === "saved" ? "Search titles and reply text" : "Search questions and answers"}
-            onChange={(e) => setParam("q", e.target.value || null)} />
+      {/* One filter row: category chips (with counts) on the left; search, product and type on the right. */}
+      <div className={s.filters}>
+        <div className={s.chips} role="group" aria-label="Category">
+          {categoryTabs.map((c) => (
+            <button key={c.id} type="button" className={s.chip} aria-pressed={cat === c.id}
+              onClick={() => setParam("cat", c.id === "all" ? null : c.id)}>
+              {c.label}
+              {data && <span className={s.chipCount}>{catCount(c.id)}</span>}
+            </button>
+          ))}
         </div>
-        {view === "answers" && data && currentTab.hasProduct && (
-          <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
-            options={[{ value: "", label: "All products" }, ...data.myProducts.map((p) => ({ value: p.id, label: p.name }))]} />
-        )}
-        {/* Type: what kind of item the table lists (small, next to the product filter). The category tabs filter it. */}
-        {view === "answers" && (
-          <Dropdown chip showLabel label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
-            options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
-        )}
+        <div className={s.toolbar}>
+          <div className={s.searchWrap}>
+            <svg className={s.searchIcon} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+            </svg>
+            <input id="library-search" type="search" className={s.search} value={query}
+              aria-label={view === "rules" ? "Search rules" : tab === "saved" ? "Search saved replies" : "Search answers"}
+              placeholder={view === "rules" ? "Search rules" : tab === "saved" ? "Search replies" : "Search answers"}
+              onChange={(e) => setParam("q", e.target.value || null)} />
+          </div>
+          {view === "answers" && data && currentTab.hasProduct && (
+            <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
+              options={[{ value: "", label: "All products" }, ...data.myProducts.map((p) => ({ value: p.id, label: p.name }))]} />
+          )}
+          {/* Type: what kind of item the table lists. After the product filter. */}
+          {view === "answers" && (
+            <Dropdown chip label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
+              options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
+          )}
+        </div>
       </div>
 
       {/* Urgency rules: "Test a message" (full width, under the search); its result is a row inside it. */}
@@ -337,29 +329,8 @@ export function Library() {
         />
       )}
 
-      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label={`Categories: ${view === "rules" ? "Urgency rules" : currentTab.label}`}>
-        {categoryTabs.map((c, i) => (
-          <button
-            key={c.id}
-            ref={(el) => { tabRefs.current[c.id] = el; }}
-            type="button"
-            role="tab"
-            id={`library-tab-${c.id}`}
-            aria-selected={cat === c.id}
-            aria-controls="library-panel"
-            tabIndex={cat === c.id ? 0 : -1}
-            className={s.tab}
-            onClick={() => setParam("cat", c.id === "all" ? null : c.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-          >
-            {c.label}
-            {data && <span className={s.count}>{catCount(c.id)}</span>}
-          </button>
-        ))}
-      </div>
-
       {/* key: the content fades in when the category or the type changes. */}
-      <section key={`${view}-${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${cat}`} className={`${s.panel} motion-fade`}>
+      <section key={`${view}-${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-view-${view}`} className={`${s.panel} motion-fade`}>
         {view === "answers" && (
           <>
         {tab === "saved" && data && (
@@ -446,13 +417,15 @@ export function Library() {
                 {lists.chatbot.map((b) => (
                   <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }))}>
                     <td>
-                      <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
+                      <span className={s.qLine}>
+                      <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} title={b.question} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
                       {/* Off: the text stays dark; only the switch is grey, plus a small grey "Off" tag. */}
                       <Tags>
                         {!b.active && <span className={s.tag}>Off</span>}
                         {b.active && notUsedThisWeek(b, now) && <NotUsedTag />}
                         {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink} title={`From request #${b.fromConversationId}`}>From request #{b.fromConversationId}</Link>}
                       </Tags>
+                      </span>
                     </td>
                     <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
                     <td>{productLabel(data.products, b.productId)}</td>
@@ -480,13 +453,15 @@ export function Library() {
                     // Partners: read only, so no hover, no toggle, no "›" (the question still opens the details).
                     <tr key={b.id} {...(editTechnical ? rowProps(open) : {})}>
                       <td>
-                        <button type="button" id={`q-${b.id}`} tabIndex={editTechnical ? -1 : undefined} className={s.rowTitle} onClick={open}>{b.question}</button>
+                        <span className={s.qLine}>
+                        <button type="button" id={`q-${b.id}`} tabIndex={editTechnical ? -1 : undefined} className={s.rowTitle} title={b.question} onClick={open}>{b.question}</button>
                         <Tags>
                           <span className={s.tag}>{TECHNICAL_LABEL}</span>
                           {/* Off: text stays dark, a small grey "Off" tag (Ecomdy also has the switch). */}
                           {!b.active && <span className={s.tag}>{editTechnical ? "Off" : "Off · partners don't see it"}</span>}
                           {b.active && notUsedThisWeek(b, now) && <NotUsedTag />}
                         </Tags>
+                        </span>
                       </td>
                       <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
                       <td>{productLabel(data.products, b.productId)}</td>
@@ -508,7 +483,7 @@ export function Library() {
               <Table head={["Title", "Reply text", "Topic", "Updated", OPEN_HEAD]} widths={["auto", "46%", "13%", "12%", "max(3%, 40px)"]} caption="Saved replies. Click a row or press Enter to edit it.">
                 {lists.saved.map((r) => (
                   <tr key={r.id} {...rowProps(() => setReplyForm({ reply: r }))}>
-                    <td><button type="button" tabIndex={-1} className={s.rowTitle} onClick={() => setReplyForm({ reply: r })}>{r.title}</button></td>
+                    <td><button type="button" tabIndex={-1} className={s.rowTitle} title={r.title} onClick={() => setReplyForm({ reply: r })}>{r.title}</button></td>
                     <td><span className={s.preview} title={r.body}>{r.body}</span></td>
                     <td>{r.issueType ? issueLabel[r.issueType] : "Any topic"}</td>
                     <td className={s.muted}>{shortDate(r.updatedAt)}</td>
@@ -522,7 +497,7 @@ export function Library() {
               <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} widths={["38%", "16%", "14%", "16%", "16%"]} caption="Most asked questions this month.">
                 {lists["most-asked"].map((m) => (
                   <tr key={m.id} className={s.hoverRow}>
-                    <td className={s.strong}>{m.question}</td>
+                    <td className={s.strong}><span className={s.preview} title={m.question}>{m.question}</span></td>
                     <td>{productLabel(data.products, m.productId)}</td>
                     <td>{m.timesAsked}×</td>
                     <td>
@@ -667,15 +642,14 @@ function RowSwitch({ label, describedBy, checked, saving, onChange }: {
   );
 }
 
-/** Answers view, under the subtitle: this side's chatbot this month (lib/requestInfo, via lib/library). */
-function BotStrip() {
+/** Under the subtitle (both page tabs): this side's chatbot this month (lib/requestInfo, via lib/library). */
+function BotStats() {
   const bot = chatbotStats(me);
   if (!bot) return null;
   return (
-    <p className={s.botStrip}>
-      <span><span className={s.botStar} aria-hidden="true">★</span> <b>{bot.avgRating === null ? "No ratings yet" : bot.avgRating.toFixed(1)}</b> chatbot rating</span>
-      <span className={s.botSep} aria-hidden="true" />
-      <span><b>{bot.helped.toLocaleString("en-GB")}</b> customers helped this month</span>
+    <p className={s.stats}>
+      <span><b><span className={s.botStar} aria-hidden="true">★</span> {bot.avgRating === null ? "–" : bot.avgRating.toFixed(1)}</b> chatbot rating</span>
+      <span><b>{bot.helped.toLocaleString("en-GB")}</b> helped this month</span>
     </p>
   );
 }

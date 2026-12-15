@@ -17,7 +17,7 @@
  * In memory only, like the fake api: reloading the page resets both.
  */
 import { useSyncExternalStore } from "react";
-import { api, NotAllowedError } from "@shared/api";
+import { api, NotAllowedError } from "./adminApi";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
 import { AUTO_ESCALATION_NOTE } from "./requests";
 import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from "./activity";

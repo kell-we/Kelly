@@ -10,52 +10,70 @@
   gap: var(--space-4);
 }
 .lead { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
-/* Chatbot stats under the subtitle: one grey strip, "★ 4.2 chatbot rating | 142 customers helped this month". */
-.botStrip {
-  display: inline-flex;
+/* Chatbot stats under the subtitle, same left edge, no strip or divider: dark numbers, grey labels. */
+.stats {
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin: var(--space-3) 0 0;
-  padding: 6px var(--space-3);
-  border-radius: 8px;
-  background: #f3f4f6;
-  color: #4b5563;
-  font: 400 var(--admin-small) / 18px var(--font-body);
+  gap: var(--space-1) var(--space-6);
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font: 400 var(--admin-body) / 20px var(--font-body);
 }
-.botStrip b { color: #1f2937; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stats b { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .botStar { color: var(--color-main); }
-.botSep { width: 1px; height: 14px; background: #d1d5db; }
-/* Urgency rules: "🔒 Internal: customers never see these rules." One grey line under the subtitle. */
 
-/* ---------- Search + type + product: a pill search and white chips, no labels (like the other list pages) ---------- */
+/* ---------- One filter row: category chips left; search, product and type right ---------- */
+.filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Small pill chips: light grey; selected = filled main colour, white text. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-round);
+  background: #f3f4f6;
+  color: #374151;
+  font: 500 var(--admin-small) / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.chip:hover { background: #e5e7eb; }
+.chip[aria-pressed="true"] { background: var(--color-main); color: #ffffff; font-weight: 600; }
+.chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.chipCount { color: #4b5563; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] .chipCount { color: #ffffff; opacity: 0.85; }
+
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .searchWrap { position: relative; }
-/* Same icon place as the header search (AdminLayout): 16px in, 16px icon, 8px gap. */
 .searchIcon {
   position: absolute;
-  left: var(--space-4);
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
   color: #4b5563;
   pointer-events: none;
 }
+/* Compact: 32px high, like the chips. */
 .search {
   box-sizing: border-box;
-  width: 320px;
+  width: 200px;
   max-width: 100%;
-  height: 36px;
-  padding: 0 var(--space-4) 0 calc(var(--space-4) + 16px + var(--space-2));
+  height: 32px;
+  padding: 0 12px 0 calc(12px + 14px + 6px);
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius-round);
   background: var(--color-card);
   color: var(--color-text);
-  font: 400 var(--admin-body) / 20px var(--font-body);
+  font: 400 var(--admin-small) / 20px var(--font-body);
   --color-text-secondary: var(--color-text-secondary-white);
 }
 .search:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
 
-/* ---------- Tabs (same look as the Inbox) ---------- */
+/* ---------- Page tabs: Answers | Urgency rules (plain underline, same look as the Inbox) ---------- */
 /* No side padding on a tab, so the first one lines up with the page title; the gap keeps them apart. */
 .tabs { display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--color-border); }
 .tab {
@@ -75,54 +93,46 @@
 }
 .tab:hover { color: var(--color-text); }
 .tab[aria-selected="true"] { color: var(--color-main); border-bottom-color: var(--color-main); font-weight: 600; }
-.count {
-  min-width: 20px;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-round);
-  background: var(--color-border);
-  color: var(--color-text);
-  font: 600 var(--admin-small) / 1.3 var(--font-body);
-  text-align: center;
-  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
-  --color-text-secondary: var(--color-text-secondary-tint);
-}
-.tab[aria-selected="true"] .count { background: var(--color-main); color: #ffffff; }
 
 .panel { display: grid; gap: var(--space-3); }
 .panelBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .panelNote { margin: 0; color: var(--color-text-secondary); }
 
-/* ---------- Table: the Inbox's card rows (Inbox.module.css .listPage): no outer box, white rounded rows, 8px apart ---------- */
+/* ---------- Table: one white table, light border, thin lines between rows ---------- */
 .card {
-  background: none;
-  --color-text-secondary: var(--color-text-secondary-tint);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
 }
 .table {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 8px;
-  margin-top: -8px; /* the spacing above the header row */
+  border-collapse: collapse;
   table-layout: fixed;
   font-size: var(--admin-body);
 }
-/* Header: small, sentence case, on the page background (#4B5563: the page is tinted). */
 .table th {
+  height: 40px;
   padding: 0 var(--space-4);
-  color: var(--color-text-secondary-tint);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   font: 500 var(--admin-small) / 1.3 var(--font-body);
   text-align: left;
+  white-space: nowrap;
 }
 .table td {
-  height: 64px;
+  height: 48px;
   box-sizing: border-box;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-card);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
   vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color var(--motion-fast) var(--ease-out);
-  --color-text-secondary: var(--color-text-secondary-white);
 }
-.table td:first-child { border-radius: 12px 0 0 12px; }
-.table td:last-child { border-radius: 0 12px 12px 0; }
+.table tbody tr:last-child td { border-bottom: 0; }
 
 /* Grey row hover, same as the Inbox (#F9FAFB, 150ms). */
 .row { cursor: pointer; }
@@ -130,12 +140,12 @@
 /* Most asked rows don't open, but get the same grey (like Common issues), also when their button has focus. */
 .hoverRow:hover td,
 .hoverRow:focus-within td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
-/* Keyboard: the same grey + a 2px main-colour ring around the whole rounded row. */
+/* Keyboard: the same grey + a 2px main-colour ring around the row. */
 .row:focus-visible { outline: none; }
 .row:focus-visible td { background: #f9fafb; box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
 .row:focus-visible td:first-child { box-shadow: inset 2px 0 0 var(--color-main), inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
 .row:focus-visible td:last-child { box-shadow: inset -2px 0 0 var(--color-main), inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
-.table td.chevron { padding-left: 0; color: var(--color-text-secondary); font-size: 18px; text-align: center; }
+.table td.chevron { padding: 0; color: var(--color-text-secondary); font-size: 18px; text-align: center; }
 
 /* Row on/off switch: On = main colour, Off = grey */
 .switch {
@@ -172,9 +182,15 @@
 .switch:focus-visible .knob { box-shadow: var(--focus-ring); }
 
 /* The question is a real button, so keyboard users can open the row too. */
+/* Question + its small tags on one line: the question ends in "…", the tags keep their size. */
+.qLine { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .rowTitle {
   display: block;
+  min-width: 0;
   max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: 0;
   border: 0;
   background: none;
@@ -186,15 +202,17 @@
 .rowTitle:hover { color: var(--color-main); text-decoration: underline; }
 .rowTitle:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
 
+/* One line with "…" (full text on hover). */
 .preview {
-  display: -webkit-box;
+  display: block;
   overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--color-text-secondary);
 }
 
-.tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.tags { display: flex; flex: none; gap: var(--space-1); }
+.tags:empty { display: none; }
 /* Small grey tags: "Off", "From the dev team", "From request #c-1". ("Not used this week": components/NotUsedTag.) */
 .tag, .tagLink {
   display: inline-block;
@@ -259,41 +277,4 @@
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
 
-/* ---------- Answers | Urgency rules (Internal): a segmented switch above the category tabs ---------- */
-.views {
-  display: inline-flex;
-  justify-self: start;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-card);
-}
-.viewTab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: 500 var(--admin-body) / 1 var(--font-body);
-  cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
-}
-.viewTab:hover { color: var(--color-text); }
-.viewTab[aria-selected="true"] { background: var(--color-main-light); color: var(--color-main); font-weight: 600; }
-.viewTab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-/* "Internal" tag next to Urgency rules. */
-.internal {
-  padding: 0 6px;
-  border-radius: var(--radius-round);
-  background: #f3f4f6;
-  color: #4b5563;
-  font: 600 11px / 18px var(--font-body);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-.lock { flex: none; vertical-align: -2px; margin-right: 4px; }
+.lock { flex: none; }

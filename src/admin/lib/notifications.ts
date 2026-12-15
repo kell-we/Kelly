@@ -37,11 +37,15 @@ export interface Notice {
 interface Seed { to: ID; kind: NoticeKind; requestId: ID; read?: boolean }
 
 /*
- * 10 notifications, all on requests the person owns now (lib/owners):
+ * Everyone who can sign in has some, so the bell's red number shows on both views (partner and Ecomdy).
+ * All on requests the person owns now (lib/owners), on their own side:
  * - Hoa (Brightway): her urgent appeal c-13, c-8 sent back by Ecomdy, new urgent c-6 and c-8, c-12 assigned,
  *   customers confirming on c-32 and c-34 (solved this week).
- * - Mai (Brightway): Hoa reassigned c-10 to her.
- * - Minh (Ecomdy): Linh reassigned c-19 to him; Hoa's c-2 escalated to him.
+ * - Mai (Brightway): Hoa reassigned c-10 to her; c-11 assigned; a customer confirming on c-33.
+ * - Tuan (Nova): the appeal c-9; a customer confirming on c-44.
+ * - Vy (Nova): c-7 assigned; a customer confirming on c-45.
+ * - Linh (Ecomdy, the Ecomdy door's sign-in): new urgent c-29, c-23 and c-25 escalated to her, c-18 and c-31 assigned.
+ * - Minh (Ecomdy): Linh reassigned c-19 to him; c-2 and c-15 escalated to him; new urgent c-30.
  */
 const SEEDS: Seed[] = [
   { to: "a-hoa", kind: "appeal", requestId: "c-13" },
@@ -52,8 +56,21 @@ const SEEDS: Seed[] = [
   { to: "a-hoa", kind: "replied", requestId: "c-32", read: true },
   { to: "a-hoa", kind: "replied", requestId: "c-34", read: true },
   { to: "a-mai", kind: "reassigned", requestId: "c-10" },
+  { to: "a-mai", kind: "assigned", requestId: "c-11" },
+  { to: "a-mai", kind: "replied", requestId: "c-33", read: true },
+  { to: "a-tuan", kind: "appeal", requestId: "c-9" },
+  { to: "a-tuan", kind: "replied", requestId: "c-44", read: true },
+  { to: "a-vy", kind: "assigned", requestId: "c-7" },
+  { to: "a-vy", kind: "replied", requestId: "c-45", read: true },
+  { to: "a-linh", kind: "urgent", requestId: "c-29" },
+  { to: "a-linh", kind: "escalated", requestId: "c-23" },
+  { to: "a-linh", kind: "escalated", requestId: "c-25" },
+  { to: "a-linh", kind: "assigned", requestId: "c-18", read: true },
+  { to: "a-linh", kind: "assigned", requestId: "c-31", read: true },
   { to: "a-minh", kind: "reassigned", requestId: "c-19" },
   { to: "a-minh", kind: "escalated", requestId: "c-2" },
+  { to: "a-minh", kind: "escalated", requestId: "c-15" },
+  { to: "a-minh", kind: "urgent", requestId: "c-30", read: true },
 ];
 
 const keyOf = (s: Seed) => `${s.kind}:${s.requestId}`;

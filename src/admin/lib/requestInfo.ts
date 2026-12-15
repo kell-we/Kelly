@@ -126,11 +126,12 @@ export const requestInfo: Record<ID, RequestInfo> = {
     chatbotCanAnswer: false, rating: { chatbot: null, team: 2 }, answeredBy: "team",
     assignedTo: "a-hoa", assignedBy: "auto",
   },
+  // Mai escalated it the same day (see chatFixes below), so Ecomdy owns it: auto-assigned to Minh.
   "c-15": {
     customerEmail: "quan.vu@example.com", emailStatus: "verified",
     ruleId: "ur-ads-stopped",
     chatbotCanAnswer: false, rating: { chatbot: 1, team: null }, answeredBy: "chatbot",
-    assignedTo: "a-mai", assignedBy: "auto",
+    assignedTo: "a-minh", assignedBy: "auto",
   },
   "c-23": {
     customerEmail: "duc.nguyen@example.com", emailStatus: "verified",
@@ -487,3 +488,186 @@ export const chartExtras: Record<StatsScope, { new: number[]; solved: number[] }
   "pt-bright": { new: [3, 4, 2, 1, 2, 3, 2], solved: [2, 3, 2, 1, 1, 0, 0] },
   "pt-nova": { new: [2, 1, 2, 1, 1, 2, 1], solved: [1, 1, 1, 0, 1, 0, 0] },
 };
+
+// ---------- Chat wording and times (admin copy) ----------
+/*
+ * The chats themselves live in src/shared (Kelly's side). The admin shows them with the changes below
+ * (lib/adminApi applies them to every request the admin reads). Kelly's customer chat is not changed.
+ *
+ * Wording: the chatbot sounds like a friendly support person. It says sorry / thanks, asks a question,
+ * and names a real team where it fits. It never says it's a bot or that "a person" / "the team" will take over.
+ * Bubbles that only announced the handover are removed (null): the "Passed to the team" divider shows it.
+ * Admins still see the bot icon and the "Chatbot" label on these messages.
+ */
+
+/** New text for a message, by message id. null = removed from the chat. */
+export const chatText: Record<ID, string | null> = {
+  // ---------- Brightway Ads ----------
+  "m-2": "Sorry your top-up isn't showing yet! Card top-ups show straight away, but bank transfers can take up to 1 working day. Could you check Balance → History and let me know if it's there?",
+  "m-30": null,
+  "m-114": "Sorry about that! When a refund goes to an expired card, it usually comes back to us within 5 working days, and our billing team sends it again. When was the refund sent?",
+  "m-116": null,
+  "m-5": "Sorry about the double charge! A second charge is often a pending hold that drops off in 3–5 working days. Could you check Balance → History and tell me if both went through?",
+  "m-32": null,
+  "m-43": "Sorry for the trouble! Your account was blocked because the payment method didn't match the account owner. If the card is yours, could you send proof, like a business registration or a bank statement? Our accounts team will review it.",
+  "m-12": null,
+  "m-14": "Sorry about that! When a card top-up fails, your bank usually returns the money within 3–5 working days. When did the payment leave your account?",
+  "m-34": null,
+  "m-19": "Sorry about that! Banks often decline online or overseas payments. Could you ask your bank to allow them, or try another card, and let me know how it goes?",
+  "m-36": null,
+  "m-23": "Thanks for letting us know! Bank transfers take 1–2 working days to show up. Did you add the payment reference to the transfer?",
+  "m-38": null,
+  "m-25": "Good question! The time zone is set when the ad account is created, and you can see it in Ads account → Settings. Do you want to change it, or just check it?",
+  "m-40": null,
+  "m-27": "Happy to help! You can download invoices in Billing → Invoices, and they use the company details on your account. Does your invoice show your tax number?",
+  "m-42": null,
+  // c-15 (Bel, 15 Dec): times in chatFixes.
+  "m-55": "Sorry about that! Ads can pause for a bit while a payment is being checked. It usually clears within an hour. Can you let me know if they're still off after that?",
+  "m-56": "They've been off for 3 hours now. I really need them running.",
+  "m-57": "Thanks for waiting, that's longer than it should take. I'm checking this with our payments team now, and we'll update you right here.",
+  "m-46": "Sorry for the trouble! Your account was blocked on 2 Dec because ad spend didn't match your top-ups. If this is a mistake, could you send proof, like a full card statement with your name on it? Our accounts team will review it.",
+  "m-48": null,
+  "m-50": "Sorry for the trouble! Your account was blocked because ad spend didn't match your top-ups. If this is a mistake, could you send proof that the card is yours? Our accounts team will review it.",
+  "m-52": null,
+  "m-88": "Sorry, that's stressful! Suspensions usually come with an email from TikTok. Could you check your inbox and spam folder for the reason?",
+  "m-90": null,
+  "m-103": "Sorry about that! Could you try another browser, or download it from Billing → Invoices on a computer? Let me know if the error is still there.",
+  "m-105": null,
+  // Solved
+  "m-134": "Sorry about that! Top-ups show the amount after fees, and Balance → History lists each fee. Does a fee explain the difference?",
+  "m-136": null,
+  "m-140": "Happy to help! Go to Ad account → Members → Invite, and enter their email. Did the invite go through?",
+  "m-142": null,
+  "m-146": "Sure! You can download invoices in Billing → Invoices. Can you find last month's there?",
+  "m-148": null,
+  "m-152": "Sorry for the wait! Bank transfers can take up to 1 working day to show up. Could you check Balance → History and let me know if it's there?",
+  "m-154": null,
+  "m-158": "Happy to help! Open Ad account → Settings → Name. Did that work?",
+  "m-160": null,
+  "m-164": "Sure! Receipts are in Balance → History: open the top-up and choose Receipt. Can you find it there?",
+  "m-166": null,
+  "m-170": "Sorry about that! A failed top-up is often a card limit. Could you try a smaller amount or another card, and let me know if it works?",
+  "m-172": null,
+
+  // ---------- Nova Growth ----------
+  "m-17": null,
+  "m-21": null,
+  "m-93": "Thanks for letting us know! You can update your company name in Billing → Company details, and new invoices will use it. Do you need older invoices changed too?",
+  "m-95": null,
+  "m-98": "Sorry for the wait! Card top-ups usually clear within 1 hour, but bank checks can take up to 1 working day. When did you make the top-up?",
+  "m-100": null,
+  "m-107": "Thanks for letting us know! Bank transfers take 1–2 working days to show up. Did you add the payment reference to the transfer?",
+  "m-109": null,
+  // Solved
+  "m-206": "Sorry for the wait! Card top-ups show straight away, but bank transfers can take up to 1 working day. Could you check Balance → History and let me know if it's there?",
+  "m-208": null,
+  "m-212": "Sure! You can change billing details in Billing → Details. Did that work?",
+  "m-214": null,
+
+  // ---------- Ecomdy's own customers ----------
+  "m-7": null,
+  "m-10": "Thanks for asking! This short guide helps you pick where to start. What are you selling, so I can point you to the right service?",
+  "m-59": "Sorry, that sounds frustrating! Could you clear your browser cookies, then sign in again? Private windows can also log you out. Does it still happen after that?",
+  "m-61": null,
+  "m-63": "Congrats on your new shop! Most new shops start with Ads Manager, and you can compare plans on our Pricing page. What budget do you have in mind?",
+  "m-65": null,
+  "m-67": "Sorry your report didn't arrive! Reports go out every Monday by 10:00. Could you check your spam folder, or look for it in Reports?",
+  "m-69": null,
+  "m-71": "Sorry to see you go! Unused balance can be refunded to the card you paid with, and it takes 5–10 working days. Did you pay by card?",
+  "m-73": null,
+  "m-75": "Thanks for checking! Is the purchase event on your order-confirmation page? Our setup guide shows how to add it.",
+  "m-77": null,
+  "m-80": "Thanks for letting us know! You can change it in Billing → Company details, and new invoices will use the new address. Can you open that page?",
+  "m-82": null,
+  "m-86": null,
+  "m-121": "Sorry about that! Ads can pause for a bit while a new top-up is checked. They usually start again within a few minutes. Can you let me know if they're still off after that?",
+  "m-123": null,
+  "m-125": "Sorry about the double charge! A second charge is often a hold that drops off in 3–5 working days. Could you check Billing → History and tell me if both went through?",
+  "m-127": null,
+  "m-130": "Happy to help! Open Reports, pick the campaign, then choose Download. Can you see the Download button?",
+  "m-132": null,
+  // Solved
+  "m-176": "Happy to help! Open the campaign and choose More → Duplicate. Did that work?",
+  "m-178": null,
+  "m-182": "Thanks for letting us know! You can change the billing email in Billing → Details. Did that fix it?",
+  "m-184": null,
+  "m-188": "Thanks for letting us know! Report currency follows your account settings. Could you check the currency there?",
+  "m-190": null,
+  "m-194": "Sorry about that! A failed payment is usually refunded by your bank in 3–5 working days. Could you check with your bank and let me know?",
+  "m-196": null,
+  "m-200": "Happy to help! Open Billing → Payment methods → Add card. Did that work?",
+  "m-202": null,
+};
+
+/**
+ * Times that didn't match the chat, fixed here. Each request is either:
+ * - `at`: fixed times (ISO), or
+ * - `anchor` + `minutes`: minutes from the anchor, which keeps the time the data gives it
+ *   (a message id, or "escalation"). The data moves open requests relative to today, so the anchor keeps
+ *   the reply-due badges as they were; only the gaps in the chat change.
+ * `escalation`: the escalation step's time (same ways) and, if it changed, who made it and the note.
+ * Only applied while the escalation is still the one from the data (not after a Send back in this session).
+ */
+export interface ChatFix {
+  at?: Record<ID, string>;
+  anchor?: ID | "escalation";
+  minutes?: Record<ID, number>;
+  escalation?: {
+    /** The note the data has, to recognise the step (the fix applies only to that one). */
+    dataNote: string;
+    at?: string;
+    minutes?: number;
+    agentId?: ID;
+    note?: string;
+  };
+  /** Partner escalations that happened before the prototype opens (lib/adminApi makes them once, as this person). */
+  escalateAs?: ID;
+}
+
+/** Mai's note on c-15 (Partner escalated). */
+export const C15_ESCALATION_NOTE = "Ads still paused 3 hours after the card payment went through. We can't see the payment check on our side: needs Ecomdy's payments team.";
+
+export const chatFixes: Record<ID, ChatFix> = {
+  // Bel, 15 Dec: Thu 10 Dec, UTC+7. Customer 3:20 PM, chatbot 3:21, customer 6:25 ("3 hours"), chatbot 6:26.
+  // Mai escalated it at 6:40 PM, the same day (urgent), and it was auto-assigned to Minh.
+  "c-15": {
+    at: {
+      "m-54": "2026-12-10T08:20:00Z",
+      "m-55": "2026-12-10T08:21:00Z",
+      "m-56": "2026-12-10T11:25:00Z",
+      "m-57": "2026-12-10T11:26:00Z",
+    },
+    escalation: { dataNote: C15_ESCALATION_NOTE, at: "2026-12-10T11:40:00Z" },
+    escalateAs: "a-mai",
+  },
+  // Urgent. Was: the customer checked with their bank 2 minutes after the chatbot's answer, and the send-back
+  // was dated a day after the chat (in the future). Now: the bank call takes 45 minutes, sent back 40 minutes after.
+  "c-8": {
+    anchor: "m-35",
+    minutes: { "m-18": -45, "m-19": -44 },
+    escalation: { dataNote: "Not a billing problem: the customer needs to re-verify their card in your portal.", minutes: 40 },
+  },
+  // Urgent. Was: "It's been over an hour" 2 minutes after the chatbot said "a few minutes". Now: 1 hour later.
+  "c-29": {
+    anchor: "m-122",
+    minutes: { "m-120": -65, "m-121": -64 },
+  },
+  // Urgent (balance). Was: auto-escalated as late, a working day after the customer wrote. An urgent request
+  // can't wait that long, so Tuan escalated it 10 minutes after the customer (Ecomdy's clock is kept: anchor).
+  "c-27": {
+    anchor: "escalation",
+    minutes: { "m-106": -15, "m-107": -13, "m-108": -10 },
+    escalation: {
+      dataNote: "Auto: late",
+      agentId: "a-tuan",
+      note: "The transfer has the right reference but isn't in the balance. We can't see the bank side: needs Ecomdy payments to check.",
+    },
+  },
+};
+
+/**
+ * Team leader reassigns: minutes after the chatbot handed the request over (the `at` above is only a fallback).
+ * Was: dated 3 Dec while the requests are moved to this week, so the reassign came before the request.
+ * c-19: before Minh's first reply.
+ */
+export const reassignMinutesAfterHandover: Record<ID, number> = { "c-10": 6, "c-19": 1 };
