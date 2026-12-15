@@ -279,36 +279,5 @@
 
 .lock { flex: none; }
 
-/* ---------- Chatbot settings tab: one white card, label · field · grey help text ---------- */
-.settingsCard {
-  display: grid;
-  gap: var(--space-6);
-  max-width: 640px;
-  padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  --color-text-secondary: var(--color-text-secondary-white);
-}
-.field { display: grid; justify-items: start; gap: var(--space-2); }
-.fieldLabel { color: var(--color-text); font: 600 var(--admin-body) / 20px var(--font-body); }
-.fieldHelp { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 18px; }
-.fieldError { margin: 0; color: var(--color-text); font: 600 var(--admin-small) / 18px var(--font-body); }
-.numberInput {
-  box-sizing: border-box;
-  width: 96px;
-  height: 40px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius);
-  background: var(--color-card);
-  color: var(--color-text);
-  font: 400 var(--admin-body) / 20px var(--font-body);
-  font-variant-numeric: tabular-nums;
-}
-.numberInput:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
-.numberInput[aria-invalid="true"] { border-color: #b91c1c; }
-.numberInput:disabled { background: var(--color-page); color: var(--color-text-secondary); }
-.readOnly { margin: 0; color: var(--color-text); font-size: var(--admin-body); }
-.saveRow { display: flex; align-items: center; gap: var(--space-3); }
-.saved { color: var(--status-solved-text); font: 600 var(--admin-small) / 20px var(--font-body); }
+/* The answer just added from Common issues ("View"): main-colour tint for 3 seconds. */
+.highlight td { background: var(--color-main-light); transition: background-color 600ms var(--ease-out); }

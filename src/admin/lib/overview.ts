@@ -3,8 +3,9 @@
  * (lib/requests + lib/stats), so the Overview always agrees with the Inbox and Escalated.
  *
  * Privacy (Ecomdy): only Ecomdy's own Inbox requests and partner requests escalated to Ecomdy. Nothing else.
- * Chart = the last 7 days (6 days ago → today) on the working clock (UTC+7): the real requests in the list, plus
- * lib/requestInfo chartExtras (requests that aren't in the sample list), so no day is empty.
+ * Chart = this week, Monday to Sunday, on the working clock (UTC+7): the real requests in the list, plus
+ * lib/requestInfo chartExtras (new requests that aren't in the sample list). Days after today stay empty.
+ * Solved counts only the list, so the week's Solved total is the "Solved this week" card.
  */
 import { api } from "./adminApi";
 import type { ID } from "@shared/types";
@@ -48,31 +49,63 @@ export interface OverviewData {
   /** How many of those urgent requests the signed-in person owns ("Y are yours" in the banner). */
   urgentMine: number;
   normalCount: number;
-  /** Chart: the last 7 days, oldest first: day name ("Wed"), new requests, solved requests. */
-  days: { label: string; new: number; solved: number }[];
+  /** Chart: this week, Monday → Sunday (always 7). Days after today have no counts (future: true). */
+  days: ChartDay[];
+  /** "14–20 Dec" (or "28 Dec–3 Jan" across months). */
+  weekRange: string;
+}
+
+export interface ChartDay {
+  /** "Mon" */
+  label: string;
+  /** "14/12" */
+  date: string;
+  today: boolean;
+  /** After today: no bars, no numbers, light grey label. */
+  future: boolean;
+  new: number;
+  solved: number;
 }
 
 type Viewer = typeof me;
 
 const DAY = 86400_000;
 
+const TZ = "Asia/Ho_Chi_Minh";
+
 /**
- * The last 7 days (oldest first), each with its real counts + the extras. Solved extras only before this
- * week's Monday, so Monday → today the Solved bars add up to the "Solved this week" card.
+ * This week, Monday → Sunday, each with its real counts (up to now) + the new-request extras (Monday → today only).
+ * No solved extras: the Solved bars add up to the "Solved this week" card (same rows, same solved times).
  */
-function last7Days(newTimes: string[], solvedTimesList: string[], extras: { new: number[]; solved: number[] }, now: Date) {
-  const end = endOfToday(now).getTime();
+function thisWeek(newTimes: string[], solvedTimesList: string[], extras: { new: number[] }, now: Date): ChartDay[] {
   const monday = startOfWeek(now).getTime();
+  const todayStart = endOfToday(now).getTime() - DAY;
   const nowIso = now.toISOString();
   return Array.from({ length: 7 }, (_, i) => {
-    const from = end - (7 - i) * DAY;
+    const from = monday + i * DAY;
+    const future = from > todayStart;
     const inDay = (t: string) => t <= nowIso && new Date(t).getTime() >= from && new Date(t).getTime() < from + DAY;
+    const mid = new Date(from + DAY / 2);
     return {
-      label: new Date(from + DAY / 2).toLocaleDateString("en-GB", { weekday: "short", timeZone: "Asia/Ho_Chi_Minh" }),
-      new: newTimes.filter(inDay).length + (extras.new[i] ?? 0),
-      solved: solvedTimesList.filter(inDay).length + (from < monday ? extras.solved[i] ?? 0 : 0),
+      label: mid.toLocaleDateString("en-GB", { weekday: "short", timeZone: TZ }),
+      date: mid.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", timeZone: TZ }),
+      today: from === todayStart,
+      future,
+      new: future ? 0 : newTimes.filter(inDay).length + (extras.new[i] ?? 0),
+      solved: future ? 0 : solvedTimesList.filter(inDay).length,
     };
   });
+}
+
+/** "14–20 Dec", or "28 Dec–3 Jan" when the week crosses a month. */
+function weekRangeText(now: Date): string {
+  const monday = new Date(startOfWeek(now).getTime() + DAY / 2);
+  const sunday = new Date(monday.getTime() + 6 * DAY);
+  const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", timeZone: TZ });
+  const month = (d: Date) => d.toLocaleDateString("en-GB", { month: "short", timeZone: TZ });
+  return month(monday) === month(sunday)
+    ? `${day(monday)}–${day(sunday)} ${month(sunday)}`
+    : `${day(monday)} ${month(monday)}–${day(sunday)} ${month(sunday)}`;
 }
 
 export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
@@ -95,7 +128,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   // Needs attention: urgency first, then oldest first in each level (the Inbox's default sort). No time shown.
   const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byUrgency).slice(0, ATTENTION_MAX);
   const mineUrgent = (rows: InboxRow[]) => rows.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length;
-  const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [], solved: [] };
+  const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [] };
+  const weekRange = weekRangeText(now);
   const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && r.urgency === u).length;
 
   const inboxConvs = conversations.filter((c) => inInbox(viewer, c));
@@ -115,7 +149,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
       urgentMine: mineUrgent(inboxRows),
       normalCount: openWith(inboxRows, "normal"),
       // New = requests that reached the Inbox each day (created); Solved = the same solved times as "Solved this week".
-      days: last7Days(inboxConvs.map((c) => c.createdAt), solvedOn(inboxRows), extras, now),
+      days: thisWeek(inboxConvs.map((c) => c.createdAt), solvedOn(inboxRows), extras, now),
+      weekRange,
     };
   }
 
@@ -138,6 +173,7 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     urgentMine: mineUrgent(escRows),
     normalCount: openWith(escRows, "normal"),
     // Own requests count the day they arrive; escalated ones the day they reached Ecomdy.
-    days: last7Days([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], [...solvedOn(inboxRows), ...solvedOn(escRows)], extras, now),
+    days: thisWeek([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], [...solvedOn(inboxRows), ...solvedOn(escRows)], extras, now),
+    weekRange,
   };
 }

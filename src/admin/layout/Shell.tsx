@@ -9,7 +9,7 @@ import { UserMenu } from "../components/UserMenu";
 import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { isAway, setAway } from "../lib/presence";
-import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/settings";
+import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal, unsavedPage } from "../lib/settings";
 import { inInbox, requestPath, requestStatus } from "../lib/requests";
 import { isRead, markRead, notificationsFor } from "../lib/notifications";
 import { NotificationBell } from "../components/NotificationBell";
@@ -187,6 +187,9 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     doSwitch(agentId);
   }
 
+  // Chatbot knowledge → Chatbot settings asks "Discard your changes?" (Keep editing · Discard).
+  const chatbotUnsaved = pendingNav !== null && unsavedPage() === "chatbot";
+
   function leave() {
     const to = pendingNav;
     setPendingNav(null);
@@ -331,16 +334,16 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
           </div>
           <Modal
             open={pendingNav !== null}
-            title="Leave without saving?"
+            title={chatbotUnsaved ? "Discard your changes?" : "Leave without saving?"}
             onClose={() => setPendingNav(null)}
             actions={
               <>
-                <Button variant="secondary" onClick={leave}>Leave without saving</Button>
-                <Button onClick={() => setPendingNav(null)}>Stay</Button>
+                <Button variant="secondary" onClick={leave}>{chatbotUnsaved ? "Discard" : "Leave without saving"}</Button>
+                <Button onClick={() => setPendingNav(null)}>{chatbotUnsaved ? "Keep editing" : "Stay"}</Button>
               </>
             }
           >
-            <p>You changed some settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : pendingNav?.startsWith(SWITCH) ? "switch user" : "leave"} now, those changes are lost.</p>
+            <p>You changed some {chatbotUnsaved ? "chatbot " : ""}settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : pendingNav?.startsWith(SWITCH) ? "switch user" : "leave"} now, those changes are lost.</p>
           </Modal>
           <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
         </div>

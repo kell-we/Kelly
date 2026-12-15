@@ -8,7 +8,7 @@ table.table th:nth-child(1) { width: auto; } /* Topic takes what is left (about 
 table.table th:nth-child(2) { width: 12%; }
 table.table th:nth-child(3) { width: 17%; }
 table.table th:nth-child(4) { width: 18%; }
-table.table th:nth-child(5) { width: max(15%, 148px); } /* "Write answer" stays on one line; Topic gives up the room */
+table.table th:nth-child(5) { width: max(15%, 210px); } /* "Add to Chatbot knowledge" stays on one line; Topic gives up the room */
 
 
 /*
@@ -51,3 +51,16 @@ th.action, td.action { text-align: right; white-space: nowrap; }
 /* One grey line under the topics list. */
 .privacy { margin: 0; padding: 0 var(--space-1); color: var(--color-text-secondary-tint); font-size: var(--admin-small); }
 
+
+/* "Covered": the chatbot already answers 50% or more, so no button. A small grey tag (like "Off" in Chatbot knowledge). */
+.covered {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-option-hover);
+  color: var(--color-text-secondary-tint);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+}
+
+/* "View" in the toast: opens the new answer in Chatbot knowledge. */
+.toastLink { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

@@ -232,3 +232,7 @@
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
+
+/* "This week" chart: the date range next to the title, in grey; days after today in light grey. */
+.chartRange { margin-left: var(--space-2); color: #6b7280; font: 400 var(--admin-body) / 1 var(--font-body); }
+.dayFuture { fill: #b6bcc6; }

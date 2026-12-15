@@ -475,18 +475,17 @@ export const getSideStats = (scope: StatsScope): SideStats | null => sideStats[s
 export const getPersonStats = (scope: StatsScope, agentId: ID): PersonStats | null =>
   getSideStats(scope)?.people.find((p) => p.agentId === agentId) ?? null;
 
-// ---------- "Last 7 days" chart (Overview): requests that aren't in the sample list ----------
+// ---------- "This week" chart (Overview): requests that aren't in the sample list ----------
 
 /**
- * Extra requests per day for the Overview's "Last 7 days" chart, on top of the real ones counted from the list,
- * so no day is empty. Index 0 = 6 days ago … 6 = today.
- * Solved extras only count on days BEFORE this week's Monday: from Monday on, the chart's Solved bars must add up
- * to the "Solved this week" card, which only counts the requests in the list.
+ * Extra NEW requests per day for the Overview's "This week" chart, on top of the real ones counted from the list.
+ * Index 0 = Monday … 6 = Sunday. Only Monday → today are used: days after today stay empty.
+ * No solved extras: the chart's Solved bars must add up to the "Solved this week" card, which counts the list only.
  */
-export const chartExtras: Record<StatsScope, { new: number[]; solved: number[] }> = {
-  ecomdy: { new: [4, 2, 3, 1, 5, 4, 2], solved: [3, 2, 1, 1, 4, 0, 0] },
-  "pt-bright": { new: [3, 4, 2, 1, 2, 3, 2], solved: [2, 3, 2, 1, 1, 0, 0] },
-  "pt-nova": { new: [2, 1, 2, 1, 1, 2, 1], solved: [1, 1, 1, 0, 1, 0, 0] },
+export const chartExtras: Record<StatsScope, { new: number[] }> = {
+  ecomdy: { new: [6, 0, 4, 3, 5, 1, 0] },
+  "pt-bright": { new: [2, 0, 3, 2, 4, 1, 0] },
+  "pt-nova": { new: [1, 2, 1, 2, 1, 0, 0] },
 };
 
 // ---------- Chat wording and times (admin copy) ----------

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
 import type { BotAnswer, Conversation, ID, IssueType, MostAskedItem, Product, SavedReply } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
+import { ChatbotSettingsCards, useChatbotSettingsForm } from "../components/ChatbotSettings";
 import { Dropdown } from "../components/Dropdown";
 import { Modal } from "../components/Modal";
 import { NotUsedTag } from "../components/NotUsedTag";
@@ -11,8 +12,9 @@ import { SavedReplyModal } from "../components/SavedReplyModal";
 import { basePath, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
+import { setUnsaved } from "../lib/settings";
 import {
-  BOT_DISPLAY_NAME, QUESTION_LIMIT_MAX, QUESTION_LIMIT_MIN, TECHNICAL_LABEL, canEditTechnical, getChatbotSettings, saveChatbotSettings, categoryOf, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
+  TECHNICAL_LABEL, canEditTechnical, categoryOf, isFromCommonIssues, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
   matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, withExtraAnswers, withSampleAnswer, withSampleQuestion,
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
@@ -118,6 +120,22 @@ export function Library() {
   const [deleting, setDeleting] = useState<UrgencyRule | null>(null);
   const session = useSession();
   const isAdmin = session?.role === "admin";
+  // Chatbot settings: kept here so leaving the tab can ask first. Unsaved changes also make the sidebar
+  // links ask (lib/settings → the layout's "Discard your changes?").
+  const botForm = useChatbotSettingsForm(me);
+  const [pendingView, setPendingView] = useState<View | null>(null);
+  useEffect(() => { setUnsaved(botForm.changed, "chatbot"); }, [botForm.changed]);
+  useEffect(() => () => setUnsaved(false), []);
+  function showView(v: View) {
+    setNotice(null);
+    setParam("view", v === "answers" ? null : v);
+  }
+  /** Another tab: ask first when Chatbot settings has unsaved changes. */
+  function goView(v: View) {
+    if (v === view) return;
+    if (view === "settings" && botForm.changed) { setPendingView(v); return; }
+    showView(v);
+  }
   const [toggling, setToggling] = useState<ID | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
@@ -131,11 +149,30 @@ export function Library() {
   // Sliding underline under the page tab (Answers | Urgency rules).
   const tabsRef = useTabIndicator(view, state);
   const query = params.get("q") ?? "";
+  // ?highlight=<answer id> (Common issues → "View"): that answer's row gets the main-colour tint for 3 seconds.
+  const highlightParam = params.get("highlight");
+  const [highlight, setHighlight] = useState<ID | null>(null);
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });
     load().then(setState);
   }, []);
+
+  // Take the highlight from the link once (then drop it from the address, so a refresh doesn't flash again).
+  useEffect(() => {
+    if (!highlightParam) return;
+    setHighlight(highlightParam);
+    const next = new URLSearchParams(params);
+    next.delete("highlight");
+    setParams(next, { replace: true });
+  }, [highlightParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const highlightReady = highlight !== null && state.kind === "ready";
+  useEffect(() => {
+    if (!highlightReady) return;
+    document.getElementById(`q-${highlight}`)?.closest("tr")?.scrollIntoView({ block: "center" });
+    const t = window.setTimeout(() => setHighlight(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [highlightReady, highlight]);
 
   // Load, and re-read quietly after any save (here or "Add to chatbot answers" in Request detail).
   const version = useRequestsVersion();
@@ -260,7 +297,7 @@ export function Library() {
           <BotStats />
         </div>
         {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules).
-            Chatbot settings has its own primary button (Save changes), so none here. */}
+            On Chatbot settings it's Save changes, at the right of the tabs row (admins only). */}
         {view === "settings" ? null : view === "answers" ? (
           <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
         ) : isAdmin ? (
@@ -273,12 +310,12 @@ export function Library() {
         {VIEWS.map((v, i) => (
           <button key={v} type="button" role="tab" id={`library-view-${v}`} aria-selected={view === v} aria-controls="library-panel"
             tabIndex={view === v ? 0 : -1} className={s.tab}
-            onClick={() => { setNotice(null); setParam("view", v === "answers" ? null : v); }}
+            onClick={() => goView(v)}
             onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
               e.preventDefault();
               const next = VIEWS[(i + (e.key === "ArrowRight" ? 1 : -1) + VIEWS.length) % VIEWS.length];
-              setParam("view", next === "answers" ? null : next);
+              goView(next);
               document.getElementById(`library-view-${next}`)?.focus();
             }}>
             {v === "answers" ? "Answers"
@@ -369,7 +406,7 @@ export function Library() {
           </p>
         )}
 
-        {view === "settings" && <ChatbotSettingsForm canEdit={isAdmin} />}
+        {view === "settings" && <ChatbotSettingsCards form={botForm} canEdit={isAdmin} />}
 
         {view !== "settings" && state.kind === "error" && (
           <div className={s.error} role="alert">
@@ -425,7 +462,7 @@ export function Library() {
             {tab === "chatbot" && (
               <Table head={["Question", "Answer", "Product", "Used", "Updated", "Live", OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
                 {lists.chatbot.map((b) => (
-                  <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }))}>
+                  <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }), b.id === highlight)}>
                     <td>
                       <span className={s.qLine}>
                       <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} title={b.question} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
@@ -433,6 +470,7 @@ export function Library() {
                       <Tags>
                         {!b.active && <span className={s.tag}>Off</span>}
                         {b.active && notUsedThisWeek(b, now) && <NotUsedTag />}
+                        {isFromCommonIssues(b) && <span className={s.tag}>From Common issues</span>}
                         {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink} title={`From request #${b.fromConversationId}`}>From request #{b.fromConversationId}</Link>}
                       </Tags>
                       </span>
@@ -601,6 +639,19 @@ export function Library() {
           </Modal>
         </>
       )}
+      <Modal
+        open={pendingView !== null}
+        title="Discard your changes?"
+        onClose={() => setPendingView(null)}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => { const v = pendingView!; setPendingView(null); botForm.discard(); showView(v); }}>Discard</Button>
+            <Button onClick={() => setPendingView(null)}>Keep editing</Button>
+          </>
+        }
+      >
+        <p>You changed some chatbot settings but didn't save them. If you leave this tab now, those changes are lost.</p>
+      </Modal>
     </main>
   );
 }
@@ -615,9 +666,9 @@ function clickRow(e: MouseEvent<HTMLTableRowElement>, open: () => void) {
  * A clickable row: hover, click, and one tab stop per row that Enter opens.
  * (The title button inside is out of the tab order so keyboard users don't stop twice.)
  */
-function rowProps(open: () => void) {
+function rowProps(open: () => void, highlighted = false) {
   return {
-    className: s.row,
+    className: highlighted ? `${s.row} ${s.highlight}` : s.row,
     tabIndex: 0,
     onClick: (e: MouseEvent<HTMLTableRowElement>) => clickRow(e, open),
     onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
@@ -708,63 +759,5 @@ function LoadingTable() {
       </table>
       <span className="sr-only" role="status">Loading chatbot knowledge…</span>
     </div>
-  );
-}
-
-/**
- * Chatbot settings tab: this side's own (lib/library). Question limit (3–30, default 10) and the name bot replies
- * show as (read only: "Support team"). One primary button, Save changes; "Saved" shows after saving.
- * Admins change it; Agents see it read only, like the Urgency rules.
- */
-function ChatbotSettingsForm({ canEdit }: { canEdit: boolean }) {
-  const [saved, setSaved] = useState(() => getChatbotSettings(me));
-  const [limit, setLimit] = useState(String(saved.questionLimit));
-  const [error, setError] = useState<string | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
-  const id = useId();
-  const changed = limit.trim() !== String(saved.questionLimit);
-
-  function save() {
-    try {
-      saveChatbotSettings(me, { questionLimit: /^\d+$/.test(limit.trim()) ? Number(limit) : NaN });
-      const next = getChatbotSettings(me);
-      setSaved(next);
-      setLimit(String(next.questionLimit));
-      setError(null);
-      setJustSaved(true);
-    } catch (e) {
-      setError(errorText(e));
-      setJustSaved(false);
-    }
-  }
-
-  return (
-    <section className={s.settingsCard} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="sr-only">Chatbot settings</h2>
-      <div className={s.field}>
-        <label htmlFor={`${id}-limit`} className={s.fieldLabel}>Question limit</label>
-        <input id={`${id}-limit`} type="number" inputMode="numeric" className={s.numberInput}
-          min={QUESTION_LIMIT_MIN} max={QUESTION_LIMIT_MAX} step={1} value={limit} disabled={!canEdit}
-          aria-invalid={error ? true : undefined} aria-describedby={`${id}-limit-help${error ? ` ${id}-limit-err` : ""}`}
-          onChange={(e) => { setLimit(e.target.value); setError(null); setJustSaved(false); }} />
-        <p id={`${id}-limit-help`} className={s.fieldHelp}>
-          How many questions a customer can ask in one chat. After that, the chatbot hands the chat to your team.
-        </p>
-        {error && <p id={`${id}-limit-err`} className={s.fieldError} role="alert">⚠ {error}</p>}
-      </div>
-      <div className={s.field}>
-        <span id={`${id}-name`} className={s.fieldLabel}>Bot replies show as</span>
-        <p className={s.readOnly} aria-labelledby={`${id}-name`} aria-describedby={`${id}-name-help`}>{BOT_DISPLAY_NAME}</p>
-        <p id={`${id}-name-help`} className={s.fieldHelp}>Customers see the same name for the chatbot and your team.</p>
-      </div>
-      {canEdit ? (
-        <div className={s.saveRow}>
-          <Button onClick={save} disabled={!changed}>Save changes</Button>
-          {justSaved && <span className={s.saved} role="status">✓ Saved</span>}
-        </div>
-      ) : (
-        <p className={s.fieldHelp}>Only admins can change these.</p>
-      )}
-    </section>
   );
 }

@@ -208,15 +208,23 @@ export interface AnswerInput {
 type CreateInput = Parameters<typeof api.createBotAnswer>[1];
 type UpdatePatch = Parameters<typeof api.updateBotAnswer>[2];
 
+/**
+ * Answers added from Common issues (Ecomdy only): the "From Common issues" tag. Kept here because the shared
+ * BotAnswer type has no field for it. They're plain answers in Ecomdy's own Chatbot knowledge: partners never see them.
+ */
+const fromCommonIssues = new Set<ID>();
+export const isFromCommonIssues = (b: BotAnswer) => fromCommonIssues.has(b.id);
+
 export const library = {
-  /** technical: Ecomdy only, e.g. from Common issues. */
-  async createAnswer(viewer: AdminViewer, input: Omit<AnswerInput, "active"> & { fromConversationId?: ID; fromMostAskedId?: ID; technical?: boolean }): Promise<BotAnswer> {
-    const { productId, fromConversationId, technical, ...rest } = input;
+  /** technical: Ecomdy only. fromCommonIssues: Ecomdy only, an answer for Ecomdy's own chatbot (tagged "From Common issues"). */
+  async createAnswer(viewer: AdminViewer, input: Omit<AnswerInput, "active"> & { fromConversationId?: ID; fromMostAskedId?: ID; technical?: boolean; fromCommonIssues?: boolean }): Promise<BotAnswer> {
+    const { productId, fromConversationId, technical, fromCommonIssues: fromCI, ...rest } = input;
     const body: CreateInput & Pick<BotAnswer, "productId" | "fromConversationId" | "technical"> = {
       ...rest, articleIds: [], productId, fromConversationId: fromConversationId ?? null,
       ...(technical && viewer.side === "ecomdy" ? { technical: true } : {}),
     };
     const b = await api.createBotAnswer(viewer, body);
+    if (fromCI && viewer.side === "ecomdy") fromCommonIssues.add(b.id);
     changed();
     return b;
   },
@@ -246,32 +254,3 @@ export const library = {
     return r;
   },
 };
-
-// ---------- Chatbot settings (Chatbot knowledge → Chatbot settings tab) ----------
-// Each side has its own (a partner's never changes Ecomdy's). In memory, like the rest of the fake data.
-
-export const QUESTION_LIMIT_DEFAULT = 10;
-export const QUESTION_LIMIT_MIN = 3;
-export const QUESTION_LIMIT_MAX = 30;
-/** What customers see as the sender of bot replies (and of staff replies): the same name, not editable. */
-export const BOT_DISPLAY_NAME = "Support team";
-
-export interface ChatbotSettings {
-  /** How many questions a customer can ask in one chat before the chatbot hands the chat to the team. */
-  questionLimit: number;
-}
-
-const chatbotSettingsBySide = new Map<string, ChatbotSettings>();
-const sideKey = (viewer: AdminViewer) => (viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId);
-
-export const getChatbotSettings = (viewer: AdminViewer): ChatbotSettings =>
-  ({ ...(chatbotSettingsBySide.get(sideKey(viewer)) ?? { questionLimit: QUESTION_LIMIT_DEFAULT }) });
-
-/** Throws with a message the form shows if the limit is out of range. */
-export function saveChatbotSettings(viewer: AdminViewer, next: ChatbotSettings): void {
-  const n = next.questionLimit;
-  if (!Number.isInteger(n) || n < QUESTION_LIMIT_MIN || n > QUESTION_LIMIT_MAX) {
-    throw new Error(`Enter a whole number from ${QUESTION_LIMIT_MIN} to ${QUESTION_LIMIT_MAX}.`);
-  }
-  chatbotSettingsBySide.set(sideKey(viewer), { ...next });
-}

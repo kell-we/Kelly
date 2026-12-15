@@ -104,7 +104,93 @@ export function markRemoved(id: ID) {
 // ---------- Unsaved changes (the layout asks before leaving) ----------
 
 let unsaved = false;
+/** Which page has them: the wording of the "leave?" question differs (Chatbot settings: "Discard your changes?"). */
+let unsavedOn: "settings" | "chatbot" = "settings";
 export const hasUnsaved = () => unsaved;
-export function setUnsaved(value: boolean) {
+export const unsavedPage = () => unsavedOn;
+export function setUnsaved(value: boolean, page: "settings" | "chatbot" = "settings") {
   unsaved = value;
+  if (value) unsavedOn = page;
+}
+
+// ---------- Chatbot settings (Chatbot knowledge → Chatbot settings tab) ----------
+
+export const QUESTION_LIMIT_DEFAULT = 10;
+export const QUESTION_LIMIT_MIN = 3;
+export const QUESTION_LIMIT_MAX = 30;
+/** Fixed, shown read only: customers see one name for the chatbot and the team, and it never says it's a bot or a person. */
+export const BOT_DISPLAY_NAME = "Support team";
+
+export type ChatbotTone = "friendly" | "professional";
+export type HandOverKey = "asksForPerson" | "urgentRule" | "seemsUpset";
+export type AskEmailWhen = "handover" | "start";
+
+export const handOverLabels: { key: HandOverKey; label: string }[] = [
+  { key: "asksForPerson", label: "The customer asks for a person" },
+  { key: "urgentRule", label: "An Urgent rule matches" },
+  { key: "seemsUpset", label: "The customer seems upset" },
+];
+
+export interface ChatbotSettings {
+  // Conversation
+  greeting: string;
+  tone: ChatbotTone;
+  replyInCustomerLanguage: boolean;
+  // Handing over to your team
+  /** How many questions a customer can ask in one chat before the chatbot hands the chat to the team. */
+  questionLimit: number;
+  handOverWhen: Record<HandOverKey, boolean>;
+  outsideHoursMessage: string;
+  // Policy
+  onlyFromKnowledge: boolean;
+  alwaysHandOverTopics: string[];
+  // After the chat
+  askRatingWhenSolved: boolean;
+  askEmail: AskEmailWhen;
+}
+
+export const defaultChatbotSettings = (): ChatbotSettings => ({
+  greeting: "Hi! How can we help today?",
+  tone: "friendly",
+  replyInCustomerLanguage: true,
+  questionLimit: QUESTION_LIMIT_DEFAULT,
+  handOverWhen: { asksForPerson: true, urgentRule: true, seemsUpset: true },
+  outsideHoursMessage: "Our team replies Monday to Friday from 9:00. We'll answer you right here.",
+  onlyFromKnowledge: true,
+  alwaysHandOverTopics: ["Refunds", "Unblocking accounts", "Appeals"],
+  askRatingWhenSolved: true,
+  askEmail: "handover",
+});
+
+const copyChatbot = (c: ChatbotSettings): ChatbotSettings =>
+  ({ ...c, handOverWhen: { ...c.handOverWhen }, alwaysHandOverTopics: [...c.alwaysHandOverTopics] });
+
+/** One set per partner and one for Ecomdy: saving Brightway's never changes Nova's or Ecomdy's. */
+const chatbotBySide = new Map<string, ChatbotSettings>();
+const chatbotKey = (viewer: AdminViewer) => (viewer.side === "ecomdy" ? "ecomdy" : `partner:${viewer.partnerId}`);
+
+export const getChatbotSettings = (viewer: AdminViewer): ChatbotSettings =>
+  copyChatbot(chatbotBySide.get(chatbotKey(viewer)) ?? defaultChatbotSettings());
+
+/** Field problems the form shows next to each field; empty when the settings can be saved. */
+export function chatbotSettingsErrors(c: ChatbotSettings): Partial<Record<"greeting" | "questionLimit" | "outsideHoursMessage", string>> {
+  const errors: Partial<Record<"greeting" | "questionLimit" | "outsideHoursMessage", string>> = {};
+  if (!c.greeting.trim()) errors.greeting = "Write a greeting.";
+  const n = c.questionLimit;
+  if (!Number.isInteger(n) || n < QUESTION_LIMIT_MIN || n > QUESTION_LIMIT_MAX) {
+    errors.questionLimit = `Enter a whole number from ${QUESTION_LIMIT_MIN} to ${QUESTION_LIMIT_MAX}.`;
+  }
+  if (!c.outsideHoursMessage.trim()) errors.outsideHoursMessage = "Write a message for outside working hours.";
+  return errors;
+}
+
+/** Throws if a field is wrong (the form checks first, so this is a safety net). */
+export function saveChatbotSettings(viewer: AdminViewer, next: ChatbotSettings): void {
+  const first = Object.values(chatbotSettingsErrors(next))[0];
+  if (first) throw new Error(first);
+  chatbotBySide.set(chatbotKey(viewer), copyChatbot({
+    ...next,
+    greeting: next.greeting.trim(),
+    outsideHoursMessage: next.outsideHoursMessage.trim(),
+  }));
 }

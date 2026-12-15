@@ -26,7 +26,7 @@ import s from "./Overview.module.css";
  *
  * Layout: banner on top; 4 stat cards (Urgent, Waiting for customer, Assigned to you, Solved this week); then 2 columns (~62 / 38, gap 24) that end on the same line.
  * Left: Needs attention (up to 8 rows). Right: Recent activity.
- * Order: banner → stat cards → one full-width chart card ("Last 7 days") → the columns, 24px apart.
+ * Order: banner → stat cards → one full-width chart card ("This week", Monday → Sunday) → the columns, 24px apart.
  * One urgent number (OverviewData.urgentCount) for the Urgent card, the banner line and "Needs attention".
  * Below 1100px: one column. Recent activity loads on its own (lib/activity), so it stays mounted while the rest loads.
  */
@@ -114,7 +114,7 @@ export function Overview() {
       )}
 
       {/* Full-width chart under the stat cards, then the 2 columns. */}
-      {data && <Chart title="Last 7 days" days={data.days} />}
+      {data && <Chart title="This week" range={data.weekRange} days={data.days} />}
       {state.kind === "loading" && <div className={`${s.chartCard} ${s.greyChart}`} aria-hidden="true" />}
 
       {state.kind !== "error" && (
@@ -266,8 +266,8 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
 
 // ---------- Chart (full width): grouped bars, New + Solved per day ----------
 /** SVG height: 14 for the numbers above the bars + 126 of bars + 16 for the day labels. Keeps the card under 260px. */
-const CHART_H = 156;
-const PAD_LEFT = 32, PAD_RIGHT = 8, TOP = 14, BOTTOM = 16;
+const CHART_H = 172;
+const PAD_LEFT = 32, PAD_RIGHT = 8, TOP = 14, BOTTOM = 32; // BOTTOM: two label lines (day, DD/MM)
 const BAR_MAX = 28, PAIR_GAP = 6, RADIUS = 6;
 
 /** A bar with only its top corners rounded (radius never more than half its width or its height). */
@@ -298,7 +298,7 @@ function useWidth<T extends HTMLElement>() {
  * "Wed · 5 new · 2 solved". Bars grow once on load (400ms, 40ms apart per day); reduced motion: instant (theme.css).
  * Screen readers: the SVG's aria-label summary, the hidden table, and each day strip's own label.
  */
-function Chart({ title, days }: { title: string; days: OverviewData["days"] }) {
+function Chart({ title, range, days }: { title: string; range: string; days: OverviewData["days"] }) {
   const [boxRef, W] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const H = CHART_H;
@@ -307,22 +307,23 @@ function Chart({ title, days }: { title: string; days: OverviewData["days"] }) {
   const half = Math.ceil(max / 2);
   const top = half * 2; // 3 axis labels: 0, half, top
   const y = (n: number) => TOP + (base - TOP) * (1 - n / top);
-  const n = days.length;
+  const n = days.length; // always 7: Monday → Sunday
   const slot = W > 0 ? (W - PAD_LEFT - PAD_RIGHT) / n : 0;
   const barW = Math.max(4, Math.min(BAR_MAX, (slot - PAIR_GAP - 16) / 2));
   const slotX = (i: number) => PAD_LEFT + i * slot;
   const pairX = (i: number) => slotX(i) + (slot - (barW * 2 + PAIR_GAP)) / 2;
-  const todayIndex = n - 1;
+  // Monday → today only (days after today have no counts).
+  const shown = days.flatMap((d, i) => (d.future ? [] : [i]));
   const total = days.reduce((a, d) => a + d.new, 0);
   const solvedTotal = days.reduce((a, d) => a + d.solved, 0);
-  const dayName = (i: number) => (i === todayIndex ? `Today (${days[i].label})` : days[i].label);
+  const dayName = (i: number) => (days[i].today ? `Today (${days[i].label} ${days[i].date})` : `${days[i].label} ${days[i].date}`);
   const dayText = (i: number) => `${dayName(i)} · ${days[i].new} new · ${days[i].solved} solved`;
-  const summary = `${title}: ${total} new, ${solvedTotal} solved. By day: ${days.map((d, i) => `${dayName(i)} ${d.new} new, ${d.solved} solved`).join("; ")}.`;
+  const summary = `${title}, ${range}: ${total} new, ${solvedTotal} solved. By day: ${shown.map((i) => `${dayName(i)} ${days[i].new} new, ${days[i].solved} solved`).join("; ")}.`;
 
   return (
     <section className={s.chartCard} aria-labelledby="ov-chart">
       <div className={s.cardHead}>
-        <h2 id="ov-chart" className={s.cardTitle}>{title}</h2>
+        <h2 id="ov-chart" className={s.cardTitle}>{title} <span className={s.chartRange}>{range}</span></h2>
         <span className={s.legend} aria-hidden="true">
           <span className={s.legendItem}><span className={`${s.swatch} ${s.swatchNew}`} />New</span>
           <span className={s.legendItem}><span className={`${s.swatch} ${s.swatchSolved}`} />Solved</span>
@@ -346,24 +347,28 @@ function Chart({ title, days }: { title: string; days: OverviewData["days"] }) {
                   { n: d.new, x: pairX(i), cls: s.barNew, text: s.valueNew },
                   { n: d.solved, x: pairX(i) + barW + PAIR_GAP, cls: s.barSolved, text: s.valueSolved },
                 ];
+                // Days after today: no bars, no numbers; the label stays (light grey) so the week always has 7 slots.
+                const labelCls = d.today ? s.dayToday : d.future ? s.dayFuture : s.axis;
                 return (
                   <g key={i} style={{ "--i": i } as CSSProperties}>
-                    {bars.map((b, k) => (
+                    {!d.future && bars.map((b, k) => (
                       <g key={k}>
                         <path className={`${b.cls} ${s.grow}`} d={barPath(b.x, barW, y(b.n), base)} />
                         {/* The number above the bar, hidden at 0. */}
                         {b.n > 0 && <text className={`${b.text} ${s.valueIn}`} x={b.x + barW / 2} y={y(b.n) - 4} textAnchor="middle" fontSize="12" fontWeight="600">{b.n}</text>}
                       </g>
                     ))}
-                    <text className={i === todayIndex ? s.dayToday : s.axis} x={cx} y={H - 4} textAnchor="middle" fontSize="11"
-                      fontWeight={i === todayIndex ? 700 : 400}>{i === todayIndex ? "Today" : d.label}</text>
+                    <text className={labelCls} x={cx} y={H - 18} textAnchor="middle" fontSize="11" fontWeight={d.today ? 700 : 400}>
+                      <tspan x={cx}>{d.today ? "Today" : d.label}</tspan>
+                      <tspan x={cx} dy="14">{d.date}</tspan>
+                    </text>
                   </g>
                 );
               })}
             </svg>
             {/* One focusable strip per day over the chart: hover or Tab to it for the tooltip. */}
-            <ul className={s.dayStrips} aria-label="Last 7 days">
-              {days.map((_, i) => (
+            <ul className={s.dayStrips} aria-label={`${title}, ${range}`}>
+              {shown.map((i) => (
                 <li key={i} tabIndex={0} className={s.dayHit} style={{ left: slotX(i), width: slot }} aria-label={dayText(i).replaceAll(" · ", ", ")}
                   onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive((a) => (a === i ? null : a))} />
               ))}
@@ -378,11 +383,11 @@ function Chart({ title, days }: { title: string; days: OverviewData["days"] }) {
         )}
       </div>
       <table className="sr-only">
-        <caption>{title}: requests per day</caption>
+        <caption>{title} ({range}): requests per day, Monday to today</caption>
         <thead><tr><th scope="col">Day</th><th scope="col">New</th><th scope="col">Solved</th></tr></thead>
         <tbody>
-          {days.map((d, i) => (
-            <tr key={i}><th scope="row">{dayName(i)}</th><td>{d.new}</td><td>{d.solved}</td></tr>
+          {shown.map((i) => (
+            <tr key={i}><th scope="row">{dayName(i)}</th><td>{days[i].new}</td><td>{days[i].solved}</td></tr>
           ))}
         </tbody>
       </table>

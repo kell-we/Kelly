@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import type { IssueType } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
@@ -7,7 +7,7 @@ import { Dropdown } from "../components/Dropdown";
 import { StatCards, StatCardsLoading, statIcons } from "../components/StatCards";
 import { isPeriod, loadCommonIssues, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
 import { library } from "../lib/library";
-import { me } from "../lib/me";
+import { basePath, me } from "../lib/me";
 import { useRequestsVersion } from "../lib/store";
 import { usePresent } from "../lib/motion";
 import s from "./Inbox.module.css";
@@ -28,7 +28,10 @@ import c from "./CommonIssues.module.css";
 type State = { kind: "loading" } | { kind: "error"; message: string; period: Period } | { kind: "ready"; data: CommonIssuesData; period: Period };
 
 /** What the modal is answering: a topic in the table. */
-interface Writing { topic: string; issueType: IssueType | null }
+interface Writing { question: string; issueType: IssueType | null }
+
+/** Under this share the chatbot needs an answer: "Add to Chatbot knowledge". At 50% or more: "Covered". */
+const COVERED_FROM = 0.5;
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 
@@ -37,7 +40,8 @@ export function CommonIssues() {
   const period: Period = isPeriod(params.get("period")) ? (params.get("period") as Period) : "week";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [writing, setWriting] = useState<Writing | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  /** The toast after adding: "Added to Chatbot knowledge · View" (View opens the new answer). */
+  const [notice, setNotice] = useState<{ answerId: string } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
 
   const load = useCallback(async (): Promise<State> => {
@@ -82,16 +86,13 @@ export function CommonIssues() {
   const total = rows.reduce((n, r) => n + r.requests, 0);
   // Overall share the chatbot answered: each topic weighted by its requests.
   const botShare = total ? Math.round((rows.reduce((n, r) => n + r.requests * r.botRate, 0) / total) * 100) : 0;
-  const periodTitle = periods.find((p) => p.id === period)!.label; // "This week"
 
   return (
     <main className={`${s.inbox} ${s.listPage}`}>
       <header className={s.header}>
         <div className={s.titleBlock}>
           <h1>Common issues</h1>
-          <p className={s.subtitle}>
-            {data && `${rows.length} ${rows.length === 1 ? "topic" : "topics"} · `}{periodTitle}
-          </p>
+          <p className={s.subtitle}>What customers struggle with across all partners. Topics and counts only.</p>
         </div>
         <div className={s.filters}>
           <Dropdown chip label="Time" value={period} onChange={(v) => setParam("period", v === "week" ? "" : v)}
@@ -116,7 +117,9 @@ export function CommonIssues() {
 
       <section className={s.panel} aria-label="Common issues">
         {toast.item && (
-          <p key={toast.item} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>{toast.item}</p>
+          <p key={toast.item.answerId} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>
+            Added to Chatbot knowledge · <Link to={`${basePath()}/library?highlight=${toast.item.answerId}`} className={c.toastLink}>View</Link>
+          </p>
         )}
 
         {shown.kind === "error" && (
@@ -148,10 +151,14 @@ export function CommonIssues() {
                     <td>{askedBy(r.partnersAsking)}</td>
                     <td><BotShare rate={r.botRate} /></td>
                     <td className={c.action}>
-                      <Button variant="secondary" className={s.small} aria-label={`Write answer: ${r.topic}`}
-                        onClick={() => setWriting({ topic: r.topic, issueType: r.issueType })}>
-                        Write answer
-                      </Button>
+                      {r.botRate < COVERED_FROM ? (
+                        <Button variant="secondary" className={s.small} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
+                          onClick={() => { setNotice(null); setWriting({ question: r.question, issueType: r.issueType }); }}>
+                          Add to Chatbot knowledge
+                        </Button>
+                      ) : (
+                        <span className={c.covered} title="The chatbot already answers most of these.">Covered</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -165,15 +172,15 @@ export function CommonIssues() {
 
       <AnswerModal
         open={writing !== null}
-        kind="technical"
-        start={writing ? { question: writing.topic, issueType: writing.issueType } : undefined}
+        kind="common"
+        start={writing ? { question: writing.question, issueType: writing.issueType } : undefined}
         products={[]}
         onClose={() => setWriting(null)}
         onSave={async (values) => {
-          // Saved with Ecomdy's scope = a technical answer every partner sees read-only. All products.
-          await library.createAnswer(me, { ...values, productId: null, technical: true });
+          // Ecomdy's OWN Chatbot knowledge (not a technical answer): partners never see it. All products.
+          const b = await library.createAnswer(me, { ...values, productId: null, fromCommonIssues: true });
           setWriting(null);
-          setNotice("Technical answer added. Every partner sees it in Chatbot knowledge (type: Technical answers).");
+          setNotice({ answerId: b.id });
         }}
       />
     </main>
