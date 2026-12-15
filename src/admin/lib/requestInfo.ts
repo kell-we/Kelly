@@ -355,111 +355,135 @@ export const teamLeaders: Record<"ecomdy" | ID, ID> = {
 /** The extra fields for one request, or null if it has none (e.g. a new request made in the app). */
 export const getRequestInfo = (id: ID): RequestInfo | null => requestInfo[id] ?? null;
 
-// ---------- Overview stats ----------
-
-export interface SupportStats {
-  /** How many times they helped a customer in the period. */
-  timesSupported: number;
-  /** Average stars (1–5), one decimal. null = nobody rated yet. */
-  avgRating: number | null;
-}
+// ---------- Ratings and "helped" (Overview rating card, Chatbot knowledge strip) ----------
 
 /** How many ratings gave 5, 4, 3, 2 and 1 stars. */
 export type StarBreakdown = Record<1 | 2 | 3 | 4 | 5, number>;
+
+const STARS = [5, 4, 3, 2, 1] as const;
+const ratedOf = (b: StarBreakdown) => STARS.reduce((n, s) => n + b[s], 0);
+/** Average stars, one decimal, worked out from the breakdown (so the two always agree). null = nobody rated. */
+const averageOf = (b: StarBreakdown) => {
+  const rated = ratedOf(b);
+  return rated ? Math.round((STARS.reduce((n, s) => n + s * b[s], 0) / rated) * 10) / 10 : null;
+};
+
+export interface SupportStats {
+  /** Customers helped this month: requests this person solved (chatbot: chats it solved without a person). */
+  helped: number;
+  /** How many customers rated. Always the sum of starBreakdown, never more than helped. */
+  ratedCount: number;
+  starBreakdown: StarBreakdown;
+  /** Average of the ratings customers gave (1–5, one decimal). null = nobody rated yet. */
+  avgRating: number | null;
+}
 
 /** One support person's own numbers. Only that side's own staff (agent ids from the fake data). */
 export interface PersonStats extends SupportStats {
   agentId: ID;
   /** First name, as the rest of the admin shows it. */
   name: string;
-  /** How many customers rated them. Always the sum of starBreakdown, never more than timesSupported. */
-  ratedCount: number;
-  starBreakdown: StarBreakdown;
-  /** Average stars last month (one decimal), to show the change. null = no ratings last month. */
+  /** Last month: average rating (one decimal) and requests solved. Rating null = no ratings last month. */
   lastMonthRating: number | null;
-  /** The topic with their best ratings, e.g. "Payment". */
-  bestTopic: string;
+  lastMonthHelped: number;
 }
 
-/**
- * Builds one person's numbers. ratedCount and avgRating are worked out from the star breakdown,
- * so they always agree with it. Throws if more people rated than were supported (bad fake data).
- */
+/** Builds the numbers from the star breakdown. Throws if more people rated than were helped (bad fake data). */
+function support(label: string, helped: number, starBreakdown: StarBreakdown): SupportStats {
+  const ratedCount = ratedOf(starBreakdown);
+  if (ratedCount > helped) throw new Error(`${label}: rated ${ratedCount} > helped ${helped}`);
+  return { helped, ratedCount, starBreakdown, avgRating: averageOf(starBreakdown) };
+}
+
 function person(
-  agentId: ID, name: string, timesSupported: number, starBreakdown: StarBreakdown,
-  lastMonthRating: number | null, bestTopic: string,
+  agentId: ID, name: string, helped: number, starBreakdown: StarBreakdown,
+  lastMonthRating: number | null, lastMonthHelped: number,
 ): PersonStats {
-  const stars = [5, 4, 3, 2, 1] as const;
-  const ratedCount = stars.reduce((n, s) => n + starBreakdown[s], 0);
-  if (ratedCount > timesSupported) throw new Error(`${name}: rated ${ratedCount} > supported ${timesSupported}`);
-  const total = stars.reduce((n, s) => n + s * starBreakdown[s], 0);
-  const avgRating = ratedCount ? Math.round((total / ratedCount) * 10) / 10 : null;
-  return { agentId, name, timesSupported, avgRating, ratedCount, starBreakdown, lastMonthRating, bestTopic };
+  return { agentId, name, ...support(name, helped, starBreakdown), lastMonthRating, lastMonthHelped };
 }
 
 /**
  * Change from last month, one decimal (e.g. +0.2 or -0.2). null when either month has no ratings.
- * Works on the shown (rounded) numbers, so "4.5 vs 4.3" always says +0.2.
+ * Works on the shown (rounded) numbers, so "4.6 vs 4.4" always says +0.2.
  */
 export function ratingChange(p: PersonStats): number | null {
   if (p.avgRating === null || p.lastMonthRating === null) return null;
   return Math.round((p.avgRating - p.lastMonthRating) * 10) / 10;
 }
 
-export interface OverviewStats {
+export interface SideStats {
+  /**
+   * Chats the chatbot solved on its own this month. They never became requests, so they aren't in the
+   * request list above: a monthly total with its own ratings (rating.chatbot on the requests above is from
+   * customers it could NOT help, so those don't count here).
+   */
   chatbot: SupportStats;
-  /** Each support person on this side (active staff only; invited people who haven't joined aren't here). */
+  /** Each support person on this side (active staff only). Always far fewer than the chatbot. */
   people: PersonStats[];
-  period: "Last 30 days";
+  period: "This month";
 }
 
 /** "ecomdy" = Ecomdy's own customers. Partners by partner id. Each side sees only its own numbers. */
 export type StatsScope = "ecomdy" | ID;
 
 /*
- * Matches the requests where a person replied (answeredBy "team" above): Hoa on c-1, c-2, c-6, c-14, c-28
- * (c-1 rated 5, c-14 rated 2), Mai on c-23, Tuan on c-25, Vy on c-24, Linh on c-3, c-18, c-20, c-28
- * (c-3 rated 4; c-28 rated 5, Linh solved it), Minh on c-19, c-21, c-30 (c-21 rated 4).
- * Solved this week / last week: Hoa c-32, c-34, c-36, c-38 · Mai c-33, c-35, c-37 · Linh c-39, c-41, c-43 ·
- * Minh c-40, c-42 · Tuan c-44 · Vy c-45.
- * The rest of the 30 days isn't in the sample list.
+ * People: requests they solved this month (most aren't in the sample list; the solved ones that are:
+ * Hoa c-32, c-34 · Mai c-33 · Linh c-39 · Minh c-40 · Tuan c-44). Ratings: the star breakdown, so the
+ * average is always worked out, never typed. Hoa's one 2-star is c-14 (the kept block).
  */
-export const overviewStats: Record<StatsScope, OverviewStats> = {
+export const sideStats: Record<StatsScope, SideStats> = {
   ecomdy: {
-    chatbot: { timesSupported: 1284, avgRating: 4.1 },
+    // 110 rated → 4.1
+    chatbot: support("Ecomdy chatbot", 286, { 5: 52, 4: 35, 3: 13, 2: 6, 1: 4 }),
     people: [
       // 31 rated → 4.5. Up from 4.3.
-      person("a-linh", "Linh", 44, { 5: 20, 4: 8, 3: 2, 2: 1, 1: 0 }, 4.3, "Payment"),
+      person("a-linh", "Linh", 44, { 5: 20, 4: 8, 3: 2, 2: 1, 1: 0 }, 4.3, 39),
       // 22 rated → 4.2. Down from 4.4 (shows the red "−" case).
-      person("a-minh", "Minh", 31, { 5: 11, 4: 7, 3: 2, 2: 1, 1: 1 }, 4.4, "Invoices"),
+      person("a-minh", "Minh", 31, { 5: 11, 4: 7, 3: 2, 2: 1, 1: 1 }, 4.4, 35),
     ],
-    period: "Last 30 days",
+    period: "This month",
   },
   "pt-bright": {
-    chatbot: { timesSupported: 736, avgRating: 3.8 },
+    // 60 rated → 4.2
+    chatbot: support("Brightway chatbot", 142, { 5: 30, 4: 17, 3: 8, 2: 3, 1: 2 }),
     people: [
-      // 27 rated → 4.6 (the one 2-star is c-14, the kept block). Up from 4.4.
-      person("a-hoa", "Hoa", 38, { 5: 20, 4: 5, 3: 1, 2: 1, 1: 0 }, 4.4, "Top-ups"),
-      // 14 rated → 4.3. Same as last month.
-      person("a-mai", "Mai", 21, { 5: 6, 4: 6, 3: 2, 2: 0, 1: 0 }, 4.3, "Ad accounts"),
+      // 27 rated → 4.6. Up from 4.4.
+      person("a-hoa", "Hoa", 38, { 5: 20, 4: 5, 3: 1, 2: 1, 1: 0 }, 4.4, 41),
+      // 14 rated → 4.3. Same as last month (grey).
+      person("a-mai", "Mai", 21, { 5: 6, 4: 6, 3: 2, 2: 0, 1: 0 }, 4.3, 19),
     ],
-    period: "Last 30 days",
+    period: "This month",
   },
   "pt-nova": {
-    chatbot: { timesSupported: 318, avgRating: 3.9 },
+    // 40 rated → 4.0
+    chatbot: support("Nova chatbot", 96, { 5: 17, 4: 13, 3: 6, 2: 2, 1: 2 }),
     people: [
       // 18 rated → 4.3. Up from 4.1.
-      person("a-tuan", "Tuan", 26, { 5: 9, 4: 6, 3: 2, 2: 1, 1: 0 }, 4.1, "Top-ups"),
+      person("a-tuan", "Tuan", 26, { 5: 9, 4: 6, 3: 2, 2: 1, 1: 0 }, 4.1, 24),
       // 11 rated → 4.0. Down from 4.2.
-      person("a-vy", "Vy", 17, { 5: 4, 4: 4, 3: 2, 2: 1, 1: 0 }, 4.2, "Invoices"),
+      person("a-vy", "Vy", 17, { 5: 4, 4: 4, 3: 2, 2: 1, 1: 0 }, 4.2, 20),
     ],
-    period: "Last 30 days",
+    period: "This month",
   },
 };
 
 /** Stats for one side: an Ecomdy viewer gets "ecomdy", a partner viewer gets its own partner id. */
-export const getOverviewStats = (scope: StatsScope): OverviewStats | null => overviewStats[scope] ?? null;
+export const getSideStats = (scope: StatsScope): SideStats | null => sideStats[scope] ?? null;
 
 /** One person's own numbers on their side, or null (e.g. someone new with no numbers yet). */
 export const getPersonStats = (scope: StatsScope, agentId: ID): PersonStats | null =>
-  getOverviewStats(scope)?.people.find((p) => p.agentId === agentId) ?? null;
+  getSideStats(scope)?.people.find((p) => p.agentId === agentId) ?? null;
+
+// ---------- "Last 7 days" chart (Overview): requests that aren't in the sample list ----------
+
+/**
+ * Extra requests per day for the Overview's "Last 7 days" chart, on top of the real ones counted from the list,
+ * so no day is empty. Index 0 = 6 days ago … 6 = today.
+ * Solved extras only count on days BEFORE this week's Monday: from Monday on, the chart's Solved bars must add up
+ * to the "Solved this week" card, which only counts the requests in the list.
+ */
+export const chartExtras: Record<StatsScope, { new: number[]; solved: number[] }> = {
+  ecomdy: { new: [4, 2, 3, 1, 5, 4, 2], solved: [3, 2, 1, 1, 4, 0, 0] },
+  "pt-bright": { new: [3, 4, 2, 1, 2, 3, 2], solved: [2, 3, 2, 1, 1, 0, 0] },
+  "pt-nova": { new: [2, 1, 2, 1, 1, 2, 1], solved: [1, 1, 1, 0, 1, 0, 0] },
+};

@@ -200,7 +200,11 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     <div className="admin-theme">
       <div className={[s.shell, collapsed && s.collapsed, fadeIn && s.signInFade].filter(Boolean).join(" ")}>
         <aside className={s.sidebar}>
-          {/* Collapsed: the logo shrinks to its mark (Ecomdy: the mark; partner: the box with its first letter). */}
+          {/*
+            Logo row: the logo, and the collapse button on its right (same height). Collapsed: only the logo's mark,
+            with the button under it (Ecomdy: the mark; partner: the box with its first letter).
+          */}
+          <div className={s.logoRow}>
           {logo.brand ? (
             <Link to={logo.brand.to} className={s.brand} aria-label={logo.brand.name} onClick={(e) => onNavClick(e, logo.brand!.to)}>
               <img className={s.brandMark} src={logo.brand.mark} alt="" />
@@ -218,6 +222,20 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
           ) : logo.url
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />
             : <div role="img" aria-label={logo.alt}><LogoBox label={logo.label} /></div>}
+            {/* The only collapse button. Chevrons point left when open, right when collapsed. Tooltip on hover / focus. */}
+            <div className={s.collapseWrap}>
+              <button
+                type="button"
+                className={s.collapseBtn}
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={toggleSidebar}
+              >
+                <span className={`${s.navIcon} ${s.chevron}`}>{chevronsIcon}</span>
+              </button>
+              <span className={s.collapseTip} aria-hidden="true">{collapsed ? "Expand sidebar" : "Collapse sidebar"}</span>
+            </div>
+          </div>
           <nav aria-label="Admin" className={s.nav}>
             <ul className={s.navList}>
               {/* Agents don't change Settings, so they don't see it. */}
@@ -260,21 +278,6 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               })}
             </ul>
           </nav>
-          <div className={s.navItem}>
-            <button
-              type="button"
-              className={s.collapseBtn}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={toggleSidebar}
-            >
-              <span className={`${s.navIcon} ${s.chevron}`}>{chevronsIcon}</span>
-              <span className={`${s.navText} ${s.fade}`} aria-hidden="true" data-sidebar-clip>
-                <span className={s.navLabel}>Collapse sidebar</span>
-              </span>
-            </button>
-            <span className={s.tip} aria-hidden="true">Expand sidebar</span>
-          </div>
         </aside>
 
         <div className={s.main}>

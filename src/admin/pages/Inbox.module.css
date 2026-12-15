@@ -334,7 +334,7 @@
 .listPage .viewRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
 
 /* ---------- Chatbot knowledge dot (Inbox titles) + its legend ---------- */
-/* Green dot = the chatbot has an answer; no dot = no answer yet. */
+/* Filled green dot = the chatbot can answer; empty grey circle = it can't. */
 .titleLine { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .titleLine .requestTitle { min-width: 0; }
 .kDot {
@@ -347,6 +347,7 @@
   outline: none;
 }
 .kYes { background: #15803d; }
+.kNo { border: 1.5px solid #9ca3af; background: transparent; }
 .kDot:focus-visible { box-shadow: var(--focus-ring); }
 /* Tooltip: fixed, above the dot, drawn in <body> (so set its own font). */
 .kTip {
@@ -365,12 +366,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 6px 16px;
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--admin-small);
   white-space: nowrap;
 }
+
+.kLegendItem { display: inline-flex; align-items: center; gap: 6px; }
 
 /* #id (Inbox), then the urgency pill (Escalated). */
 .metaLine { display: inline-flex; align-items: center; gap: 6px; }

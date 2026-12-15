@@ -254,7 +254,6 @@ export function Inbox() {
             <Dropdown chip label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
             <Dropdown chip label="Sort" value={sort} onChange={(v) => setParam("sort", v === "urgency" ? null : v)}
               options={sorts.map((x) => ({ value: x.id, label: x.label }))} />
-            <KnowledgeLegend />
           </div>
         )}
       </header>
@@ -373,6 +372,9 @@ export function Inbox() {
             </footer>
           </div>
         )}
+
+        {/* What the dot before each title means (Table and Split). */}
+        {data && rows.length > 0 && <KnowledgeLegend />}
       </section>
     </main>
   );

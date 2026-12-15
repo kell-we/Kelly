@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
 import { RecentActivity } from "../components/RecentActivity";
@@ -7,11 +7,12 @@ import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { basePath, me } from "../lib/me";
-import { loadOverview, WEEK_DAYS, type OverviewData } from "../lib/overview";
+import { loadOverview, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
-import { getOverviewStats, getPersonStats, ratingChange } from "../lib/requestInfo";
+import { getPersonStats, ratingChange } from "../lib/requestInfo";
 import { statLabel } from "../lib/stats";
 import { useRequestsVersion } from "../lib/store";
+import { todayLabel } from "../lib/time";
 import s from "./Overview.module.css";
 
 /**
@@ -20,9 +21,13 @@ import s from "./Overview.module.css";
  * Colours: only the main colour (and tints mixed from it), white, greys, red for urgent numbers, green for solved.
  * No "late" or "due" anywhere: urgency comes from the urgency rules (message context), not from time.
  *
+ * Staff only: the rating card is the signed-in person's own. No chatbot numbers here (they live on Chatbot knowledge),
+ * no team card.
+ *
  * Layout: banner on top; 4 stat cards (Urgent, Waiting for customer, Assigned to you, Solved this week); then 2 columns (~62 / 38, gap 24) that end on the same line.
- * Left: Needs attention (up to 8 rows). Right: Team workload, then Recent activity filling the rest of the column.
- * Order: banner → stat cards → one full-width chart card ("Requests this week" / Ecomdy: "Escalations this week") → the columns, 24px apart.
+ * Left: Needs attention (up to 8 rows). Right: Recent activity.
+ * Order: banner → stat cards → one full-width chart card ("Last 7 days") → the columns, 24px apart.
+ * One urgent number (OverviewData.urgentCount) for the Urgent card, the banner line and "Needs attention".
  * Below 1100px: one column. Recent activity loads on its own (lib/activity), so it stays mounted while the rest loads.
  */
 
@@ -30,8 +35,19 @@ type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: 
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
-/** "Wednesday, 9 December" on the working clock (UTC+7). */
-const today = () => new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Ho_Chi_Minh" });
+/** "Good morning" before 12:00, "Good afternoon" before 18:00, else "Good evening" (working clock, UTC+7). */
+function greeting(now = new Date()): string {
+  const hour = Number(now.toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Ho_Chi_Minh" }).slice(0, 2));
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** "3 urgent requests need a reply. 1 is yours." (from the same urgent count as the Urgent card). */
+function urgentLine(total: number, mine: number): string {
+  if (total === 0) return "No urgent requests need a reply.";
+  const first = total === 1 ? "1 urgent request needs a reply." : `${total} urgent requests need a reply.`;
+  const second = mine === 0 ? "None are yours." : total === 1 ? "It's yours." : `${mine} ${mine === 1 ? "is" : "are"} yours.`;
+  return `${first} ${second}`;
+}
 
 export function Overview() {
   const session = useSession();
@@ -65,10 +81,14 @@ export function Overview() {
       <h1 className="sr-only">Overview</h1>
 
       <section className={s.banner} aria-label="Today">
-        <span className={s.circle} aria-hidden="true" />
+        <span className={`${s.circle} ${s.circleLight}`} aria-hidden="true" />
+        <span className={`${s.circle} ${s.circleDark}`} aria-hidden="true" />
         <div className={s.bannerText}>
-          <p className={s.welcome}>Welcome back, {session?.firstName ?? ""}</p>
-          <p className={s.sub}>Here's what's happening with your support today · {today()}</p>
+          <p className={s.date}>{todayLabel()}</p>
+          <p className={s.welcome}>{greeting()}, {session?.firstName ?? ""}</p>
+          {/* Same urgent count as the Urgent card and "Needs attention". A grey bar while it loads. */}
+          {data ? <p className={s.sub}>{urgentLine(data.urgentCount, data.urgentMine)}</p>
+            : <span className={s.subLoading} aria-hidden="true" />}
         </div>
         <YourRating />
       </section>
@@ -85,7 +105,7 @@ export function Overview() {
       {data && (
         <StatCards
           cards={[
-            { id: "urgent", label: statLabel.urgent, value: data.cards.urgent, note: "Reply to these first", to: statLink("urgent") },
+            { id: "urgent", label: statLabel.urgent, value: data.urgentCount, note: "Reply to these first", to: statLink("urgent") },
             { id: "waiting", label: statLabel.waiting, value: data.cards.waiting, note: "Paused until they reply", to: statLink("waiting") },
             { id: "mine", label: statLabel.mine, value: data.cards.mine, note: `${data.cards.mineUrgent} urgent`, to: statLink("mine") },
             { id: "solved", label: statLabel.solved, value: data.cards.solved, note: data.cards.lastWeek, to: statLink("solved") },
@@ -94,7 +114,7 @@ export function Overview() {
       )}
 
       {/* Full-width chart under the stat cards, then the 2 columns. */}
-      {data && <Chart title={isEcomdy ? "Escalations this week" : "Requests this week"} week={data.week} solved={data.solvedWeek} />}
+      {data && <Chart title="Last 7 days" days={data.days} />}
       {state.kind === "loading" && <div className={`${s.chartCard} ${s.greyChart}`} aria-hidden="true" />}
 
       {state.kind !== "error" && (
@@ -104,56 +124,6 @@ export function Overview() {
           </div>
 
           <div className={s.right}>
-            <ChatbotTile />
-            {data ? (
-              <section className={s.card} aria-labelledby="ov-team">
-                <div className={s.cardHead}>
-                  <h2 id="ov-team" className={s.cardTitle}>Team workload</h2>
-                </div>
-                {data.team.length === 0 ? (
-                  <p className={s.empty}>No active teammates yet.</p>
-                ) : (
-                  <ul className={s.list}>
-                    {data.team.map(({ agent, open, urgent }) => {
-                      const name = agent.id === me.agentId ? `${agent.firstName} (you)` : agent.firstName;
-                      return (
-                        <li key={agent.id} className={s.item}>
-                          <span className={s.initials} aria-hidden="true">{agent.firstName.slice(0, 2).toUpperCase()}</span>
-                          <span className={s.itemText}>
-                            <span className={s.itemName} title={name}>{name}</span>
-                            <span className={s.itemNote}>
-                              {open} open · <span className={urgent > 0 ? s.late : undefined}>{urgent} urgent</span>
-                            </span>
-                          </span>
-                          <Link to={`${base}?tab=all&owner=${agent.id}`} className={s.view} aria-label={`View ${agent.firstName}'s requests`}>
-                            View
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                <div className={s.cardFoot}>
-                  <p className={s.footRow}>
-                    <span>{isEcomdy ? "Escalations assigned to you" : "Assigned to you"} · <span className={s.num}>{data.assignedToMe}</span></span>
-                    <Link
-                      to={isEcomdy ? `${base}/escalated?stat=mine` : `${base}?tab=mine`}
-                      className={s.seeAll}
-                      aria-label={isEcomdy ? "View escalations assigned to you" : "View requests assigned to you"}
-                    >
-                      View
-                    </Link>
-                  </p>
-                  {/* Settings is for admins only, so Agents don't get a link they can't use. */}
-                  {session?.role === "admin" && (
-                    <p className={s.footRow}>
-                      <Link to={`${base}/settings`} className={s.seeAll}>Invite teammate</Link>
-                    </p>
-                  )}
-                </div>
-              </section>
-            ) : <LoadingCard rows={2} />}
-
             <RecentActivity className={s.activity} />
           </div>
         </div>
@@ -162,88 +132,74 @@ export function Overview() {
   );
 }
 
-// ---------- Your rating (banner, right side): this month (flip card) over last month ----------
-const STARS = [5, 4, 3, 2, 1] as const;
-
+// ---------- Your rating (banner, right side): a flip card, this month on the front, last month on the back ----------
 /**
- * The signed-in person's own rating, for this side only (lib/requestInfo, fake numbers). No company name.
- * Front card (tilted -3deg on the wrapper, so tilt and flip don't fight): this month + change vs last month.
- * Its back: supported · rated, a 5★–1★ breakdown and the best topic. Flips on hover, keyboard focus, click/tap.
- * Behind it: "Last month", which fades out while the card is flipped so it never shows through.
- * Reduced motion: a cross-fade instead of the flip (CSS). Hidden for someone with no numbers yet.
+ * The signed-in person's own numbers only (lib/requestInfo): the average of the ratings customers gave them, and the
+ * requests they solved ("helped"). No company name, no chatbot numbers.
+ * Tilted -3deg. Hover (mouse): straightens, then flips to the back after 150ms; mouse out: back to the front.
+ * Touch and keyboard: tap / click / Enter / Space flips it. Reduced motion: no tilt or flip, the faces just swap (CSS).
+ * Hidden for someone with no numbers yet.
  */
 function YourRating() {
-  const [pinned, setPinned] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const descId = useId();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const mine = getPersonStats(me.side === "ecomdy" ? "ecomdy" : me.partnerId, me.agentId);
   if (!mine || mine.avgRating === null) return null;
   const change = ratingChange(mine);
-  // Two lines on the card: "+0.2" over "vs last month" ("Same as" over "last month" when it didn't move).
-  const changeText = change === null ? null
-    : change === 0 ? ["Same as", "last month"]
-    : [`${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}`, "vs last month"];
+  const changeText = change === null ? null : change === 0 ? "±0.0" : `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}`;
   const changeClass = change === null || change === 0 ? s.changeSame : change > 0 ? s.changeUp : s.changeDown;
-  const most = Math.max(1, ...STARS.map((n) => mine.starBreakdown[n]));
-  const label = [
+  const helped = (n: number) => `${n} ${n === 1 ? "customer" : "customers"}`;
+  const description = [
     `Your rating this month: ${mine.avgRating.toFixed(1)} out of 5`,
     change === null ? "" : change === 0 ? ", same as last month" : `, ${change > 0 ? "up" : "down"} ${Math.abs(change).toFixed(1)} from last month`,
-    `. Other side: ${mine.timesSupported} supported, ${mine.ratedCount} rated; `,
-    STARS.map((n) => `${n} star${n === 1 ? "" : "s"}: ${mine.starBreakdown[n]}`).join(", "),
-    `; best topic: ${mine.bestTopic}. Press to flip.`,
+    `. You helped ${helped(mine.helped)}.`,
+    mine.lastMonthRating !== null ? ` Last month: ${mine.lastMonthRating.toFixed(1)}, helped ${helped(mine.lastMonthHelped)}.` : "",
   ].join("");
 
+  // Mouse only: touch fires its own fake hover, so a tap is handled by the click alone.
+  const enter = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setFlipped(true), 150);
+  };
+  const leave = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    window.clearTimeout(timer.current);
+    setFlipped(false);
+  };
+  const toggle = () => { window.clearTimeout(timer.current); setFlipped((v) => !v); };
+
   return (
-    <div className={`${s.rateStack} ${pinned ? s.flipped : ""}`}>
-      {mine.lastMonthRating !== null && (
-        <div className={s.lastMonth}>
-          <span className={s.lastValue}>{mine.lastMonthRating.toFixed(1)}</span>
-          <span className={s.lastLabel}>Last month</span>
-        </div>
-      )}
+    <div className={`${s.rateCard} ${flipped ? s.flipped : ""}`} onPointerEnter={enter} onPointerLeave={leave}>
       <div className={s.tilt}>
-        <div role="button" tabIndex={0} className={s.flipper} aria-pressed={pinned} aria-label={label}
-          onClick={() => setPinned((v) => !v)}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPinned((v) => !v); } }}>
+        <div role="button" tabIndex={0} className={s.flipper} aria-pressed={flipped} aria-label="Show last month's rating" aria-describedby={descId}
+          onClick={toggle}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}>
           <div className={`${s.face} ${s.faceFront}`} aria-hidden="true">
-            <span className={s.starDot}>{starIcon}</span>
-            <span className={s.frontText}>
-              <span><b className={s.bigRating}>{mine.avgRating.toFixed(1)}</b> <span className={s.outOf}>/ 5</span></span>
-              <span className={s.rateLabel}>Your rating · this month</span>
+            <span className={s.frontTop}>
+              <span className={s.starDot}>{starIcon}</span>
+              <span className={s.frontText}>
+                <span className={s.ratingLine}>
+                  <b className={s.bigRating}>{mine.avgRating.toFixed(1)}</b> <span className={s.outOf}>/ 5</span>
+                  {changeText && <span className={`${s.change} ${changeClass}`}>{changeText}</span>}
+                </span>
+                <span className={s.rateLabel}>Your rating · this month</span>
+              </span>
             </span>
-            {changeText && <span className={`${s.change} ${changeClass}`}><b>{changeText[0]}</b><span>{changeText[1]}</span></span>}
+            <span className={s.helped}>You helped {helped(mine.helped)}</span>
           </div>
           <div className={`${s.face} ${s.faceBack}`} aria-hidden="true">
-            <span className={s.backTitle}>{mine.timesSupported} supported · {mine.ratedCount} rated</span>
-            <span className={s.bars}>
-              {STARS.map((n) => (
-                <span key={n} className={s.barRow}>
-                  <span className={s.barStar}>{n}<span className={s.barStarIcon}>{starIcon}</span></span>
-                  <span className={s.track}><span className={s.fill} style={{ width: `${(mine.starBreakdown[n] / most) * 100}%` }} /></span>
-                  <span className={s.barCount}>{mine.starBreakdown[n]}</span>
-                </span>
-              ))}
+            <span className={s.backTitle}>Last month</span>
+            <span className={s.backValue}>
+              {mine.lastMonthRating === null ? "No ratings" : mine.lastMonthRating.toFixed(1)} · helped {helped(mine.lastMonthHelped)}
             </span>
-            <span className={s.rateLabel}>Best topic: {mine.bestTopic}</span>
           </div>
         </div>
       </div>
+      <span id={descId} className="sr-only">{description}</span>
     </div>
-  );
-}
-
-// ---------- Chatbot rating tile (top of the right column; stat-tile style, no buttons) ----------
-function ChatbotTile() {
-  const stats = getOverviewStats(me.side === "ecomdy" ? "ecomdy" : me.partnerId);
-  if (!stats) return null;
-  const { avgRating, timesSupported } = stats.chatbot;
-  return (
-    <section className={s.botTile} aria-labelledby="ov-bot">
-      <span className={s.botHead}>
-        <span className={s.botIcon} aria-hidden="true">{starIcon}</span>
-        <h2 id="ov-bot" className={s.botTitle}>Chatbot rating</h2>
-      </span>
-      <p className={s.botValue}>{avgRating === null ? "No ratings yet" : <>{avgRating.toFixed(1)} <span className={s.botOutOf}>/ 5</span></>}</p>
-      <p className={s.botNote}>{timesSupported.toLocaleString("en-GB")} supported · {stats.period}</p>
-    </section>
   );
 }
 
@@ -337,31 +293,31 @@ function useWidth<T extends HTMLElement>() {
 }
 
 /**
- * New (main colour) and Solved (green) side by side for each day, Mon → today; later days get a faint 8px placeholder.
+ * The last 7 days, oldest first (today last, in bold): New (main colour) and Solved (green) side by side.
  * Hover or focus a day (each day is a focusable strip over the chart): its column lights up and a tooltip shows
- * "Wed · 5 new · 0 solved". Bars grow once on load (400ms, 40ms apart per day); reduced motion: instant (theme.css).
+ * "Wed · 5 new · 2 solved". Bars grow once on load (400ms, 40ms apart per day); reduced motion: instant (theme.css).
  * Screen readers: the SVG's aria-label summary, the hidden table, and each day strip's own label.
  */
-function Chart({ title, week, solved }: { title: string; week: (number | null)[]; solved: (number | null)[] }) {
+function Chart({ title, days }: { title: string; days: OverviewData["days"] }) {
   const [boxRef, W] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const H = CHART_H;
   const base = H - BOTTOM;
-  const max = Math.max(4, ...week.map((n) => n ?? 0), ...solved.map((n) => n ?? 0));
+  const max = Math.max(4, ...days.map((d) => Math.max(d.new, d.solved)));
   const half = Math.ceil(max / 2);
   const top = half * 2; // 3 axis labels: 0, half, top
   const y = (n: number) => TOP + (base - TOP) * (1 - n / top);
-  const slot = W > 0 ? (W - PAD_LEFT - PAD_RIGHT) / 7 : 0;
+  const n = days.length;
+  const slot = W > 0 ? (W - PAD_LEFT - PAD_RIGHT) / n : 0;
   const barW = Math.max(4, Math.min(BAR_MAX, (slot - PAIR_GAP - 16) / 2));
   const slotX = (i: number) => PAD_LEFT + i * slot;
   const pairX = (i: number) => slotX(i) + (slot - (barW * 2 + PAIR_GAP)) / 2;
-  const todayIndex = week.reduce<number>((last, n, i) => (n !== null ? i : last), -1);
-  const total = week.reduce<number>((a, n) => a + (n ?? 0), 0);
-  const solvedTotal = solved.reduce<number>((a, n) => a + (n ?? 0), 0);
-  // Busiest day: most new requests (the latest one on a tie). None while nothing has arrived.
-  const busiest = total > 0 ? week.reduce<number>((best, n, i) => ((n ?? 0) >= (week[best] ?? 0) ? i : best), 0) : -1;
-  const dayText = (i: number) => (week[i] === null ? `${WEEK_DAYS[i]} · not yet` : `${WEEK_DAYS[i]} · ${week[i]} new · ${solved[i] ?? 0} solved`);
-  const summary = `${title} so far: ${total} new, ${solvedTotal} solved${busiest >= 0 ? `, busiest day ${WEEK_DAYS[busiest]}` : ""}. By day: ${WEEK_DAYS.map((d, i) => (week[i] === null ? `${d} not yet` : `${d} ${week[i]} new, ${solved[i] ?? 0} solved`)).join("; ")}.`;
+  const todayIndex = n - 1;
+  const total = days.reduce((a, d) => a + d.new, 0);
+  const solvedTotal = days.reduce((a, d) => a + d.solved, 0);
+  const dayName = (i: number) => (i === todayIndex ? `Today (${days[i].label})` : days[i].label);
+  const dayText = (i: number) => `${dayName(i)} · ${days[i].new} new · ${days[i].solved} solved`;
+  const summary = `${title}: ${total} new, ${solvedTotal} solved. By day: ${days.map((d, i) => `${dayName(i)} ${d.new} new, ${d.solved} solved`).join("; ")}.`;
 
   return (
     <section className={s.chartCard} aria-labelledby="ov-chart">
@@ -372,9 +328,7 @@ function Chart({ title, week, solved }: { title: string; week: (number | null)[]
           <span className={s.legendItem}><span className={`${s.swatch} ${s.swatchSolved}`} />Solved</span>
         </span>
       </div>
-      <p className={s.chartSummary}>
-        <b>{total}</b> new · <b>{solvedTotal}</b> solved{busiest >= 0 && <> · busiest day: <b>{WEEK_DAYS[busiest]}</b></>}
-      </p>
+      <p className={s.chartSummary}><b>{total}</b> new · <b>{solvedTotal}</b> solved</p>
       <div ref={boxRef} className={s.chartBox} onMouseLeave={() => setActive(null)}>
         {W > 0 && (
           <>
@@ -386,22 +340,14 @@ function Chart({ title, week, solved }: { title: string; week: (number | null)[]
                   <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="11">{v}</text>
                 </g>
               ))}
-              {WEEK_DAYS.map((d, i) => {
+              {days.map((d, i) => {
                 const cx = slotX(i) + slot / 2;
-                const label = (
-                  <text key="day" className={i === todayIndex ? s.dayToday : week[i] === null ? s.axisFuture : s.axis}
-                    x={cx} y={H - 4} textAnchor="middle" fontSize="11" fontWeight={i === todayIndex ? 700 : 400}>{d}</text>
-                );
-                if (week[i] === null) {
-                  // Not yet: one faint 8px placeholder.
-                  return <g key={d}><rect className={s.barFuture} x={pairX(i)} y={base - 8} width={barW * 2 + PAIR_GAP} height={8} rx={4} />{label}</g>;
-                }
                 const bars = [
-                  { n: week[i]!, x: pairX(i), cls: s.barNew, text: s.valueNew },
-                  { n: solved[i] ?? 0, x: pairX(i) + barW + PAIR_GAP, cls: s.barSolved, text: s.valueSolved },
+                  { n: d.new, x: pairX(i), cls: s.barNew, text: s.valueNew },
+                  { n: d.solved, x: pairX(i) + barW + PAIR_GAP, cls: s.barSolved, text: s.valueSolved },
                 ];
                 return (
-                  <g key={d} style={{ "--i": i } as CSSProperties}>
+                  <g key={i} style={{ "--i": i } as CSSProperties}>
                     {bars.map((b, k) => (
                       <g key={k}>
                         <path className={`${b.cls} ${s.grow}`} d={barPath(b.x, barW, y(b.n), base)} />
@@ -409,21 +355,22 @@ function Chart({ title, week, solved }: { title: string; week: (number | null)[]
                         {b.n > 0 && <text className={`${b.text} ${s.valueIn}`} x={b.x + barW / 2} y={y(b.n) - 4} textAnchor="middle" fontSize="12" fontWeight="600">{b.n}</text>}
                       </g>
                     ))}
-                    {label}
+                    <text className={i === todayIndex ? s.dayToday : s.axis} x={cx} y={H - 4} textAnchor="middle" fontSize="11"
+                      fontWeight={i === todayIndex ? 700 : 400}>{i === todayIndex ? "Today" : d.label}</text>
                   </g>
                 );
               })}
             </svg>
             {/* One focusable strip per day over the chart: hover or Tab to it for the tooltip. */}
-            <ul className={s.dayStrips} aria-label="Days this week">
-              {WEEK_DAYS.map((d, i) => (
-                <li key={d} tabIndex={0} className={s.dayHit} style={{ left: slotX(i), width: slot }} aria-label={dayText(i).replaceAll(" · ", ", ")}
+            <ul className={s.dayStrips} aria-label="Last 7 days">
+              {days.map((_, i) => (
+                <li key={i} tabIndex={0} className={s.dayHit} style={{ left: slotX(i), width: slot }} aria-label={dayText(i).replaceAll(" · ", ", ")}
                   onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive((a) => (a === i ? null : a))} />
               ))}
             </ul>
             {active !== null && (
               <span className={s.tooltip} aria-hidden="true"
-                style={{ left: Math.min(Math.max(slotX(active) + slot / 2, 80), W - 80), top: Math.max(0, y(Math.max(week[active] ?? 0, solved[active] ?? 0)) - 44) }}>
+                style={{ left: Math.min(Math.max(slotX(active) + slot / 2, 80), W - 80), top: Math.max(0, y(Math.max(days[active].new, days[active].solved)) - 44) }}>
                 {dayText(active)}
               </span>
             )}
@@ -434,8 +381,8 @@ function Chart({ title, week, solved }: { title: string; week: (number | null)[]
         <caption>{title}: requests per day</caption>
         <thead><tr><th scope="col">Day</th><th scope="col">New</th><th scope="col">Solved</th></tr></thead>
         <tbody>
-          {WEEK_DAYS.map((d, i) => (
-            <tr key={d}><th scope="row">{d}</th><td>{week[i] ?? "Not yet"}</td><td>{solved[i] ?? "Not yet"}</td></tr>
+          {days.map((d, i) => (
+            <tr key={i}><th scope="row">{dayName(i)}</th><td>{d.new}</td><td>{d.solved}</td></tr>
           ))}
         </tbody>
       </table>
@@ -456,23 +403,7 @@ function LoadingAttention() {
   );
 }
 
-function LoadingCard({ rows }: { rows: number }) {
-  return (
-    <div className={s.card} aria-hidden="true">
-      <div className={s.cardHead}><span className={s.greyBar} /></div>
-      <ul className={s.list}>
-        {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className={s.item}>
-            <span className={s.greyTile} />
-            <span className={s.itemText}><span className={s.greyBar} /><span className={s.greyBarSmall} /></span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// ---------- Star icon (rating card and chatbot tile) ----------
+// ---------- Star icon (rating card) ----------
 const icon = (d: ReactNode) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
 );

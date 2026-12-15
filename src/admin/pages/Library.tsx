@@ -6,13 +6,14 @@ import type { BotAnswer, Conversation, ID, IssueType, MostAskedItem, Product, Sa
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
 import { Modal } from "../components/Modal";
+import { NotUsedTag } from "../components/NotUsedTag";
 import { SavedReplyModal } from "../components/SavedReplyModal";
 import { basePath, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import {
-  TECHNICAL_LABEL, canEditTechnical, categoryOf, categoryTabs, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
-  matchesProduct, matchesSearch, notUsedLately, productLabel, shortDate, withSampleAnswer, withSampleQuestion,
+  TECHNICAL_LABEL, canEditTechnical, categoryOf, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
+  matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, withExtraAnswers, withSampleAnswer, withSampleQuestion,
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
 import { usePresent, useTabIndicator } from "../lib/motion";
@@ -28,8 +29,9 @@ import s from "./Library.module.css";
 
 /**
  * A5 · Chatbot knowledge. The chatbot is only as good as its answers: this is where the team feeds it.
- * Main filter: category tabs (All, Payment, Balance, Accounts, Ads, Other). The kind of item is the Type dropdown
- * (Chatbot answers, Technical answers, Saved replies, Most asked); each type keeps its own table.
+ * Main filter: category tabs (All, Payment, Balance, Accounts, Ads, Other). The kind of item is the small "Type" filter
+ * next to the product filter (Chatbot answers, Technical answers, Saved replies, Most asked); each type keeps its own table.
+ * Answers view: one grey strip under the subtitle with this side's chatbot rating and customers helped this month.
  * Category, type, product and search live in the address (?cat=balance&tab=most-asked&product=…&q=…), so Back keeps them.
  *
  * Two views (?view=rules): Answers (what the bot tells customers) and Urgency rules (internal: how the bot sets
@@ -81,7 +83,7 @@ async function load(): Promise<State> {
     const myProducts = products.filter((p) => mine.includes(p.id) && isShownProduct(p));
     return {
       kind: "ready",
-      data: { answers: answers.map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts, conversations },
+      data: { answers: withExtraAnswers(viewer, answers).map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts, conversations },
     };
   } catch (e) {
     return { kind: "error", message: errorText(e) };
@@ -265,6 +267,7 @@ export function Library() {
               ? "The chatbot is only as good as its answers. Add what Ecomdy's customers keep asking."
               : "The chatbot is only as good as its answers. Add what your customers keep asking."}
           </p>
+          {view === "answers" && <BotStrip />}
         </div>
         {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules). */}
         {view === "answers" ? (
@@ -307,14 +310,14 @@ export function Library() {
             placeholder={view === "rules" ? "Search rules" : tab === "saved" ? "Search titles and reply text" : "Search questions and answers"}
             onChange={(e) => setParam("q", e.target.value || null)} />
         </div>
-        {/* Type: what kind of item the table lists. The category tabs below filter it. */}
-        {view === "answers" && (
-          <Dropdown chip label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
-            options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
-        )}
         {view === "answers" && data && currentTab.hasProduct && (
           <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v || null)}
             options={[{ value: "", label: "All products" }, ...data.myProducts.map((p) => ({ value: p.id, label: p.name }))]} />
+        )}
+        {/* Type: what kind of item the table lists (small, next to the product filter). The category tabs filter it. */}
+        {view === "answers" && (
+          <Dropdown chip showLabel label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
+            options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
         )}
       </div>
 
@@ -439,14 +442,15 @@ export function Library() {
         {data && view === "answers" && lists[tab].length > 0 && (
           <div className={s.card}>
             {tab === "chatbot" && (
-              <Table head={["Question", "Answer", "Product", "Used", "Updated", "Chatbot", OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
+              <Table head={["Question", "Answer", "Product", "Used", "Updated", "Live", OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
                 {lists.chatbot.map((b) => (
-                  <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }), !b.active)}>
+                  <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }))}>
                     <td>
                       <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} onClick={() => setAnswerForm({ mode: "edit", answer: b })}>{b.question}</button>
-                      {/* No "Off" tag: the Chatbot switch shows it, and the row turns grey. */}
+                      {/* Off: the text stays dark; only the switch is grey, plus a small grey "Off" tag. */}
                       <Tags>
-                        {b.active && notUsedLately(b, now) && <span className={s.tag} title="Not used lately">Not used lately</span>}
+                        {!b.active && <span className={s.tag}>Off</span>}
+                        {b.active && notUsedThisWeek(b, now) && <NotUsedTag />}
                         {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink} title={`From request #${b.fromConversationId}`}>From request #{b.fromConversationId}</Link>}
                       </Tags>
                     </td>
@@ -455,7 +459,7 @@ export function Library() {
                     <td>{b.timesUsed}×</td>
                     <td className={s.muted}>{shortDate(b.updatedAt)}</td>
                     <td className={s.switchCell}>
-                      <RowSwitch label="Chatbot uses this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
+                      <RowSwitch label="Live: the chatbot uses this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
                     </td>
                     <Chevron />
                   </tr>
@@ -474,14 +478,14 @@ export function Library() {
                   const open = () => (editTechnical ? setAnswerForm({ mode: "edit", answer: b }) : setViewing(b));
                   return (
                     // Partners: read only, so no hover, no toggle, no "›" (the question still opens the details).
-                    <tr key={b.id} {...(editTechnical ? rowProps(open, !b.active) : { className: !b.active ? s.offRow : undefined })}>
+                    <tr key={b.id} {...(editTechnical ? rowProps(open) : {})}>
                       <td>
                         <button type="button" id={`q-${b.id}`} tabIndex={editTechnical ? -1 : undefined} className={s.rowTitle} onClick={open}>{b.question}</button>
                         <Tags>
                           <span className={s.tag}>{TECHNICAL_LABEL}</span>
-                          {/* Ecomdy has the switch, so no "Off" tag there. */}
-                          {!b.active && !editTechnical && <span className={s.tag}>Off · partners don't see it</span>}
-                          {b.active && notUsedLately(b, now) && <span className={s.tag} title="Not used lately">Not used lately</span>}
+                          {/* Off: text stays dark, a small grey "Off" tag (Ecomdy also has the switch). */}
+                          {!b.active && <span className={s.tag}>{editTechnical ? "Off" : "Off · partners don't see it"}</span>}
+                          {b.active && notUsedThisWeek(b, now) && <NotUsedTag />}
                         </Tags>
                       </td>
                       <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
@@ -503,7 +507,7 @@ export function Library() {
             {tab === "saved" && (
               <Table head={["Title", "Reply text", "Topic", "Updated", OPEN_HEAD]} widths={["auto", "46%", "13%", "12%", "max(3%, 40px)"]} caption="Saved replies. Click a row or press Enter to edit it.">
                 {lists.saved.map((r) => (
-                  <tr key={r.id} {...rowProps(() => setReplyForm({ reply: r }), false)}>
+                  <tr key={r.id} {...rowProps(() => setReplyForm({ reply: r }))}>
                     <td><button type="button" tabIndex={-1} className={s.rowTitle} onClick={() => setReplyForm({ reply: r })}>{r.title}</button></td>
                     <td><span className={s.preview} title={r.body}>{r.body}</span></td>
                     <td>{r.issueType ? issueLabel[r.issueType] : "Any topic"}</td>
@@ -626,9 +630,9 @@ function clickRow(e: MouseEvent<HTMLTableRowElement>, open: () => void) {
  * A clickable row: hover, click, and one tab stop per row that Enter opens.
  * (The title button inside is out of the tab order so keyboard users don't stop twice.)
  */
-function rowProps(open: () => void, off: boolean) {
+function rowProps(open: () => void) {
   return {
-    className: [s.row, off && s.offRow].filter(Boolean).join(" "),
+    className: s.row,
     tabIndex: 0,
     onClick: (e: MouseEvent<HTMLTableRowElement>) => clickRow(e, open),
     onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
@@ -638,9 +642,9 @@ function rowProps(open: () => void, off: boolean) {
 }
 
 const OPEN_HEAD = <span className="sr-only">Open</span>;
-// The last column (›) is at least 40px, so the arrow fits inside its row at 1024 wide too.
-// The first column takes what is left (about 32%: room for its "From request #…" pill at 1024), so the widths never add up to more than the table.
-const WIDTHS_SWITCH = ["auto", "26%", "12%", "7%", "11%", "9%", "max(3%, 40px)"];
+// Tight right side: the Live switch (36px) gets a 72px column and the arrow 36px, so there's no big gap before the arrow.
+// The first column takes what is left (room for its "From request #…" pill at 1024).
+const WIDTHS_SWITCH = ["auto", "28%", "13%", "8%", "11%", "72px", "36px"];
 
 /** Small on/off switch for a row: On = main colour, Off = grey. */
 function RowSwitch({ label, describedBy, checked, saving, onChange }: {
@@ -660,6 +664,19 @@ function RowSwitch({ label, describedBy, checked, saving, onChange }: {
     >
       <span className={s.knob} aria-hidden="true" />
     </button>
+  );
+}
+
+/** Answers view, under the subtitle: this side's chatbot this month (lib/requestInfo, via lib/library). */
+function BotStrip() {
+  const bot = chatbotStats(me);
+  if (!bot) return null;
+  return (
+    <p className={s.botStrip}>
+      <span><span className={s.botStar} aria-hidden="true">★</span> <b>{bot.avgRating === null ? "No ratings yet" : bot.avgRating.toFixed(1)}</b> chatbot rating</span>
+      <span className={s.botSep} aria-hidden="true" />
+      <span><b>{bot.helped.toLocaleString("en-GB")}</b> customers helped this month</span>
+    </p>
   );
 }
 

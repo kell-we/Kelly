@@ -43,6 +43,8 @@
 .grey  { --tone: #9ca3af; --icon-bg: #f3f4f6; --tile-accent: #4b5563; }   /* Late now at 0: rgb(156,163,175) */
 .main  { --tone: var(--color-main); --icon-bg: var(--color-main-light); --tile-accent: var(--color-main); } /* rgb(47,43,198) */
 .green { --tone: #15803d; --icon-bg: #dcfce7; --tile-accent: #15803d; }   /* Solved: rgb(21,128,61) */
+/* Solved's note ("Last week: 4") is a comparison, not good news: grey, not green. */
+.green .note { color: #6b7280; }
 
 /* Hover (every tile) and keyboard focus (the filter tiles): glow in its own colour, border in that colour, 2px lift. */
 .tile:hover,

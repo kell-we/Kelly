@@ -7,10 +7,10 @@ import s from "../pages/Inbox.module.css";
  * Cells shared by the request lists (Inbox, Escalated, Appeals), so all three look the same.
  */
 
-/** Title (link) + a small grey line under it (#id, …). No letter tile or empty circle before it (Bel, 14 Dec). */
+/** Title (link) + a small grey line under it (#id, …). No letter tile. Inbox: the chatbot dot before the title. */
 export function RequestCell({ to, from, title, meta, dot }: {
   to: string; from: string; title: string; meta: ReactNode;
-  /** Inbox only: the green chatbot-knowledge dot before the title, when the chatbot has an answer (KnowledgeDot). */
+  /** Inbox only: the chatbot dot before the title (KnowledgeDot: filled = can answer, empty = can't). */
   dot?: ReactNode;
 }) {
   return (
@@ -56,20 +56,20 @@ export function LockIcon() {
   );
 }
 
-// ---------- Chatbot knowledge dot (Inbox) ----------
-export const KNOWLEDGE_YES = "Chatbot knowledge has an answer for this";
+// ---------- Chatbot dot (Inbox) ----------
+export const KNOWLEDGE_YES = "The chatbot can answer this";
+export const KNOWLEDGE_NO = "The chatbot can't answer this";
 
 /**
- * Small green dot before a request title: the chatbot knowledge has an answer (lib/requestInfo chatbotCanAnswer).
- * No answer → no dot (the grey empty circle was removed, Bel 14 Dec). Not colour alone: it has an aria-label.
+ * Small dot before a request title (lib/requestInfo chatbotCanAnswer): filled green = the chatbot can answer,
+ * empty grey circle = it can't. Not colour alone: filled vs empty, plus an aria-label.
  * Tooltip on hover and keyboard focus. It's drawn on top of the page (fixed, in <body>), so the title cell,
  * which cuts off anything that sticks out, can't hide it. `focusable`: a Tab stop (Table view; the Split list
  * moves focus by row instead).
  */
 export function KnowledgeDot({ yes, focusable = false }: { yes: boolean; focusable?: boolean }) {
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
-  if (!yes) return null;
-  const text = KNOWLEDGE_YES;
+  const text = yes ? KNOWLEDGE_YES : KNOWLEDGE_NO;
   const show = (e: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     setTip({ x: r.left + r.width / 2, y: r.top });
@@ -78,7 +78,7 @@ export function KnowledgeDot({ yes, focusable = false }: { yes: boolean; focusab
   return (
     <>
       <span role="img" aria-label={text} tabIndex={focusable ? 0 : undefined}
-        className={`${s.kDot} ${s.kYes}`}
+        className={`${s.kDot} ${yes ? s.kYes : s.kNo}`}
         onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide} />
       {tip && createPortal(
         <span className={s.kTip} role="tooltip" style={{ left: tip.x, top: tip.y }}>{text}</span>,
@@ -88,11 +88,12 @@ export function KnowledgeDot({ yes, focusable = false }: { yes: boolean; focusab
   );
 }
 
-/** The legend next to the Inbox filters: what the green dot means (no dot = no answer yet). */
+/** Small legend under the Inbox list: what the filled and empty dots mean. */
 export function KnowledgeLegend() {
   return (
     <p className={s.kLegend}>
-      <span className={`${s.kDot} ${s.kYes}`} aria-hidden="true" />Chatbot has an answer
+      <span className={s.kLegendItem}><span className={`${s.kDot} ${s.kYes}`} aria-hidden="true" />Chatbot can answer</span>
+      <span className={s.kLegendItem}><span className={`${s.kDot} ${s.kNo}`} aria-hidden="true" />Chatbot can't answer</span>
     </p>
   );
 }

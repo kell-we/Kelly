@@ -1,0 +1,15 @@
+/* Same size and shape as the other small tags (Library .tag), orange text (#B45309). */
+.tag {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-round);
+  background: var(--color-option-hover);
+  color: #b45309;
+  font: 500 var(--admin-small) / 20px var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+}

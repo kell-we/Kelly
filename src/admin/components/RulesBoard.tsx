@@ -6,6 +6,7 @@ import {
   FALLBACK_RULE_ID, URGENCY_HOURS, hoursLabel, urgencyLabel, urgencyOrder, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
 import s from "./RulesBoard.module.css";
+import { NotUsedTag } from "./NotUsedTag";
 
 /** "reply in 1h": the reply time comes from the column, so cards don't repeat it. */
 const replyIn = (u: Urgency) => `reply in ${hoursLabel(URGENCY_HOURS[u])}`;
@@ -144,7 +145,7 @@ function RuleCard({ rule, matched, isAdmin, flashing, dragging, onDragStart, onD
       <p className={s.meta}>
         {categoryName(rule)}{isDefault && <span title="Used when nothing else matches"> · Default</span>} ·{" "}
         <span title="Requests that matched this rule in the last 7 days">
-          {matched === 0 ? <span className={s.unused}>Not used this week</span> : `Used ${matched} ${matched === 1 ? "time" : "times"} this week`}
+          {matched === 0 ? <NotUsedTag /> : `Used ${matched} ${matched === 1 ? "time" : "times"} this week`}
         </span>
       </p>
     </li>

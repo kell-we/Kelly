@@ -18,6 +18,8 @@ interface DropdownProps {
    * The label is read by screen readers as "<label> filter", not shown. The menu is the same.
    */
   chip?: boolean;
+  /** Chip only: show the label before the value ("Type: Chatbot answers ▾"). */
+  showLabel?: boolean;
 }
 
 /**
@@ -28,7 +30,7 @@ interface DropdownProps {
  * Enter / Space to pick · Esc to close · Tab closes and moves on · typing a letter jumps to an option.
  * Mouse: click to open, click an option to pick, click outside to close.
  */
-export function Dropdown({ label, value, options, onChange, chip = false }: DropdownProps) {
+export function Dropdown({ label, value, options, onChange, chip = false, showLabel = false }: DropdownProps) {
   const id = useId();
   const labelId = `${id}-label`;
   const buttonId = `${id}-button`;
@@ -127,6 +129,7 @@ export function Dropdown({ label, value, options, onChange, chip = false }: Drop
         onClick={() => (open ? close() : openMenu())}
         onKeyDown={onButtonKeyDown}
       >
+        {chip && showLabel && <span className={s.chipLabel} aria-hidden="true">{label}:</span>}
         {/* Every label sits in the same grid cell (hidden), so the button is as wide as the longest option. */}
         <span className={s.sizer}>
           <span className={s.value} title={selected?.label}>{selected?.label ?? ""}</span>
