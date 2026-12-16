@@ -230,50 +230,26 @@
 /* The card fades out (200ms). */
 .cardOut { animation: login-fade-out var(--motion-base, 200ms) var(--ease-in) forwards; pointer-events: none; }
 /*
- * Then, centred on the same background: org logo, initial circle, "Welcome back, <name>", a grey line and a progress
- * bar. Each item fades in and scales 0.95 → 1 (250ms), 60ms after the one before (--i). Timings: lib/welcome.
+ * Then, centred on the same background: org logo (fades in first), the animation (components/WelcomeAnimation),
+ * "Welcome back, <name>" (fades in at 1.85s) and the grey line (2.05s). Timings: lib/welcome.
+ * Reduced motion: theme.css makes every fade instant, so everything shows at once, still.
  */
-.welcome { display: grid; justify-items: center; gap: var(--space-4); }
+.welcome { display: grid; justify-items: center; gap: var(--space-2); }
 .welcomeOut { animation: login-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards; }
-.welcomeItem { animation: welcome-item-in 250ms var(--ease-out, ease-out) calc(var(--i, 0) * 60ms) backwards; }
-@keyframes welcome-item-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
-/* Org logo: at most 48px tall. */
-.welcomeLogo { display: flex; justify-content: center; max-height: 48px; }
-.welcomeLogo img, .welcomeLogo svg { max-height: 48px; }
+@keyframes welcome-fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* Org logo: at most 40px tall. */
+.welcomeLogo { display: flex; justify-content: center; max-height: 40px; animation: welcome-fade-in 250ms var(--ease-out, ease-out) backwards; }
 .welcomeLogo > * { margin: 0; }
-.welcomeText { margin: 0; color: var(--color-text); font: 600 28px / 1.25 var(--font-heading); text-align: center; }
-.welcomeLine { margin: calc(-1 * var(--space-2)) 0 0; color: var(--color-text-secondary); font-size: var(--admin-body); }
-/*
- * Typing bubble: 64 × 40, main colour, a small tail at the bottom left. 3 white dots, each rising 4px in a 0.9s loop,
- * 0.15s after the one before. Reduced motion: the dots don't move, they fade between 40% and 100% instead.
- */
-.typingBubble {
-  position: relative;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  width: 64px; height: 40px; border-radius: 20px;
-  background: var(--color-main);
+.welcomeLogo img, .welcomeLogo svg { max-height: 40px; }
+.welcomeArt { display: block; width: 200px; height: 130px; }
+/* The bubble pops open at 1.3s: scale 0 → 1 with a small overshoot (ease-out-back), from its own centre. */
+.welcomeBubble {
+  transform-box: fill-box; transform-origin: center;
+  animation: welcome-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1300ms backwards;
 }
-.typingBubble::after {
-  content: ""; position: absolute; left: 6px; bottom: -7px;
-  width: 16px; height: 14px;
-  background: var(--color-main);
-  clip-path: polygon(0 100%, 35% 0, 100% 0); /* a pointed tail, down and to the left */
-  z-index: -1;
-}
-.typingBubble { isolation: isolate; } /* keeps the tail inside the bubble's own layer */
-.typingDot { width: 8px; height: 8px; border-radius: 50%; background: #ffffff; animation: typing-bounce 0.9s ease-in-out infinite; }
-.typingDot:nth-child(2) { animation-delay: 0.15s; }
-.typingDot:nth-child(3) { animation-delay: 0.3s; }
-@keyframes typing-bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
-@keyframes typing-fade { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
-/* Beats theme.css's reduced-motion rule (which stops every animation) for this gentle fade only. */
-@media (prefers-reduced-motion: reduce) {
-  :global(.admin-theme) .typingBubble .typingDot {
-    animation: typing-fade 0.9s ease-in-out infinite !important;
-  }
-  :global(.admin-theme) .typingBubble .typingDot:nth-child(2) { animation-delay: 0.15s !important; }
-  :global(.admin-theme) .typingBubble .typingDot:nth-child(3) { animation-delay: 0.3s !important; }
-}
+@keyframes welcome-pop { from { transform: scale(0); } to { transform: scale(1); } }
+.welcomeText { margin: 0; color: var(--color-text); font: 600 28px / 1.25 var(--font-heading); text-align: center; animation: welcome-fade-in 250ms var(--ease-out, ease-out) 1850ms backwards; }
+.welcomeLine { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-body); animation: welcome-fade-in 250ms var(--ease-out, ease-out) 2050ms backwards; }
 
 /* ---------- Partner door, opened from the Ecomdy door (?from=staff): "← Back", top left, outside the card ---------- */
 .back {

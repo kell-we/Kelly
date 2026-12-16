@@ -39,7 +39,7 @@ export function SignIn() {
   const session = useSession();
   const [params] = useSearchParams();
   const next = params.get("next");
-  const { phase, play } = useSignInWelcome();
+  const { phase, still, play } = useSignInWelcome();
 
   const [step, setStep] = useState<"email" | "password">("email");
   const [email, setEmail] = useState("");
@@ -153,7 +153,7 @@ export function SignIn() {
       panelLine="Your team, your rules."
       panelArt={illustration}
       sideMark={<SupportMark />}
-      welcome={session ? { phase, name: (session as Session).firstName, logo: welcomeLogo } : undefined}
+      welcome={session ? { phase, name: (session as Session).firstName, logo: welcomeLogo, still } : undefined}
     >
       {/* Keyed by step, so each step fades in (Login.module.css .stepIn). */}
       <div key={step} className={s.stepIn}>

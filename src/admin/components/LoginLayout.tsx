@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
+import { WelcomeAnimation } from "./WelcomeAnimation";
 import { Link } from "react-router-dom";
 import { InlineLogo } from "./InlineLogo";
 import type { WelcomePhase } from "../lib/welcome";
@@ -22,8 +23,8 @@ import s from "../pages/Login.module.css";
  * `sideMark` (the sign-in page): a small neutral mark at the top of the right side, on the same left edge as the form;
  *   the form block is then 400px wide, left-aligned and centred vertically in the space below the mark.
  * `welcome` (after a real sign-in; lib/welcome): the card fades out, then on the same background: the person's org
- * logo (partner's, or Ecomdy's for Ecomdy staff only), a typing bubble (3 bouncing dots), "Welcome back, <name>"
- * and "Getting your requests ready…", while the Overview data loads; then it fades out. Screen readers hear "Signed in"
+ * logo (partner's, or Ecomdy's for Ecomdy staff only), the WelcomeAnimation (dots orbit, become a typing bubble),
+ * "Welcome back, <name>" and "Getting your requests ready…", while the Overview data loads; then it fades out. Screen readers hear "Signed in"
  * from lib/welcome instead, so this text is hidden from them (no double reading).
  * `back` (partner door, only when opened from the Ecomdy door with ?from=staff): a small "← Back" link, top left,
  * outside the card. Just "Back": no Ecomdy or Lark words, so the partner door stays white label.
@@ -32,7 +33,7 @@ import s from "../pages/Login.module.css";
  */
 export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, panelArt, sideMark, ecomdyGlow, welcome, back, children }: {
   panelTitle: string; panelLine: string; panelImage?: string; panelPhoto?: { svg: string; alt: string }; panelArt?: string; sideMark?: ReactNode; ecomdyGlow?: boolean;
-  welcome?: { phase: WelcomePhase; name: string; logo: ReactNode };
+  welcome?: { phase: WelcomePhase; name: string; logo: ReactNode; still?: boolean };
   back?: { to: string };
   children: ReactNode;
 }) {
@@ -42,15 +43,12 @@ export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, pan
     return (
       <div className="admin-theme">
         <main className={pageClass}>
-          {/* Each item fades + scales in, 60ms after the one before (--i × stagger). */}
+          {/* Logo first, then the animation (orbit → bubble → typing), then the two lines. Timings: lib/welcome. */}
           <div className={`${s.welcome} ${phase === "welcomeOut" ? s.welcomeOut : ""}`} aria-hidden="true">
-            <div className={`${s.welcomeItem} ${s.welcomeLogo}`} style={{ "--i": 0 } as CSSProperties}>{welcome.logo}</div>
-            {/* Typing indicator: a chat bubble in the main colour, its 3 dots bouncing one after another. */}
-            <span className={`${s.welcomeItem} ${s.typingBubble}`} style={{ "--i": 1 } as CSSProperties}>
-              <span className={s.typingDot} /><span className={s.typingDot} /><span className={s.typingDot} />
-            </span>
-            <p className={`${s.welcomeItem} ${s.welcomeText}`} style={{ "--i": 2 } as CSSProperties}>Welcome back, {welcome.name}</p>
-            <p className={`${s.welcomeItem} ${s.welcomeLine}`} style={{ "--i": 3 } as CSSProperties}>Getting your requests ready…</p>
+            <div className={s.welcomeLogo}>{welcome.logo}</div>
+            <WelcomeAnimation still={welcome.still} className={s.welcomeArt} bubbleClassName={welcome.still ? undefined : s.welcomeBubble} />
+            <p className={s.welcomeText}>Welcome back, {welcome.name}</p>
+            <p className={s.welcomeLine}>Getting your requests ready…</p>
           </div>
         </main>
       </div>
