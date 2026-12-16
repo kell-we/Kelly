@@ -233,6 +233,18 @@ const canSee = (viewer: AdminViewer, e: StoredActivity) =>
   viewer.side === "partner" ? e.visibleTo.partner && e.partnerId === viewer.partnerId : e.visibleTo.ecomdy;
 
 /** The latest `limit` events this viewer may see, newest first. Resolves after 400ms. */
+// ---------- Loaded during the welcome after sign-in (with the Overview), so Recent activity opens filled ----------
+let prefetchedActivity: { key: string; limit: number; items: ActivityEvent[] } | null = null;
+const activityKey = (v: AdminViewer) => (v.side === "ecomdy" ? `ecomdy:${v.agentId}` : `partner:${v.partnerId}:${v.agentId}`);
+export function prefetchActivity(viewer: AdminViewer, limit: number): Promise<void> {
+  const key = activityKey(viewer);
+  prefetchedActivity = null;
+  return getActivity(viewer, { limit }).then((items) => { prefetchedActivity = { key, limit, items }; });
+}
+export const peekPrefetchedActivity = (viewer: AdminViewer, limit: number): ActivityEvent[] | null =>
+  prefetchedActivity && prefetchedActivity.key === activityKey(viewer) && prefetchedActivity.limit === limit ? prefetchedActivity.items : null;
+export const clearPrefetchedActivity = () => { prefetchedActivity = null; };
+
 export async function getActivity(viewer: AdminViewer, { limit = 8 }: { limit?: number } = {}): Promise<ActivityEvent[]> {
   const wait = new Promise((r) => setTimeout(r, delayMs));
   const [, conversations, agents, partners] = await Promise.all([

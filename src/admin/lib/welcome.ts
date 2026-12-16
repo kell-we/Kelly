@@ -1,7 +1,10 @@
 /**
- * Soft welcome after a real sign-in (both doors). Timeline, under 1.5s in all:
- *   card fades out 200ms → "Welcome back, <name>" fades in 150ms → stays 600ms → fades out 150ms
- *   → the Overview fades in 250ms (Shell). 200 + 150 + 600 + 150 + 250 = 1350ms.
+ * Soft welcome after a real sign-in. Timeline, about 1.55s when the data is ready in time:
+ *   card fades out 200ms → org logo, initial circle, "Welcome back, <name>", "Getting your requests ready…" and
+ *   the progress bar fade + scale in (250ms each, 60ms apart) → the bar fills (700ms) → fades out 150ms
+ *   → the Overview fades in 250ms (Shell). 200 + 250 + 700 + 150 + 250 = 1550ms.
+ * play(to, ready): `ready` (the Overview data, loading from the start) must settle before the fade-out; if it isn't
+ * done when the bar is full, the bar stays full and it waits up to 1s more, then goes on anyway.
  * Reduced motion: no fades, straight to the Overview.
  * Screen readers hear "Signed in" once (a live region that outlives the login page).
  * Only a real sign-in starts it: the Overview fade is a one-time flag, not something in the address or history,
@@ -11,9 +14,14 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { prefersReducedMotion } from "./motion";
 
-export const WELCOME_TIMING = { cardOut: 200, fadeIn: 150, hold: 600, fadeOut: 150, overviewIn: 250 } as const;
+/**
+ * cardOut: the sign-in card fades out. appear: each item (logo, circle, name, line, bar) fades in and scales 0.95 → 1,
+ * `stagger` apart. hold: the progress bar fills (it starts once the items are in). maxWait: extra time allowed for the
+ * Overview data when the bar is full. fadeOut, then the Overview fades in (overviewIn, Shell).
+ */
+export const WELCOME_TIMING = { cardOut: 200, appear: 250, stagger: 60, hold: 700, maxWait: 1000, fadeOut: 150, overviewIn: 250 } as const;
 
-/** idle → cardOut (card fading) → welcome (fading in, then staying) → welcomeOut (fading) → navigate. */
+/** idle → cardOut (card fading) → welcome (items in, bar filling, waiting for data) → welcomeOut (fading) → navigate. */
 export type WelcomePhase = "idle" | "cardOut" | "welcome" | "welcomeOut";
 
 let justSignedIn = false;
@@ -47,15 +55,28 @@ export function useSignInWelcome() {
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
-  function play(to: string) {
+  function play(to: string, ready?: Promise<unknown>) {
     announce("Signed in");
     if (prefersReducedMotion()) { navigate(to, { replace: true }); return; }
-    const { cardOut, fadeIn, hold, fadeOut } = WELCOME_TIMING;
+    const { cardOut, appear, hold, maxWait, fadeOut } = WELCOME_TIMING;
     const at = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
+    let leaving = false;
+    const leave = () => {
+      if (leaving) return;
+      leaving = true;
+      setPhase("welcomeOut");
+      at(fadeOut, () => { justSignedIn = true; navigate(to, { replace: true }); });
+    };
+    let dataReady = !ready;
+    ready?.then(() => { dataReady = true; }, () => { dataReady = true; });
     setPhase("cardOut");
     at(cardOut, () => setPhase("welcome"));
-    at(cardOut + fadeIn + hold, () => setPhase("welcomeOut"));
-    at(cardOut + fadeIn + hold + fadeOut, () => { justSignedIn = true; navigate(to, { replace: true }); });
+    // The bar is full: go now if the data is in, else as soon as it is (at most maxWait later).
+    at(cardOut + appear + hold, () => {
+      if (dataReady) { leave(); return; }
+      ready!.then(leave, leave);
+      at(maxWait, leave);
+    });
   }
 
   return { phase, play };

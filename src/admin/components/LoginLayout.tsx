@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { InlineLogo } from "./InlineLogo";
 import type { WelcomePhase } from "../lib/welcome";
@@ -21,8 +21,9 @@ import s from "../pages/Login.module.css";
  * animation runs and reduced motion stops it. Only one faint circle stays behind it. Hidden with the panel below 900px.
  * `sideMark` (the sign-in page): a small neutral mark at the top of the right side, on the same left edge as the form;
  *   the form block is then 400px wide, left-aligned and centred vertically in the space below the mark.
- * `welcome` (both doors, after a real sign-in; lib/welcome): the card fades out, then the door's logo +
- * "Welcome back, <name>" fades in on the same background, stays, and fades out. Screen readers hear "Signed in"
+ * `welcome` (after a real sign-in; lib/welcome): the card fades out, then on the same background: the person's org
+ * logo (partner's, or Ecomdy's for Ecomdy staff only), a typing bubble (3 bouncing dots), "Welcome back, <name>"
+ * and "Getting your requests ready…", while the Overview data loads; then it fades out. Screen readers hear "Signed in"
  * from lib/welcome instead, so this text is hidden from them (no double reading).
  * `back` (partner door, only when opened from the Ecomdy door with ?from=staff): a small "← Back" link, top left,
  * outside the card. Just "Back": no Ecomdy or Lark words, so the partner door stays white label.
@@ -41,9 +42,15 @@ export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, pan
     return (
       <div className="admin-theme">
         <main className={pageClass}>
+          {/* Each item fades + scales in, 60ms after the one before (--i × stagger). */}
           <div className={`${s.welcome} ${phase === "welcomeOut" ? s.welcomeOut : ""}`} aria-hidden="true">
-            {welcome.logo}
-            <p className={s.welcomeText}>Welcome back, {welcome.name}</p>
+            <div className={`${s.welcomeItem} ${s.welcomeLogo}`} style={{ "--i": 0 } as CSSProperties}>{welcome.logo}</div>
+            {/* Typing indicator: a chat bubble in the main colour, its 3 dots bouncing one after another. */}
+            <span className={`${s.welcomeItem} ${s.typingBubble}`} style={{ "--i": 1 } as CSSProperties}>
+              <span className={s.typingDot} /><span className={s.typingDot} /><span className={s.typingDot} />
+            </span>
+            <p className={`${s.welcomeItem} ${s.welcomeText}`} style={{ "--i": 2 } as CSSProperties}>Welcome back, {welcome.name}</p>
+            <p className={`${s.welcomeItem} ${s.welcomeLine}`} style={{ "--i": 3 } as CSSProperties}>Getting your requests ready…</p>
           </div>
         </main>
       </div>

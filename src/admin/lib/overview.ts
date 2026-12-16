@@ -108,6 +108,22 @@ function weekRangeText(now: Date): string {
     : `${day(monday)} ${month(monday)}–${day(sunday)} ${month(sunday)}`;
 }
 
+// ---------- Loaded during the welcome after sign-in, so the Overview opens already filled ----------
+const viewerKey = (v: Viewer) => (v.side === "ecomdy" ? `ecomdy:${v.agentId}` : `partner:${v.partnerId}:${v.agentId}`);
+let prefetched: { key: string; data: OverviewData } | null = null;
+
+/** Start loading the Overview for this person (the welcome screen calls it). Resolves when the data is in. */
+export function prefetchOverview(viewer: Viewer): Promise<void> {
+  const key = viewerKey(viewer);
+  prefetched = null;
+  return loadOverview(viewer).then((data) => { prefetched = { key, data }; });
+}
+/** The prefetched data for this person, if any (read during the Overview's first render). */
+export const peekPrefetchedOverview = (viewer: Viewer): OverviewData | null =>
+  prefetched && prefetched.key === viewerKey(viewer) ? prefetched.data : null;
+/** Used once: the Overview clears it after its first paint, so later visits load fresh. */
+export const clearPrefetchedOverview = () => { prefetched = null; };
+
 export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   await runAutoEscalation();
   const [all, team, products, partners, targets] = await Promise.all([

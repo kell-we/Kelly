@@ -7,7 +7,7 @@ import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { basePath, inboxPath, me } from "../lib/me";
-import { loadOverview, type OverviewData } from "../lib/overview";
+import { clearPrefetchedOverview, loadOverview, peekPrefetchedOverview, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
 import { getPersonStats, ratingChange } from "../lib/requestInfo";
 import { statLabel } from "../lib/stats";
@@ -51,7 +51,12 @@ function urgentLine(total: number, mine: number): string {
 
 export function Overview() {
   const session = useSession();
-  const [state, setState] = useState<State>({ kind: "loading" });
+  // Straight after sign-in the data was loaded during the welcome: start filled, no grey placeholders.
+  const [state, setState] = useState<State>(() => {
+    const data = peekPrefetchedOverview(me);
+    return data ? { kind: "ready", data } : { kind: "loading" };
+  });
+  useEffect(() => { clearPrefetchedOverview(); }, []);
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const inbox = inboxPath();

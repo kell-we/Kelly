@@ -5,10 +5,15 @@ import { LoginLayout } from "../components/LoginLayout";
 import { InlineLogo } from "../components/InlineLogo";
 import { Modal } from "../components/Modal";
 import {
-  afterSignInPath, clearSignedOut, defaultPartnerDoor, lookUpEmail, signInEcomdy, signInPartner, SignInError, useSession,
+  afterSignInPath, clearSignedOut, doorForPartner, ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, defaultPartnerDoor, lookUpEmail, signInEcomdy, signInPartner, SignInError, useSession,
   type PartnerDoor, type Session,
 } from "../lib/session";
 import { useSignInWelcome } from "../lib/welcome";
+import { me } from "../lib/me";
+import { prefetchOverview } from "../lib/overview";
+import { prefetchActivity } from "../lib/activity";
+import { runAutoEscalation } from "../lib/store";
+import { RECENT_ACTIVITY_SHORT } from "../components/RecentActivity";
 import logoMark from "../assets/ecomdy-logo.png";
 import illustration from "../assets/login-illustration.svg?raw";
 import larkIcon from "../assets/lark-icon.png";
@@ -52,7 +57,9 @@ export function SignIn() {
   const moved = useRef(false);
 
   // Opened after Sign out: from now on, signed-out pages remember where you were again.
-  useEffect(() => { clearSignedOut(); }, []);
+  // Also start the auto-escalation job (a server job in the real product; every admin page runs it anyway), so it's
+  // done before anyone signs in and the Overview data can load during the welcome.
+  useEffect(() => { clearSignedOut(); runAutoEscalation().catch(() => {}); }, []);
 
   // Focus follows the step: the password after Continue, the email after Change. Not on first load.
   useEffect(() => {
@@ -103,6 +110,12 @@ export function SignIn() {
     setFormError(undefined);
   }
 
+  /** Play the welcome; going to the Overview, load its data meanwhile, so it opens filled. */
+  function welcomeTo(to: string) {
+    const toOverview = to === PARTNER_OVERVIEW_PATH || to === ECOMDY_OVERVIEW_PATH;
+    play(to, toOverview ? Promise.all([prefetchOverview(me), prefetchActivity(me, RECENT_ACTIVITY_SHORT)]) : undefined);
+  }
+
   async function onSignIn(e: FormEvent) {
     e.preventDefault();
     if (!door) return;
@@ -111,7 +124,7 @@ export function SignIn() {
     setBusy("partner");
     try {
       const signedIn = await signInPartner(door, email);
-      play(afterSignInPath(signedIn, next));
+      welcomeTo(afterSignInPath(signedIn, next));
     } catch (err) {
       if (err instanceof SignInError) setPasswordError(err.message);
       else setFormError("We couldn't sign you in just now. Try again.");
@@ -124,7 +137,7 @@ export function SignIn() {
     setBusy("lark");
     try {
       const signedIn = await signInEcomdy();
-      play(afterSignInPath(signedIn, next));
+      welcomeTo(afterSignInPath(signedIn, next));
     } catch {
       setFormError("We couldn't sign you in just now. Try again.");
       setBusy(null);
@@ -132,7 +145,7 @@ export function SignIn() {
   }
 
   const partnerLogo = door ? <PartnerLogo door={door} /> : null;
-  const welcomeLogo = session?.side === "ecomdy" ? <EcomdyBrand /> : partnerLogo ?? <PartnerLogo door={defaultPartnerDoor} />;
+  const welcomeLogo = session?.side === "ecomdy" ? <EcomdyBrand /> : partnerLogo ?? <PartnerLogo door={session?.side === "partner" ? doorForPartner(session.partnerId) : defaultPartnerDoor} />;
 
   return (
     <LoginLayout
