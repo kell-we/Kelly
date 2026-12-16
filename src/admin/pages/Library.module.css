@@ -20,7 +20,7 @@
   font: 400 var(--admin-body) / 20px var(--font-body);
 }
 .stats b { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.botStar { color: var(--color-main); }
+.botStar { color: #f59e0b; } /* amber star (decorative: the number next to it carries the rating) */
 
 /* ---------- One filter row: category chips left; search, product and type right ---------- */
 .filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -57,19 +57,27 @@
   color: #4b5563;
   pointer-events: none;
 }
-/* Compact: 32px high, like the chips. */
+/* Filter row controls (search, Product, Type; and the Urgency rules test bar): 40px, 14px text, round corners,
+   the input border (#858C97, 3:1). The category chips stay 32px, centred in the row. */
 .search {
   box-sizing: border-box;
-  width: 200px;
+  width: 240px;
   max-width: 100%;
-  height: 32px;
+  height: 40px;
   padding: 0 12px 0 calc(12px + 14px + 6px);
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius-round);
   background: var(--color-card);
   color: var(--color-text);
-  font: 400 var(--admin-small) / 20px var(--font-body);
+  font: 400 var(--admin-body) / 20px var(--font-body);
   --color-text-secondary: var(--color-text-secondary-white);
+}
+/* The shared Dropdown chips (36px, light border elsewhere) match the search here only. */
+.toolbar button[aria-haspopup="listbox"] {
+  height: 40px;
+  border-color: var(--color-control-border);
+  border-radius: var(--radius-round);
+  font-size: var(--admin-body);
 }
 .search:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
 
@@ -147,7 +155,7 @@
 .row:focus-visible td:last-child { box-shadow: inset -2px 0 0 var(--color-main), inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
 .table td.chevron { padding: 0; color: var(--color-text-secondary); font-size: 18px; text-align: center; }
 
-/* Row on/off switch: On = main colour, Off = grey */
+/* Row on/off switch, small (32 × 18) so the question stays the first thing you see: On = main colour, Off = grey */
 .switch {
   display: inline-flex;
   padding: 0;
@@ -158,8 +166,8 @@
 .switch:disabled { cursor: progress; opacity: 0.6; }
 .knob {
   position: relative;
-  width: 36px;
-  height: 20px;
+  width: 32px;
+  height: 18px;
   border-radius: var(--radius-round);
   background: var(--color-control-border);
   transition: background-color var(--motion-fast) var(--ease-out);
@@ -169,15 +177,15 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
   transition: transform var(--motion-fast) var(--ease-out);
 }
 .switch[aria-checked="true"] .knob { background: var(--color-main); }
-.switch[aria-checked="true"] .knob::after { transform: translateX(16px); }
+.switch[aria-checked="true"] .knob::after { transform: translateX(14px); }
 .switch:focus-visible { outline: none; }
 .switch:focus-visible .knob { box-shadow: var(--focus-ring); }
 
@@ -234,7 +242,9 @@
 .tagLink:hover { color: var(--color-main); text-decoration: underline; }
 
 .strong { font-weight: 600; }
-.muted { color: var(--color-text-secondary); }
+.muted { color: var(--color-text-secondary); font-weight: 400; }
+/* Number columns (Used, Asked this month): right-aligned, digits the same width so they line up. */
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .yes { color: var(--status-solved-text); font-weight: 700; }
 .no { color: var(--color-text-secondary); font-weight: 700; } /* not red: red is only for late */
 .actionCell { text-align: right; }
@@ -272,6 +282,9 @@
   font-size: var(--admin-body);
 }
 .noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+/* "Undo" in a toast: looks like a link in the toast's colour. */
+.toastAction { padding: 0; border: 0; background: none; color: inherit; font: 600 var(--admin-body) / inherit var(--font-body); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.toastAction:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
 .noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */

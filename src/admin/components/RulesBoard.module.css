@@ -5,33 +5,35 @@
 .board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: 20px;
   align-items: start;
 }
 @container (max-width: 760px) {
   .board { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* A column is just a header + cards (no background). While dragging, the column you can drop on gets a light tint. */
+/* A column: a very light grey panel (a step darker than the page), header + cards inside.
+   While dragging, the column you can drop on turns light indigo. */
 .column {
   display: grid;
-  gap: var(--space-3);
+  gap: 12px;
   min-width: 0;
   min-height: 120px;
+  padding: 12px;
   align-content: start;
   border-radius: 12px;
-  transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+  background: #ebedf0;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
-.dropping { background: var(--color-main-light); box-shadow: 0 0 0 8px var(--color-main-light); }
+.dropping { background: var(--color-main-light); }
 
-/* ---------- Column header: dot + label + "reply in 1h" + count, a thin line under it ---------- */
+/* ---------- Column header: dot + label + "reply in 1h" + count, inside the panel ---------- */
 .column .columnHead {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
   margin: 0;
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid #e5e7eb;
+  padding: 0 2px;
   font: inherit;
 }
 .dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; align-self: center; }
@@ -42,9 +44,10 @@
 .headReply, .headCount { color: #6b7280; font: 400 var(--admin-small) / 16px var(--font-body); }
 .headCount { margin-left: auto; }
 
-.cards { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 
-/* ---------- Card: compact, flat ---------- */
+/* ---------- Card: compact, flat; on hover or keyboard focus it lifts 2px, gets a soft shadow and a border in a light
+   version of its column colour (transform only, so the cards around it never move) ---------- */
 .card {
   display: grid;
   gap: 2px;
@@ -52,12 +55,28 @@
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   background: var(--color-card);
-  transition: border-color var(--motion-base) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out, opacity var(--motion-fast) var(--ease-out);
 }
-/* Default rule: dashed, always last in its column. */
+.card_urgent { --hover-border: #fca5a5; }
+.card_normal { --hover-border: #93c5fd; }
+.card_low { --hover-border: #d1d5db; }
+.card:hover,
+.card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--hover-border);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+.card:focus-visible { outline: none; }
+/* Default rule: dashed, always last in its column (same hover; the dashes take the column colour). */
 .default { border-style: dashed; border-color: #d1d5db; }
 .draggable { cursor: grab; }
+.draggable:active, .isDragging { cursor: grabbing; }
 .isDragging { opacity: 0.5; }
+/* Reduced motion: no lift, only the border and shadow change. */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: box-shadow 150ms ease-out, border-color 150ms ease-out; }
+  .card:hover, .card:focus-visible { transform: none; }
+}
 /* "Test a message" match: a border in the rule's urgency colour for 3 seconds (Library clears it). Inset ring, so the card doesn't grow. */
 .flash { border-style: solid; border-color: var(--flash); box-shadow: inset 0 0 0 1px var(--flash); }
 .flash_urgent { --flash: #b91c1c; }
@@ -72,9 +91,20 @@
   font: 600 var(--admin-body) / 20px var(--font-body);
   overflow-wrap: anywhere;
 }
-.meta { margin: 0; color: #6b7280; font: 400 var(--admin-small) / 16px var(--font-body); }
-/* Example phrases: small grey, under the rule text. */
-.examples { margin: 2px 0 4px; color: #6b7280; font: 400 var(--admin-small) / 16px var(--font-body); overflow-wrap: anywhere; }
+.meta { margin: 0; color: #6b7280; font: 400 13px / 18px var(--font-body); }
+/* Example phrases: up to 2 chips on ONE line, never cut mid-word (RulesBoard ExampleChips decides what fits:
+   the 2nd shows only if it fits whole, else "+N more"). */
+.examples { display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; margin: 6px 0 8px; padding: 0; overflow: hidden; list-style: none; }
+.exampleChip {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f5f6f8;
+  color: #4b5563;
+  font: 400 13px / 18px var(--font-body);
+  white-space: nowrap;
+}
+.moreExamples { flex: none; padding: 4px 2px; color: #6b7280; font: 500 13px / 18px var(--font-body); white-space: nowrap; }
 
 /* ---------- "⋯": only on card hover or keyboard focus (always on touch screens, which have no hover) ---------- */
 .menuRoot { position: relative; flex: none; margin: -4px -6px -4px 0; }
@@ -149,99 +179,62 @@
 .addLink:hover { text-decoration: underline; }
 .addLink:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
 
-/* ---------- Test a message: soft indigo → blue → lilac gradient, white pill label, white input, white + indigo Preview ----------
-   Contrast on the gradient (#EEEEFC / #E0E7FF / #F3E8FF), all ≥ 4.5:1: grey text #4B5563 ≥ 6.1, #1F2937 ≥ 11.9,
-   Urgent #B91C1C ≥ 5.2, Normal #1D4ED8 ≥ 5.4. The usual grey #6B7280 is only 3.9–4.2 here, so "Low" uses #4B5563. */
-.test {
-  display: grid;
-  gap: var(--space-3);
-  padding: 20px 24px;
-  border: 1px solid rgb(255 255 255 / 0.6);
-  border-radius: 16px;
-  background: linear-gradient(120deg, #eeeefc 0%, #e0e7ff 55%, #f3e8ff 100%);
-  box-shadow: 0 1px 2px rgb(17 24 39 / 0.04), 0 4px 16px rgb(47 43 198 / 0.06);
+/* ---------- Test a message: one line, as high as the search box (40px, 14px text); the result is one line under it ---------- */
+.test { display: grid; gap: var(--space-2); width: 100%; max-width: 720px; }
+.testRow { position: relative; display: flex; align-items: center; min-width: 0; }
+.testIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-main);
+  font-size: 13px;
+  line-height: 1;
+  pointer-events: none;
 }
-.testTop { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.test .testLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 2px 10px;
-  border-radius: var(--radius-round);
-  background: #ffffff;
-  color: #2f2bc6;
-  font: 500 var(--admin-small) / 20px var(--font-body);
-}
-.testHint { color: #4b5563; font: 400 var(--admin-small) / 16px var(--font-body); }
-.testRow { display: flex; min-width: 0; gap: var(--space-2); }
 .testInput {
   box-sizing: border-box;
   min-width: 0;
   flex: 1;
-  height: 48px;
-  padding: 0 var(--space-4) 0 20px;
+  height: 40px;
+  padding: 0 12px 0 calc(12px + 14px + 6px);
   border: 1px solid var(--color-control-border);
-  border-radius: 999px;
-  background: #ffffff;
+  border-radius: var(--radius-round) 0 0 var(--radius-round);
+  background: var(--color-card);
   color: var(--color-text);
   font: 400 var(--admin-body) / 20px var(--font-body);
+  --color-text-secondary: var(--color-text-secondary-white);
 }
-.testInput:focus { outline: none; border-color: #2f2bc6; box-shadow: var(--focus-ring); }
-.previewButton {
+.testInput:focus { position: relative; z-index: 1; outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
+/* "Test" is joined to the input's right end: same height, one shared border (it overlaps the input's by 1px). */
+.test .testButton {
   flex: none;
-  height: 48px;
-  padding: 0 20px;
-  border: 1px solid #2f2bc6;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #2f2bc6;
-  font: 600 var(--admin-body) / 1 var(--font-body);
-  cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out);
+  height: 40px;
+  margin-left: -1px;
+  padding: 0 var(--space-4);
+  border-color: var(--color-control-border);
+  border-radius: 0 var(--radius-round) var(--radius-round) 0;
+  font-size: var(--admin-body);
 }
-.previewButton:hover { background: #f5f5fe; }
-.previewButton:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.test .testButton:focus-visible { position: relative; z-index: 1; }
+/* Not used this week (board): grey text with a small orange dot, so it never shouts louder than the red Urgent dot. */
+.notUsed::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #d97706; vertical-align: 1px; }
 
-/* ---------- Result row (inside the box): grows open (250ms), fades + slides in (200ms), old one fades out first ---------- */
-.resultOuter {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin-top: calc(-1 * var(--space-3)); /* closed: no gap below the input row */
-  transition: grid-template-rows 250ms var(--ease-out);
-}
-.resultOpen { grid-template-rows: 1fr; }
-.resultInner { min-height: 0; overflow: hidden; }
-/* 12px space + a thin indigo line (15%) + 12px, between the input row and the result. */
-.resultDivider { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(47 43 198 / 0.15); }
-.resultRow {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
+/* "● Urgent · matched 'Rule' · reply in 1h": the board's dot, the urgency word in its colour. Fades in. */
+.result {
+  margin: 0;
+  color: var(--color-text);
+  font: 400 var(--admin-small) / 20px var(--font-body);
   animation: resultIn 200ms var(--ease-out) both;
 }
-/* An animation, not a transition: the fade-in animation's end state would otherwise keep it at full opacity. */
-.leaving { animation: resultOut 120ms var(--ease-in) both; }
-@keyframes resultIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes resultOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-/* Line 1: "Anything else · ● Normal · reply in 4h": the board's dot, the urgency word in its colour. */
-.headline { margin: 0; color: #1f2937; font: 600 var(--admin-card) / 24px var(--font-body); }
-.level { display: inline-flex; align-items: baseline; gap: 6px; }
+.level { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; }
 .level .dot { align-self: center; }
 .word_urgent { color: #b91c1c; }
 .word_normal { color: #1d4ed8; }
 .word_low { color: #4b5563; }
-/* Line 2. */
-.resultNote { margin: 0; color: #4b5563; font: 400 var(--admin-small) / 16px var(--font-body); }
-
-/* Reduced motion: no growing, sliding or fading; the result just shows. */
-@media (prefers-reduced-motion: reduce) {
-  .resultOuter { transition: none; }
-  .resultRow, .leaving { animation: none; }
+.resultHidden { color: #6b7280; }
+@keyframes resultIn {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
 }
+@media (prefers-reduced-motion: reduce) { .result { animation: none; } }

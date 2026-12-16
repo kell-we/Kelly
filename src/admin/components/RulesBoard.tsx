@@ -1,18 +1,22 @@
-import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import type { ID } from "@shared/types";
 import { categoryTabs } from "../lib/library";
-import { prefersReducedMotion } from "../lib/motion";
+import { Button } from "@shared/components";
 import {
   FALLBACK_RULE_ID, hoursFor, hoursLabel, scopeOfViewer, urgencyLabel, urgencyOrder, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
 import { me } from "../lib/me";
 import s from "./RulesBoard.module.css";
-import { NotUsedTag } from "./NotUsedTag";
+import { NOT_USED_TEXT } from "./NotUsedTag";
 
 /** "reply in 1h": the reply time comes from the column (this side's Settings → Reply time per urgency), so cards don't repeat it. */
 const replyIn = (u: Urgency) => `reply in ${hoursLabel(hoursFor(scopeOfViewer(me), u))}`;
-/** "Urgent · reply in 1h" (preview result, toasts). */
-export const urgencyLine = (u: Urgency) => `${urgencyLabel[u]} · ${replyIn(u)}`;
+/** After a move: "Moved to Urgent · requests matching this rule now reply in 1h". */
+export const movedLine = (u: Urgency) =>
+  `Moved to ${urgencyLabel[u]} · requests matching this rule now reply in ${hoursLabel(hoursFor(scopeOfViewer(me), u))}`;
+
+/** Example phrases shown on a card; the rest become "+N more". */
+const MAX_EXAMPLES = 2;
 
 const categoryName = (r: UrgencyRule) => categoryTabs.find((c) => c.id === r.category)?.label ?? "Other";
 
@@ -126,7 +130,9 @@ function RuleCard({ rule, matched, isAdmin, flashing, dragging, onDragStart, onD
   return (
     <li
       id={`rule-card-${rule.id}`}
-      className={[s.card, isDefault && s.default, isAdmin && s.draggable, flashing && `${s.flash} ${s[`flash_${rule.urgency}`]}`, dragging && s.isDragging].filter(Boolean).join(" ")}
+      className={[s.card, s[`card_${rule.urgency}`], isDefault && s.default, isAdmin && s.draggable, flashing && `${s.flash} ${s[`flash_${rule.urgency}`]}`, dragging && s.isDragging].filter(Boolean).join(" ")}
+      // Focusable, so keyboard users get the same highlight as hover (and reach the "⋯" menu inside).
+      tabIndex={0}
       draggable={isAdmin}
       onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", rule.id); onDragStart(); }}
       onDragEnd={onDragEnd}
@@ -135,21 +141,80 @@ function RuleCard({ rule, matched, isAdmin, flashing, dragging, onDragStart, onD
         <p className={s.ruleText}>{rule.text}</p>
         {isAdmin && <CardMenu rule={rule} isDefault={isDefault} onEdit={onEdit} onMove={onMove} onDelete={onDelete} />}
       </div>
-      {/* 2–3 things a customer might write that trigger it. */}
-      {rule.examples && rule.examples.length > 0 && (
-        <p className={s.examples}>
-          <span className="sr-only">For example: </span>
-          {rule.examples.map((e) => `“${e}”`).join(" · ")}
-        </p>
-      )}
+      {/* Up to 2 things a customer might write that trigger it, as small grey chips on one line; the rest as "+1 more". */}
+      {rule.examples && rule.examples.length > 0 && <ExampleChips examples={rule.examples} />}
       {/* Category (the same one its tab counts it under) · real matches from this side's requests this week. */}
       <p className={s.meta}>
         {categoryName(rule)}{isDefault && <span title="Used when nothing else matches"> · Default</span>} ·{" "}
         <span title="Requests that matched this rule in the last 7 days">
-          {matched === 0 ? <NotUsedTag /> : `Used ${matched} ${matched === 1 ? "time" : "times"} this week`}
+          {matched === 0 ? <span className={s.notUsed}>{NOT_USED_TEXT}</span> : `Matched ${matched} ${matched === 1 ? "request" : "requests"} this week`}
         </span>
       </p>
     </li>
+  );
+}
+
+const CHIP_GAP = 4;
+const CHIP_PAD = 16; // 8px each side
+const MORE_PAD = 4; // "+1 more": 2px each side
+let canvas: HTMLCanvasElement | null = null;
+const textWidth = (text: string, font: string) => {
+  const ctx = (canvas ??= document.createElement("canvas")).getContext("2d");
+  if (!ctx) return 0;
+  ctx.font = font;
+  return Math.ceil(ctx.measureText(text).width) + 1; // +1: rounding slack
+};
+/** As many whole words of `text` as fit in `room` px (chip padding included), then "…". Never cuts a word. */
+function fitWords(text: string, room: number, font: string): string {
+  if (textWidth(text, font) + CHIP_PAD <= room) return text;
+  const words = text.split(" ");
+  while (words.length > 1) {
+    words.pop();
+    const cut = `${words.join(" ").replace(/[,.;:?!]+$/, "")}…`;
+    if (textWidth(cut, font) + CHIP_PAD <= room) return cut;
+  }
+  return `${words[0]}…`; // a single long word: keep it whole (the chip clips at the card edge)
+}
+
+/**
+ * Up to 2 example chips, always on ONE line, never cut mid-word:
+ * the 2nd shows only if it fits whole; otherwise it's counted in "+N more".
+ * If even the 1st doesn't fit (with "+N more"), it's shortened to whole words + "…" (full text on hover).
+ */
+function ExampleChips({ examples }: { examples: string[] }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [fit, setFit] = useState<{ second: boolean; first: string }>({ second: examples.length > 1, first: examples[0] });
+
+  useLayoutEffect(() => {
+    const ul = ref.current;
+    if (!ul) return;
+    const check = () => {
+      const chip = ul.querySelector("li");
+      if (!chip) return;
+      const width = ul.clientWidth;
+      const font = getComputedStyle(chip).font;
+      const more = (k: number) => (k > 0 ? CHIP_GAP + textWidth(`+${k} more`, font) + MORE_PAD : 0);
+      const w1 = textWidth(examples[0], font) + CHIP_PAD;
+      const both = examples.length > 1
+        && w1 + CHIP_GAP + textWidth(examples[1], font) + CHIP_PAD + more(examples.length - MAX_EXAMPLES) <= width;
+      const first = both ? examples[0] : fitWords(examples[0], width - more(examples.length - 1), font);
+      setFit((f) => (f.second === both && f.first === first ? f : { second: both, first }));
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(ul);
+    document.fonts?.ready.then(check);
+    return () => ro.disconnect();
+  }, [examples]);
+
+  const shown = fit.second ? 2 : 1;
+  const hidden = examples.length - shown;
+  return (
+    <ul ref={ref} className={s.examples} aria-label="For example">
+      <li className={s.exampleChip} title={examples[0]} aria-label={examples[0]}>{fit.first}</li>
+      {fit.second && <li className={s.exampleChip}>{examples[1]}</li>}
+      {hidden > 0 && <li className={s.moreExamples} title={examples.slice(shown).join(" · ")}>+{hidden} more</li>}
+    </ul>
   );
 }
 
@@ -229,93 +294,55 @@ function CardMenu({ rule, isDefault, onEdit, onMove, onDelete }: {
   );
 }
 
-const PREVIEW_NOTE = "Preview only. The real chatbot reads the whole chat.";
-
-/** A preview to show. `key` changes when the matched rule changes, so a new result animates in. */
+/** A preview to show. `key` changes when the matched rule changes, so a new result fades in. */
 export interface PreviewShown { key: number; rule: UrgencyRule; hidden: boolean }
-/** What the result row draws (a copy, so the old result can fade out after the rules change). */
-interface ResultView { key: number; text: string; urgency: Urgency; hidden: boolean }
-
-/** How long the old result takes to fade out before the new one fades in. */
-const SWAP_MS = 120;
 
 /**
- * "Test a message" (prototype), full width above the category tabs: type what a customer might write
- * and see which rule it matches (lib/urgencyRules previewMatch). The result shows while typing:
- * urgency dot + level, the rule it matched, the reply time ("Anything else · Normal · reply in 4h" when no
- * rule matches). Enter or Preview also outlines the matched card on the board.
- * The result is a second row inside the box, hidden until the first preview: the box grows to show it,
- * the result fades and slides in, and a new result replaces the old one with a fade (instant with reduced motion).
+ * "Test a message" (prototype): one line under the category chips, as high as the search box. Type what a
+ * customer might write, press Enter or Test, and see which rule it matches (lib/urgencyRules previewMatch).
+ * The result is one line under the input: "● Urgent · matched 'Payment charged twice or failed' · reply in 1h",
+ * or "Anything else · Normal · reply in 4h" when no rule matches. Test also outlines the matched card on the board.
+ * The real chatbot reads the whole chat (said to screen readers only).
  */
-export function TestMessage({ value, onChange, onPreview, result }: {
+export function TestMessage({ value, onChange, onTest, result }: {
   value: string;
   onChange: (v: string) => void;
-  onPreview: () => void;
+  onTest: () => void;
   result: PreviewShown | null;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const next: ResultView | null = result
-    ? { key: result.key, text: result.rule.text, urgency: result.rule.urgency, hidden: result.hidden }
-    : null;
-  // The result on screen. While a new one waits for the old to fade out, or while the row closes, the last one stays.
-  const [shownKey, setShownKey] = useState<number | null>(next?.key ?? null);
-  const lastRef = useRef<ResultView | null>(next);
-  // Reduced motion: no fade-out wait, the new result shows at once.
-  const swapping = next !== null && shownKey !== null && next.key !== shownKey && !prefersReducedMotion();
-  const view = next && !swapping ? next : lastRef.current;
-  if (next && !swapping) lastRef.current = next;
-
-  useEffect(() => {
-    if (!next) { setShownKey(null); return; }
-    if (next.key === shownKey) return;
-    if (shownKey === null || prefersReducedMotion()) { setShownKey(next.key); return; }
-    const t = window.setTimeout(() => setShownKey(next.key), SWAP_MS);
-    return () => window.clearTimeout(t);
-  }, [next?.key, shownKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function submit(e: FormEvent) {
     e.preventDefault(); // Enter in the input submits too
-    if (value.trim()) onPreview();
-    else inputRef.current?.focus(); // nothing to preview yet: go to the box
+    if (value.trim()) onTest();
+    else inputRef.current?.focus(); // nothing to test yet: go to the box
   }
 
+  const r = result?.rule;
+  const isDefault = r?.id === FALLBACK_RULE_ID;
   return (
-    <form className={s.test} onSubmit={submit} aria-labelledby={`${id}-title`}>
-      {/* Top row: pill label left, "Preview only" right. */}
-      <div className={s.testTop}>
-        <h2 id={`${id}-title`} className={s.testLabel}><span aria-hidden="true">✦</span> Test a message</h2>
-        <span className={s.testHint}>Preview only</span>
-      </div>
+    <form className={s.test} onSubmit={submit} role="search" aria-label="Test a customer message">
       <div className={s.testRow}>
-        <label htmlFor={`${id}-input`} className="sr-only">Customer message</label>
-        <input ref={inputRef} id={`${id}-input`} className={s.testInput} value={value} placeholder="Type a customer message to see its urgency…"
-          aria-describedby={`${id}-note`} onChange={(e) => onChange(e.target.value)} />
-        <button type="submit" className={s.previewButton}>Preview</button>
+        <span className={s.testIcon} aria-hidden="true">✦</span>
+        <label htmlFor={`${id}-input`} className="sr-only">Test a customer message</label>
+        <input ref={inputRef} id={`${id}-input`} className={s.testInput} value={value} placeholder="Test a customer message…"
+          aria-describedby={`${id}-note`} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+        <Button type="submit" variant="secondary" className={s.testButton}>Test</Button>
       </div>
-      <span id={`${id}-note`} className="sr-only">{PREVIEW_NOTE}</span>
-      {/* Grows from 0 to its height (grid rows 0fr → 1fr). */}
-      <div className={`${s.resultOuter}${next ? ` ${s.resultOpen}` : ""}`} aria-hidden={next ? undefined : true}>
-        <div className={s.resultInner} role="status">
-          {view && (
-            <div className={s.resultDivider}>
-              <div key={view.key} className={`${s.resultRow}${swapping ? ` ${s.leaving}` : ""}`}>
-                {/* "Anything else · Normal · reply in 4h": rule · dot + level (the board's style) · reply time. */}
-                <p className={s.headline}>
-                  <span className="sr-only">Matched rule: </span>{view.text} ·{" "}
-                  <span className={s.level}>
-                    <span className={`${s.dot} ${s[view.urgency]}`} aria-hidden="true" />
-                    <span className={s[`word_${view.urgency}`]}>{urgencyLabel[view.urgency]}</span>
-                  </span>{" "}
-                  · {replyIn(view.urgency)}
-                </p>
-                <p className={s.resultNote}>
-                  {view.hidden && "Not shown with the current filters. "}The real chatbot reads the whole chat.
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
+      <span id={`${id}-note`} className="sr-only">Preview only. The real chatbot reads the whole chat.</span>
+      <div role="status">
+        {r && (
+          <p key={result.key} className={s.result}>
+            {isDefault && <>{r.text} · </>}
+            <span className={s.level}>
+              <span className={`${s.dot} ${s[r.urgency]}`} aria-hidden="true" />
+              <span className={s[`word_${r.urgency}`]}>{urgencyLabel[r.urgency]}</span>
+            </span>
+            {!isDefault && <> · matched ‘{r.text}’</>} · {replyIn(r.urgency)}
+            {result.hidden && <span className={s.resultHidden}> · not shown with the current filters</span>}
+          </p>
+        )}
       </div>
     </form>
   );

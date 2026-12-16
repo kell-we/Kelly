@@ -62,8 +62,9 @@ export const scopeOfRequest = (c: Conversation): RuleScope => c.partnerId ?? "ec
 export const FALLBACK_RULE_ID = "ur-other";
 
 /**
- * Starting rules. The first 5 are Bel's placeholders. The last 3 cover sample requests none of those match
- * (appeals and suspensions, invoices and refunds, anything else).
+ * Starting rules. The first 5 are Bel's placeholders. The next 2 cover sample requests none of those match
+ * (appeals and suspensions, invoices and refunds). 2 more Low ones (feedback, before buying) balance the board.
+ * "Anything else" is last.
  */
 const seed: UrgencyRule[] = [
   { id: "ur-pay-failed", category: "payment", text: "Payment charged twice or failed", urgency: "urgent", replyHours: 1,
@@ -80,6 +81,10 @@ const seed: UrgencyRule[] = [
     examples: ["My account was blocked", "Ad account suspended with no reason", "I'd like to appeal a block"] },
   { id: "ur-billing", category: "payment", text: "Invoice, refund or billing details", urgency: "normal", replyHours: 4,
     examples: ["I need an invoice with my tax number", "Refund my unused balance", "Can't download last month's invoice"] },
+  { id: "ur-feedback", category: "other", text: "Feedback or idea", urgency: "low", replyHours: 24,
+    examples: ["It'd be great if…", "Suggestion for the dashboard"] },
+  { id: "ur-before-buying", category: "other", text: "Before buying", urgency: "low", replyHours: 24,
+    examples: ["Which plan should I pick?", "How much does it cost?"] },
   { id: FALLBACK_RULE_ID, category: "other", text: "Anything else", urgency: "normal", replyHours: 4,
     examples: ["Dashboard keeps logging me out", "Pixel not tracking purchases", "The dashboard won't load on my phone"] },
 ];

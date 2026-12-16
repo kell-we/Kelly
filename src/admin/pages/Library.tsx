@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
@@ -25,7 +25,7 @@ import {
   type RuleInput, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
 import { RuleModal } from "../components/RuleModal";
-import { RulesBoard, TestMessage, urgencyLine } from "../components/RulesBoard";
+import { RulesBoard, TestMessage, movedLine } from "../components/RulesBoard";
 import type { Category } from "../lib/library";
 import s from "./Library.module.css";
 
@@ -104,13 +104,13 @@ export function Library() {
   const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
   const [viewing, setViewing] = useState<BotAnswer | null>(null);
   const [ruleForm, setRuleForm] = useState<{ rule: UrgencyRule | null; urgency?: Urgency } | null>(null);
-  // Test a message: what's typed. The result shows while typing (the match is worked out on every render,
-  // so it stays right after a rule is edited, moved or deleted).
+  // Test a message: what's typed, and what was last tested (Enter or Test). The match is worked out on every
+  // render, so the result stays right after a rule is edited, moved or deleted.
   const [testInput, setTestInput] = useState("");
-  // Goes up each time the matched rule changes, so a new result animates in (not on every key press).
+  const [tested, setTested] = useState("");
+  // Goes up on each Test, so the result line fades in again.
   const [previewNo, setPreviewNo] = useState(0);
-  const lastMatchRef = useRef<ID | null>(null);
-  // The matched card's indigo border, for 3 seconds after Preview (`at` restarts the timer on a repeat Preview).
+  // The matched card's border, for 3 seconds after Test (`at` restarts the timer on a repeat Test).
   const [flash, setFlash] = useState<{ id: ID; at: number } | null>(null);
   useEffect(() => {
     if (!flash) return;
@@ -137,7 +137,8 @@ export function Library() {
     showView(v);
   }
   const [toggling, setToggling] = useState<ID | null>(null);
-  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  // `undo`: the toast shows an "Undo" button (after moving a rule).
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string; undo?: () => void } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
 
   const tabParam = params.get("tab");
@@ -271,14 +272,22 @@ export function Library() {
   const scope = scopeOfViewer(me);
   const rulesFor = (want: CategoryTab) => listRules(scope).filter((r) => inCat(r.category, want) && matchesSearch(query, r.text));
   const rules = rulesFor(cat);
-  const preview = testInput.trim() ? previewMatch(scope, testInput.trim()) : null;
+  const preview = tested ? previewMatch(scope, tested) : null;
   // "Anything else" now: requests of a deleted rule use it (its urgency can be moved, so never a fixed "Normal · 4h").
   const fallback = listRules(scope).find((r) => r.id === FALLBACK_RULE_ID) ?? null;
 
   function moveRule(r: UrgencyRule, to: Urgency) {
     try {
+      const from = r.urgency;
       urgencyRules.move(scope, r.id, to);
-      setNotice({ kind: "ok", text: `Moved “${r.text}” to ${urgencyLine(to)}. Requests that match it use the new urgency.` });
+      setNotice({
+        kind: "ok",
+        text: movedLine(to),
+        undo: () => {
+          try { urgencyRules.move(scope, r.id, from); setNotice(null); }
+          catch (e) { setNotice({ kind: "error", text: errorText(e) }); }
+        },
+      });
     } catch (e) {
       setNotice({ kind: "error", text: errorText(e) });
     }
@@ -358,18 +367,20 @@ export function Library() {
         </div>
       </div>}
 
-      {/* Urgency rules: "Test a message" (full width, under the search); its result is a row inside it. */}
+      {/* Urgency rules: "Test a message", one line under the category chips; its result is one line under it. */}
       {view === "rules" && data && (
         <TestMessage
           value={testInput}
           onChange={(v) => {
             setTestInput(v);
-            const text = v.trim();
-            const id = text ? previewMatch(scope, text).id : null;
-            if (!id) setFlash(null);
-            if (id !== lastMatchRef.current) { lastMatchRef.current = id; if (id) setPreviewNo((n) => n + 1); }
+            if (!v.trim()) { setTested(""); setFlash(null); } // cleared: the result goes too
           }}
-          onPreview={() => setFlash({ id: previewMatch(scope, testInput.trim()).id, at: Date.now() })}
+          onTest={() => {
+            const text = testInput.trim();
+            setTested(text);
+            setPreviewNo((n) => n + 1);
+            setFlash({ id: previewMatch(scope, text).id, at: Date.now() });
+          }}
           result={preview ? { key: previewNo, rule: preview, hidden: !rules.some((r) => r.id === preview.id) } : null}
         />
       )}
@@ -403,6 +414,7 @@ export function Library() {
             className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
             role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
             {toast.item.kind === "error" && "⚠ "}{toast.item.text}
+            {toast.item.undo && <> · <button type="button" className={s.toastAction} onClick={toast.item.undo}>Undo</button></>}
           </p>
         )}
 
@@ -460,7 +472,7 @@ export function Library() {
         {data && view === "answers" && lists[tab].length > 0 && (
           <div className={s.card}>
             {tab === "chatbot" && (
-              <Table head={["Question", "Answer", "Product", "Used", "Updated", "Live", OPEN_HEAD]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
+              <Table head={["Question", "Answer", "Product", "Used", "Updated", "Live", OPEN_HEAD]} numeric={[3]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
                 {lists.chatbot.map((b) => (
                   <tr key={b.id} {...rowProps(() => setAnswerForm({ mode: "edit", answer: b }), b.id === highlight)}>
                     <td>
@@ -476,8 +488,8 @@ export function Library() {
                       </span>
                     </td>
                     <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
-                    <td>{productLabel(data.products, b.productId)}</td>
-                    <td>{b.timesUsed}×</td>
+                    <td className={s.muted}>{productLabel(data.products, b.productId)}</td>
+                    <td className={s.num}>{b.timesUsed}×</td>
                     <td className={s.muted}>{shortDate(b.updatedAt)}</td>
                     <td className={s.switchCell}>
                       <RowSwitch label="Live: the chatbot uses this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
@@ -491,6 +503,7 @@ export function Library() {
             {tab === "technical" && (
               <Table
                 head={editTechnical ? ["Question", "Answer", "Product", "Used", "Updated", "Partners", OPEN_HEAD] : ["Question", "Answer", "Product", "Used", "Updated"]}
+                numeric={[3]}
                 widths={editTechnical ? WIDTHS_SWITCH : ["32%", "36%", "12%", "9%", "11%"]}
                 caption={editTechnical ? "Technical answers. Partners see them read only. Click a row or press Enter to edit it." : "Technical answers from the dev team. Read only."}
               >
@@ -512,8 +525,8 @@ export function Library() {
                         </span>
                       </td>
                       <td><span className={s.preview} title={b.answer}>{b.answer}</span></td>
-                      <td>{productLabel(data.products, b.productId)}</td>
-                      <td>{b.timesUsed}×</td>
+                      <td className={s.muted}>{productLabel(data.products, b.productId)}</td>
+                      <td className={s.num}>{b.timesUsed}×</td>
                       <td className={s.muted}>{shortDate(b.updatedAt)}</td>
                       {editTechnical && (
                         <td className={s.switchCell}>
@@ -542,12 +555,12 @@ export function Library() {
             )}
 
             {tab === "most-asked" && (
-              <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} widths={["38%", "16%", "14%", "16%", "16%"]} caption="Most asked questions this month.">
+              <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} numeric={[2]} widths={["38%", "16%", "14%", "16%", "16%"]} caption="Most asked questions this month.">
                 {lists["most-asked"].map((m) => (
                   <tr key={m.id} className={s.hoverRow}>
                     <td className={s.strong}><span className={s.preview} title={m.question}>{m.question}</span></td>
-                    <td>{productLabel(data.products, m.productId)}</td>
-                    <td>{m.timesAsked}×</td>
+                    <td className={s.muted}>{productLabel(data.products, m.productId)}</td>
+                    <td className={s.num}>{m.timesAsked}×</td>
                     <td>
                       {m.botAnswerId
                         ? <span className={s.yes}>✓<span className="sr-only"> Yes</span></span>
@@ -678,7 +691,7 @@ function rowProps(open: () => void, highlighted = false) {
 }
 
 const OPEN_HEAD = <span className="sr-only">Open</span>;
-// Tight right side: the Live switch (36px) gets a 72px column and the arrow 36px, so there's no big gap before the arrow.
+// Tight right side: the Live switch (32px) gets a 72px column and the arrow 36px, so there's no big gap before the arrow.
 // The first column takes what is left (room for its "From request #…" pill at 1024).
 const WIDTHS_SWITCH = ["auto", "28%", "13%", "8%", "11%", "72px", "36px"];
 
@@ -731,13 +744,14 @@ function Tags({ children }: { children: ReactNode }) {
   return <span className={s.tags}>{children}</span>;
 }
 
-function Table({ head, widths, caption, children }: { head: ReactNode[]; widths: string[]; caption: string; children: ReactNode }) {
+/** `numeric`: the columns (0-based) that hold numbers; their header and cells are right-aligned (cells: className s.num). */
+function Table({ head, widths, caption, numeric = [], children }: { head: ReactNode[]; widths: string[]; caption: string; numeric?: number[]; children: ReactNode }) {
   return (
     <table className={s.table}>
       <caption className="sr-only">{caption}</caption>
       <colgroup>{widths.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
       <thead>
-        <tr>{head.map((h, i) => <th key={i} scope="col">{h || <span className="sr-only">Actions</span>}</th>)}</tr>
+        <tr>{head.map((h, i) => <th key={i} scope="col" className={numeric.includes(i) ? s.num : undefined}>{h || <span className="sr-only">Actions</span>}</th>)}</tr>
       </thead>
       <tbody>{children}</tbody>
     </table>
