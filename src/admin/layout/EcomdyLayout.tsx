@@ -1,6 +1,6 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { isEcomdyAppeal, isEscalatedToEcomdy, requestStatus } from "../lib/requests";
-import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, ECOMDY_OVERVIEW_PATH, useSession } from "../lib/session";
+import { ECOMDY_HOME_PATH, ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, signInPathFor, useSession } from "../lib/session";
 import { Shell, type NavItem } from "./Shell";
 import ecomdyMark from "../assets/ecomdy-logo.png";
 
@@ -26,17 +26,19 @@ const nav: NavItem[] = [
 
 /**
  * Ecomdy staff layout: Ecomdy's own door, so it shows Ecomdy's logo.
- * Signed out → the Ecomdy staff login. Partner people → their own Inbox.
+ * Signed out → the sign-in page (/admin), which comes back here after signing in. Partner people → their own Overview.
  */
 export function EcomdyLayout() {
   const session = useSession();
-  if (!session) return <Navigate to={ECOMDY_LOGIN_PATH} replace />;
-  if (session.side === "partner") return <Navigate to="/admin" replace />;
+  const { pathname, search } = useLocation();
+  if (!session) return <Navigate to={signInPathFor(pathname, search)} replace />;
+  if (session.side === "partner") return <Navigate to={PARTNER_OVERVIEW_PATH} replace />;
   return (
     <Shell
       key={session.agentId}
       session={session}
       base={B}
+      inbox={B}
       logo={{ label: "Ecomdy logo", alt: "Ecomdy logo", brand: { mark: ecomdyMark, name: "Ecomdy", to: ECOMDY_OVERVIEW_PATH } }}
       nav={nav}
       roleLabel={session.role === "admin" ? "Ecomdy admin" : "Ecomdy agent"}

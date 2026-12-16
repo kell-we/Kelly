@@ -38,8 +38,10 @@ export interface NavItem {
 
 interface ShellProps {
   session: Session;
-  /** Where this side's admin lives: "/admin" or "/admin/ecomdy". Its Inbox is here. */
+  /** Where this side's pages live (a prefix): "/admin" or "/admin/ecomdy". */
   base: string;
+  /** This side's Inbox: "/admin/inbox" (partner; /admin is the sign-in page) or "/admin/ecomdy". */
+  inbox: string;
   /**
    * Grey logo box until a real file is added. `brand` (Ecomdy side only, never partners: white label):
    * the logo mark + the name, linking to `to`. `to` (partner side): the logo box links to the Overview.
@@ -59,7 +61,7 @@ const SWITCH = "switch:"; // + the person's id
  * The admin shell both sides share: sidebar (logo, links, Inbox count) + header bar (search, name with
  * Sign out) + page. Loads the admin style guide (theme.css). Each side's layout passes its own logo and links.
  */
-export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
+export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps) {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -100,7 +102,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
 
   // Name and role come with the sign-in, so they show straight away.
   const isAdmin = session.role === "admin";
-  const isInbox = (p: string) => p === base || p === `${base}/`;
+  const isInbox = (p: string) => p === inbox || p === `${inbox}/`;
 
   // Re-count whenever a request changes (Solve, a decision, auto-escalation…), so the number always matches the Inbox.
   const version = useRequestsVersion();
@@ -152,7 +154,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     if (value) next.set("q", value); else next.delete("q");
     next.delete("page");
     const qs = next.toString();
-    const to = `${base}${qs ? `?${qs}` : ""}`;
+    const to = `${inbox}${qs ? `?${qs}` : ""}`;
     if (!onInbox && hasUnsaved()) { setPendingNav(to); return; }
     navigate(to, { replace: onInbox });
   }
@@ -179,7 +181,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     const person = team.find((a) => a.id === agentId);
     if (!person) return;
     switchUser(person);
-    navigate(base, { replace: true });
+    navigate(inbox, { replace: true });
   }
 
   function askSwitch(agentId: string) {
@@ -244,7 +246,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               {/* Agents don't change Settings, so they don't see it. */}
               {nav.filter((item) => isAdmin || !item.adminsOnly).map((item) => {
                 const active = item.match(pathname);
-                const isInboxItem = item.to === base;
+                const isInboxItem = item.to === inbox;
                 const count = isInboxItem ? (typeof openCount === "number" ? openCount : 0) : linkCounts[item.to] ?? 0;
                 return (
                   <li key={item.to} className={s.navItem}>

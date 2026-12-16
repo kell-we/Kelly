@@ -15,5 +15,7 @@ export function setMe(next: AdminViewer) {
   Object.assign(me, next);
 }
 
-/** Where this side's admin lives: "/admin" for partners, "/admin/ecomdy" for Ecomdy staff. */
+/** Where this side's pages live (a prefix): "/admin" for partners, "/admin/ecomdy" for Ecomdy staff. Not the Inbox: see inboxPath. */
 export const basePath = () => (me.side === "ecomdy" ? "/admin/ecomdy" : "/admin");
+/** This side's Inbox: "/admin/inbox" for partners (/admin is the sign-in page), "/admin/ecomdy" for Ecomdy staff. */
+export const inboxPath = () => (me.side === "ecomdy" ? "/admin/ecomdy" : "/admin/inbox");

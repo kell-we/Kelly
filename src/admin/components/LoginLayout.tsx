@@ -16,6 +16,11 @@ import s from "../pages/Login.module.css";
  * `panelPhoto` (partner door, optional: the partner's own picture, never Ecomdy's): SVG text drawn inline (follows
  * --color-main), filling the whole rounded panel like object-fit: cover (the SVG's preserveAspectRatio "slice"),
  * with a dark gradient at the bottom so the white caption on it stays readable. It has alt text. Below 1100px this panel hides (the photo needs the room).
+ * `panelArt` (the sign-in page): an illustration as SVG text, drawn inline and decorative (aria-hidden, like alt=""),
+ * centred in the top 70% of the colour panel, so the caption at the bottom stays clear. Inline, so its gentle float
+ * animation runs and reduced motion stops it. Only one faint circle stays behind it. Hidden with the panel below 900px.
+ * `sideMark` (the sign-in page): a small neutral mark at the top of the right side, on the same left edge as the form;
+ *   the form block is then 400px wide, left-aligned and centred vertically in the space below the mark.
  * `welcome` (both doors, after a real sign-in; lib/welcome): the card fades out, then the door's logo +
  * "Welcome back, <name>" fades in on the same background, stays, and fades out. Screen readers hear "Signed in"
  * from lib/welcome instead, so this text is hidden from them (no double reading).
@@ -24,8 +29,8 @@ import s from "../pages/Login.module.css";
  * Behind the card: a soft blurred glow (Login.module.css .page::after). Partner door: from --color-main, so it
  * follows the partner's colour. `ecomdyGlow` (Ecomdy door only): Ecomdy indigo + a lighter violet instead.
  */
-export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, ecomdyGlow, welcome, back, children }: {
-  panelTitle: string; panelLine: string; panelImage?: string; panelPhoto?: { svg: string; alt: string }; ecomdyGlow?: boolean;
+export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, panelArt, sideMark, ecomdyGlow, welcome, back, children }: {
+  panelTitle: string; panelLine: string; panelImage?: string; panelPhoto?: { svg: string; alt: string }; panelArt?: string; sideMark?: ReactNode; ecomdyGlow?: boolean;
   welcome?: { phase: WelcomePhase; name: string; logo: ReactNode };
   back?: { to: string };
   children: ReactNode;
@@ -65,6 +70,12 @@ export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, eco
                 <span className={s.panelPicture}><img className={s.panelImage} src={panelImage} alt="" /></span>
                 <span className={s.panelFade} aria-hidden="true" />
               </>
+            ) : panelArt ? (
+              <>
+                {/* One faint circle for depth, then the illustration. Decoration only. */}
+                <span className={`${s.circle} ${s.circleA} ${s.circleFaint}`} aria-hidden="true" />
+                <InlineLogo className={s.panelArt} svg={panelArt} />
+              </>
             ) : (
               <>
                 {/* Soft circles for depth: decoration only. */}
@@ -78,7 +89,8 @@ export function LoginLayout({ panelTitle, panelLine, panelImage, panelPhoto, eco
               <p className={s.panelLine}>{panelLine}</p>
             </div>
           </section>
-          <div className={s.side}>
+          <div className={`${s.side} ${sideMark ? s.sideWithMark : ""}`}>
+            {sideMark && <div className={s.sideMark}>{sideMark}</div>}
             <div className={s.content}>{children}</div>
           </div>
         </div>

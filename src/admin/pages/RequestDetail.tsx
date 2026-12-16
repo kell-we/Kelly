@@ -22,7 +22,7 @@ import { activityFrom, addActivity } from "../lib/activity";
 import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
-import { basePath, me } from "../lib/me";
+import { basePath, inboxPath, me } from "../lib/me";
 import {
   ESCALATION_OWNER, accountNote, ecomdySection, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
@@ -159,7 +159,7 @@ function RequestDetail({ id }: { id: ID }) {
   const isNew = (x: ID) => seen.current !== null && !seen.current.has(x);
   // Ecomdy opens partner requests from Escalated (A7b) and appeals from Appeals (A7e); everything else belongs to the Inbox.
   const page = location.pathname.includes("/escalated/") ? "escalated" : location.pathname.includes("/appeals/") ? "appeals" : "inbox";
-  const listPath = page === "inbox" ? basePath() : `${basePath()}/${page}`;
+  const listPath = page === "inbox" ? inboxPath() : `${basePath()}/${page}`;
   const listName = page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
   // Back to the list with the same tab and filters the admin came from.
   const backTo = `${listPath}${(location.state as { from?: string } | null)?.from ?? ""}`;

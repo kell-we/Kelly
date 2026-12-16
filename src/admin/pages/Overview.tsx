@@ -6,7 +6,7 @@ import { StatCards, StatCardsLoading } from "../components/StatCards";
 import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { UrgencyPill } from "../components/UrgencyPill";
-import { basePath, me } from "../lib/me";
+import { basePath, inboxPath, me } from "../lib/me";
 import { loadOverview, type OverviewData } from "../lib/overview";
 import { useSession } from "../lib/session";
 import { getPersonStats, ratingChange } from "../lib/requestInfo";
@@ -54,11 +54,12 @@ export function Overview() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
+  const inbox = inboxPath();
   // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter). Ecomdy: Escalated.
   // Ecomdy's Solved card also counts its own Inbox (like the chart), so it isn't a link.
   const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
     isEcomdy ? (stat === "solved" ? undefined : `${base}/escalated?stat=${stat}`)
-    : stat === "mine" ? `${base}?tab=mine` : stat === "waiting" ? `${base}?tab=waiting` : `${base}?tab=all&stat=${stat}`;
+    : stat === "mine" ? `${inbox}?tab=mine` : stat === "waiting" ? `${inbox}?tab=waiting` : `${inbox}?tab=all&stat=${stat}`;
 
   const load = useCallback(async (): Promise<State> => {
     try { return { kind: "ready", data: await loadOverview(me) }; }
@@ -224,7 +225,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
           </span>
         </h2>
         {/* The full list, sorted by urgency like here. */}
-        <Link to={isEcomdy ? `${base}/escalated` : `${base}?tab=all`} className={s.seeAll}>See all</Link>
+        <Link to={isEcomdy ? `${base}/escalated` : `${inboxPath()}?tab=all`} className={s.seeAll}>See all</Link>
       </div>
       {data.attention.length === 0 ? (
         <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
