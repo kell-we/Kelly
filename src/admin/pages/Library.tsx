@@ -18,7 +18,7 @@ import {
   matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, withExtraAnswers, withSampleAnswer, withSampleQuestion,
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
-import { usePresent, useTabIndicator } from "../lib/motion";
+import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
 import { useSession } from "../lib/session";
 import {
   FALLBACK_RULE_ID, hoursLabel, linkedCount, listRules, matchedThisWeek, previewMatch, scopeOfViewer, urgencyLabel, urgencyRules,
@@ -100,6 +100,9 @@ async function load(): Promise<State> {
 export function Library() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [params, setParams] = useSearchParams();
+  // Entrance on first load (lib/motion); later view / type / filter / search changes only crossfade the list.
+  const entrance = useEntrance(state.kind !== "loading", { tabs: true });
+  const listFade = useSwapFade(params.toString());
   const [answerForm, setAnswerForm] = useState<AnswerForm | null>(null);
   const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
   const [viewing, setViewing] = useState<BotAnswer | null>(null);
@@ -298,9 +301,9 @@ export function Library() {
   const filtersOn = Boolean(query || product || cat !== "all");
 
   return (
-    <main className={s.page}>
+    <main className={s.page} {...entrance.attrs}>
       <header className={s.header}>
-        <div>
+        <div className="enter-title">
           <h1>Chatbot knowledge</h1>
           <p className={s.lead}>The chatbot is only as good as its answers.</p>
           <BotStats />
@@ -308,14 +311,14 @@ export function Library() {
         {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules).
             On Chatbot settings it's Save changes, at the right of the tabs row (admins only). */}
         {view === "settings" ? null : view === "answers" ? (
-          <Button onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
+          <Button className="enter-filters" onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
         ) : isAdmin ? (
-          <Button onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>Add rule</Button>
+          <Button className="enter-filters" onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>Add rule</Button>
         ) : null}
       </header>
 
       {/* Answers | Urgency rules 🔒 | Chatbot settings: plain underline tabs (the lock: customers never see the rules). */}
-      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Chatbot knowledge">
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs enter-tabs`} role="tablist" aria-label="Chatbot knowledge">
         {VIEWS.map((v, i) => (
           <button key={v} type="button" role="tab" id={`library-view-${v}`} aria-selected={view === v} aria-controls="library-panel"
             tabIndex={view === v ? 0 : -1} className={s.tab}
@@ -335,7 +338,7 @@ export function Library() {
       </div>
 
       {/* One filter row: category chips (with counts) on the left; search, product and type on the right. Not on Chatbot settings. */}
-      {view !== "settings" && <div className={s.filters}>
+      {view !== "settings" && <div className={`${s.filters} enter-tabs`}>
         <div className={s.chips} role="group" aria-label="Category">
           {categoryTabs.map((c) => (
             <button key={c.id} type="button" className={s.chip} aria-pressed={cat === c.id}
@@ -386,7 +389,7 @@ export function Library() {
       )}
 
       {/* key: the content fades in when the category or the type changes. */}
-      <section key={`${view}-${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-view-${view}`} className={`${s.panel} motion-fade`}>
+      <section key={`${view}-${cat}-${tab}`} id="library-panel" role="tabpanel" aria-labelledby={`library-view-${view}`} className={`${s.panel} motion-fade ${view === "answers" ? "" : "enter-list"}`}>
         {view === "answers" && (
           <>
         {tab === "saved" && data && (
@@ -470,7 +473,7 @@ export function Library() {
         )}
 
         {data && view === "answers" && lists[tab].length > 0 && (
-          <div className={s.card}>
+          <div key={params.toString()} className={`${s.card} ${listFade}`}>
             {tab === "chatbot" && (
               <Table head={["Question", "Answer", "Product", "Used", "Updated", "Live", OPEN_HEAD]} numeric={[3]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
                 {lists.chatbot.map((b) => (
@@ -753,7 +756,8 @@ function Table({ head, widths, caption, numeric = [], children }: { head: ReactN
       <thead>
         <tr>{head.map((h, i) => <th key={i} scope="col" className={numeric.includes(i) ? s.num : undefined}>{h || <span className="sr-only">Actions</span>}</th>)}</tr>
       </thead>
-      <tbody>{children}</tbody>
+      {/* Rows come in one by one on the page's first load (lib/motion useEntrance). */}
+      <tbody className="enter-rows">{children}</tbody>
     </table>
   );
 }

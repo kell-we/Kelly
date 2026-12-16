@@ -23,7 +23,7 @@ import { fullDateText, todayLabel } from "../lib/time";
 import {
   inStat, isStatId, lastWeekNote, solvedTimes, statLabel, type StatId,
 } from "../lib/stats";
-import { usePresent, useTabIndicator } from "../lib/motion";
+import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 
 /**
@@ -94,6 +94,9 @@ export function Inbox() {
   const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
+  // Entrance on first load (lib/motion); later tab / filter / sort / search changes only crossfade the list.
+  const entrance = useEntrance(state.kind !== "loading", { cards: 4, tabs: true });
+  const listFade = useSwapFade(params.toString());
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -229,9 +232,9 @@ export function Inbox() {
   );
 
   return (
-    <main className={`${s.inbox} ${s.listPage}`}>
+    <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={s.header}>
-        <div className={s.titleBlock}>
+        <div className={`${s.titleBlock} enter-title`}>
           <h1>{isEcomdy ? "Ecomdy Inbox" : "Inbox"}</h1>
           <p className={s.subtitle}>
             {data && `${openCount} open ${openCount === 1 ? "request" : "requests"} · `}{todayLabel()}
@@ -244,7 +247,7 @@ export function Inbox() {
           )}
         </div>
         {data && (
-          <div className={s.filters}>
+          <div className={`${s.filters} enter-filters`}>
             <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...shownProducts.map((p) => ({ value: p.id, label: p.name }))]} />
             <Dropdown chip label="Status" value={status} onChange={(v) => setParam("status", v)}
@@ -259,6 +262,7 @@ export function Inbox() {
       {state.kind === "loading" && <StatCardsLoading labels={[statLabel.urgent, statLabel.waiting, statLabel.mine, statLabel.solved]} />}
       {data && (
         <StatCards
+          className="enter-cards"
           active={stat}
           onToggle={toggleStat}
           cards={[
@@ -272,7 +276,7 @@ export function Inbox() {
         />
       )}
 
-      <div className={s.tabsRow}>
+      <div className={`${s.tabsRow} enter-tabs`}>
       <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Request queues">
         {tabs.map((t, i) => (
           <button
@@ -317,6 +321,7 @@ export function Inbox() {
         {state.kind === "loading" && <LoadingTable />}
 
         {data && view === "split" && (
+          <div className="enter-list" style={{ minWidth: 0 }}>
           <SplitView
             rows={splitRows}
             team={data.team}
@@ -329,9 +334,10 @@ export function Inbox() {
             titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
             metaAfter={(r) => <UrgencyPill urgency={r.urgency} dot />}
           />
+          </div>
         )}
 
-        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass}`}>{emptyNode}</div>}
+        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass} enter-list`}>{emptyNode}</div>}
 
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
@@ -339,7 +345,8 @@ export function Inbox() {
             <table className={`${s.table} ${s.withUrgency}`}>
               <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
               <Head />
-              <tbody>
+              {/* Rows come in one by one on first load; after that a change of tab / filter / page crossfades. */}
+              <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {pageRows.map((r) => (
                   <Row
                     key={r.id}

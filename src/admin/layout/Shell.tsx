@@ -329,8 +329,8 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
             </div>
           </header>
           <div className={s.page}>
-            {/* A new route fades in and moves up 6px (theme.css .motion-page). The sidebar and top bar stay put. */}
-            <div key={pathname} className="motion-page">
+            {/* A new route: each page plays its own entrance (lib/motion useEntrance). The sidebar and top bar stay put. */}
+            <div key={pathname}>
               <Outlet />
             </div>
           </div>

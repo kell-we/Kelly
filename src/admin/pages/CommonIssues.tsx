@@ -9,7 +9,7 @@ import { isPeriod, loadCommonIssues, periods, type CommonIssuesData, type Period
 import { library } from "../lib/library";
 import { basePath, me } from "../lib/me";
 import { useRequestsVersion } from "../lib/store";
-import { usePresent } from "../lib/motion";
+import { useEntrance, usePresent, useSwapFade } from "../lib/motion";
 import s from "./Inbox.module.css";
 import c from "./CommonIssues.module.css";
 
@@ -78,6 +78,9 @@ export function CommonIssues() {
 
   // Switching period: loading until that period's numbers arrive.
   const shown: State = state.kind !== "loading" && state.period !== period ? { kind: "loading" } : state;
+  // Entrance on first load (lib/motion); later period / product changes only crossfade the list.
+  const entrance = useEntrance(shown.kind !== "loading", { cards: 3 });
+  const listFade = useSwapFade(params.toString());
   const data = shown.kind === "ready" ? shown.data : null;
   const product = data?.productNames.includes(params.get("product") ?? "") ? params.get("product")! : "";
   const rows = data ? data.issues.filter((r) => !product || r.product === product).sort((a, b) => b.requests - a.requests) : [];
@@ -88,13 +91,13 @@ export function CommonIssues() {
   const botShare = total ? Math.round((rows.reduce((n, r) => n + r.requests * r.botRate, 0) / total) * 100) : 0;
 
   return (
-    <main className={`${s.inbox} ${s.listPage}`}>
+    <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={s.header}>
-        <div className={s.titleBlock}>
+        <div className={`${s.titleBlock} enter-title`}>
           <h1>Common issues</h1>
           <p className={s.subtitle}>What customers struggle with across all partners. Topics and counts only.</p>
         </div>
-        <div className={s.filters}>
+        <div className={`${s.filters} enter-filters`}>
           <Dropdown chip label="Time" value={period} onChange={(v) => setParam("period", v === "week" ? "" : v)}
             options={periods.map((p) => ({ value: p.id, label: p.label }))} />
           {data && (
@@ -107,6 +110,7 @@ export function CommonIssues() {
       {shown.kind === "loading" && <StatCardsLoading labels={[`Requests ${periodLabel}`, "Topics", "Chatbot answered"]} />}
       {data && (
         <StatCards
+          className="enter-cards"
           cards={[
             { label: `Requests ${periodLabel}`, value: total, icon: statIcons.requests },
             { label: "Topics", value: rows.length, icon: statIcons.topics },
@@ -132,7 +136,7 @@ export function CommonIssues() {
         {shown.kind === "loading" && <LoadingTable />}
 
         {data && rows.length === 0 && (
-          <div className={s.empty}>
+          <div className={`${s.empty} enter-list`}>
             <p>{product ? `No common issues for ${product} ${periodLabel}.` : `No common issues ${periodLabel}.`}</p>
             {product && <Button variant="link" onClick={() => setParam("product", "")}>Clear filters</Button>}
           </div>
@@ -143,7 +147,7 @@ export function CommonIssues() {
             <table className={`${s.table} ${c.table}`}>
               <caption className="sr-only">Common issues {periodLabel}, across all partners and Ecomdy's own customers. Most requests first.</caption>
               <Head />
-              <tbody>
+              <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
                   <tr key={r.id} className={c.hoverRow}>
                     <TopicCell topic={r.topic} product={r.product} />

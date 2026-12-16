@@ -28,7 +28,7 @@ import {
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
-import { scrollIntoViewGently, usePresent } from "../lib/motion";
+import { scrollIntoViewGently, useEntrance, usePresent } from "../lib/motion";
 import s from "./RequestDetail.module.css";
 
 /**
@@ -204,6 +204,9 @@ function RequestDetail({ id }: { id: ID }) {
     }
   }
 
+  // Entrance when the request first shows (lib/motion): title, actions, then each column's blocks one by one.
+  const entrance = useEntrance(state.kind !== "loading");
+
   if (state.kind === "loading") return <Loading backTo={backTo} listName={listName} />;
   if (state.kind === "notFound") {
     return (
@@ -283,10 +286,10 @@ function RequestDetail({ id }: { id: ID }) {
   const lastStaffReply = lastRealReply(c);
 
   return (
-    <main className={s.page}>
+    <main className={s.page} {...entrance.attrs}>
       {/* ---------- 1. Top bar ---------- */}
       <header className={s.topbar}>
-        <div className={s.heading}>
+        <div className={`${s.heading} enter-title`}>
           <BackLink to={backTo} label={listName} />
           <h1 className={s.title}>{row.title}</h1>
           <dl className={s.meta}>
@@ -333,7 +336,7 @@ function RequestDetail({ id }: { id: ID }) {
         </div>
 
         {mine && (
-          <div className={s.actionsWrap}>
+          <div className={`${s.actionsWrap} enter-filters`}>
           {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{customerSees()}</p>}
           <div className={s.actions}>
             {canReassign && <Button variant="secondary" onClick={() => setReassignOpen(true)}>Reassign</Button>}
@@ -407,7 +410,7 @@ function RequestDetail({ id }: { id: ID }) {
 
       <div className={s.columns}>
         {/* ---------- 2. Middle ---------- */}
-        <div className={s.main}>
+        <div className={`${s.main} enter-rows`}>
           {appeal && (
             <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf}
               decideBy={ecomdyAppeal && row.dueAt ? { text: row.overdue ? lateByText(row.dueAt) : dueDateText(row.dueAt), late: row.overdue, full: fullDateText(row.dueAt) } : null} />
@@ -482,7 +485,7 @@ function RequestDetail({ id }: { id: ID }) {
         </div>
 
         {/* ---------- 3. Right panel ---------- */}
-        <aside className={s.side}>
+        <aside className={`${s.side} enter-rows`}>
           <section className={s.nextAction} aria-labelledby="next-title">
             <h2 id="next-title" className="admin-label">Next action</h2>
             <p>{nextAction(me, c, team, appeal)}</p>

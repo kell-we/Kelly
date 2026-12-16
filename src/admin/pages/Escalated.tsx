@@ -15,7 +15,7 @@ import {
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import { fullDateText, todayLabel } from "../lib/time";
 import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
-import { usePresent } from "../lib/motion";
+import { useEntrance, usePresent, useSwapFade } from "../lib/motion";
 import { OwnerName } from "../components/OwnerName";
 import { UrgencyPill } from "../components/UrgencyPill";
 import s from "./Inbox.module.css";
@@ -52,7 +52,10 @@ const errorText = (err: unknown) => (err instanceof Error && err.message ? err.m
 
 export function Escalated() {
   const [state, setState] = useState<State>({ kind: "loading" });
+  // Entrance on first load (lib/motion); later filter / sort / search changes only crossfade the list.
+  const entrance = useEntrance(state.kind !== "loading", { cards: ESCALATED_STATS.length });
   const [params, setParams] = useSearchParams();
+  const listFade = useSwapFade(params.toString());
   const navigate = useNavigate();
   const location = useLocation();
   // After "Send back to partner", Request detail comes back here with the result.
@@ -173,16 +176,16 @@ export function Escalated() {
   }
 
   return (
-    <main className={`${s.inbox} ${s.listPage}`}>
+    <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={s.header}>
-        <div className={s.titleBlock}>
+        <div className={`${s.titleBlock} enter-title`}>
           <h1>Escalated</h1>
           <p className={s.subtitle}>
             {data && `${allOpen} open ${allOpen === 1 ? "request" : "requests"} · `}{todayLabel()}
           </p>
         </div>
         {data && (
-          <div className={s.filters}>
+          <div className={`${s.filters} enter-filters`}>
             <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
               options={[{ value: "", label: "All partners" }, ...partnerOptions.map((p) => ({ value: p.id, label: p.name }))]} />
             <Dropdown chip label="Product" value={productParam} onChange={(v) => setParam("product", v)}
@@ -196,6 +199,7 @@ export function Escalated() {
       {state.kind === "loading" && <StatCardsLoading labels={ESCALATED_STATS.map((id) => statLabel[id])} />}
       {data && (
         <StatCards
+          className="enter-cards"
           active={stat}
           onToggle={toggleStat}
           cards={ESCALATED_STATS.map((id) => ({
@@ -233,6 +237,7 @@ export function Escalated() {
         {state.kind === "loading" && <LoadingTable />}
 
         {data && view === "split" && (
+          <div className="enter-list" style={{ minWidth: 0 }}>
           <SplitView
             rows={rows}
             team={data.team}
@@ -244,9 +249,10 @@ export function Escalated() {
             notify={(text) => { setNoticeError(null); setNotice(text); }}
             empty={emptyNode}
           />
+          </div>
         )}
 
-        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass}`}>{emptyNode}</div>}
+        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass} enter-list`}>{emptyNode}</div>}
 
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
@@ -254,7 +260,7 @@ export function Escalated() {
             <table className={`${s.table} ${e.table}`}>
               <caption className="sr-only">Escalated partner requests. Sorted by urgency, oldest first in each group.</caption>
               <Head />
-              <tbody>
+              <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
                   <Row key={r.id} row={r} now={now} base={base} backSearch={backSearch}
                     onOpen={(ev) => openRow(ev, r.id)} />

@@ -30,10 +30,10 @@ function toneOf(c: StatCard): string {
   return s.main;
 }
 
-export function StatCards({ cards, active = null, onToggle }: { cards: StatCard[]; active?: StatId | null; onToggle?: (id: StatId) => void }) {
+export function StatCards({ cards, active = null, onToggle, className }: { cards: StatCard[]; active?: StatId | null; onToggle?: (id: StatId) => void; className?: string }) {
   const mounted = useMounted(); // no fade on the first paint, only on changes
   return (
-    <div className={s.tiles} style={tileCount(cards.length)} role="group" aria-label="Summary">
+    <div className={className ? `${s.tiles} ${className}` : s.tiles} style={tileCount(cards.length)} role="group" aria-label="Summary">
       {cards.map((c) => {
         const body = (
           <>

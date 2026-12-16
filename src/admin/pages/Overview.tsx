@@ -8,6 +8,7 @@ import { StatusPill } from "../components/StatusPill";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { basePath, inboxPath, me } from "../lib/me";
 import { clearPrefetchedOverview, loadOverview, peekPrefetchedOverview, type OverviewData } from "../lib/overview";
+import { useEntrance } from "../lib/motion";
 import { useSession } from "../lib/session";
 import { getPersonStats, ratingChange } from "../lib/requestInfo";
 import { statLabel } from "../lib/stats";
@@ -57,6 +58,8 @@ export function Overview() {
     return data ? { kind: "ready", data } : { kind: "loading" };
   });
   useEffect(() => { clearPrefetchedOverview(); }, []);
+  // Entrance on first load (lib/motion), also straight after the welcome: banner, the 4 cards, the chart, then the 2 columns.
+  const entrance = useEntrance(state.kind !== "loading", { cards: 4, tabs: true });
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const inbox = inboxPath();
@@ -83,10 +86,10 @@ export function Overview() {
   const data = state.kind === "ready" ? state.data : null;
 
   return (
-    <main className={s.page}>
+    <main className={s.page} {...entrance.attrs}>
       <h1 className="sr-only">Overview</h1>
 
-      <section className={s.banner} aria-label="Today">
+      <section className={`${s.banner} enter-title`} aria-label="Today">
         <span className={`${s.circle} ${s.circleLight}`} aria-hidden="true" />
         <span className={`${s.circle} ${s.circleDark}`} aria-hidden="true" />
         <div className={s.bannerText}>
@@ -110,6 +113,7 @@ export function Overview() {
       {state.kind === "loading" && <StatCardsLoading labels={[statLabel.urgent, statLabel.waiting, statLabel.mine, statLabel.solved]} />}
       {data && (
         <StatCards
+          className="enter-cards"
           cards={[
             { id: "urgent", label: statLabel.urgent, value: data.urgentCount, note: "Reply to these first", to: statLink("urgent") },
             { id: "waiting", label: statLabel.waiting, value: data.cards.waiting, note: "Paused until they reply", to: statLink("waiting") },
@@ -120,11 +124,12 @@ export function Overview() {
       )}
 
       {/* Full-width chart under the stat cards, then the 2 columns. */}
-      {data && <Chart title="This week" range={data.weekRange} days={data.days} />}
+      {/* The chart comes in where tabs would (after the last card). */}
+      {data && <div className="enter-tabs" style={{ minWidth: 0 }}><Chart title="This week" range={data.weekRange} days={data.days} /></div>}
       {state.kind === "loading" && <div className={`${s.chartCard} ${s.greyChart}`} aria-hidden="true" />}
 
       {state.kind !== "error" && (
-        <div className={s.layout}>
+        <div className={`${s.layout} enter-rows`}>
           <div className={s.left}>
             {data ? <NeedsAttention data={data} isEcomdy={isEcomdy} base={base} /> : <LoadingAttention />}
           </div>

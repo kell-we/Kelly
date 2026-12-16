@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, type CSSProperties } from "react";
 import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent } from "@shared/types";
@@ -12,7 +12,7 @@ import { DEFAULT_URGENCY_HOURS, replyHoursOf, scopeOfViewer, setReplyHours, urge
 import { useSession } from "../lib/session";
 import { openRequestsOf, settingsSaved, team as teamActions, useRequestsVersion } from "../lib/store";
 import { leaderOf, sideOfViewer } from "../lib/owners";
-import { usePresent } from "../lib/motion";
+import { useEntrance, usePresent } from "../lib/motion";
 import s from "./Settings.module.css";
 
 /**
@@ -74,10 +74,11 @@ function AdminsOnly() {
     return () => { live = false; };
   }, []);
   const who = admins && admins.length > 0 ? admins.join(" or ") : "your team admin";
+  const entrance = useEntrance(true);
   return (
-    <main className={s.page}>
-      <h1>Settings</h1>
-      <div className={s.card} role="note">
+    <main className={s.page} {...entrance.attrs}>
+      <h1 className="enter-title">Settings</h1>
+      <div className={`${s.card} enter`} style={enterAt(120)} role="note">
         <p className={s.strong}>Only admins can change settings.</p>
         <p className={s.cardNote}>{admins === null ? "\u00a0" : `Ask ${who} if ${me.side === "partner" ? "a reply time, ping or escalation rule" : "a reply time or ping"} should change.`}</p>
       </div>
@@ -90,6 +91,8 @@ function SettingsForm() {
   const side = me.side;
   const isEcomdy = side === "ecomdy";
   const [state, setState] = useState<State>({ kind: "loading" });
+  // Entrance on first load (lib/motion): title, then the cards one by one.
+  const entrance = useEntrance(state.kind !== "loading");
   const [hours, setHours] = useState<Hours | null>(null);
   const [rules, setRules] = useState<Rules>(() => getRules(side));
   const [lateHours, setLateHours] = useState(String(getRules(side).autoEscalateHours));
@@ -205,9 +208,9 @@ function SettingsForm() {
   const leaderName = team.find((a) => a.id === leaderId)?.firstName ?? "Not set";
 
   return (
-    <main className={s.page}>
+    <main className={s.page} {...entrance.attrs}>
       <header className={s.header}>
-        <div>
+        <div className="enter-title">
           <h1>Settings</h1>
           <p className={s.lead}>{isEcomdy ? "Ecomdy's team and rules. Partners keep their own." : "Your team, your rules. Changes apply to your team only."}</p>
         </div>
@@ -233,7 +236,7 @@ function SettingsForm() {
       {data && hours && (
         <>
           {/* 1. Team */}
-          <section className={s.card} aria-labelledby="team-title">
+          <section className={`${s.card} enter`} style={enterAt(120)} aria-labelledby="team-title">
             <div className={s.cardHead}>
               <div>
                 <h2 id="team-title">Team</h2>
@@ -266,7 +269,7 @@ function SettingsForm() {
           </section>
 
           {/* 1b. Auto-assign (read-only for now): how every request gets its owner, and who can reassign. */}
-          <section className={s.card} aria-labelledby="auto-title">
+          <section className={`${s.card} enter`} style={enterAt(160)} aria-labelledby="auto-title">
             <div className={s.cardHead}>
               <div>
                 <h2 id="auto-title">Auto-assign</h2>
@@ -281,7 +284,7 @@ function SettingsForm() {
           </section>
 
           {/* 2–4 in a 2-column grid: Reply times | Pings, then Escalation rules (partners) */}
-          <div className={s.grid}>
+          <div className={`${s.grid} enter-rows`} style={{ "--enter-rows": "200ms" } as CSSProperties}>
           {/* 2. Reply time per urgency: the one source for reply due (urgency, not topic). */}
           <section className={s.card} aria-labelledby="targets-title">
             <div>
@@ -479,3 +482,6 @@ function Loading() {
     </div>
   );
 }
+
+/** One item's entrance delay (lib/motion useEntrance, theme.css .enter). */
+const enterAt = (ms: number) => ({ "--enter-delay": `${ms}ms` }) as CSSProperties;

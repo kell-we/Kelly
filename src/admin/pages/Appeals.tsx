@@ -9,7 +9,7 @@ import { basePath, me } from "../lib/me";
 import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
 import { dueDateText, fullDateText, lateByText, todayLabel } from "../lib/time";
-import { useTabIndicator } from "../lib/motion";
+import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
 
@@ -63,7 +63,10 @@ const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3
 
 export function Appeals() {
   const [state, setState] = useState<State>({ kind: "loading" });
+  // Entrance on first load (lib/motion); later tab / filter changes only crossfade the list.
+  const entrance = useEntrance(state.kind !== "loading", { tabs: true });
   const [params, setParams] = useSearchParams();
+  const listFade = useSwapFade(params.toString());
   const navigate = useNavigate();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const base = basePath();
@@ -200,16 +203,16 @@ export function Appeals() {
   }
 
   return (
-    <main className={`${s.inbox} ${s.listPage}`}>
+    <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={s.header}>
-        <div className={s.titleBlock}>
+        <div className={`${s.titleBlock} enter-title`}>
           <h1>Appeals</h1>
           <p className={s.subtitle}>
             {data && `${allToDecide} ${allToDecide === 1 ? "appeal" : "appeals"} to decide · `}{todayLabel()}
           </p>
         </div>
         {data && (
-          <div className={s.filters}>
+          <div className={`${s.filters} enter-filters`}>
             <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
               options={[{ value: "", label: "All" }, ...partnerOptions]} />
             <Dropdown chip label="Product" value={productParam} onChange={(v) => setParam("product", v)}
@@ -218,7 +221,7 @@ export function Appeals() {
         )}
       </header>
 
-      <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Appeals">
+      <div ref={tabsRef} className={`${s.tabs} motion-tabs enter-tabs`} role="tablist" aria-label="Appeals">
         {tabs.map((t, i) => (
           <button
             key={t.id}
@@ -251,7 +254,7 @@ export function Appeals() {
         {state.kind === "loading" && <LoadingTable />}
 
         {data && rows.length === 0 && (
-          <div className={s.empty}>
+          <div className={`${s.empty} enter-list`}>
             <p>{filtersOn ? "No appeals match these filters." : currentTab.empty}</p>
             {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
           </div>
@@ -264,7 +267,7 @@ export function Appeals() {
                 {tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
               </caption>
               <Head tab={tab} />
-              <tbody>
+              <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
                   <Row key={r.id} row={r} tab={tab} base={base} backSearch={backSearch} team={data.team}
                     onOpen={(ev) => openRow(ev, r.id)} />
