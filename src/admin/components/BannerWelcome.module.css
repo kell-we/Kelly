@@ -1,0 +1,49 @@
+/* Overview banner welcome moment (BannerWelcome.tsx). Sizes never change: everything is absolute or a transform. */
+
+/* The sweep: a full-banner layer (the banner's overflow: hidden + radius clip it), with one soft white band. */
+.sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.sweep::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -50%;
+  width: 40%;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0) 0%, rgb(255 255 255 / 0.2) 50%, rgb(255 255 255 / 0) 100%);
+  transform: translateX(0) skewX(-20deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* 200ms delay, 1.2s across: from just off the left edge to just past the right one. */
+  .sweep::before { animation: banner-sweep 1200ms cubic-bezier(0.45, 0, 0.55, 1) 200ms both; }
+}
+@keyframes banner-sweep {
+  from { transform: translateX(0) skewX(-20deg); }
+  to { transform: translateX(400%) skewX(-20deg); }
+}
+
+/* The glow: same box as the card, behind it; opacity is set from JS. */
+.glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px rgb(250 199 117 / 0.85), 0 0 22px 4px rgb(250 199 117 / 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The star: pops in with a small overshoot (200ms delay, 500ms). */
+@media (prefers-reduced-motion: no-preference) {
+  .pop { animation: star-pop 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms both; }
+}
+@keyframes star-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: scale(1); }
+}

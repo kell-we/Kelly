@@ -179,44 +179,51 @@
 .addLink:hover { text-decoration: underline; }
 .addLink:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
 
-/* ---------- Test a message: one line, as high as the search box (40px, 14px text); the result is one line under it ---------- */
+/* ---------- Test a message: ONE field (40px, the search box's border, colour and round corners), max 720px.
+   Inside it: ✦ (main colour, 12px from the edge) · the input (no border, transparent) · a small "Test" button 4px from
+   the right edge. Focus: one ring around the whole field (:focus-within), none on the input itself.
+   The result is one line under the field. ---------- */
 .test { display: grid; gap: var(--space-2); width: 100%; max-width: 720px; }
-.testRow { position: relative; display: flex; align-items: center; min-width: 0; }
-.testIcon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-main);
-  font-size: 13px;
-  line-height: 1;
-  pointer-events: none;
-}
-.testInput {
+.testRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   box-sizing: border-box;
-  min-width: 0;
-  flex: 1;
   height: 40px;
-  padding: 0 12px 0 calc(12px + 14px + 6px);
+  min-width: 0;
+  padding: 0 4px 0 12px;
   border: 1px solid var(--color-control-border);
-  border-radius: var(--radius-round) 0 0 var(--radius-round);
+  border-radius: var(--radius-round);
   background: var(--color-card);
-  color: var(--color-text);
-  font: 400 var(--admin-body) / 20px var(--font-body);
   --color-text-secondary: var(--color-text-secondary-white);
 }
-.testInput:focus { position: relative; z-index: 1; outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
-/* "Test" is joined to the input's right end: same height, one shared border (it overlaps the input's by 1px). */
+.testRow:focus-within { border-color: var(--color-main); box-shadow: var(--focus-ring); }
+.testIcon { display: block; flex: none; width: 14px; height: 14px; color: var(--color-main); }
+.testInput {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: 400 var(--admin-body) / 20px var(--font-body);
+}
+.testInput:focus, .testInput:focus-visible { outline: none; }
+/* Small light indigo button inside the field: 30px tall, 4px from the right edge (the field's right padding). */
 .test .testButton {
   flex: none;
-  height: 40px;
-  margin-left: -1px;
-  padding: 0 var(--space-4);
-  border-color: var(--color-control-border);
-  border-radius: 0 var(--radius-round) var(--radius-round) 0;
-  font-size: var(--admin-body);
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--color-main-light);
+  color: var(--color-main);
+  font: 600 13px / 1 var(--font-body);
 }
-.test .testButton:focus-visible { position: relative; z-index: 1; }
+.test .testRow .testButton:hover:not(:disabled) { background: color-mix(in srgb, var(--color-main) 16%, #ffffff); color: var(--color-main); }
+.test .testButton:focus-visible { outline: 2px solid var(--color-main); outline-offset: 1px; }
 /* Not used this week (board): grey text with a small orange dot, so it never shouts louder than the red Urgent dot. */
 .notUsed::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #d97706; vertical-align: 1px; }
 

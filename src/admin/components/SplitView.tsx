@@ -258,7 +258,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
             onKeyDown={onKey}
           >
             {highlight && (
-              <span aria-hidden="true" className={`${s.highlight} ${slide ? s.slide : ""}`}
+              <span aria-hidden="true" className={`${s.highlight} row-selected ${slide ? s.slide : ""}`}
                 style={{ transform: `translateY(${highlight.y}px)`, height: highlight.h }} />
             )}
             {rows.map((r) => {
@@ -298,8 +298,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                         : <StatusPill status={r.status} />
                       : <StatusDot status={r.status} />}
                     {!r.done && (
-                      // Selected + late: a white pill with red text, so late stays red on the main colour.
-                      <span className={late ? `${s.dueLate}${isSel ? ` ${s.latePill}` : ""}` : s.due}>
+                      <span className={late ? s.dueLate : s.due}>
                         {replyDueText(r, now)}{late && <span className="sr-only"> (late)</span>}
                       </span>
                     )}
