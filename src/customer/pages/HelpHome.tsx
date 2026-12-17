@@ -61,7 +61,9 @@ export function HelpHome() {
       // FAQ (a short section) is centred in the space below the header; the others start just below it.
       const room = window.innerHeight - header;
       const h = (box as HTMLElement).offsetHeight;
-      const y = id === "popular" && h + 64 < room ? top - header - (room - h) / 2 : top - header - 32;
+      // Why Ecomdy is a full-width band with its own top padding: start exactly at its top edge, so the band
+      // above (and the line between them) stays out of view.
+      const y = id === "popular" && h + 64 < room ? top - header - (room - h) / 2 : id === "why" ? top - header : top - header - 32;
       window.scrollTo({ top: Math.max(0, y), behavior: reduce ? "auto" : "smooth" });
       history.replaceState(history.state, "", BASE + location.pathname + location.search);
     };

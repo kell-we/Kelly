@@ -132,13 +132,15 @@ function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Home page sections: How it works (the video), FAQ, New to Ecomdy. Topics moved into the FAQ as filter chips
-  // (1A, 2026-12-16), so there's no Topics link or dropdown any more.
+  // Home page sections, in the order they appear on the page (user, 2026-12-17): FAQ (in the hero), How it
+  // works (the video), Why Ecomdy, New to Ecomdy. Topics moved into the FAQ as filter chips (1A, 2026-12-16), so
+  // there's no Topics link or dropdown any more.
   // "New to Ecomdy" = the home page's "Just getting started?" section (its own link goes on to all the guides).
   const links = () => (
     <>
-      <Link to="/help#video">How it works</Link>
       <Link to="/help#popular">FAQ</Link>
+      <Link to="/help#video">How it works</Link>
+      <Link to="/help#why">Why Ecomdy</Link>
       <Link to="/help#new-here">New to Ecomdy</Link>
     </>
   );

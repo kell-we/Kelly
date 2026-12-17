@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { MeshGradient } from "@paper-design/shaders-react";
 import { BotAvatar } from "./BotAvatar";
 import { AWARDS, STATS, TESTIMONIALS, VIDEO } from "../content/promo";
+import { asset } from "../lib/basePath";
 import { ArrowUpRightIcon, ChatIcon, FileTextIcon, HistoryIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, VolumeIcon, VolumeXIcon } from "./Icons";
 import s from "./Promo.module.css";
 
@@ -13,8 +14,8 @@ import s from "./Promo.module.css";
 // that's playing lights up; clicking a panel jumps the video there.
 const STEPS = [
   { at: 0, icon: ChatIcon, title: "Ask in your own words", text: "Type your question. No sign-in, no forms." },
-  { at: 11.3, icon: FileTextIcon, title: "Get the steps in seconds", text: "Clear steps and the help articles that fit your question." },
-  { at: 19.6, icon: HistoryIcon, title: "Follow-ups in the same chat", text: "If it needs checking, we reply in the same chat." },
+  { at: 11.3, clip: asset("/video/hidy-how-it-works-step2.mp4"), icon: FileTextIcon, title: "Get the steps in seconds", text: "Clear steps and the help articles that fit your question." },
+  { at: 19.6, clip: asset("/video/hidy-how-it-works-step3.mp4"), icon: HistoryIcon, title: "Follow-ups in the same chat", text: "If it needs checking, we reply in the same chat." },
 ];
 
 /** Lets the steps read and move the video. */
@@ -45,9 +46,9 @@ export function VideoSection() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Entrance (user, 2026-12-17): when the section is a third on screen it plays once: the heading rises in,
-  // the step panels slide in one after another, the progress track draws down, and the video opens up from
-  // slightly smaller. Reduced motion: shown straight away.
+  // Entrance (user, 2026-12-17; made bigger 2026-12-17): when the section is a third on screen it plays once:
+  // the heading rises out of a blur, the video card glides up and grows, the step panels slide in one after
+  // another and the progress track draws down. Reduced motion: shown straight away.
   const root = useRef<HTMLElement>(null);
   const [entered, setEntered] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
@@ -57,6 +58,14 @@ export function VideoSection() {
     io.observe(el);
     return () => io.disconnect();
   }, [entered]);
+  // The video starts as its card begins to appear (still faded), so the still picture never flashes before
+  // playback swaps it for the first frame, and the video opening plays while the card grows. At once with reduced motion.
+  const [ready, setReady] = useState(entered);
+  useEffect(() => {
+    if (!entered || ready) return;
+    const t = window.setTimeout(() => setReady(true), 300);
+    return () => window.clearTimeout(t);
+  }, [entered, ready]);
 
   return (
     <section ref={root} aria-labelledby="video" className={[s.video, VIDEO.src && s.videoSplit, s.enter, entered && s.entered].filter(Boolean).join(" ")}>
@@ -88,7 +97,7 @@ export function VideoSection() {
         )}
       </div>
       {VIDEO.src ? (
-        <VideoPlayer api={api} />
+        <VideoPlayer api={api} ready={ready} />
       ) : (
         <div className={s.frame}>
           <div className={s.placeholder} role="img" aria-label="Video coming soon">
@@ -115,7 +124,7 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60))
  * no autoplay, the play button in the bar starts it.
  * No voice-over: every step is written on screen, so no caption file is needed.
  */
-function VideoPlayer({ api }: { api: MutableRefObject<PlayerApi | null> }) {
+function VideoPlayer({ api, ready }: { api: MutableRefObject<PlayerApi | null>; ready: boolean }) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const hideTimer = useRef<number>(0);
@@ -137,6 +146,10 @@ function VideoPlayer({ api }: { api: MutableRefObject<PlayerApi | null> }) {
   // the video starts muted, and the sound comes on at the visitor's first click, tap or key press anywhere.
   // If they turn the sound off themselves, it stays off.
   const userMuted = useRef(false);
+  // Waits for the section's entrance (ready), so the video starts once its card has landed.
+  const readyRef = useRef(ready);
+  const playRef = useRef<() => void>(() => {});
+  useEffect(() => { readyRef.current = ready; if (ready) playRef.current(); }, [ready]);
   const [round, setRound] = useState(0); // restarts the Safari Low Power picture from the start
   useEffect(() => {
     const v = video.current;
@@ -145,7 +158,7 @@ function VideoPlayer({ api }: { api: MutableRefObject<PlayerApi | null> }) {
     let onScreen = false;
     const safari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
     const tryPlay = () => {
-      if (!onScreen || userPaused.current || !v.paused) return;
+      if (!readyRef.current || !onScreen || userPaused.current || !v.paused) return;
       v.muted = userMuted.current;
       v.play().catch((err: DOMException) => {
         if (err?.name !== "NotAllowedError") return;
@@ -153,6 +166,7 @@ function VideoPlayer({ api }: { api: MutableRefObject<PlayerApi | null> }) {
         v.play().catch((e2: DOMException) => { if (e2?.name === "NotAllowedError" && safari) setStill(true); });
       });
     };
+    playRef.current = tryPlay;
     // First click / tap / key press: turn the sound on (and swap the Low Power picture for the real video).
     // Clicks on the video itself are handled by the player (toggle, sound button), not here.
     const unlock = (e: Event) => {
@@ -216,18 +230,24 @@ function VideoPlayer({ api }: { api: MutableRefObject<PlayerApi | null> }) {
   };
   const seek = (t: number) => { if (video.current) video.current.currentTime = t; setTime(t); };
   // Safari Low Power picture: it can't report its time, so count from when it (re)started.
+  // stillAt: the part (seconds) a hover on a step panel restarted the picture from (#t= in the address).
   const stillStart = useRef(0);
-  useEffect(() => { if (still) stillStart.current = performance.now(); }, [still, round]);
+  const [stillAt, setStillAt] = useState(0);
+  useEffect(() => { if (still) stillStart.current = performance.now(); }, [still, round, stillAt]);
+  useEffect(() => { setStillAt(0); }, [round]);
   // For the step panels: jump to a part and play it (a click, so the browser allows sound).
   api.current = {
     time: () => still
-      ? ((performance.now() - stillStart.current) / 1000) % (video.current?.duration || 38)
+      ? stillAt + ((performance.now() - stillStart.current) / 1000) % ((video.current?.duration || 38) - stillAt)
       : video.current?.currentTime ?? 0,
     duration: () => video.current?.duration || 0,
     seek: (t, byClick = false) => {
       const v = video.current;
       if (!v) return;
-      if (still && !byClick) return; // the picture can't jump; a click swaps in the real video first
+      // Safari without autoplay shows a moving picture, which can't jump (it ignores #t=): a hover swaps in a
+      // silent clip that starts at that part (public/video/…-stepN.mp4; without this, hovering did nothing until
+      // the first click). A click swaps in the real video.
+      if (still && !byClick) { setStillAt(t); return; }
       setStill(false);
       userPaused.current = false;
       if (Math.abs(v.currentTime - t) > 0.05) v.currentTime = t;
@@ -272,7 +292,7 @@ function VideoPlayer({ api }: { api: MutableRefObject<PlayerApi | null> }) {
         onVolumeChange={(e) => { setMuted(e.currentTarget.muted); setVolume(e.currentTarget.volume); }}
       />
       {still && (
-        <img key={round} src={VIDEO.src} className={s.player + " " + s.still} alt="" aria-hidden="true"
+        <img key={`${round}-${stillAt}`} src={STEPS.find((p) => p.at === stillAt)?.clip ?? VIDEO.src} className={s.player + " " + s.still} alt="" aria-hidden="true"
           onClick={toggle} onError={() => setStill(false)} />
       )}
       <div className={s.bar} hidden={still}>
