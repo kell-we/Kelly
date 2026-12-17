@@ -3,74 +3,126 @@
  * (lib/requests + lib/stats), so the Overview always agrees with the Inbox and Escalated.
  *
  * Privacy (Ecomdy): only Ecomdy's own Inbox requests and partner requests escalated to Ecomdy. Nothing else.
- * Week (the chart) = Monday 00:00 to Sunday, on the working clock (UTC+7), like "Solved this week".
+ * Chart = this week, Monday to Sunday, on the working clock (UTC+7): the real requests in the list, plus
+ * lib/requestInfo chartExtras (new requests that aren't in the sample list). Days after today stay empty.
+ * Solved counts only the list, so the week's Solved total is the "Solved this week" card.
  */
-import { api } from "@shared/api";
-import type { Agent, ID } from "@shared/types";
+import { api } from "./adminApi";
+import type { ID } from "@shared/types";
 import { me } from "./me";
-import { isActiveMember } from "./settings";
-import { byReplyDue, inInbox, inTab, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
-import { inStat, solvedTimes, type StatId } from "./stats";
+import { byUrgency, inInbox, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
+import { chartExtras } from "./requestInfo";
+import { inStat, lastWeekNote, solvedTimes, type StatId } from "./stats";
 import { appealsFor, runAutoEscalation, withLocal } from "./store";
-import { startOfWeek } from "./time";
+import { endOfToday, startOfWeek } from "./time";
 
-export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-
-export interface Workload { agent: Agent; open: number; late: number }
 /** One row of "Needs attention". */
-export interface AttentionRow { row: InboxRow; partnerName: string | null; canAssign: boolean }
+export interface AttentionRow { row: InboxRow; partnerName: string | null }
 
 /** At most this many rows in "Needs attention" ("See all" opens the full list in the same order). */
 const ATTENTION_MAX = 8;
 
 export interface OverviewData {
-  /** Banner mini stats: [Late now, Due today] (partner) or [Late escalations, Unassigned] (Ecomdy). */
-  mini: { stat: StatId; label: string; value: number }[];
-  team: Workload[];
   /**
-   * Open requests by reply deadline, like the Inbox's default sort: late first (most late on top), then due today,
-   * then the next ones due. At most 8. Ecomdy: open escalated requests.
+   * The stat cards under the banner (the Urgent card uses `urgentCount`). Urgency comes from the rules (message context), never from time,
+   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: escalated rows (Solved: both, like the chart).
+   */
+  cards: {
+    waiting: number;
+    mine: number;
+    /** How many of "Assigned to you" are urgent (the card's footer). */
+    mineUrgent: number;
+    solved: number;
+    /** "Last week: 4" (same solved time as "Solved this week"). */
+    lastWeek: string;
+  };
+  /**
+   * Open requests by urgency first (Urgent → Normal → Low), then oldest first inside each group (the Inbox's
+   * default sort). At most 8. Ecomdy: open escalated requests.
    */
   attention: AttentionRow[];
-  /** For the title: "2 late · 1 due today" (same rules as the stat tiles). */
-  lateCount: number;
-  todayCount: number;
-  /** Partner: the Inbox's Unassigned tab. Ecomdy: unassigned escalations. */
-  unassigned: number;
-  /** Chart: requests per day, Mon–Sun. null = that day hasn't come yet. */
-  week: (number | null)[];
-  /** Chart: requests solved per day, Mon–Sun (null = not yet). Adds up to `solvedThisWeek`. */
-  solvedWeek: (number | null)[];
-  /** The same number as the Inbox's "Solved this week" tile (same rule), so the chart's Solved total can be checked. */
-  solvedThisWeek: number;
+  /**
+   * ALL open urgent requests in the list "See all" opens (not just the 8 shown). The ONE urgent number:
+   * the Urgent card, the banner line and the "Needs attention" title all show this.
+   */
+  urgentCount: number;
+  /** How many of those urgent requests the signed-in person owns ("Y are yours" in the banner). */
+  urgentMine: number;
+  normalCount: number;
+  /** Chart: this week, Monday → Sunday (always 7). Days after today have no counts (future: true). */
+  days: ChartDay[];
+  /** "14–20 Dec" (or "28 Dec–3 Jan" across months). */
+  weekRange: string;
+}
+
+export interface ChartDay {
+  /** "Mon" */
+  label: string;
+  /** "14/12" */
+  date: string;
+  today: boolean;
+  /** After today: no bars, no numbers, light grey label. */
+  future: boolean;
+  new: number;
+  solved: number;
 }
 
 type Viewer = typeof me;
 
-/** Index 0–6 (Mon–Sun) of this week's day the moment falls on; -1 if it's not this week. */
-function dayOfThisWeek(at: string, now: Date): number {
-  const i = Math.floor((new Date(at).getTime() - startOfWeek(now).getTime()) / 86400_000);
-  return i >= 0 && i < 7 ? i : -1;
-}
+const DAY = 86400_000;
 
-/** How many of these moments fall on each day so far this week (later days: null). */
-function perDay(times: string[], now: Date): (number | null)[] {
-  const today = dayOfThisWeek(now.toISOString(), now);
-  const counts: (number | null)[] = WEEK_DAYS.map((_, i) => (i <= today ? 0 : null));
-  for (const t of times) {
-    const i = dayOfThisWeek(t, now);
-    if (i >= 0 && counts[i] !== null && t <= now.toISOString()) counts[i]!++;
-  }
-  return counts;
-}
+const TZ = "Asia/Ho_Chi_Minh";
 
-/** Open and late requests per active teammate, from rows this side's team owns. */
-function workload(rows: InboxRow[], team: Agent[]): Workload[] {
-  return team.filter(isActiveMember).map((agent) => {
-    const mine = rows.filter((r) => r.ownerKey === agent.id && !r.done);
-    return { agent, open: mine.length, late: mine.filter((r) => r.overdue).length };
+/**
+ * This week, Monday → Sunday, each with its real counts (up to now) + the new-request extras (Monday → today only).
+ * No solved extras: the Solved bars add up to the "Solved this week" card (same rows, same solved times).
+ */
+function thisWeek(newTimes: string[], solvedTimesList: string[], extras: { new: number[] }, now: Date): ChartDay[] {
+  const monday = startOfWeek(now).getTime();
+  const todayStart = endOfToday(now).getTime() - DAY;
+  const nowIso = now.toISOString();
+  return Array.from({ length: 7 }, (_, i) => {
+    const from = monday + i * DAY;
+    const future = from > todayStart;
+    const inDay = (t: string) => t <= nowIso && new Date(t).getTime() >= from && new Date(t).getTime() < from + DAY;
+    const mid = new Date(from + DAY / 2);
+    return {
+      label: mid.toLocaleDateString("en-GB", { weekday: "short", timeZone: TZ }),
+      date: mid.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", timeZone: TZ }),
+      today: from === todayStart,
+      future,
+      new: future ? 0 : newTimes.filter(inDay).length + (extras.new[i] ?? 0),
+      solved: future ? 0 : solvedTimesList.filter(inDay).length,
+    };
   });
 }
+
+/** "14–20 Dec", or "28 Dec–3 Jan" when the week crosses a month. */
+function weekRangeText(now: Date): string {
+  const monday = new Date(startOfWeek(now).getTime() + DAY / 2);
+  const sunday = new Date(monday.getTime() + 6 * DAY);
+  const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", timeZone: TZ });
+  const month = (d: Date) => d.toLocaleDateString("en-GB", { month: "short", timeZone: TZ });
+  return month(monday) === month(sunday)
+    ? `${day(monday)}–${day(sunday)} ${month(sunday)}`
+    : `${day(monday)} ${month(monday)}–${day(sunday)} ${month(sunday)}`;
+}
+
+// ---------- Loaded during the welcome after sign-in, so the Overview opens already filled ----------
+const viewerKey = (v: Viewer) => (v.side === "ecomdy" ? `ecomdy:${v.agentId}` : `partner:${v.partnerId}:${v.agentId}`);
+let prefetched: { key: string; data: OverviewData } | null = null;
+
+/** Start loading the Overview for this person (the welcome screen calls it). Resolves when the data is in. */
+export function prefetchOverview(viewer: Viewer): Promise<void> {
+  const key = viewerKey(viewer);
+  prefetched = null;
+  return loadOverview(viewer).then((data) => { prefetched = { key, data }; });
+}
+/** The prefetched data for this person, if any (read during the Overview's first render). */
+export const peekPrefetchedOverview = (viewer: Viewer): OverviewData | null =>
+  prefetched && prefetched.key === viewerKey(viewer) ? prefetched.data : null;
+/** Used once: the Overview clears it after its first paint, so later visits load fresh. */
+export const clearPrefetchedOverview = () => { prefetched = null; };
 
 export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   await runAutoEscalation();
@@ -89,50 +141,55 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   const count = (rows: InboxRow[], stat: StatId) => rows.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)).length;
   // Solved time per row, only for rows that count as solved (same rule as the tile).
   const solvedOn = (rows: InboxRow[]) => rows.flatMap((r) => (inStat(r, "solved", solved.get(r.id) ?? null, now) ? [solved.get(r.id)!.toISOString()] : []));
-  const openByDue = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byReplyDue).slice(0, ATTENTION_MAX);
+  // Needs attention: urgency first, then oldest first in each level (the Inbox's default sort). No time shown.
+  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byUrgency).slice(0, ATTENTION_MAX);
+  const mineUrgent = (rows: InboxRow[]) => rows.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length;
+  const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [] };
+  const weekRange = weekRangeText(now);
+  const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && r.urgency === u).length;
 
   const inboxConvs = conversations.filter((c) => inInbox(viewer, c));
   const inboxRows = inboxConvs.map((c) => toRow(viewer, c, data));
 
   if (viewer.side === "partner") {
     return {
-      mini: [
-        { stat: "late", label: "Late now", value: count(inboxRows, "late") },
-        { stat: "today", label: "Due today", value: count(inboxRows, "today") },
-      ],
-      team: workload(inboxRows, team),
-      attention: openByDue(inboxRows).map((row) => ({ row, partnerName: null, canAssign: row.canAssign })),
-      lateCount: count(inboxRows, "late"),
-      todayCount: count(inboxRows, "today"),
-      unassigned: inboxRows.filter((r) => inTab(r, "unassigned", viewer.agentId)).length,
+      cards: {
+        waiting: count(inboxRows, "waiting"),
+        mine: count(inboxRows, "mine"),
+        mineUrgent: mineUrgent(inboxRows),
+        solved: count(inboxRows, "solved"),
+        lastWeek: lastWeekNote(inboxRows, solved, now),
+      },
+      attention: openByUrgency(inboxRows).map((row) => ({ row, partnerName: null })),
+      urgentCount: openWith(inboxRows, "urgent"),
+      urgentMine: mineUrgent(inboxRows),
+      normalCount: openWith(inboxRows, "normal"),
       // New = requests that reached the Inbox each day (created); Solved = the same solved times as "Solved this week".
-      week: perDay(inboxConvs.map((c) => c.createdAt), now),
-      solvedWeek: perDay(solvedOn(inboxRows), now),
-      solvedThisWeek: count(inboxRows, "solved"),
+      days: thisWeek(inboxConvs.map((c) => c.createdAt), solvedOn(inboxRows), extras, now),
+      weekRange,
     };
   }
 
-  // Ecomdy: partner requests escalated to it (Needs attention) + its own team's Inbox work (Team workload). Never any other partner request.
+  // Ecomdy: partner requests escalated to it (cards, Needs attention) + its own Inbox (Solved, chart). Never any other partner request.
   const escConvs = conversations.filter(isEscalatedToEcomdy);
   const escRows = escConvs.map((c) => toRow(viewer, c, data));
   const partnerName = (id: ID | null) => partners.find((p) => p.id === id)?.name ?? "—";
   return {
-    mini: [
-      { stat: "late", label: "Late escalations", value: count(escRows, "late") },
-      { stat: "unassigned", label: "Unassigned", value: count(escRows, "unassigned") },
-    ],
-    // Ecomdy Inbox only, so "View" (the Inbox's Owner filter) shows the same requests.
-    team: workload(inboxRows, team),
-    // Same rule as the Escalated page's "Assign to me": nobody owns it and it isn't solved.
-    attention: openByDue(escRows).map((row) => ({
-      row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null), canAssign: !row.assigneeId && !row.done,
+    cards: {
+      waiting: count(escRows, "waiting"),
+      mine: count(escRows, "mine"),
+      mineUrgent: mineUrgent(escRows),
+      solved: count(inboxRows, "solved") + count(escRows, "solved"),
+      lastWeek: lastWeekNote([...inboxRows, ...escRows], solved, now),
+    },
+    attention: openByUrgency(escRows).map((row) => ({
+      row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null),
     })),
-    lateCount: count(escRows, "late"),
-    todayCount: count(escRows, "today"),
-    unassigned: count(escRows, "unassigned"),
+    urgentCount: openWith(escRows, "urgent"),
+    urgentMine: mineUrgent(escRows),
+    normalCount: openWith(escRows, "normal"),
     // Own requests count the day they arrive; escalated ones the day they reached Ecomdy.
-    week: perDay([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], now),
-    solvedWeek: perDay([...solvedOn(inboxRows), ...solvedOn(escRows)], now),
-    solvedThisWeek: count(inboxRows, "solved") + count(escRows, "solved"),
+    days: thisWeek([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], [...solvedOn(inboxRows), ...solvedOn(escRows)], extras, now),
+    weekRange,
   };
 }

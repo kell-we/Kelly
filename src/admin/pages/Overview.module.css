@@ -9,57 +9,100 @@
   --ov-lighter: color-mix(in srgb, var(--color-main) 82%, #ffffff);      /* ≈ #4F4BD6 */
 }
 
-/* ---------- Welcome banner ---------- */
+/* ---------- Welcome banner: ~180px, soft indigo gradient, 2 flat circles behind the card (no blur) ---------- */
 .banner {
   position: relative;
   overflow: hidden;
   display: grid;
-  align-content: center;
-  gap: var(--space-1);
-  min-height: 170px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-6);
+  min-height: 180px;
   box-sizing: border-box;
-  padding: 36px 40px;
+  padding: 24px 48px 24px 40px;
   border-radius: 16px;
   background: linear-gradient(120deg, var(--color-main) 0%, var(--ov-lighter) 100%);
   color: #ffffff;
+  container-type: inline-size;
 }
-.circle {
-  position: absolute;
-  top: -60px;
-  right: -40px;
-  width: 240px;
-  height: 240px;
-  border-radius: 50%;
-  background: #ffffff;
-  opacity: 0.1;
-  pointer-events: none;
-}
-.welcome { position: relative; margin: 0; color: #ffffff; font: 700 36px / 1.1 var(--font-heading); }
-.sub { position: relative; margin: 0; font-size: 17px; line-height: 1.3; }
-.mini { position: relative; display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-2); min-height: 32px; }
+.circle { position: absolute; border-radius: 50%; pointer-events: none; }
+.circleLight { top: -70px; right: 40px; width: 240px; height: 240px; background: color-mix(in srgb, var(--color-main) 60%, #ffffff); opacity: 0.45; }
+.circleDark { right: 230px; bottom: -110px; width: 200px; height: 200px; background: color-mix(in srgb, var(--color-main) 75%, #000000); opacity: 0.35; }
+
+/* Left: date (small) · greeting · the urgent line. */
+.bannerText { position: relative; display: grid; gap: 6px; min-width: 0; }
+.date { margin: 0; color: color-mix(in srgb, var(--color-main) 20%, #ffffff); font: 500 12px / 1.4 var(--font-body); }
+.welcome { margin: 0; color: #ffffff; font: 700 32px / 1.15 var(--font-heading); }
+.sub { margin: 0; color: #ffffff; font: 400 15px / 1.4 var(--font-body); }
+.subLoading { display: block; width: 280px; max-width: 100%; height: 14px; margin-top: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.25); animation: shimmer 1.2s ease-in-out infinite; }
 @media (max-width: 899px) { .banner { padding: 24px; } .welcome { font-size: 26px; } }
-.miniStat {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: #ffffff;
-  font-size: 16px;
-  text-decoration: none;
-  border-radius: var(--radius-round);
+
+/* ---------- Your rating: one flip card (front = this month, back = last month) ---------- */
+.rateCard { position: relative; width: 300px; }
+/* The tilt lives on this wrapper, the flip on .flipper inside, so they don't fight. Hover / flipped: straight. */
+.tilt { position: relative; transform: rotate(-3deg); perspective: 1000px; border-radius: 16px; transition: transform 200ms ease; }
+.flipped .tilt { transform: rotate(0deg); }
+@media (hover: hover) { .rateCard:hover .tilt { transform: rotate(0deg); } }
+.flipper {
+  position: relative;
+  display: block;
+  height: 128px;
+  border-radius: 16px;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.5s ease;
+  outline: none;
 }
-.miniStat:hover span:last-child { text-decoration: underline; }
-.miniStat:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
-.miniIcon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #ffffff;
-  color: var(--color-main);
+.flipped .flipper { transform: rotateY(180deg); }
+.tilt:has(.flipper:focus-visible) { outline: 2px solid #ffffff; outline-offset: 3px; }
+/* Both faces: opaque, same size, a light shadow; the hidden side never shows (backface hidden). */
+.face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: 16px;
+  box-shadow: 0 6px 16px rgb(17 24 39 / 0.14);
+  color: #1f2937;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.miniValue { font: 700 20px / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
-.miniPlaceholder { animation: shimmer 1.2s ease-in-out infinite; width: 140px; height: 32px; border-radius: var(--radius-round); background: rgb(255 255 255 / 0.25); }
+.faceFront { display: grid; align-content: center; gap: 10px; padding: 16px 18px; background: #ffffff; }
+.faceBack { display: grid; align-content: center; gap: 6px; padding: 16px 20px; background: #eeeefc; transform: rotateY(180deg); }
+
+/* Front: star dot · "4.6 / 5  +0.2" over the label; a thin divider; "You helped 38 customers". */
+.frontTop { display: flex; align-items: center; gap: var(--space-3); }
+.starDot { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #2f2bc6; color: #ffffff; }
+.frontText { display: grid; gap: 4px; min-width: 0; }
+.ratingLine { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.bigRating { color: #1f2937; font: 700 28px / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
+.outOf { color: #6b7280; font: 600 14px / 1 var(--font-body); }
+.rateLabel { color: #6b7280; font: 400 12px / 1.3 var(--font-body); }
+.change { margin-left: 4px; font: 700 14px / 1 var(--font-body); font-variant-numeric: tabular-nums; }
+.changeUp { color: #15803d; }
+.changeDown { color: #b91c1c; }
+.changeSame { color: #6b7280; }
+.helped { padding-top: 10px; border-top: 1px solid #e5e7eb; color: #1f2937; font: 500 13px / 1.3 var(--font-body); }
+
+/* Back: "Last month" over "4.4 · helped 41 customers". */
+.backTitle { color: #2f2bc6; font: 600 12px / 1.3 var(--font-body); text-transform: uppercase; letter-spacing: 0.04em; }
+.backValue { color: #1f2937; font: 600 16px / 1.4 var(--font-body); font-variant-numeric: tabular-nums; }
+
+/* Reduced motion: no tilt, no flip. The faces just swap (theme.css turns transitions off). */
+@media (prefers-reduced-motion: reduce) {
+  .tilt, .flipped .tilt, .rateCard:hover .tilt { transform: none; }
+  .flipper, .flipped .flipper { transform: none; }
+  .faceBack { transform: none; visibility: hidden; }
+  .flipped .faceBack { visibility: visible; }
+  .flipped .faceFront { visibility: hidden; }
+}
+
+/* Narrow banner (small screen, or the sidebar open on a laptop): the card goes under the text, no tilt. */
+@container (max-width: 760px) {
+  .bannerText, .rateCard { grid-column: 1 / -1; }
+  .rateCard { margin-top: var(--space-4); }
+  .tilt { transform: none; }
+}
+@container (max-width: 360px) { .rateCard { width: 100%; } }
 
 /* ---------- Layout: 2 columns (~62 / 38, gap 24) under the banner, ending on the same bottom line ---------- */
 .layout {
@@ -69,15 +112,14 @@
   align-items: stretch; /* both columns as tall as the taller one */
 }
 .left, .right { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-/* Needs attention grows to the shared bottom line; Team workload keeps its height; Recent activity takes the rest. */
+/* Needs attention grows to the shared bottom line; Recent activity takes the right column. */
 .left > * { flex: 1; }
-.right > .card { flex: none; }
 .activity { flex: 1; }
-/* One column: Needs attention, Team workload, Recent activity. */
+/* One column: Needs attention, then Recent activity. */
 @media (max-width: 1099px) { .layout { grid-template-columns: minmax(0, 1fr); } .left > * { flex: none; } }
 
-/* ---------- Cards: one look for all three (Recent activity copies it in its own module) ---------- */
-.card, .attention {
+/* ---------- Card look (Recent activity copies it in its own module) ---------- */
+.attention {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -90,28 +132,10 @@
 }
 .cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .cardTitle { margin: 0; color: var(--color-text); font: 600 18px / 1.3 var(--font-heading); }
-.cardFoot {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid #f3f4f6;
-}
-.footRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--admin-small);
-}
-.num { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .seeAll { color: var(--color-main); font-size: var(--admin-small); font-weight: 600; text-decoration: none; border-radius: 4px; }
 .seeAll:hover { text-decoration: underline; }
-.seeAll:focus-visible, .view:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.seeAll:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .empty { margin: 0; color: var(--color-text-secondary); }
-.late { color: var(--late-text); font-weight: 600; }
 
 /* ---------- Chart: one full-width card under the banner (grouped bars). Card stays under 260px tall. ---------- */
 .chartCard {
@@ -128,7 +152,7 @@
 .swatch { width: 10px; height: 10px; border-radius: 3px; }
 .swatchNew { background: var(--color-main); }
 .swatchSolved { background: #15803d; }
-/* "8 new · 0 solved · busiest day: Wed" */
+/* "18 new · 12 solved" */
 .chartSummary { margin: 0; color: #4b5563; font-size: 15px; line-height: 1.4; }
 .chartSummary b { color: #1f2937; font-weight: 700; }
 
@@ -137,12 +161,10 @@
 .chart { display: block; user-select: none; pointer-events: none; }
 .grid { stroke: #f3f4f6; }
 .axis { fill: #6b7280; }
-.axisFuture { fill: #d1d5db; }
 .dayToday { fill: #1f2937; }
 .dayHighlight { fill: #f9fafb; }
 .barNew { fill: var(--color-main); }
 .barSolved { fill: #15803d; }
-.barFuture { fill: #f3f4f6; }
 .valueNew { fill: var(--color-main); }
 .valueSolved { fill: #15803d; }
 
@@ -171,76 +193,31 @@
 }
 .greyChart { height: 250px; border: 0; background: var(--color-border); animation: shimmer 1.2s ease-in-out infinite; }
 
-/* ---------- Team workload ---------- */
-.list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.item { display: flex; align-items: center; gap: var(--space-3); }
-.itemText { display: grid; flex: 1; min-width: 0; }
-.itemName { overflow: hidden; color: var(--color-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.itemNote { color: var(--color-text-secondary); font-size: var(--admin-small); font-variant-numeric: tabular-nums; }
-.initials, .greyTile {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  font: 700 var(--admin-body) / 1 var(--font-heading);
-}
-.initials { background: var(--ov-tint); color: var(--color-main); }
-/* The one "View" style: small outline button. */
-.view {
-  flex: none;
-  padding: 4px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: var(--color-card);
-  color: var(--color-main);
-  font: 500 13px / 18px var(--font-body);
-  text-decoration: none;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
-}
-.view:hover { border-color: var(--color-main); background-color: var(--ov-tint); }
-
 /* ---------- Needs attention ---------- */
-.headCount { margin-left: var(--space-2); color: var(--color-text-secondary); font: 400 var(--admin-small) / 1 var(--font-body); font-variant-numeric: tabular-nums; }
-.attentionError { margin: 0; color: var(--color-text); font-weight: 600; }
+.urgentCount { color: #b91c1c; font-weight: 600; }
+.headCount { color: var(--color-text-secondary); font: 400 var(--admin-small) / 1 var(--font-body); font-variant-numeric: tabular-nums; }
 
-.attentionTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--admin-body); }
-.attentionTable td { padding: 12px var(--space-2); border-top: 1px solid #f3f4f6; vertical-align: middle; transition: background-color var(--motion-fast) var(--ease-out); }
+/* Auto layout: every column is as wide as its content (no wrapping); the request column takes what's left and cuts
+   its title with "…". So pills, owners and "Late by" never overlap, whatever the card's width. */
+.attentionTable { width: 100%; border-collapse: collapse; table-layout: auto; font-size: var(--admin-body); }
+.attentionTable td { width: 1%; padding: 10px var(--space-2); border-top: 1px solid #f3f4f6; vertical-align: middle; white-space: nowrap; transition: background-color var(--motion-fast) var(--ease-out); }
 .attentionTable tbody tr:hover td { background-color: #f9fafb; }
 .attentionTable tbody tr:first-child td { border-top: 0; }
 .attentionTable td:first-child { padding-left: 0; }
 .attentionTable td:last-child { padding-right: 0; }
-/* Columns (<colgroup>): request (~40%) · product · status · owner · reply due (+ partner on Ecomdy). */
-.colTitle { width: 40%; }
-.colProduct { width: 12%; }
-.colStatus { width: 15%; }
-.colOwner { width: 18%; }
-.colDue { width: 15%; }
-.withPartner .colTitle { width: 34%; }
-.withPartner .colPartner { width: 13%; }
-.withPartner .colProduct { width: 10%; }
-.withPartner .colStatus { width: 13%; }
-.withPartner .colOwner { width: 17%; }
-.withPartner .colDue { width: 13%; }
+.attentionTable td.attRequest { width: 100%; max-width: 0; }
 
-/* Title shrinks with "…"; the #id keeps its full width. */
-.attTitleCell { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+/* Request: title (cut with "…") over a small grey line "#id · product", like the Inbox's request cell. */
+.attTitleCell { display: grid; min-width: 0; }
 .attTitle { overflow: hidden; min-width: 0; color: var(--color-text); font-weight: 600; text-decoration: none; text-overflow: ellipsis; border-radius: 4px; }
 .attTitle:hover { color: var(--color-main); text-decoration: underline; }
 .attTitle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.attId { flex: none; margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--admin-small); }
-.attMuted { overflow: hidden; color: var(--color-text-secondary); white-space: nowrap; text-overflow: ellipsis; }
-.attDue { color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
-/* Small "Assign to me", like the Inbox rows. Scoped to beat the shared 40px. */
-.attentionTable .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); transition: background-color var(--motion-fast) var(--ease-out); }
+.attId { overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; }
+.attMuted { color: var(--color-text-secondary); }
 
 /* ---------- Loading / error ---------- */
 .greyRow { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 20px; margin: 10px 0; border-radius: 4px; background: var(--color-border); }
-.greyTile { background: var(--color-border); animation: shimmer 1.2s ease-in-out infinite; }
-.greyBar, .greyBarSmall { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 12px; border-radius: 4px; background: var(--color-border); }
-.greyBar { width: 60%; }
-.greyBarSmall { width: 35%; margin-top: var(--space-2); }
+.greyBar { animation: shimmer 1.2s ease-in-out infinite; display: block; width: 60%; height: 12px; border-radius: 4px; background: var(--color-border); }
 
 .error {
   display: grid;
@@ -255,3 +232,7 @@
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
+
+/* "This week" chart: the date range next to the title, in grey; days after today in light grey. */
+.chartRange { margin-left: var(--space-2); color: #6b7280; font: 400 var(--admin-body) / 1 var(--font-body); }
+.dayFuture { fill: #b6bcc6; }

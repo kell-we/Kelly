@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import type { IssueType } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
 import { StatCards, StatCardsLoading, statIcons } from "../components/StatCards";
-import { isPeriod, loadCommonIssues, markAnswered, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
+import { isPeriod, loadCommonIssues, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
 import { library } from "../lib/library";
-import { me } from "../lib/me";
-import { changed, useRequestsVersion } from "../lib/store";
-import { usePresent } from "../lib/motion";
+import { basePath, me } from "../lib/me";
+import { useRequestsVersion } from "../lib/store";
+import { useEntrance, usePresent, useSwapFade } from "../lib/motion";
 import s from "./Inbox.module.css";
 import c from "./CommonIssues.module.css";
 
@@ -20,15 +20,18 @@ import c from "./CommonIssues.module.css";
  * Layout (Bel, 10 Dec 2026): same as the other list pages (Escalated): title + subtitle, filter chips, 3 stat tiles,
  * then white card rows. "Chatbot answered" is a % with a small main-colour bar (no amber / red / green pills).
  * Action: "Write a technical answer": saved with Ecomdy's scope, so every partner sees it read-only under
- * Answer library → Technical answers ("From the dev team"). Partners keep writing their own chatbot answers.
+ * Chatbot knowledge, type Technical answers ("From the dev team"). Partners keep writing their own chatbot answers.
  * Filters live in the address (?period=month&product=Top-up).
  */
 
 /** `period`: which period the state belongs to. A new period never shows the old period's numbers. */
 type State = { kind: "loading" } | { kind: "error"; message: string; period: Period } | { kind: "ready"; data: CommonIssuesData; period: Period };
 
-/** What the modal is answering: a topic in the table, or a missed question (which then leaves the box). */
-interface Writing { topic: string; issueType: IssueType | null; missedId?: string }
+/** What the modal is answering: a topic in the table. */
+interface Writing { question: string; issueType: IssueType | null }
+
+/** Under this share the chatbot needs an answer: "Add to Chatbot knowledge". At 50% or more: "Covered". */
+const COVERED_FROM = 0.5;
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 
@@ -37,7 +40,8 @@ export function CommonIssues() {
   const period: Period = isPeriod(params.get("period")) ? (params.get("period") as Period) : "week";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [writing, setWriting] = useState<Writing | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  /** The toast after adding: "Added to Chatbot knowledge · View" (View opens the new answer). */
+  const [notice, setNotice] = useState<{ answerId: string } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
 
   const load = useCallback(async (): Promise<State> => {
@@ -74,27 +78,26 @@ export function CommonIssues() {
 
   // Switching period: loading until that period's numbers arrive.
   const shown: State = state.kind !== "loading" && state.period !== period ? { kind: "loading" } : state;
+  // Entrance on first load (lib/motion); later period / product changes only crossfade the list.
+  const entrance = useEntrance(shown.kind !== "loading", { cards: 3 });
+  const listFade = useSwapFade(params.toString());
   const data = shown.kind === "ready" ? shown.data : null;
   const product = data?.productNames.includes(params.get("product") ?? "") ? params.get("product")! : "";
   const rows = data ? data.issues.filter((r) => !product || r.product === product).sort((a, b) => b.requests - a.requests) : [];
-  const missed = data ? data.missed.filter((m) => !product || m.product === product).sort((a, b) => b.count - a.count) : [];
   const periodLabel = periods.find((p) => p.id === period)!.label.toLowerCase();
 
   const total = rows.reduce((n, r) => n + r.requests, 0);
   // Overall share the chatbot answered: each topic weighted by its requests.
   const botShare = total ? Math.round((rows.reduce((n, r) => n + r.requests * r.botRate, 0) / total) * 100) : 0;
-  const periodTitle = periods.find((p) => p.id === period)!.label; // "This week"
 
   return (
-    <main className={`${s.inbox} ${s.listPage}`}>
+    <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={s.header}>
-        <div className={s.titleBlock}>
+        <div className={`${s.titleBlock} enter-title`}>
           <h1>Common issues</h1>
-          <p className={s.subtitle}>
-            {data && `${rows.length} ${rows.length === 1 ? "topic" : "topics"} · `}{periodTitle}
-          </p>
+          <p className={s.subtitle}>What customers struggle with across all partners. Topics and counts only.</p>
         </div>
-        <div className={s.filters}>
+        <div className={`${s.filters} enter-filters`}>
           <Dropdown chip label="Time" value={period} onChange={(v) => setParam("period", v === "week" ? "" : v)}
             options={periods.map((p) => ({ value: p.id, label: p.label }))} />
           {data && (
@@ -107,10 +110,10 @@ export function CommonIssues() {
       {shown.kind === "loading" && <StatCardsLoading labels={[`Requests ${periodLabel}`, "Topics", "Chatbot answered"]} />}
       {data && (
         <StatCards
+          className="enter-cards"
           cards={[
             { label: `Requests ${periodLabel}`, value: total, icon: statIcons.requests },
-            { label: "Topics", value: rows.length, icon: statIcons.topics,
-              note: missed.length ? `${missed.length} missed by the chatbot` : undefined },
+            { label: "Topics", value: rows.length, icon: statIcons.topics },
             { label: "Chatbot answered", value: `${botShare}%`, icon: statIcons.bot },
           ]}
         />
@@ -118,7 +121,9 @@ export function CommonIssues() {
 
       <section className={s.panel} aria-label="Common issues">
         {toast.item && (
-          <p key={toast.item} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>{toast.item}</p>
+          <p key={toast.item.answerId} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>
+            Added to Chatbot knowledge · <Link to={`${basePath()}/library?highlight=${toast.item.answerId}`} className={c.toastLink}>View</Link>
+          </p>
         )}
 
         {shown.kind === "error" && (
@@ -131,7 +136,7 @@ export function CommonIssues() {
         {shown.kind === "loading" && <LoadingTable />}
 
         {data && rows.length === 0 && (
-          <div className={s.empty}>
+          <div className={`${s.empty} enter-list`}>
             <p>{product ? `No common issues for ${product} ${periodLabel}.` : `No common issues ${periodLabel}.`}</p>
             {product && <Button variant="link" onClick={() => setParam("product", "")}>Clear filters</Button>}
           </div>
@@ -142,7 +147,7 @@ export function CommonIssues() {
             <table className={`${s.table} ${c.table}`}>
               <caption className="sr-only">Common issues {periodLabel}, across all partners and Ecomdy's own customers. Most requests first.</caption>
               <Head />
-              <tbody>
+              <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
                   <tr key={r.id} className={c.hoverRow}>
                     <TopicCell topic={r.topic} product={r.product} />
@@ -150,10 +155,14 @@ export function CommonIssues() {
                     <td>{askedBy(r.partnersAsking)}</td>
                     <td><BotShare rate={r.botRate} /></td>
                     <td className={c.action}>
-                      <Button variant="secondary" className={s.small} aria-label={`Write answer: ${r.topic}`}
-                        onClick={() => setWriting({ topic: r.topic, issueType: r.issueType })}>
-                        Write answer
-                      </Button>
+                      {r.botRate < COVERED_FROM ? (
+                        <Button variant="secondary" className={s.small} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
+                          onClick={() => { setNotice(null); setWriting({ question: r.question, issueType: r.issueType }); }}>
+                          Add to Chatbot knowledge
+                        </Button>
+                      ) : (
+                        <span className={c.covered} title="The chatbot already answers most of these.">Covered</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -165,59 +174,17 @@ export function CommonIssues() {
         <p className={c.privacy}>Requests from partners and Ecomdy's own customers. Topics and counts only.</p>
       </section>
 
-      {data && (
-        <section className={`${s.panel} ${c.missed}`} aria-labelledby="missed-title">
-          <div className={s.titleBlock}>
-            <h2 id="missed-title">Questions the chatbot missed</h2>
-            <p className={c.missedIntro}>Topics the chatbot couldn't answer {periodLabel}, across all partners.</p>
-          </div>
-          {missed.length === 0 ? (
-            <div className={s.empty}>
-              <p>Nothing missed {periodLabel}{product ? ` for ${product}` : ""}. The chatbot had an answer every time.</p>
-            </div>
-          ) : (
-            <div className={s.card}>
-              <table className={`${s.table} ${c.missedTable}`}>
-                <caption className="sr-only">Questions the chatbot missed {periodLabel}. Most missed first.</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Topic</th>
-                    <th scope="col">Missed</th>
-                    <th scope="col" className={c.action}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {missed.map((m) => (
-                    <tr key={m.id} className={c.hoverRow}>
-                      <TopicCell topic={m.topic} product={m.product} />
-                      <td className={c.num}>{m.count} {m.count === 1 ? "time" : "times"}</td>
-                      <td className={c.action}>
-                        <Button variant="secondary" className={s.small} aria-label={`Write answer: ${m.topic}`}
-                          onClick={() => setWriting({ topic: m.topic, issueType: m.issueType, missedId: m.id })}>
-                          Write answer
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
-
       <AnswerModal
         open={writing !== null}
-        kind="technical"
-        start={writing ? { question: writing.topic, issueType: writing.issueType } : undefined}
+        kind="common"
+        start={writing ? { question: writing.question, issueType: writing.issueType } : undefined}
         products={[]}
         onClose={() => setWriting(null)}
         onSave={async (values) => {
-          // Saved with Ecomdy's scope = a technical answer every partner sees read-only. All products.
-          await library.createAnswer(me, { ...values, productId: null, technical: true });
-          if (writing?.missedId) { markAnswered(writing.missedId); changed(); }
+          // Ecomdy's OWN Chatbot knowledge (not a technical answer): partners never see it. All products.
+          const b = await library.createAnswer(me, { ...values, productId: null, fromCommonIssues: true });
           setWriting(null);
-          setNotice("Technical answer added. Every partner sees it under Answer library → Technical answers.");
+          setNotice({ answerId: b.id });
         }}
       />
     </main>

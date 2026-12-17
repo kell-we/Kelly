@@ -21,8 +21,8 @@ import brightwayIllustration from "../assets/brightway-illustration.svg?raw";
 // ---------- Doors ----------
 
 /**
- * A partner's door. For the demo /admin/login is Brightway's. Later each partner gets its own,
- * e.g. /admin/brightway/login with its own logo: add an entry here and a route that passes it in.
+ * A partner's look on the one sign-in page (/admin). Nothing shows before the email is typed; once a partner's
+ * email is found, the page shows that partner's logo. Add an entry here to give a partner its own logo.
  */
 export interface PartnerDoor {
   partnerId: ID;
@@ -50,7 +50,7 @@ export interface PartnerDoor {
 export const partnerDoors: Record<string, PartnerDoor> = {
   brightway: {
     partnerId: "pt-bright",
-    loginPath: "/admin/login",
+    loginPath: "/admin",
     logoLabel: "Brightway Ads",
     // Made-up logo for the made-up sample partner (assets/brightway-*.svg). Not any real company's logo.
     logoSvg: { full: brightwayLogo, mark: brightwayMark },
@@ -64,13 +64,24 @@ export const partnerDoors: Record<string, PartnerDoor> = {
     },
     demoHint: "Use hoa.nguyen@brightway.example (Admin) or mai.tran@brightway.example (Agent), with any password.",
   },
+  // Second sample partner: no logo file yet, so its name shows in the logo box.
+  nova: { partnerId: "pt-nova", loginPath: "/admin", logoLabel: "Nova Growth", logoAlt: "Nova Growth" },
 };
-/** The door /admin/login opens for now. */
+/** Fallback when a session's door is unknown. */
 export const defaultPartnerDoor = partnerDoors.brightway;
 
-export const ECOMDY_LOGIN_PATH = "/admin/ecomdy-login";
+/** The partner's door (logo) for a partner id. */
+export const doorForPartner = (partnerId: ID): PartnerDoor =>
+  Object.values(partnerDoors).find((d) => d.partnerId === partnerId) ?? defaultPartnerDoor;
+
+/** The one sign-in page, for partners and Ecomdy staff. Old /admin/login and /admin/ecomdy-login redirect here. */
+export const SIGN_IN_PATH = "/admin";
+/** Kept as a name for older imports: Ecomdy staff sign in on the same page now. */
+export const ECOMDY_LOGIN_PATH = SIGN_IN_PATH;
 export const ECOMDY_HOME_PATH = "/admin/ecomdy";
-/** Where each side lands after signing in (and where the sidebar logo goes). The Inbox keeps its own address. */
+/** The partner Inbox. /admin is the sign-in page, so the Inbox has its own address. */
+export const PARTNER_INBOX_PATH = "/admin/inbox";
+/** Where each side lands after signing in (and where the sidebar logo goes). */
 export const PARTNER_OVERVIEW_PATH = "/admin/overview";
 export const ECOMDY_OVERVIEW_PATH = "/admin/ecomdy/overview";
 
@@ -117,11 +128,30 @@ export function useSession(): Session | null {
   return useSyncExternalStore((fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => session);
 }
 
-/** Where "Sign out" (or being signed out) takes you. */
-export function loginPathFor(s: Session | null): string {
-  if (s?.side === "ecomdy") return ECOMDY_LOGIN_PATH;
-  const door = s ? partnerDoors[s.door] : undefined;
-  return door?.loginPath ?? defaultPartnerDoor.loginPath;
+/** Where "Sign out" (or being signed out) takes you: the one sign-in page. */
+export function loginPathFor(_s: Session | null): string {
+  return SIGN_IN_PATH;
+}
+
+/** The sign-in page, remembering the page that was asked for, so signing in goes back there. */
+export function signInPathFor(pathname: string, search = ""): string {
+  // Just signed out on purpose: plain /admin, no "come back here".
+  if (signedOutOnPurpose) return SIGN_IN_PATH;
+  const next = `${pathname}${search}`;
+  return next && next !== SIGN_IN_PATH && next !== `${SIGN_IN_PATH}/` ? `${SIGN_IN_PATH}?next=${encodeURIComponent(next)}` : SIGN_IN_PATH;
+}
+
+/**
+ * Where to go after signing in: the remembered page if it's an admin page on this person's own side,
+ * otherwise their Overview. Never another site, never the other side's pages.
+ */
+export function afterSignInPath(s: Session, next: string | null): string {
+  const home = s.side === "ecomdy" ? ECOMDY_OVERVIEW_PATH : PARTNER_OVERVIEW_PATH;
+  if (!next || !next.startsWith("/admin/") || next.startsWith("//")) return home;
+  const path = next.split(/[?#]/)[0];
+  if (path === "/admin/login" || path === "/admin/ecomdy-login") return home;
+  const ecomdyPage = path === ECOMDY_HOME_PATH || path.startsWith(`${ECOMDY_HOME_PATH}/`);
+  return (s.side === "ecomdy") === ecomdyPage ? next : home;
 }
 
 // ---------- Signing in and out ----------
@@ -133,6 +163,37 @@ export class SignInError extends Error {
 }
 
 const doorKey = (door: PartnerDoor) => Object.keys(partnerDoors).find((k) => partnerDoors[k] === door) ?? "brightway";
+
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+/** Step 1 of the sign-in page: whose email is this? */
+export type EmailLookup =
+  | { kind: "partner"; door: PartnerDoor }
+  | { kind: "ecomdy" }
+  | { kind: "invalid" }
+  | { kind: "unknown" }
+  | { kind: "invited" };
+
+/**
+ * Ecomdy staff emails (same domain as the fake Ecomdy team) → "sign in with Lark". A partner teammate's email
+ * → that partner's door. Anything else → not found. Email only: no password checked here.
+ */
+export async function lookUpEmail(email: string): Promise<EmailLookup> {
+  const value = email.trim().toLowerCase();
+  if (!isEmail(value)) return { kind: "invalid" };
+  const domain = value.split("@")[1];
+  const ecomdyTeam = await api.listTeam({ side: "ecomdy", agentId: "" });
+  const ecomdyDomains = new Set(ecomdyTeam.map((a) => a.email?.split("@")[1]?.toLowerCase()).filter(Boolean));
+  if (ecomdyDomains.has(domain) || domain === "ecomdy.com") return { kind: "ecomdy" };
+  for (const door of Object.values(partnerDoors)) {
+    const viewer = { side: "partner", partnerId: door.partnerId, agentId: "" } as const;
+    const person = teamWithLocal(await api.listTeam(viewer), viewer).find((a) => a.email?.toLowerCase() === value);
+    if (!person || isRemoved(person.id)) continue;
+    if (person.status === "invited") return { kind: "invited" };
+    return { kind: "partner", door };
+  }
+  return { kind: "unknown" };
+}
 
 /** Partner door: any active teammate's email at this partner + any password. */
 export async function signInPartner(door: PartnerDoor, email: string): Promise<Session> {
@@ -182,9 +243,14 @@ export function switchUser(person: Agent): Session {
   return next;
 }
 
-/** Signs out and returns the login page to go to (the door you came in by). */
+/** Set by Sign out, so the layouts send you to plain /admin (no ?next=). The sign-in page clears it when it opens. */
+let signedOutOnPurpose = false;
+export const clearSignedOut = () => { signedOutOnPurpose = false; };
+
+/** Signs out and returns the page to go to: the sign-in page, /admin. */
 export function signOut(): string {
   const path = loginPathFor(session);
+  signedOutOnPurpose = true;
   set(null);
   return path;
 }

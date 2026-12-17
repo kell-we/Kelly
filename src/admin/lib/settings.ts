@@ -1,35 +1,22 @@
 /**
  * A6 Settings: this team's own rules. Each partner runs its own team, so the rules are theirs.
  *
- * Reply-time targets live in the fake api (updateReplyTimeTarget), so the Inbox and Request detail
- * read them. Kelly's api has nothing yet for invites, removals, pings or escalation rules, so those
- * live here, in memory (they reset on refresh, like all fake data). lib/store reads the escalation rules.
+ * Reply time per urgency lives in lib/urgencyRules (the one source for reply due: Sơn, urgency not time).
+ * Kelly's api has nothing yet for invites, removals, pings or escalation rules, so those live here, in memory (they reset on refresh, like all fake data). lib/store reads the escalation rules.
  *
  * Ecomdy Settings (A7) uses the same page with its own set of rules: saving Ecomdy's pings never changes
  * a partner's. Ecomdy has no escalation rules (it can't escalate to itself). Invites stay on the inviter's team.
  */
-import type { AdminViewer, Agent, ID, IssueType } from "@shared/types";
-
-// ---------- Reply-time topics ----------
-
-/** The api sets reply times per issue type; these are the names the team sees. */
-export const replyTopics: { issueType: IssueType; label: string; example: string }[] = [
-  { issueType: "payment", label: "Payment & top-up", example: "2" },
-  { issueType: "ad_account", label: "Ads account", example: "4" },
-  { issueType: "general", label: "General & billing", example: "4" },
-  { issueType: "pre_sales", label: "Before buying", example: "4" },
-  { issueType: "account_blocked", label: "Appeals", example: "24" },
-];
+import type { AdminViewer, Agent, ID } from "@shared/types";
 
 // ---------- Pings and escalation ----------
 
-export type PingKey = "newRequest" | "almostLate" | "late" | "customerReplied" | "sentBack" | "escalatedIn";
+/** No "late" / "almost late" pings: urgency comes from the urgency rules, not from time. */
+export type PingKey = "newRequest" | "customerReplied" | "sentBack" | "escalatedIn";
 type Side = AdminViewer["side"];
 
 const commonPings: { key: PingKey; label: string; hint: string }[] = [
   { key: "newRequest", label: "New request", hint: "The chatbot passed a request to the team." },
-  { key: "almostLate", label: "Almost late", hint: "1 working hour before the reply is due." },
-  { key: "late", label: "Late", hint: "The reply is past its due time." },
   { key: "customerReplied", label: "Customer replied", hint: "The customer wrote again on a request." },
 ];
 
@@ -50,7 +37,7 @@ export interface Rules {
   whoCanEscalate: "admins" | "everyone";
 }
 
-const allPingsOn: Record<PingKey, boolean> = { newRequest: true, almostLate: true, late: true, customerReplied: true, sentBack: true, escalatedIn: true };
+const allPingsOn: Record<PingKey, boolean> = { newRequest: true, customerReplied: true, sentBack: true, escalatedIn: true };
 
 /** The partner set. The prototype has one for every partner; lib/store's auto-escalation reads it. */
 let rules: Rules = {
@@ -117,7 +104,93 @@ export function markRemoved(id: ID) {
 // ---------- Unsaved changes (the layout asks before leaving) ----------
 
 let unsaved = false;
+/** Which page has them: the wording of the "leave?" question differs (Chatbot settings: "Discard your changes?"). */
+let unsavedOn: "settings" | "chatbot" = "settings";
 export const hasUnsaved = () => unsaved;
-export function setUnsaved(value: boolean) {
+export const unsavedPage = () => unsavedOn;
+export function setUnsaved(value: boolean, page: "settings" | "chatbot" = "settings") {
   unsaved = value;
+  if (value) unsavedOn = page;
+}
+
+// ---------- Chatbot settings (Chatbot knowledge → Chatbot settings tab) ----------
+
+export const QUESTION_LIMIT_DEFAULT = 10;
+export const QUESTION_LIMIT_MIN = 3;
+export const QUESTION_LIMIT_MAX = 30;
+/** Fixed, shown read only: customers see one name for the chatbot and the team, and it never says it's a bot or a person. */
+export const BOT_DISPLAY_NAME = "Support team";
+
+export type ChatbotTone = "friendly" | "professional";
+export type HandOverKey = "asksForPerson" | "urgentRule" | "seemsUpset";
+export type AskEmailWhen = "handover" | "start";
+
+export const handOverLabels: { key: HandOverKey; label: string }[] = [
+  { key: "asksForPerson", label: "The customer asks for a person" },
+  { key: "urgentRule", label: "An Urgent rule matches" },
+  { key: "seemsUpset", label: "The customer seems upset" },
+];
+
+export interface ChatbotSettings {
+  // Conversation
+  greeting: string;
+  tone: ChatbotTone;
+  replyInCustomerLanguage: boolean;
+  // Handing over to your team
+  /** How many questions a customer can ask in one chat before the chatbot hands the chat to the team. */
+  questionLimit: number;
+  handOverWhen: Record<HandOverKey, boolean>;
+  outsideHoursMessage: string;
+  // Policy
+  onlyFromKnowledge: boolean;
+  alwaysHandOverTopics: string[];
+  // After the chat
+  askRatingWhenSolved: boolean;
+  askEmail: AskEmailWhen;
+}
+
+export const defaultChatbotSettings = (): ChatbotSettings => ({
+  greeting: "Hi! How can we help today?",
+  tone: "friendly",
+  replyInCustomerLanguage: true,
+  questionLimit: QUESTION_LIMIT_DEFAULT,
+  handOverWhen: { asksForPerson: true, urgentRule: true, seemsUpset: true },
+  outsideHoursMessage: "Our team replies Monday to Friday from 9:00. We'll answer you right here.",
+  onlyFromKnowledge: true,
+  alwaysHandOverTopics: ["Refunds", "Unblocking accounts", "Appeals"],
+  askRatingWhenSolved: true,
+  askEmail: "handover",
+});
+
+const copyChatbot = (c: ChatbotSettings): ChatbotSettings =>
+  ({ ...c, handOverWhen: { ...c.handOverWhen }, alwaysHandOverTopics: [...c.alwaysHandOverTopics] });
+
+/** One set per partner and one for Ecomdy: saving Brightway's never changes Nova's or Ecomdy's. */
+const chatbotBySide = new Map<string, ChatbotSettings>();
+const chatbotKey = (viewer: AdminViewer) => (viewer.side === "ecomdy" ? "ecomdy" : `partner:${viewer.partnerId}`);
+
+export const getChatbotSettings = (viewer: AdminViewer): ChatbotSettings =>
+  copyChatbot(chatbotBySide.get(chatbotKey(viewer)) ?? defaultChatbotSettings());
+
+/** Field problems the form shows next to each field; empty when the settings can be saved. */
+export function chatbotSettingsErrors(c: ChatbotSettings): Partial<Record<"greeting" | "questionLimit" | "outsideHoursMessage", string>> {
+  const errors: Partial<Record<"greeting" | "questionLimit" | "outsideHoursMessage", string>> = {};
+  if (!c.greeting.trim()) errors.greeting = "Write a greeting.";
+  const n = c.questionLimit;
+  if (!Number.isInteger(n) || n < QUESTION_LIMIT_MIN || n > QUESTION_LIMIT_MAX) {
+    errors.questionLimit = `Enter a whole number from ${QUESTION_LIMIT_MIN} to ${QUESTION_LIMIT_MAX}.`;
+  }
+  if (!c.outsideHoursMessage.trim()) errors.outsideHoursMessage = "Write a message for outside working hours.";
+  return errors;
+}
+
+/** Throws if a field is wrong (the form checks first, so this is a safety net). */
+export function saveChatbotSettings(viewer: AdminViewer, next: ChatbotSettings): void {
+  const first = Object.values(chatbotSettingsErrors(next))[0];
+  if (first) throw new Error(first);
+  chatbotBySide.set(chatbotKey(viewer), copyChatbot({
+    ...next,
+    greeting: next.greeting.trim(),
+    outsideHoursMessage: next.outsideHoursMessage.trim(),
+  }));
 }

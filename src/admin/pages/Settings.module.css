@@ -195,3 +195,9 @@
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
+
+/* Auto-assign card (read-only): two short label + text lines. */
+.autoList { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; }
+.autoList > div { display: grid; grid-template-columns: 120px 1fr; gap: var(--space-3); }
+.autoList dt { color: var(--color-text-secondary); font: 500 var(--admin-small) / 20px var(--font-body); text-transform: uppercase; }
+.autoList dd { margin: 0; }

@@ -80,12 +80,22 @@
   table-layout: fixed;
   font-size: var(--admin-body);
 }
+/* Escalated and Appeals: Request, Customer email, Product, Status, Owner, Reply due. */
 .table th:nth-child(1) { width: 28%; }
 .table th:nth-child(2) { width: 22%; }
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
 .table th:nth-child(5) { width: 12%; }
 .table th:nth-child(6) { width: 12%; }
+/* Inbox: Urgency first, then the same six. */
+.withUrgency th:nth-child(1) { width: 8%; }
+.withUrgency th:nth-child(2) { width: 24%; }
+.withUrgency th:nth-child(3) { width: 20%; }
+.withUrgency th:nth-child(4) { width: 12%; }
+.withUrgency th:nth-child(5) { width: 15%; }
+.withUrgency th:nth-child(6) { width: 11%; }
+.withUrgency th:nth-child(7) { width: 10%; }
+.urgencyCell { white-space: nowrap; }
 
 .table th {
   padding: var(--space-3) var(--space-4);
@@ -153,7 +163,7 @@
 .ownerCell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .lock { font-size: var(--admin-small); }
 
-/* Small button (Assign to me, Previous / Next): keeps rows short. Scoped to beat the shared 40px. */
+/* Small button (Previous / Next): keeps rows short. Scoped to beat the shared 40px. */
 .card .small {
   height: 28px;
   padding: 0 var(--space-3);
@@ -246,7 +256,7 @@
   .listPage .filters { justify-content: flex-start; margin-top: 0; }
 }
 
-/* ---------- Tabs: the base .tabs / .tab / .count above (same look as the Answer library). Only a keyboard ring added. ---------- */
+/* ---------- Tabs: the base .tabs / .tab / .count above (same look as Chatbot knowledge). Only a keyboard ring added. ---------- */
 .listPage .tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* ---------- Table: no box; each row a white rounded strip ---------- */
@@ -290,19 +300,7 @@
 .listPage .late td,
 .listPage .late:hover td { background: var(--late-bg); --color-text-secondary: var(--color-text-secondary-tint); }
 
-/* Request cell: product letter tile, then title + #id. */
-.requestInner { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.productTile {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--color-main-light); /* light, so the selected Split row is the only solid tile */
-  color: var(--color-main);
-  font: 700 var(--admin-card) / 1 var(--font-heading);
-}
+/* Request cell: title + #id (no letter tile). */
 .requestText { display: grid; min-width: 0; }
 .listPage .requestTitle { font-size: var(--admin-body); }
 
@@ -334,3 +332,48 @@
 /* Escalated has no tabs: the switch sits alone on the right. */
 .viewRow { display: flex; justify-content: flex-end; }
 .listPage .viewRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
+
+/* ---------- Chatbot knowledge dot (Inbox titles) + its legend ---------- */
+/* Filled green dot = the chatbot can answer; empty grey circle = it can't. */
+.titleLine { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.titleLine .requestTitle { min-width: 0; }
+.kDot {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  outline: none;
+}
+.kYes { background: #15803d; }
+.kNo { border: 1.5px solid #9ca3af; background: transparent; }
+.kDot:focus-visible { box-shadow: var(--focus-ring); }
+/* Tooltip: fixed, above the dot, drawn in <body> (so set its own font). */
+.kTip {
+  position: fixed;
+  z-index: 50;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #ffffff;
+  font: 500 12px / 18px var(--font-body, Inter, system-ui, sans-serif);
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 8px));
+  pointer-events: none;
+}
+.kLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+  white-space: nowrap;
+}
+
+.kLegendItem { display: inline-flex; align-items: center; gap: 6px; }
+
+/* #id (Inbox), then the urgency pill (Escalated). */
+.metaLine { display: inline-flex; align-items: center; gap: 6px; }

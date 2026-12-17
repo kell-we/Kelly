@@ -1,4 +1,4 @@
-/* Form fields in the Answer library modals (A5). Colours and sizes from ../theme.css. */
+/* Form fields in the Chatbot knowledge modals (A5). Colours and sizes from ../theme.css. */
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .field { display: grid; gap: var(--space-1); margin-bottom: var(--space-2); }
 
@@ -39,3 +39,6 @@
 .choices legend { margin-bottom: var(--space-2); padding: 0; }
 .choice { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; }
 .choice input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--color-main); }
+
+/* Add to Chatbot knowledge (Common issues): bold sentence-case labels, like the Chatbot settings tab. */
+.boldLabel { color: var(--color-text); font: 600 var(--admin-body) / 20px var(--font-body); }

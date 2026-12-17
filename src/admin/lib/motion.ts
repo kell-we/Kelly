@@ -3,7 +3,46 @@
  * Rule: motion never delays input. Leaving elements stay a moment only to fade, can't be clicked,
  * and vanish at once with reduced motion.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+
+/**
+ * Page entrance (CSS: "Page entrance" in ../theme.css). Spread `attrs` on the page's <main>, and put the marker
+ * classes on its parts: enter-title, enter-filters, enter-cards (on the stat cards' row), enter-tabs, enter-rows
+ * (on the tbody or list), or enter + --enter-delay for anything else.
+ * `ready`: the data is in (or failed). The entrance stays on until the data is in and its last row has come in;
+ * then it switches off, so later changes (tabs, filters, sort, search) never replay it.
+ * `cards`: how many stat cards (0 = none); `tabs`: the page has tabs. They set when the tabs and rows start.
+ */
+export const ENTRANCE = { duration: 500, filters: 60, cardsAt: 120, cardGap: 60, rowGap: 40, staggeredRows: 10 } as const;
+
+export function useEntrance(ready: boolean, { cards = 0, tabs = false }: { cards?: number; tabs?: boolean } = {}) {
+  const [on, setOn] = useState(true);
+  const afterCards = cards > 0 ? ENTRANCE.cardsAt + ENTRANCE.cardGap * cards : ENTRANCE.cardsAt;
+  const tabsAt = afterCards;
+  const rowsAt = tabs ? tabsAt + ENTRANCE.cardGap : afterCards;
+  const lastRowDone = rowsAt + ENTRANCE.rowGap * (ENTRANCE.staggeredRows - 1) + ENTRANCE.duration;
+  useEffect(() => {
+    if (!ready || !on) return;
+    const t = window.setTimeout(() => setOn(false), lastRowDone + 50);
+    return () => window.clearTimeout(t);
+  }, [ready, on, lastRowDone]);
+  return {
+    on,
+    attrs: {
+      "data-entering": on ? "" : undefined,
+      style: { "--enter-tabs": `${tabsAt}ms`, "--enter-rows": `${rowsAt}ms` } as CSSProperties,
+    },
+  };
+}
+
+/** For a list that changes with tabs / filters / sort / search: key it by `key` and add this class, so after the
+ * first change it crossfades (150ms, .motion-fade) instead of popping. Never on the first paint (the entrance does that). */
+export function useSwapFade(key: string): string {
+  const first = useRef(key);
+  const changed = useRef(false);
+  if (key !== first.current) changed.current = true;
+  return changed.current ? "motion-fade" : "";
+}
 
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

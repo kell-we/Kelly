@@ -1,6 +1,6 @@
 /**
  * Available / Away (user menu). Away = no new requests are assigned to you, and you're not pinged.
- * You can still take a request yourself (Assign to me): that's your own choice.
+ * Auto-assign skips you, and the team leader can't reassign requests to you (lib/owners, lib/store).
  *
  * Kept here, in memory, for everyone (not per signed-in person), so after "Switch user" Mai sees that Hoa is Away.
  * Resets on refresh, like all fake data. The api has nothing for it yet (to ask Kelly when it's real).

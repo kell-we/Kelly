@@ -10,7 +10,8 @@ import type {
 
 export const products: Product[] = [
   { id: "p-wl", name: "White Label" },
-  { id: "p-tta", name: "TikTok Ads agency account" },
+  // Ecomdy's ad accounts. One product name everywhere: "Ads account" (Bel, 14 Dec).
+  { id: "p-tta", name: "Ads account" },
   // Partner products with real names (Brightway's new requests use these).
   { id: "p-topup", name: "Top-up" },
   { id: "p-ads", name: "Ads account" },
@@ -22,12 +23,13 @@ export const products: Product[] = [
   // Nova Growth's own products.
   { id: "p-nova-billing", name: "Billing" },
   { id: "p-nova-topup", name: "Top-up" },
+  { id: "p-nova-ads", name: "Ads account" },
 ];
 
 /** Two made-up white-label partners, so the privacy rule can be tested. */
 export const partners: Partner[] = [
   { id: "pt-bright", name: "Brightway Ads", productIds: ["p-wl", "p-topup", "p-ads", "p-billing"] },
-  { id: "pt-nova", name: "Nova Growth", productIds: ["p-wl", "p-nova-billing", "p-nova-topup"] },
+  { id: "pt-nova", name: "Nova Growth", productIds: ["p-wl", "p-nova-billing", "p-nova-topup", "p-nova-ads"] },
 ];
 
 export const agents: Agent[] = [
@@ -597,8 +599,8 @@ export const conversations: Conversation[] = [
   // Another partner's customer. Brightway must NOT see this one.
   {
     id: "c-7", title: "Add a teammate to an ad account", summary: "Customer wants to add a teammate to their ad account.",
-    customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-wl"], accountId: "AC-10419" },
-    productId: "p-wl", partnerId: "pt-nova", handledBy: "partner", escalation: null,
+    customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-nova-ads"], accountId: "AC-10419" },
+    productId: "p-nova-ads", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
     createdAt: "2026-12-07T00:30:00Z", updatedAt: "2026-12-07T00:30:05Z",
@@ -916,6 +918,279 @@ export const conversations: Conversation[] = [
       { id: "m-53", conversationId: "c-14", from: "team", agentId: "a-hoa", text: "Your account stays blocked: The statement doesn't show the card owner's name. Send a full statement with your name on it.", sentAt: "2026-12-03T02:00:00Z" },
     ],
   },
+  // ---------- More of Ecomdy's own customers: Urgent and Low, so the urgency sort shows (Bel, 14 Dec). ----------
+  // Urgent (rule: Ads stopped after a payment), Open: nobody has replied yet.
+  {
+    id: "c-29", title: "Ads stopped after a top-up", summary: "Customer topped up their ad account, but their ads stopped running right after.",
+    customer: { email: "vinh.cao@example.com", knownAccount: true, productIds: ["p-tta"], accountId: "AC-20188" },
+    productId: "p-tta", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-07T02:00:00Z", updatedAt: "2026-12-07T02:06:00Z",
+    messages: [
+      { id: "m-120", conversationId: "c-29", from: "customer", text: "I topped up my ad account and my ads stopped running right after.", sentAt: "2026-12-07T02:00:00Z" },
+      { id: "m-121", conversationId: "c-29", from: "bot", text: "Ads can pause while a new top-up is checked. They usually start again within a few minutes.", sentAt: "2026-12-07T02:02:00Z" },
+      { id: "m-122", conversationId: "c-29", from: "customer", text: "It's been over an hour and they're still stopped. I still need help.", sentAt: "2026-12-07T02:04:00Z" },
+      { id: "m-123", conversationId: "c-29", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-07T02:06:00Z" },
+    ],
+  },
+  // Urgent (rule: Payment charged twice or failed), In progress (Minh replied) and late.
+  {
+    id: "c-30", title: "Charged twice for one invoice", summary: "Customer's card was charged twice for the same invoice.",
+    customer: { email: "thu.ha@example.com", knownAccount: true, productIds: ["p-ecomdy-billing"], accountId: "AC-20193" },
+    productId: "p-ecomdy-billing", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "waiting_for_team",
+    assigneeId: "a-minh", appealId: null,
+    createdAt: "2026-12-07T02:00:00Z", updatedAt: "2026-12-07T02:08:00Z",
+    messages: [
+      { id: "m-124", conversationId: "c-30", from: "customer", text: "My card was charged twice for the same invoice.", sentAt: "2026-12-07T02:00:00Z" },
+      { id: "m-125", conversationId: "c-30", from: "bot", text: "A second charge is often a hold that drops off in 3–5 working days. Billing → History shows which ones went through.", sentAt: "2026-12-07T02:02:00Z" },
+      { id: "m-126", conversationId: "c-30", from: "customer", text: "Both went through. I still need help.", sentAt: "2026-12-07T02:04:00Z" },
+      { id: "m-127", conversationId: "c-30", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-07T02:06:00Z" },
+      { id: "m-128", conversationId: "c-30", from: "team", agentId: "a-minh", text: "Hi Thu, I can see both charges. I'm checking with our payment provider and will update you here.", sentAt: "2026-12-07T02:08:00Z" },
+    ],
+  },
+  // Low (rule: How-to question), Open.
+  {
+    id: "c-31", title: "How to export a campaign report", summary: "Customer wants to export their Ecomdy Media campaign report as a file.",
+    customer: { email: "bao.lam@example.com", knownAccount: true, productIds: ["p-media"], accountId: "AC-20201" },
+    productId: "p-media", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "general", status: "waiting_for_team",
+    assigneeId: null, appealId: null,
+    createdAt: "2026-12-07T02:00:00Z", updatedAt: "2026-12-07T02:06:00Z",
+    messages: [
+      { id: "m-129", conversationId: "c-31", from: "customer", text: "How do I export my campaign report?", sentAt: "2026-12-07T02:00:00Z" },
+      { id: "m-130", conversationId: "c-31", from: "bot", text: "Open Reports, pick the campaign, then choose Download.", sentAt: "2026-12-07T02:02:00Z" },
+      { id: "m-131", conversationId: "c-31", from: "customer", text: "I don't see Download, only Share. I still need help.", sentAt: "2026-12-07T02:04:00Z" },
+      { id: "m-132", conversationId: "c-31", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-07T02:06:00Z" },
+    ],
+  },
+  // ---------- Solved this week and last week (admin Overview: "Solved this week" + "Last week: X") ----------
+  // Bot couldn't help → a person replied → the customer confirmed. Times are moved to this / last week below.
+  {
+    id: "c-32", title: "Top-up showing the wrong amount", summary: "Customer's top-up showed less than they paid. Hoa found the fee line and fixed the balance.",
+    customer: { email: "mai.ngo@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10612" },
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "solved",
+    assigneeId: "a-hoa", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-133", conversationId: "c-32", from: "customer", text: "My top-up shows less than I paid.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-134", conversationId: "c-32", from: "bot", text: "Top-ups show the amount after fees. Balance → History lists each fee.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-135", conversationId: "c-32", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-136", conversationId: "c-32", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-137", conversationId: "c-32", from: "team", agentId: "a-hoa", text: "Hi Mai, a fee was taken twice by mistake. I've added it back: your balance is right now.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-138", conversationId: "c-32", from: "customer", text: "I can see it now. Thanks!", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-33", title: "Can't add a teammate to the ad account", summary: "Customer couldn't add a teammate. Mai sent the invite from the admin side.",
+    customer: { email: "tien.dang@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10634" },
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "solved",
+    assigneeId: "a-mai", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-139", conversationId: "c-33", from: "customer", text: "I can't add my teammate to our ad account.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-140", conversationId: "c-33", from: "bot", text: "Go to Ad account → Members → Invite, and enter their email.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-141", conversationId: "c-33", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-142", conversationId: "c-33", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-143", conversationId: "c-33", from: "team", agentId: "a-mai", text: "Hi Tien, the invite button was hidden for your role. I've sent the invite for you: your teammate has an email now.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-144", conversationId: "c-33", from: "customer", text: "They're in. Thank you!", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-34", title: "Need a copy of last month's invoice", summary: "Customer needed last month's invoice again. Hoa resent it.",
+    customer: { email: "yen.phan@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10655" },
+    productId: "p-billing", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "general", status: "solved",
+    assigneeId: "a-hoa", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-145", conversationId: "c-34", from: "customer", text: "I need last month's invoice again.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-146", conversationId: "c-34", from: "bot", text: "You can download invoices in Billing → Invoices.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-147", conversationId: "c-34", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-148", conversationId: "c-34", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-149", conversationId: "c-34", from: "team", agentId: "a-hoa", text: "Hi Yen, I've sent last month's invoice to your email. It's also in Billing → Invoices.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-150", conversationId: "c-34", from: "customer", text: "Got it, thanks.", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-35", title: "Bank transfer top-up not showing", summary: "Customer's bank transfer top-up hadn't arrived. Mai matched the transfer and added it.",
+    customer: { email: "long.vu@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10671" },
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "solved",
+    assigneeId: "a-mai", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-151", conversationId: "c-35", from: "customer", text: "My bank transfer top-up isn't in my balance.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-152", conversationId: "c-35", from: "bot", text: "Bank transfers can take up to 1 working day.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-153", conversationId: "c-35", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-154", conversationId: "c-35", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-155", conversationId: "c-35", from: "team", agentId: "a-mai", text: "Hi Long, your transfer had the wrong reference, so I matched it by hand. It's in your balance now.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-156", conversationId: "c-35", from: "customer", text: "Perfect, thanks!", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-36", title: "How to rename an ad account", summary: "Customer asked how to rename their ad account. Hoa explained the steps.",
+    customer: { email: "kim.tran@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10688" },
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "solved",
+    assigneeId: "a-hoa", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-157", conversationId: "c-36", from: "customer", text: "How do I change my ad account's name?", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-158", conversationId: "c-36", from: "bot", text: "Open Ad account → Settings → Name.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-159", conversationId: "c-36", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-160", conversationId: "c-36", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-161", conversationId: "c-36", from: "team", agentId: "a-hoa", text: "Hi Kim, the name field is under Ad account → Settings → General. Names can be changed once a month.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-162", conversationId: "c-36", from: "customer", text: "Done, thanks.", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-37", title: "Receipt for a card top-up", summary: "Customer needed a receipt for a card top-up. Mai sent it.",
+    customer: { email: "hieu.le@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10702" },
+    productId: "p-billing", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "general", status: "solved",
+    assigneeId: "a-mai", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-163", conversationId: "c-37", from: "customer", text: "I need a receipt for my card top-up.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-164", conversationId: "c-37", from: "bot", text: "Receipts are in Balance → History: open the top-up and choose Receipt.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-165", conversationId: "c-37", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-166", conversationId: "c-37", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-167", conversationId: "c-37", from: "team", agentId: "a-mai", text: "Hi Hieu, I've sent the receipt to your email.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-168", conversationId: "c-37", from: "customer", text: "Thanks!", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-38", title: "Card top-up failed twice", summary: "Customer's card top-up failed twice. Hoa found the card limit and the customer topped up again.",
+    customer: { email: "nga.bui@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10719" },
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "solved",
+    assigneeId: "a-hoa", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-169", conversationId: "c-38", from: "customer", text: "My card top-up failed twice.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-170", conversationId: "c-38", from: "bot", text: "A failed top-up is often a card limit. Try a smaller amount or another card.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-171", conversationId: "c-38", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-172", conversationId: "c-38", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-173", conversationId: "c-38", from: "team", agentId: "a-hoa", text: "Hi Nga, your bank blocked it as an unusual payment. Once you approve it in your bank app, it'll go through.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-174", conversationId: "c-38", from: "customer", text: "Approved it and it worked. Thanks!", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-39", title: "How to copy a campaign", summary: "Customer asked how to copy a campaign in Ads Manager. Linh explained the steps.",
+    customer: { email: "duy.ho@example.com", knownAccount: true, productIds: ["p-ads-manager"], accountId: "AC-20233" },
+    productId: "p-ads-manager", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "general", status: "solved",
+    assigneeId: "a-linh", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-175", conversationId: "c-39", from: "customer", text: "How do I copy a campaign?", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-176", conversationId: "c-39", from: "bot", text: "Open the campaign and choose More → Duplicate.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-177", conversationId: "c-39", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-178", conversationId: "c-39", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-179", conversationId: "c-39", from: "team", agentId: "a-linh", text: "Hi Duy, Duplicate is under the ⋯ menu on the campaign row. It copies the ads too.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-180", conversationId: "c-39", from: "customer", text: "Found it, thanks.", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-40", title: "Invoice sent to the wrong email", summary: "Customer's invoices went to an old email. Minh changed the billing email.",
+    customer: { email: "trang.do@example.com", knownAccount: true, productIds: ["p-ecomdy-billing"], accountId: "AC-20247" },
+    productId: "p-ecomdy-billing", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "general", status: "solved",
+    assigneeId: "a-minh", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-181", conversationId: "c-40", from: "customer", text: "My invoices go to an old email.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-182", conversationId: "c-40", from: "bot", text: "You can change the billing email in Billing → Details.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-183", conversationId: "c-40", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-184", conversationId: "c-40", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-185", conversationId: "c-40", from: "team", agentId: "a-minh", text: "Hi Trang, I've changed your billing email and resent this month's invoice.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-186", conversationId: "c-40", from: "customer", text: "Thanks, got it.", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-41", title: "Campaign report in the wrong currency", summary: "Customer's report showed USD instead of VND. Linh changed the report currency.",
+    customer: { email: "phat.nguyen@example.com", knownAccount: true, productIds: ["p-media"], accountId: "AC-20259" },
+    productId: "p-media", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "general", status: "solved",
+    assigneeId: "a-linh", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-187", conversationId: "c-41", from: "customer", text: "My campaign report is in USD, not VND.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-188", conversationId: "c-41", from: "bot", text: "Report currency follows your account settings.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-189", conversationId: "c-41", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-190", conversationId: "c-41", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-191", conversationId: "c-41", from: "team", agentId: "a-linh", text: "Hi Phat, I've set your reports to VND. Next week's report will use it.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-192", conversationId: "c-41", from: "customer", text: "Great, thank you.", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-42", title: "Card charged but payment failed", summary: "Customer was charged but the payment showed as failed. Minh confirmed the refund.",
+    customer: { email: "ha.vo@example.com", knownAccount: true, productIds: ["p-ecomdy-billing"], accountId: "AC-20266" },
+    productId: "p-ecomdy-billing", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "solved",
+    assigneeId: "a-minh", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-193", conversationId: "c-42", from: "customer", text: "I was charged but it says the payment failed.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-194", conversationId: "c-42", from: "bot", text: "A failed payment is usually refunded by the bank in 3–5 working days.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-195", conversationId: "c-42", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-196", conversationId: "c-42", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-197", conversationId: "c-42", from: "team", agentId: "a-minh", text: "Hi Ha, the payment never settled, so the bank has released it. You'll see it back in 3 working days.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-198", conversationId: "c-42", from: "customer", text: "OK, thanks.", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-43", title: "How to add a payment card", summary: "Customer asked how to add a card to their ad account. Linh explained the steps.",
+    customer: { email: "quynh.lam@example.com", knownAccount: true, productIds: ["p-tta"], accountId: "AC-20278" },
+    productId: "p-tta", partnerId: null, handledBy: "ecomdy", escalation: null,
+    entry: "product_chat", issueType: "ad_account", status: "solved",
+    assigneeId: "a-linh", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-199", conversationId: "c-43", from: "customer", text: "How do I add a new card?", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-200", conversationId: "c-43", from: "bot", text: "Open Billing → Payment methods → Add card.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-201", conversationId: "c-43", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-202", conversationId: "c-43", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-203", conversationId: "c-43", from: "team", agentId: "a-linh", text: "Hi Quynh, Add card is under Billing → Payment methods. The new card can be set as default there.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-204", conversationId: "c-43", from: "customer", text: "Done, thanks!", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-44", title: "Top-up arrived late", summary: "Customer's top-up was late. Tuan confirmed it arrived.",
+    customer: { email: "son.mai@example.com", knownAccount: true, productIds: ["p-nova-topup"], accountId: "AC-30115" },
+    productId: "p-nova-topup", partnerId: "pt-nova", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "payment", status: "solved",
+    assigneeId: "a-tuan", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-205", conversationId: "c-44", from: "customer", text: "My top-up from this morning isn't there.", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-206", conversationId: "c-44", from: "bot", text: "Card top-ups show straight away; bank transfers can take up to 1 working day.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-207", conversationId: "c-44", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-208", conversationId: "c-44", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-209", conversationId: "c-44", from: "team", agentId: "a-tuan", text: "Hi Son, it's in your balance now. The bank sent it a few hours late.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-210", conversationId: "c-44", from: "customer", text: "Yes, I see it. Thanks!", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
+  {
+    id: "c-45", title: "Change company name on new invoices", summary: "Customer wanted a new company name on invoices. Vy updated it.",
+    customer: { email: "khang.ly@example.com", knownAccount: true, productIds: ["p-nova-billing"], accountId: "AC-30128" },
+    productId: "p-nova-billing", partnerId: "pt-nova", handledBy: "partner", escalation: null,
+    entry: "product_chat", issueType: "general", status: "solved",
+    assigneeId: "a-vy", appealId: null,
+    createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
+    messages: [
+      { id: "m-211", conversationId: "c-45", from: "customer", text: "Can you change the company name on my invoices?", sentAt: "2026-12-01T03:00:00Z" },
+      { id: "m-212", conversationId: "c-45", from: "bot", text: "You can change billing details in Billing → Details.", sentAt: "2026-12-01T03:01:00Z" },
+      { id: "m-213", conversationId: "c-45", from: "customer", text: "That didn't help. I still need help.", sentAt: "2026-12-01T03:03:00Z" },
+      { id: "m-214", conversationId: "c-45", from: "bot", text: "I've passed this to the team. They'll reply here.", sentAt: "2026-12-01T03:04:00Z" },
+      { id: "m-215", conversationId: "c-45", from: "team", agentId: "a-vy", text: "Hi Khang, I've updated the company name. All new invoices will show it.", sentAt: "2026-12-01T03:10:00Z" },
+      { id: "m-216", conversationId: "c-45", from: "customer", text: "Thanks a lot.", sentAt: "2026-12-01T03:14:00Z" },
+    ],
+  },
 ];
 
 export const blocks: AccountBlock[] = [
@@ -1118,6 +1393,9 @@ moveRequest("c-20", "updated", businessHoursAgo(2));           // Linh asked 2 h
 moveRequest("c-21", "updated", businessHoursAgo(20));          // Solved a few days ago
 moveRequest("c-22", "lastCustomer", businessHoursAgo(4));      // Appeal (Ecomdy Appeals, later)
 moveRequest("c-3", "updated", businessHoursAgo(6));            // Linh replied, waiting to hear back
+moveRequest("c-29", "lastCustomer", businessHoursAgo(0.5));    // Urgent, Open, due in ~30m
+moveRequest("c-30", "lastCustomer", businessHoursAgo(2));      // Urgent, Minh replied, ~1h late
+moveRequest("c-31", "lastCustomer", businessHoursAgo(1));      // Low, Open, due in ~23h
 
 // Escalated to Ecomdy. Ecomdy's reply clock starts when it was escalated (targets: payment 4 h, ad account / general 8 h).
 moveRequest("c-23", "escalation", businessHoursAgo(3));        // Brightway, escalated 3 h ago: Ecomdy due in ~5 h
@@ -1133,6 +1411,40 @@ function autoEscalated(id: ID, teamTargetHours: number, lateHours: number, escal
 }
 autoEscalated("c-26", 8, 8.5, 2);   // Brightway: 8.5 h past its 8 h target, escalated 2 h ago: Ecomdy due in ~6 h
 autoEscalated("c-27", 4, 9, 1);     // Nova: 9 h past its 4 h target, escalated 1 h ago: Ecomdy due in ~3 h // Open, ~10 h late: over the 8 h limit, auto-escalated      // Appeal, decide by in ~18 h
+
+// Solved requests: this week (between Monday 00:00 and now, UTC+7) and last week, so "Solved this week" and
+// "Last week: X" on the admin Overview are never 0 on any day. Brightway: 3 + 4. Ecomdy: 2 + 3. Nova: 1 + 1.
+/** Monday 00:00 of this week on the working clock (UTC+7). */
+function weekStart(now: Date = new Date()): Date {
+  const shift = WORK.utcOffsetHours * 3600_000;
+  const local = new Date(now.getTime() + shift);
+  const weekday = (local.getUTCDay() + 6) % 7; // 0 = Monday
+  local.setUTCHours(0, 0, 0, 0);
+  return new Date(local.getTime() - weekday * 86400_000 - shift);
+}
+/** Solved this week: `share` of the way from Monday 00:00 to now (0–1). */
+function solvedThisWeek(id: ID, share: number) {
+  const start = weekStart().getTime();
+  moveRequest(id, "updated", new Date(start + (Date.now() - start) * share));
+}
+/** Solved last week: `daysBefore` (1–7) days before this Monday, at 10:00. */
+function solvedLastWeek(id: ID, daysBefore: number) {
+  moveRequest(id, "updated", new Date(weekStart().getTime() - daysBefore * 86400_000 + 10 * 3600_000));
+}
+solvedThisWeek("c-32", 0.3);
+solvedThisWeek("c-33", 0.55);
+solvedThisWeek("c-34", 0.8);
+solvedLastWeek("c-35", 2);
+solvedLastWeek("c-36", 3);
+solvedLastWeek("c-37", 4);
+solvedLastWeek("c-38", 6);
+solvedThisWeek("c-39", 0.4);
+solvedThisWeek("c-40", 0.7);
+solvedLastWeek("c-41", 2);
+solvedLastWeek("c-42", 3);
+solvedLastWeek("c-43", 5);
+solvedThisWeek("c-44", 0.5);
+solvedLastWeek("c-45", 4);
 
 // Answer library: "last used" and "last asked" stay fresh on any day (ba-7 and ba-3 are the old ones).
 const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();

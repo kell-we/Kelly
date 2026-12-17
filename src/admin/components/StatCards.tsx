@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useMounted } from "../lib/motion";
 import { statLabel, type StatId } from "../lib/stats";
 import s from "./StatCards.module.css";
@@ -8,7 +9,7 @@ import s from "./StatCards.module.css";
  * plain white with a soft shadow; number + label; an icon square and a short note at the bottom, in the tile's colour.
  * On hover (and keyboard focus) a tile glows in its own colour and lifts 2px.
  * Tiles with an `id` filter the list (a real button, aria-pressed when on: the glow stays, with a 2px border);
- * one without is plain info (Avg first reply, the Common issues tiles).
+ * one without is plain info (Avg first reply, the Common issues tiles). A tile with `to` is a link (Overview: opens the list).
  */
 export interface StatCard {
   id?: StatId;
@@ -18,24 +19,26 @@ export interface StatCard {
   note?: string;
   /** Icon for an info tile (no `id`). Default: the speech bubble. */
   icon?: ReactNode;
+  /** Link to the list the number came from (Overview). */
+  to?: string;
 }
 
-/** Colour by meaning: late = red (grey at 0), solved = green, the rest = main colour. */
+/** Colour by meaning: late / urgent = red (grey at 0), solved = green, the rest = main colour. */
 function toneOf(c: StatCard): string {
-  if (c.id === "late") return Number(c.value) > 0 ? s.red : s.grey;
+  if (c.id === "late" || c.id === "urgent") return Number(c.value) > 0 ? s.red : s.grey;
   if (c.id === "solved") return s.green;
   return s.main;
 }
 
-export function StatCards({ cards, active = null, onToggle }: { cards: StatCard[]; active?: StatId | null; onToggle?: (id: StatId) => void }) {
+export function StatCards({ cards, active = null, onToggle, className }: { cards: StatCard[]; active?: StatId | null; onToggle?: (id: StatId) => void; className?: string }) {
   const mounted = useMounted(); // no fade on the first paint, only on changes
   return (
-    <div className={s.tiles} style={tileCount(cards.length)} role="group" aria-label="Summary">
+    <div className={className ? `${s.tiles} ${className}` : s.tiles} style={tileCount(cards.length)} role="group" aria-label="Summary">
       {cards.map((c) => {
         const body = (
           <>
             <span className={s.top}>
-              {/* key: a changed number (e.g. after Assign to me) fades in quickly. */}
+              {/* key: a changed number (e.g. after a reassign) fades in quickly. */}
               <ChangeFade key={String(c.value)} animate={mounted.current} className={s.value}>{c.value}</ChangeFade>
               <span className={s.label}>{c.label}</span>
             </span>
@@ -46,6 +49,7 @@ export function StatCards({ cards, active = null, onToggle }: { cards: StatCard[
           </>
         );
         const cls = `${s.tile} ${toneOf(c)}`;
+        if (c.to) return <Link key={c.label} to={c.to} className={`${cls} ${s.clickable} ${s.link}`}>{body}</Link>;
         return c.id && onToggle ? (
           <button key={c.label} type="button" className={`${cls} ${s.clickable}`} aria-pressed={active === c.id} onClick={() => onToggle(c.id!)}>
             {body}
@@ -112,9 +116,11 @@ export const statIcons = {
 };
 
 const icons: Record<StatId | "reply", ReactNode> = {
+  urgent: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></>),
+  waiting: svg(<><circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" /></>),
   late: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
   today: svg(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>),
-  unassigned: svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 12 0v1M19 8v6M16 11h6" /></>),
+  mine: svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 12 0v1M19 8v6M16 11h6" /></>),
   solved: svg(<><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>),
   reply: svg(<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />),
 };

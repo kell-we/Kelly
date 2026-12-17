@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
 import type { ID } from "@shared/types";
-import { getActivity, useActivityVersion, type ActivityEvent, type ActivityType } from "../lib/activity";
+import { clearPrefetchedActivity, getActivity, peekPrefetchedActivity, useActivityVersion, type ActivityEvent, type ActivityType } from "../lib/activity";
 import { me } from "../lib/me";
 import s from "./RecentActivity.module.css";
 
@@ -12,10 +12,12 @@ import s from "./RecentActivity.module.css";
  *   "See all" shows up to 20 in place; the card grows and the page scrolls. One column (below 1100px): 8, natural height.
  * - New events slide in on top with a short tint highlight (off with reduced motion).
  * - aria-live="polite" is switched on only after the first load, so screen readers hear new events, not the first 8.
- * Colours: main colour + tint, greys, red only for "Late", green only for the solved check.
+ * Colours: main colour + tint, greys, green only for the solved check. No "Late" tag: urgency comes from rules, not time.
  */
 
-const SHORT = 8, LONG = 20;
+/** SHORT is exported so the welcome after sign-in can load the same first list (lib/activity prefetchActivity). */
+export const RECENT_ACTIVITY_SHORT = 8;
+const SHORT = RECENT_ACTIVITY_SHORT, LONG = 20;
 /** Every row is exactly this tall (2 one-line texts: 20 + 2 + 18), with this gap: see .row / .list in the CSS. */
 const ROW = 40, GAP = 16;
 const NARROW = "(max-width: 1099px)";
@@ -51,11 +53,14 @@ type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; items: A
 
 export function RecentActivity({ className }: { className?: string }) {
   const [expanded, setExpanded] = useState(false);
-  const [state, setState] = useState<State>({ kind: "loading" });
+  // Straight after sign-in the first list was loaded during the welcome: start filled, no grey placeholders.
+  const [prefilled] = useState(() => peekPrefetchedActivity(me, SHORT));
+  useEffect(() => { clearPrefetchedActivity(); }, []);
+  const [state, setState] = useState<State>(prefilled ? { kind: "ready", items: prefilled } : { kind: "loading" });
   const [fresh, setFresh] = useState<Set<ID>>(new Set());
   const [live, setLive] = useState(false);
-  const seen = useRef<Set<ID> | null>(null); // null until the first load
-  const newest = useRef("");
+  const seen = useRef<Set<ID> | null>(prefilled ? new Set(prefilled.map((e) => e.id)) : null); // null until the first load
+  const newest = useRef(prefilled?.[0]?.time ?? "");
   const version = useActivityVersion();
   const limit = expanded ? LONG : SHORT;
   const narrow = useNarrow();
@@ -85,7 +90,7 @@ export function RecentActivity({ className }: { className?: string }) {
   }, [limit]);
 
   // First load, then quietly on every new event or "See all".
-  const loaded = useRef(false);
+  const loaded = useRef(prefilled !== null); // prefilled: the first load is a quiet refresh
   useEffect(() => {
     const quiet = loaded.current;
     loaded.current = true;
@@ -185,8 +190,7 @@ function Row({ e, isNew, now }: { e: ActivityEvent; isNew: boolean; now: Date })
           )}
           <span className={s.reqTitle} title={e.requestTitle}>{e.requestTitle}</span>
         </span>
-        <span className={s.meta} title={`${e.type === "auto_escalated" ? "Late · " : ""}${e.partner ? `${e.partner} · ` : ""}${timeAgo(e.time, now)}`}>
-          {e.type === "auto_escalated" && <><span className={s.late}>Late</span> · </>}
+        <span className={s.meta} title={`${e.partner ? `${e.partner} · ` : ""}${timeAgo(e.time, now)}`}>
           {e.partner && <>{e.partner} · </>}
           <time dateTime={e.time}>{timeAgo(e.time, now)}</time>
         </span>

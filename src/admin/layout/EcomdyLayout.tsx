@@ -1,13 +1,13 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { isEcomdyAppeal, isEscalatedToEcomdy, requestStatus } from "../lib/requests";
-import { ECOMDY_HOME_PATH, ECOMDY_LOGIN_PATH, ECOMDY_OVERVIEW_PATH, useSession } from "../lib/session";
+import { ECOMDY_HOME_PATH, ECOMDY_OVERVIEW_PATH, PARTNER_OVERVIEW_PATH, signInPathFor, useSession } from "../lib/session";
 import { Shell, type NavItem } from "./Shell";
 import ecomdyMark from "../assets/ecomdy-logo.png";
 
 const B = ECOMDY_HOME_PATH; // "/admin/ecomdy"
 const under = (path: string) => (p: string) => p === path || p.startsWith(`${path}/`);
 
-/** Ecomdy sidebar (sitemap v2). Every page is real; Answer library and Settings reuse the partner pages. */
+/** Ecomdy sidebar (sitemap v2). Every page is real; Chatbot knowledge and Settings reuse the partner pages. */
 const nav: NavItem[] = [
   // Overview first: signing in lands here (the Inbox keeps its address).
   { to: `${B}/overview`, label: "Overview", icon: "overview", match: under(`${B}/overview`) },
@@ -20,23 +20,25 @@ const nav: NavItem[] = [
   { to: `${B}/appeals`, label: "Appeals", icon: "appeals", match: under(`${B}/appeals`),
     count: (all) => all.filter((c) => isEcomdyAppeal(c) && requestStatus(c) !== "solved").length, countLabel: "to decide" },
   { to: `${B}/common-issues`, label: "Common issues", icon: "commonIssues", match: under(`${B}/common-issues`) },
-  { to: `${B}/library`, label: "Answer library", icon: "library", match: under(`${B}/library`) },
+  { to: `${B}/library`, label: "Chatbot knowledge", icon: "library", match: under(`${B}/library`) },
   { to: `${B}/settings`, label: "Settings", icon: "settings", match: under(`${B}/settings`), adminsOnly: true },
 ];
 
 /**
  * Ecomdy staff layout: Ecomdy's own door, so it shows Ecomdy's logo.
- * Signed out → the Ecomdy staff login. Partner people → their own Inbox.
+ * Signed out → the sign-in page (/admin), which comes back here after signing in. Partner people → their own Overview.
  */
 export function EcomdyLayout() {
   const session = useSession();
-  if (!session) return <Navigate to={ECOMDY_LOGIN_PATH} replace />;
-  if (session.side === "partner") return <Navigate to="/admin" replace />;
+  const { pathname, search } = useLocation();
+  if (!session) return <Navigate to={signInPathFor(pathname, search)} replace />;
+  if (session.side === "partner") return <Navigate to={PARTNER_OVERVIEW_PATH} replace />;
   return (
     <Shell
       key={session.agentId}
       session={session}
       base={B}
+      inbox={B}
       logo={{ label: "Ecomdy logo", alt: "Ecomdy logo", brand: { mark: ecomdyMark, name: "Ecomdy", to: ECOMDY_OVERVIEW_PATH } }}
       nav={nav}
       roleLabel={session.role === "admin" ? "Ecomdy admin" : "Ecomdy agent"}

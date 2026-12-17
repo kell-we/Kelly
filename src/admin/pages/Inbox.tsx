@@ -1,26 +1,29 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
-import { api } from "@shared/api";
+import { api } from "../lib/adminApi";
 import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
-import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
+import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
+import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
+import { getRequestInfo } from "../lib/requestInfo";
+import { UrgencyPill } from "../components/UrgencyPill";
 import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
-import { appealsFor, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
+import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
-  ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, replyDueText, sortRows, sorts, statusLabel,
+  ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, redLate, replyDueText, sortRows, sorts, statusLabel,
   statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
 import { fullDateText, todayLabel } from "../lib/time";
 import {
-  avgFirstReply, inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, solvedTimes, statLabel, targetNote, type StatId,
+  inStat, isStatId, lastWeekNote, solvedTimes, statLabel, type StatId,
 } from "../lib/stats";
-import { useFlash, usePresent, useTabIndicator } from "../lib/motion";
+import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
 
 /**
@@ -28,7 +31,10 @@ import s from "./Inbox.module.css";
  * Every request the chatbot couldn't solve lands here.
  * Ecomdy sees only its own customers here (never a partner's request, not even in counts);
  * partner requests it handles go to Escalated and Appeals.
- * Tabs are the work queues; rows are sorted by reply deadline, late first, Solved at the bottom.
+ * Tabs are the work queues: Mine (the default), Waiting, Escalated, Appeals, All. No Unassigned tab and no
+ * "Assign to me": every request gets an owner from the start (auto-assign, lib/owners).
+ * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group,
+ * Solved at the bottom. No row tint; only Urgent requests show a red "Late by".
  * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2&q=…),
  * so Back from a request keeps it. The search box is in the header bar (AdminLayout) and sets ?q=.
  */
@@ -50,8 +56,8 @@ type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: 
 
 type ParamKey = "tab" | "product" | "status" | "owner" | "sort" | "page" | "stat";
 
-/** Stat cards that filter the list (Avg first reply is info only). */
-const INBOX_STATS: StatId[] = ["late", "today", "solved"];
+/** Filters from ?stat=: the 4 stat cards here (the Overview's: urgency, not time). */
+const INBOX_STATS: StatId[] = ["urgent", "waiting", "mine", "solved"];
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
@@ -61,24 +67,25 @@ function matchesSearch(row: InboxRow, q: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
+/** The chatbot knowledge dot: true when the chatbot has an answer (lib/requestInfo). Unknown (e.g. a new request) = no. */
+const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
+
 export function Inbox() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const [assigning, setAssigning] = useState<ID | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [flashId, flash] = useFlash(); // the row just assigned
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
 
   const tabs = tabsFor(me);
-  const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "unassigned";
+  const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "mine";
   // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
   const tabsRef = useTabIndicator(tab, state, params.toString());
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const sortParam = params.get("sort");
-  const sort: SortId = isSortId(sortParam) ? sortParam : "due";
+  const sort: SortId = isSortId(sortParam) ? sortParam : "urgency";
   const statusParam = params.get("status") ?? "";
   const ownerParam = params.get("owner") ?? "";
   const productParam = params.get("product") ?? "";
@@ -87,6 +94,9 @@ export function Inbox() {
   const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
+  // Entrance on first load (lib/motion); later tab / filter / sort / search changes only crossfade the list.
+  const entrance = useEntrance(state.kind !== "loading", { cards: 4, tabs: true });
+  const listFade = useSwapFade(params.toString());
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -161,26 +171,6 @@ export function Inbox() {
     tabRefs.current[next.id]?.focus();
   }
 
-  /** Split view's toast is the plain "Assigned to you." (the row stays selected in its place). */
-  async function assignToMe(id: ID, okText = `Request #${id} is now yours. Find it in Mine.`) {
-    setAssigning(id);
-    setNotice(null);
-    try {
-      const updated = await requests.assignToMe(id);
-      setState((st) =>
-        st.kind === "ready"
-          ? { ...st, data: { ...st.data, conversations: st.data.conversations.map((c) => (c.id === id ? updated : c)) } }
-          : st,
-      );
-      setNotice({ kind: "ok", text: okText });
-      flash(id);
-    } catch (e) {
-      setNotice({ kind: "error", text: errorText(e) });
-    } finally {
-      setAssigning(null);
-    }
-  }
-
   function openRow(e: MouseEvent<HTMLTableRowElement>, id: ID) {
     // Links and buttons inside the row do their own thing.
     if ((e.target as HTMLElement).closest("a, button")) return;
@@ -200,7 +190,6 @@ export function Inbox() {
     // "· Away" next to anyone who's Away (user menu): no new requests go to them.
     { value: me.agentId, label: withAway(`${data?.team.find((a) => a.id === me.agentId)?.firstName ?? "Me"} (you)`, me.agentId) },
     ...others.map((a) => ({ value: a.id, label: withAway(a.firstName, a.id) })),
-    { value: "none", label: "Unassigned" },
     // Ecomdy's Inbox has no "Ecomdy team" owner: that's everyone here.
     ...(isEcomdy ? [] : [{ value: "escalation", label: ESCALATION_OWNER }]),
   ];
@@ -222,7 +211,6 @@ export function Inbox() {
   );
   // Stat cards count the rows the dropdowns and search leave; a clicked card then narrows the table and tab counts too.
   const statCount = (id: StatId) => dropdownFiltered.filter((r) => inStat(r, id, solved.get(r.id) ?? null, now)).length;
-  const shownIds = new Set(dropdownFiltered.map((r) => r.id));
   const filtered = stat ? dropdownFiltered.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)) : dropdownFiltered;
   const counts = Object.fromEntries(tabs.map((t) => [t.id, filtered.filter((r) => inTab(r, t.id, me.agentId)).length])) as Record<TabId, number>;
   const rows = sortRows(filtered.filter((r) => inTab(r, tab, me.agentId)), sort);
@@ -244,9 +232,9 @@ export function Inbox() {
   );
 
   return (
-    <main className={`${s.inbox} ${s.listPage}`}>
+    <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={s.header}>
-        <div className={s.titleBlock}>
+        <div className={`${s.titleBlock} enter-title`}>
           <h1>{isEcomdy ? "Ecomdy Inbox" : "Inbox"}</h1>
           <p className={s.subtitle}>
             {data && `${openCount} open ${openCount === 1 ? "request" : "requests"} · `}{todayLabel()}
@@ -259,34 +247,36 @@ export function Inbox() {
           )}
         </div>
         {data && (
-          <div className={s.filters}>
+          <div className={`${s.filters} enter-filters`}>
             <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...shownProducts.map((p) => ({ value: p.id, label: p.name }))]} />
             <Dropdown chip label="Status" value={status} onChange={(v) => setParam("status", v)}
               options={[{ value: "", label: "All statuses" }, ...statuses.map((st) => ({ value: st, label: statusLabel[st] }))]} />
             <Dropdown chip label="Owner" value={owner} onChange={(v) => setParam("owner", v)} options={ownerOptions} />
-            <Dropdown chip label="Sort" value={sort} onChange={(v) => setParam("sort", v === "due" ? null : v)}
+            <Dropdown chip label="Sort" value={sort} onChange={(v) => setParam("sort", v === "urgency" ? null : v)}
               options={sorts.map((x) => ({ value: x.id, label: x.label }))} />
           </div>
         )}
       </header>
 
-      {state.kind === "loading" && <StatCardsLoading labels={[statLabel.late, statLabel.today, statLabel.solved, "Avg first reply"]} />}
+      {state.kind === "loading" && <StatCardsLoading labels={[statLabel.urgent, statLabel.waiting, statLabel.mine, statLabel.solved]} />}
       {data && (
         <StatCards
+          className="enter-cards"
           active={stat}
           onToggle={toggleStat}
           cards={[
+            // The Overview's 4 cards, same rules (lib/stats inStat), so with no filters on the numbers match it.
             // Notes use the same rows as the numbers (dropdowns and search applied).
-            { id: "late", label: statLabel.late, value: statCount("late"), note: oldestLateNote(dropdownFiltered, now) },
-            { id: "today", label: statLabel.today, value: statCount("today"), note: nextDueNote(dropdownFiltered, now) },
+            { id: "urgent", label: statLabel.urgent, value: statCount("urgent"), note: "Reply to these first" },
+            { id: "waiting", label: statLabel.waiting, value: statCount("waiting"), note: "Paused until they reply" },
+            { id: "mine", label: statLabel.mine, value: statCount("mine"), note: `${dropdownFiltered.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length} urgent` },
             { id: "solved", label: statLabel.solved, value: statCount("solved"), note: lastWeekNote(dropdownFiltered, solved, now) },
-            { label: "Avg first reply", value: avgFirstReply(conversations.filter((c) => shownIds.has(c.id))), note: targetNote(data.targets) },
           ]}
         />
       )}
 
-      <div className={s.tabsRow}>
+      <div className={`${s.tabsRow} enter-tabs`}>
       <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Request queues">
         {tabs.map((t, i) => (
           <button
@@ -331,6 +321,7 @@ export function Inbox() {
         {state.kind === "loading" && <LoadingTable />}
 
         {data && view === "split" && (
+          <div className="enter-list" style={{ minWidth: 0 }}>
           <SplitView
             rows={splitRows}
             team={data.team}
@@ -338,34 +329,32 @@ export function Inbox() {
             now={now}
             hrefFor={(id) => `${base}/requests/${id}`}
             backSearch={backSearch}
-            canAssign={(r) => r.canAssign}
-            assigningId={assigning}
-            onAssign={(id) => assignToMe(id, "Assigned to you.")}
             notify={(text) => setNotice({ kind: "ok", text })}
             empty={emptyNode}
+            titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
+            metaAfter={(r) => <UrgencyPill urgency={r.urgency} dot />}
           />
+          </div>
         )}
 
-        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass}`}>{emptyNode}</div>}
+        {data && view === "table" && rows.length === 0 && <div className={`${s.empty} ${listMorphClass} enter-list`}>{emptyNode}</div>}
 
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
           <div className={`${s.card} ${listMorphClass}`}>
-            <table className={s.table}>
+            <table className={`${s.table} ${s.withUrgency}`}>
               <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
               <Head />
-              <tbody>
+              {/* Rows come in one by one on first load; after that a change of tab / filter / page crossfades. */}
+              <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {pageRows.map((r) => (
                   <Row
                     key={r.id}
                     row={r}
                     now={now}
-                    assigning={assigning === r.id}
                     backSearch={backSearch}
                     base={base}
-                    onAssign={() => assignToMe(r.id)}
                     onOpen={(e) => openRow(e, r.id)}
-                    flash={flashId === r.id}
                   />
                 ))}
               </tbody>
@@ -389,6 +378,9 @@ export function Inbox() {
             </footer>
           </div>
         )}
+
+        {/* What the dot before each title means (Table and Split). */}
+        {data && rows.length > 0 && <KnowledgeLegend />}
       </section>
     </main>
   );
@@ -398,6 +390,7 @@ function Head() {
   return (
     <thead>
       <tr>
+        <th scope="col">Urgency</th>
         <th scope="col">Request</th>
         <th scope="col">Customer email</th>
         <th scope="col">Product</th>
@@ -409,35 +402,25 @@ function Head() {
   );
 }
 
-function Row({ row, now, assigning, backSearch, base, onAssign, onOpen, flash }: {
-  flash: boolean;
-  row: InboxRow; now: Date; assigning: boolean; backSearch: string; base: string; onAssign: () => void; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+function Row({ row, now, backSearch, base, onOpen }: {
+  row: InboxRow; now: Date; backSearch: string; base: string; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   const dueText = replyDueText(row, now);
-  const owner = row.assigneeId === me.agentId && row.ownerLabel !== "—" ? `${row.ownerLabel} (you)` : row.ownerLabel;
   return (
-    <tr className={[s.row, row.overdue && s.late, row.status === "solved" && s.solvedRow, flash && "motion-flash"].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={[s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+      {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
+      <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
-      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} product={row.productName} meta={`#${row.id}`} />
+      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} meta={<span className={s.metaLine}>#{row.id}</span>}
+        dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
-      <td>
-        {/* Nobody owns it: only the button (no "—" before it). */}
-        {row.canAssign ? (
-          <Button variant="secondary" className={s.small} loading={assigning} loadingLabel="Assigning…" onClick={onAssign}>
-            Assign to me
-          </Button>
-        ) : (
-          <span>
-            {row.ownerLabel === ESCALATION_OWNER && <span className={s.lock}><LockIcon /> </span>}
-            {owner}
-            {row.ownerLabel === ESCALATION_OWNER && <span className="sr-only"> (handled by Ecomdy, view only)</span>}
-          </span>
-        )}
-      </td>
+      {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
+      <td><OwnerName row={row} /></td>
       <td className={s.due} title={row.dueAt ? `Due ${fullDateText(row.dueAt)}` : undefined}>
-        {row.overdue ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+        {/* Red "Late by" only for Urgent (urgency, not time); Normal and Low stay grey. No row tint. */}
+        {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
       </td>
     </tr>
   );
@@ -446,13 +429,13 @@ function Row({ row, now, assigning, backSearch, base, onAssign, onOpen, flash }:
 function LoadingTable() {
   return (
     <div className={s.card}>
-      <table className={s.table} aria-busy="true">
+      <table className={`${s.table} ${s.withUrgency}`} aria-busy="true">
         <caption className="sr-only">Loading requests…</caption>
         <Head />
         <tbody aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 6 }, (_, j) => (
+              {Array.from({ length: 7 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

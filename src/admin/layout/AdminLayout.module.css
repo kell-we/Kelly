@@ -104,8 +104,7 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 }
 .navItem { position: relative; min-width: 0; }
 
-.navLink,
-.collapseBtn {
+.navLink {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -176,12 +175,27 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 /* Grey placeholder while the Inbox count loads. */
 .countLoading { flex: none; animation: shimmer 1.2s ease-in-out infinite; width: 24px; height: 20px; border-radius: var(--radius-round); background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
 
-/* Collapse button: at the bottom, quieter than the links. */
+/*
+ * Logo row (top of the sidebar): the logo takes the room, the collapse button sits on its right, centred on the
+ * logo's 48px height. Collapsed (48px wide inside): the logo shows only its mark, and the button goes under it.
+ */
+.logoRow { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.logoRow > :first-child { flex: 1; min-width: 0; }
+.collapsed .logoRow { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.collapseWrap { position: relative; display: flex; flex: none; justify-content: center; }
+/* Collapse button: a quiet 32px square, the same chevrons as before. */
 .collapseBtn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--color-text-secondary);
   cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 .collapseBtn:hover { background: var(--color-main-light); color: var(--color-text); }
 /* « turns into » with the width change (same 250ms; after the labels when closing). */
@@ -189,7 +203,8 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 .collapsed .chevron { transform: rotate(180deg); transition-delay: 120ms; }
 
 /* Collapsed only: the name in a small dark tooltip on hover or keyboard focus. Links keep their own text name. */
-.tip {
+.tip,
+.collapseTip {
   position: absolute;
   top: 50%;
   left: calc(100% + var(--space-3));
@@ -207,7 +222,9 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), visibility 0s linear var(--motion-fast);
 }
 .collapsed .navItem:hover > .tip,
-.collapsed .navItem:has(:focus-visible) > .tip {
+.collapsed .navItem:has(:focus-visible) > .tip,
+.collapseWrap:hover > .collapseTip,
+.collapseWrap:has(:focus-visible) > .collapseTip {
   visibility: visible;
   opacity: 1;
   transform: translate(0, -50%);
@@ -269,4 +286,8 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 /* Straight after a real sign-in (lib/welcome): the admin fades in once, 250ms. Instant with reduced motion (theme.css). */
 /* Own keyframes: CSS Modules renames names used in this file, so theme.css's admin-fade-in can't be used here. */
 @keyframes shell-fade-in { from { opacity: 0; } to { opacity: 1; } }
-.signInFade { animation: shell-fade-in var(--motion-slow, 250ms) var(--ease-out) backwards; }
+/* Straight after the welcome: the sidebar and top bar fade in; the page itself plays its entrance (lib/motion). */
+.signInFade .sidebar, .signInFade .topbar { animation: shell-fade-in var(--motion-slow, 250ms) var(--ease-out) backwards; }
+
+/* Top bar, right side: the notifications bell, then the user menu. */
+.topRight { display: flex; align-items: center; gap: var(--space-2); }

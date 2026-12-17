@@ -2,13 +2,18 @@ import { dueDateText, fullDateText, lateByText } from "../lib/time";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, ChatLog } from "@shared/components";
-import { api, canAct, NotFoundError } from "@shared/api";
+import { api, canAct, NotFoundError } from "../lib/adminApi";
 import type {
   AccountBlock, Agent, Appeal, Conversation, ID, InternalNote, Message, Partner, Product, ReplyTimeTarget, SavedReply,
 } from "@shared/types";
 import { AppealCard } from "../components/AppealCard";
-import { Dropdown } from "../components/Dropdown";
 import { SendBackModal } from "../components/SendBackModal";
+import { ChangeUrgencyModal } from "../components/ChangeUrgencyModal";
+import { OwnerName } from "../components/OwnerName";
+import { ReassignModal } from "../components/ReassignModal";
+import { isTeamLeader, ownerOf } from "../lib/owners";
+import { UrgencyPill } from "../components/UrgencyPill";
+import { changeUrgency, scopeOfRequest, urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
@@ -16,15 +21,14 @@ import { StatusPill } from "../components/StatusPill";
 import { activityFrom, addActivity } from "../lib/activity";
 import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
-import { withAway } from "../lib/presence";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
-import { basePath, me } from "../lib/me";
+import { basePath, inboxPath, me } from "../lib/me";
 import {
-  ESCALATION_OWNER, accountNote, ecomdySection, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, replyDueText, requestPath, requestStatus,
+  ESCALATION_OWNER, accountNote, ecomdySection, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
-import { scrollIntoViewGently, usePresent } from "../lib/motion";
+import { scrollIntoViewGently, useEntrance, usePresent } from "../lib/motion";
 import s from "./RequestDetail.module.css";
 
 /**
@@ -34,7 +38,8 @@ import s from "./RequestDetail.module.css";
  *
  * A7b · Escalated request (Ecomdy, /admin/ecomdy/escalated/:id): the same page for a partner request escalated to
  * Ecomdy. Adds "Why it came up" + "What the partner tried", the FULL history (partner staff as "Hoa · Brightway Ads",
- * partner notes in their own colour), Assign to teammate, Reply & solve and Send back to partner.
+ * partner notes in their own colour), Reply & solve and Send back to partner.
+ * Owner: every request has one from the start (auto-assign, lib/owners). Only the team leader sees Reassign.
  * Ecomdy's own internal notes never show on the partner side.
  *
  * A7e · Ecomdy appeal (/admin/ecomdy/appeals/:id): the A4 appeal page for a block Ecomdy placed, on its own customer
@@ -127,11 +132,13 @@ function RequestDetail({ id }: { id: ID }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const toast = usePresent(notice); // fades out for 150ms after it's cleared
-  const [busy, setBusy] = useState<"assign" | "solve" | null>(null);
+  const [busy, setBusy] = useState<"solve" | null>(null);
+  const [reassignOpen, setReassignOpen] = useState(false);
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
   const [botOpen, setBotOpen] = useState(false);
   const [sendBackOpen, setSendBackOpen] = useState(false);
+  const [urgencyOpen, setUrgencyOpen] = useState(false);
   const version = useRequestsVersion();
   const location = useLocation();
   const navigate = useNavigate();
@@ -152,7 +159,7 @@ function RequestDetail({ id }: { id: ID }) {
   const isNew = (x: ID) => seen.current !== null && !seen.current.has(x);
   // Ecomdy opens partner requests from Escalated (A7b) and appeals from Appeals (A7e); everything else belongs to the Inbox.
   const page = location.pathname.includes("/escalated/") ? "escalated" : location.pathname.includes("/appeals/") ? "appeals" : "inbox";
-  const listPath = page === "inbox" ? basePath() : `${basePath()}/${page}`;
+  const listPath = page === "inbox" ? inboxPath() : `${basePath()}/${page}`;
   const listName = page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
   // Back to the list with the same tab and filters the admin came from.
   const backTo = `${listPath}${(location.state as { from?: string } | null)?.from ?? ""}`;
@@ -182,7 +189,7 @@ function RequestDetail({ id }: { id: ID }) {
     });
   }
 
-  async function act(kind: "assign" | "solve", run: () => Promise<Conversation>, ok: string) {
+  async function act(kind: "solve", run: () => Promise<Conversation>, ok: string) {
     setBusy(kind);
     setNotice(null);
     try {
@@ -196,6 +203,9 @@ function RequestDetail({ id }: { id: ID }) {
       setBusy(null);
     }
   }
+
+  // Entrance when the request first shows (lib/motion): title, actions, then each column's blocks one by one.
+  const entrance = useEntrance(state.kind !== "loading");
 
   if (state.kind === "loading") return <Loading backTo={backTo} listName={listName} />;
   if (state.kind === "notFound") {
@@ -235,29 +245,33 @@ function RequestDetail({ id }: { id: ID }) {
   const isEscalated = c.escalation?.state === "escalated" && c.handledBy !== me.side;
   const solved = status === "solved";
   const decided = isDecided(appeal);
-  // White-label hint (partner customers): above Unblock / Keep block and above the reply box.
-  const customerSeesHint = partnerCustomer && mine && !solved && !decided;
+  // White-label hint (partner customers: on the partner's own screens, and on Ecomdy's when it handles one):
+  // above Unblock / Keep block and above the reply box.
+  const customerSeesHint = (me.side === "partner" || partnerCustomer) && mine && !solved && !decided;
   // A4: only the team that placed the block decides, and only once.
   const canDecide = mine && Boolean(appeal) && !decided && block?.blockedBy === me.side;
   const blockedByName = !block ? "—" : block.blockedBy !== me.side ? "Ecomdy" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? (me.side === "ecomdy" ? "Ecomdy team" : "Your team"); // matches the Appeals list
   const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
   const staffReplied = hasRealReply(c); // a question from "Ask for more info" doesn't count
   const dueText = replyDueText(row);
-  const owner = row.assigneeId === me.agentId && mine ? `${row.ownerLabel} (you)` : row.ownerLabel;
-
-  const canAssign = mine && !c.assigneeId && !solved && !escalatedView;
-  // A7b: Ecomdy takes an unowned escalated request in one click (next to "Assign to teammate").
-  const canAssignEscalated = me.side === "ecomdy" && escalatedView && mine && !c.assigneeId && !solved;
+  // Urgency: from the rule the chatbot matched, or changed by hand. A partner's rule text stays on the partner's
+  // side: Ecomdy sees the urgency on a partner request, not the partner's internal rule.
+  const urg = urgencyOf(c);
+  const ruleText = partnerCustomer ? "Set by the partner's urgency rules" : urg.rule.text;
+  const changedBy = (agentId: ID) => {
+    const a = agents.find((x) => x.id === agentId);
+    if (!a) return ESCALATION_OWNER;
+    if (a.team !== me.side) return me.side === "partner" ? ESCALATION_OWNER : `${a.firstName} · ${partnerName}`;
+    return a.id === me.agentId ? `${a.firstName} (you)` : a.firstName;
+  };
+  const canChangeUrgency = mine && !solved && !decided;
+  // Every request has an owner from the start (auto-assign). Only the team leader can Reassign, with a reason.
+  const ownerInfo = mine ? ownerOf(c) : null;
+  const canReassign = mine && isTeamLeader(me) && !solved && !decided;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
   const canSolve = mine && !solved && status !== "blocked" && !escalatedView; // Ecomdy uses Reply & solve
-  // A7b: Linh / Minh (joined teammates only).
-  const assignOptions = [
-    { value: "", label: "Unassigned" },
-    // "· Away": the store refuses new requests for someone who's Away (you can still take one yourself).
-    ...team.filter(isActiveMember).map((a) => ({ value: a.id, label: withAway(a.id === me.agentId ? `${a.firstName} (you)` : a.firstName, a.id) })),
-  ];
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
   const noReplyReason = isEscalated
@@ -272,10 +286,10 @@ function RequestDetail({ id }: { id: ID }) {
   const lastStaffReply = lastRealReply(c);
 
   return (
-    <main className={s.page}>
+    <main className={s.page} {...entrance.attrs}>
       {/* ---------- 1. Top bar ---------- */}
       <header className={s.topbar}>
-        <div className={s.heading}>
+        <div className={`${s.heading} enter-title`}>
           <BackLink to={backTo} label={listName} />
           <h1 className={s.title}>{row.title}</h1>
           <dl className={s.meta}>
@@ -287,12 +301,12 @@ function RequestDetail({ id }: { id: ID }) {
                 <dd className={s.handledBy}><span aria-hidden="true">🔒 </span>Handled by Ecomdy · view only</dd>
               )}
             </div>
-            <div><dt>Owner</dt><dd>{owner}</dd></div>
+            <div><dt>Owner</dt><dd><OwnerName row={row} /></dd></div>
             {!solved && !decided && !ecomdyAppeal && (
               <div>
                 <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
-                {/* Same as the lists: red "Late by …" (no icon) or grey; the full date on hover. */}
-                <dd className={row.overdue ? s.late : s.dueGrey} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
+                {/* Same as the lists: red "Late by …" only for Urgent (appeals: when the decision is late), else grey; the full date on hover. */}
+                <dd className={(c.appealId ? row.overdue : redLate(row)) ? s.late : s.dueGrey} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
                   {c.appealId && row.dueAt ? (
                     row.overdue ? <>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {dueDateText(row.dueAt)})</span></> : dueDateText(row.dueAt)
                   ) : dueText}
@@ -300,36 +314,35 @@ function RequestDetail({ id }: { id: ID }) {
               </div>
             )}
           </dl>
+          <div className={s.urgencyLine}>
+            <p className={s.urgencyRule}>
+              <UrgencyPill urgency={urg.urgency} />
+              <span>· {ruleText}</span>
+            </p>
+            {canChangeUrgency && (
+              <Button variant="secondary" className={s.smallBtn} onClick={() => setUrgencyOpen(true)}>Change urgency</Button>
+            )}
+          </div>
+          {urg.change && (
+            <p className={s.urgencyChange}>
+              Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}: {urg.change.reason}
+            </p>
+          )}
+          {ownerInfo?.reassign && (
+            <p className={s.urgencyChange}>
+              Reassigned by {changedBy(ownerInfo.reassign.byAgentId)}: {ownerInfo.reassign.reason}
+            </p>
+          )}
         </div>
 
         {mine && (
-          <div className={s.actionsWrap}>
-          {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{CUSTOMER_SEES}</p>}
+          <div className={`${s.actionsWrap} enter-filters`}>
+          {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{customerSees()}</p>}
           <div className={s.actions}>
-            {canAssign && (
-              <Button variant="secondary" loading={busy === "assign"} loadingLabel="Assigning…"
-                onClick={() => act("assign", () => requests.assignToMe(c.id), "Assigned to you.")}>
-                Assign to me
-              </Button>
-            )}
+            {canReassign && <Button variant="secondary" onClick={() => setReassignOpen(true)}>Reassign</Button>}
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
             {escalatedView && !solved && (
               <div className={s.escalatedActions}>
-                {canAssignEscalated && (
-                  <Button variant="secondary" loading={busy === "assign"} loadingLabel="Assigning…"
-                    onClick={() => act("assign", () => requests.assignToMe(c.id), "Assigned to you.")}>
-                    Assign to me
-                  </Button>
-                )}
-                <Dropdown
-                  label="Assign to teammate"
-                  value={c.assigneeId ?? ""}
-                  options={assignOptions}
-                  onChange={(v) => {
-                    const who = v === me.agentId ? "you" : team.find((a) => a.id === v)?.firstName ?? "";
-                    act("assign", () => requests.assignTo(c.id, v || null), v ? `Assigned to ${who}.` : "Nobody owns it now.");
-                  }}
-                />
                 <Button variant="secondary" onClick={() => setSendBackOpen(true)}>Send back to partner</Button>
               </div>
             )}
@@ -397,7 +410,7 @@ function RequestDetail({ id }: { id: ID }) {
 
       <div className={s.columns}>
         {/* ---------- 2. Middle ---------- */}
-        <div className={s.main}>
+        <div className={`${s.main} enter-rows`}>
           {appeal && (
             <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf}
               decideBy={ecomdyAppeal && row.dueAt ? { text: row.overdue ? lateByText(row.dueAt) : dueDateText(row.dueAt), late: row.overdue, full: fullDateText(row.dueAt) } : null} />
@@ -455,7 +468,7 @@ function RequestDetail({ id }: { id: ID }) {
             </ChatLog>
           </section>
 
-          {customerSeesHint && <p className={s.customerSees}>{CUSTOMER_SEES}</p>}
+          {customerSeesHint && <p className={s.customerSees}>{customerSees()}</p>}
           <ReplyBox
             canReply={mine && !solved && !decided}
             sendVariant={canDecide ? "secondary" : "primary"}
@@ -472,7 +485,7 @@ function RequestDetail({ id }: { id: ID }) {
         </div>
 
         {/* ---------- 3. Right panel ---------- */}
-        <aside className={s.side}>
+        <aside className={`${s.side} enter-rows`}>
           <section className={s.nextAction} aria-labelledby="next-title">
             <h2 id="next-title" className="admin-label">Next action</h2>
             <p>{nextAction(me, c, team, appeal)}</p>
@@ -527,6 +540,33 @@ function RequestDetail({ id }: { id: ID }) {
         }}
       />
 
+      {ownerInfo && (
+        <ReassignModal
+          open={reassignOpen}
+          people={team.filter(isActiveMember)}
+          currentId={ownerInfo.agentId}
+          meId={me.agentId}
+          onClose={() => setReassignOpen(false)}
+          onSave={async (agentId, reason) => {
+            await requests.reassign(c, agentId, reason);
+            setReassignOpen(false);
+            const who = team.find((a) => a.id === agentId)?.firstName ?? "them";
+            setNotice({ kind: "ok", text: agentId === me.agentId ? "Reassigned to you." : `Reassigned to ${who}. They get a notification.` });
+          }}
+        />
+      )}
+
+      <ChangeUrgencyModal
+        open={urgencyOpen}
+        current={urg.urgency}
+        scope={scopeOfRequest(c)}
+        onClose={() => setUrgencyOpen(false)}
+        onSave={async (to, reason) => {
+          changeUrgency(c, to, reason, me.agentId);
+          setUrgencyOpen(false);
+          setNotice({ kind: "ok", text: `Urgency changed to ${urgencyLabel[to]}. The reply time follows it.` });
+        }}
+      />
       <SendBackModal
         open={sendBackOpen}
         partnerName={partnerName}
@@ -567,11 +607,11 @@ function RequestDetail({ id }: { id: ID }) {
         answer={lastStaffReply}
         onClose={() => setBotOpen(false)}
         onAdd={async ({ question, answer }) => {
-          // Shows in Answer library → Chatbot answers as "From request #c-…".
+          // Shows in Chatbot knowledge (type: Chatbot answers) as "From request #c-…".
           await library.createAnswer(me, { question, alsoMatches: [], answer, issueType: c.issueType, productId: c.productId, fromConversationId: c.id });
           addActivity(activityFrom(me, "added_to_chatbot", c));
           setBotOpen(false);
-          setNotice({ kind: "ok", text: "Added to chatbot answers. Find it in Answer library." });
+          setNotice({ kind: "ok", text: "Added to chatbot answers. Find it in Chatbot knowledge." });
         }}
       />
     </main>
@@ -580,8 +620,14 @@ function RequestDetail({ id }: { id: ID }) {
 
 // ---------- Pieces ----------
 
-/** White label: a partner's customer never sees Ecomdy's name or the staff member's. */
-const CUSTOMER_SEES = "Customer sees: Support team (your name and Ecomdy stay hidden)";
+/**
+ * White label: a partner's customer never sees Ecomdy's name or the staff member's.
+ * Partner screens never name Ecomdy, so there it only says the name stays hidden.
+ */
+const customerSees = () =>
+  me.side === "partner"
+    ? "Customer sees: Support team (your name stays hidden)"
+    : "Customer sees: Support team (your name and Ecomdy stay hidden)";
 
 /** "Decide by" for appeals: a real date, e.g. "Wed 9 Dec, 17:00". */
 
@@ -710,7 +756,7 @@ function eventText(e: ChatEvent, nameOf: (agentId: ID) => string | null): string
   switch (e.kind) {
     case "passed": return "Passed to the team";
     case "appeal_sent": return "Appeal sent";
-    case "assigned": { const who = e.agentId ? nameOf(e.agentId) : null; return who ? `Assigned to ${who}` : null; }
+    case "assigned": { const who = e.agentId ? nameOf(e.agentId) : null; return who ? `${e.auto ? "Auto-assigned" : "Assigned"} to ${who}` : null; }
     case "escalated": return "Escalated to Ecomdy";
     case "sent_back": return "Sent back to partner";
     case "solved": return "Solved";

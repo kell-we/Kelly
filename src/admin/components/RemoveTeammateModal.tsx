@@ -4,7 +4,7 @@ import type { Agent } from "@shared/types";
 import { Modal } from "./Modal";
 import s from "./LibraryForm.module.css";
 
-/** Confirm before removing a teammate (A6). Their open requests go back to Unassigned. */
+/** Confirm before removing a teammate (A6). Their open requests are auto-assigned to the least busy teammate left. */
 export function RemoveTeammateModal({ agent, openCount, onClose, onRemove }: {
   agent: Agent | null;
   /** How many open requests they own; null while counting. */
@@ -57,7 +57,7 @@ export function RemoveTeammateModal({ agent, openCount, onClose, onRemove }: {
                 ? "Checking their requests…"
                 : openCount === 0
                   ? `${name} owns no open requests.`
-                  : `${name}'s ${openCount} open ${openCount === 1 ? "request goes" : "requests go"} back to Unassigned.`}
+                  : `${name}'s ${openCount} open ${openCount === 1 ? "request goes" : "requests go"} to the least busy teammate (auto-assign).`}
             </p>
           </>
         )}

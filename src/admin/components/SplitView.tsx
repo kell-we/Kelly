@@ -5,7 +5,8 @@ import { canAct } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID } from "@shared/types";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
-import { firstCustomerMessage, nextAction, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
+import { firstCustomerMessage, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
+import { OwnerName } from "./OwnerName";
 import { StatusPill } from "./StatusPill";
 import s from "./SplitView.module.css";
 
@@ -141,21 +142,22 @@ export interface SplitRow extends InboxRow {
   partnerName?: string;
 }
 
-export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAssign, assigningId, onAssign, notify, empty, whyText }: {
+export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notify, empty, whyText, titleDot, metaAfter }: {
   rows: SplitRow[];
   team: Agent[];
   appeals?: Map<ID, Appeal>;
   now: Date;
   hrefFor: (id: ID) => string;
   backSearch: string;
-  canAssign: (row: SplitRow) => boolean;
-  assigningId: ID | null;
-  onAssign: (id: ID) => void;
   notify: (text: string) => void;
   /** Shown in the list when the tab has no requests (e.g. "No requests match these filters." + Clear filters). */
   empty: ReactNode;
   /** Ecomdy Escalated: an Escalated row shows this reason as plain text instead of its (repeated) status pill. */
   whyText?: (row: SplitRow) => string;
+  /** Inbox only: something before each title in the list (the chatbot knowledge dot). */
+  titleDot?: (row: SplitRow) => ReactNode;
+  /** Something after the #id · product line (the urgency pill). */
+  metaAfter?: (row: SplitRow) => ReactNode;
 }) {
   const navigate = useNavigate();
   const wide = useWide();
@@ -166,7 +168,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
   const lastIndex = useRef(0);
   const mounted = useMounted(); // the first preview comes in with the view switch (theme.css), not its own fade
 
-  // The picked row, or (if it left the list, e.g. assigned out of Unassigned) the row now in its place. First row on open.
+  // The picked row, or (if it left the list, e.g. solved out of Mine) the row now in its place. First row on open.
   let index = rows.findIndex((r) => r.id === pickedId);
   if (index < 0) index = Math.min(lastIndex.current, rows.length - 1);
   lastIndex.current = Math.max(0, index);
@@ -261,7 +263,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
             )}
             {rows.map((r) => {
               const isSel = r.id === selected?.id;
-              const late = r.overdue && !r.done;
+              const late = redLate(r); // red only for Urgent (Normal and Low: grey)
               return (
                 <li
                   key={r.id}
@@ -275,8 +277,18 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
                 >
                   <span className={s.tile} aria-hidden="true">{tileLetter(r.productName, r.title)}</span>
                   <span className={s.text}>
-                    <span className={s.title} title={r.title}>{r.title}</span>
-                    <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                    {titleDot ? (
+                      <span className={s.titleLine}>{titleDot(r)}<span className={s.title} title={r.title}>{r.title}</span></span>
+                    ) : (
+                      <span className={s.title} title={r.title}>{r.title}</span>
+                    )}
+                    {metaAfter ? (
+                      <span className={s.metaLine}>
+                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>{metaAfter(r)}
+                      </span>
+                    ) : (
+                      <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                    )}
                   </span>
                   <span className={s.side}>
                     {/* Escalated page: the reason replaces the Escalated pill; other statuses keep their pill there. */}
@@ -303,8 +315,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
         <section className={s.preview} aria-label="Request preview" aria-live="polite">
           {selected ? (
             <Preview key={selected.id} animate={mounted.current} row={selected} team={team} appeals={appeals} now={now} href={hrefFor(selected.id)}
-              backSearch={backSearch} canAssign={canAssign(selected)} assigning={assigningId === selected.id}
-              onAssign={() => onAssign(selected.id)} onCopy={() => copyLink(selected.id)} />
+              backSearch={backSearch} onCopy={() => copyLink(selected.id)} />
           ) : (
             <p className={s.previewEmpty}>Nothing here. Pick another tab.</p>
           )}
@@ -314,22 +325,18 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, canAs
   );
 }
 
-function Preview({ animate, row, team, appeals, now, href, backSearch, canAssign, assigning, onAssign, onCopy }: {
+function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }: {
   animate: boolean; row: SplitRow; team: Agent[]; appeals?: Map<ID, Appeal>; now: Date; href: string; backSearch: string;
-  canAssign: boolean; assigning: boolean; onAssign: () => void; onCopy: () => void;
+  onCopy: () => void;
 }) {
   const c = row.conversation;
   const appeal = c.appealId ? appeals?.get(c.appealId) : undefined;
-  const late = row.overdue && !row.done;
+  const late = redLate(row); // red only for Urgent (Normal and Low: grey)
   const due = row.done ? "Solved" : replyDueText(row, now);
-  const owner = canAssign || row.ownerLabel === "—"
-    ? "Unassigned"
-    : row.assigneeId === me.agentId ? `${row.ownerLabel} (you)` : row.ownerLabel;
   const first = firstCustomerMessage(c);
   // Handled by the other team (e.g. a partner looking at a request Ecomdy took): nothing to do here but look.
   const viewOnly = row.status === "escalated" && !canAct(me, c);
-  // One main button, from the next action: no owner → Assign to me; otherwise Open request (outline when view only).
-  const showAssign = canAssign && !viewOnly;
+  // One main button: Open request (outline when view only). Every request already has an owner (auto-assign).
   const [fade] = useState(animate); // decided once, so a later re-render never replays it
 
   return (
@@ -380,7 +387,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, canAssign
         </div>
         <div className={s.tileBox}>
           <dt className={s.label}>Owner</dt>
-          <dd className={s.tileValue}>{owner}</dd>
+          <dd className={s.tileValue}><OwnerName row={row} /></dd>
         </div>
         <div className={s.tileBox}>
           <dt className={s.label}>Product</dt>
@@ -411,12 +418,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, canAssign
         </div>
         <div className={s.actions}>
           {viewOnly && <span className={s.viewOnly}><span aria-hidden="true">🔒 </span>View only</span>}
-          {showAssign && (
-            <button type="button" className={s.primaryBtn} onClick={onAssign} disabled={assigning} aria-busy={assigning}>
-              {assigning ? "Assigning…" : "Assign to me"}
-            </button>
-          )}
-          <Link to={href} state={{ from: backSearch }} className={showAssign || viewOnly ? s.outlineBtn : s.primaryBtn}>Open request</Link>
+          <Link to={href} state={{ from: backSearch }} className={viewOnly ? s.outlineBtn : s.primaryBtn}>Open request</Link>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { api } from "@shared/api";
+import { api } from "../lib/adminApi";
 import type { Agent, Conversation } from "@shared/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Modal } from "../components/Modal";
@@ -9,8 +9,10 @@ import { UserMenu } from "../components/UserMenu";
 import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { isAway, setAway } from "../lib/presence";
-import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal } from "../lib/settings";
-import { inInbox, requestStatus } from "../lib/requests";
+import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal, unsavedPage } from "../lib/settings";
+import { inInbox, requestPath, requestStatus } from "../lib/requests";
+import { isRead, markRead, notificationsFor } from "../lib/notifications";
+import { NotificationBell } from "../components/NotificationBell";
 import { signOut, switchUser, type Session } from "../lib/session";
 import { clearJustSignedIn, isJustSignedIn } from "../lib/welcome";
 import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib/sidebar";
@@ -36,8 +38,10 @@ export interface NavItem {
 
 interface ShellProps {
   session: Session;
-  /** Where this side's admin lives: "/admin" or "/admin/ecomdy". Its Inbox is here. */
+  /** Where this side's pages live (a prefix): "/admin" or "/admin/ecomdy". */
   base: string;
+  /** This side's Inbox: "/admin/inbox" (partner; /admin is the sign-in page) or "/admin/ecomdy". */
+  inbox: string;
   /**
    * Grey logo box until a real file is added. `brand` (Ecomdy side only, never partners: white label):
    * the logo mark + the name, linking to `to`. `to` (partner side): the logo box links to the Overview.
@@ -57,7 +61,7 @@ const SWITCH = "switch:"; // + the person's id
  * The admin shell both sides share: sidebar (logo, links, Inbox count) + header bar (search, name with
  * Sign out) + page. Loads the admin style guide (theme.css). Each side's layout passes its own logo and links.
  */
-export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
+export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps) {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -69,6 +73,9 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
   const [pendingNav, setPendingNav] = useState<string | null>(null);
   /** This side's team: the user menu's email and the Switch user list. */
   const [team, setTeam] = useState<Agent[]>([]);
+  // This side's requests, for the bell (worked out in lib/notifications: only your own, never the other side's).
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [, setReadTick] = useState(0); // re-render after "read" changes
   /** The signed-in person's organisation: the partner's name, or "Ecomdy" (Ecomdy's own door only). */
   const [orgName, setOrgName] = useState<string | null>(session.side === "ecomdy" ? "Ecomdy" : null);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -95,7 +102,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
 
   // Name and role come with the sign-in, so they show straight away.
   const isAdmin = session.role === "admin";
-  const isInbox = (p: string) => p === base || p === `${base}/`;
+  const isInbox = (p: string) => p === inbox || p === `${inbox}/`;
 
   // Re-count whenever a request changes (Solve, a decision, auto-escalation…), so the number always matches the Inbox.
   const version = useRequestsVersion();
@@ -109,6 +116,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
         const notSolved = conversations.map(withLocal).filter((c) => inInbox(me, c) && requestStatus(c) !== "solved");
         setOpenCount(notSolved.length);
         const all = conversations.map(withLocal);
+        setConversations(all);
         setLinkCounts(Object.fromEntries(nav.flatMap((item) => (item.count ? [[item.to, item.count(all)]] : []))));
       })
       // The count is an extra: if it fails, it's hidden (a quiet re-count keeps the last number).
@@ -132,6 +140,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     return () => { live = false; };
   }, [session]);
   const roleWord = session.role === "admin" ? "Admin" : "Agent";
+  const notices = notificationsFor(me, conversations, team);
   const self = team.find((a) => a.id === session.agentId);
   const switchable = team
     .filter((a) => a.id !== session.agentId && isActiveMember(a))
@@ -145,7 +154,7 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     if (value) next.set("q", value); else next.delete("q");
     next.delete("page");
     const qs = next.toString();
-    const to = `${base}${qs ? `?${qs}` : ""}`;
+    const to = `${inbox}${qs ? `?${qs}` : ""}`;
     if (!onInbox && hasUnsaved()) { setPendingNav(to); return; }
     navigate(to, { replace: onInbox });
   }
@@ -172,13 +181,16 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     const person = team.find((a) => a.id === agentId);
     if (!person) return;
     switchUser(person);
-    navigate(base, { replace: true });
+    navigate(inbox, { replace: true });
   }
 
   function askSwitch(agentId: string) {
     if (hasUnsaved()) { setPendingNav(SWITCH + agentId); return; }
     doSwitch(agentId);
   }
+
+  // Chatbot knowledge → Chatbot settings asks "Discard your changes?" (Keep editing · Discard).
+  const chatbotUnsaved = pendingNav !== null && unsavedPage() === "chatbot";
 
   function leave() {
     const to = pendingNav;
@@ -193,7 +205,11 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
     <div className="admin-theme">
       <div className={[s.shell, collapsed && s.collapsed, fadeIn && s.signInFade].filter(Boolean).join(" ")}>
         <aside className={s.sidebar}>
-          {/* Collapsed: the logo shrinks to its mark (Ecomdy: the mark; partner: the box with its first letter). */}
+          {/*
+            Logo row: the logo, and the collapse button on its right (same height). Collapsed: only the logo's mark,
+            with the button under it (Ecomdy: the mark; partner: the box with its first letter).
+          */}
+          <div className={s.logoRow}>
           {logo.brand ? (
             <Link to={logo.brand.to} className={s.brand} aria-label={logo.brand.name} onClick={(e) => onNavClick(e, logo.brand!.to)}>
               <img className={s.brandMark} src={logo.brand.mark} alt="" />
@@ -211,12 +227,26 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
           ) : logo.url
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />
             : <div role="img" aria-label={logo.alt}><LogoBox label={logo.label} /></div>}
+            {/* The only collapse button. Chevrons point left when open, right when collapsed. Tooltip on hover / focus. */}
+            <div className={s.collapseWrap}>
+              <button
+                type="button"
+                className={s.collapseBtn}
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={toggleSidebar}
+              >
+                <span className={`${s.navIcon} ${s.chevron}`}>{chevronsIcon}</span>
+              </button>
+              <span className={s.collapseTip} aria-hidden="true">{collapsed ? "Expand sidebar" : "Collapse sidebar"}</span>
+            </div>
+          </div>
           <nav aria-label="Admin" className={s.nav}>
             <ul className={s.navList}>
               {/* Agents don't change Settings, so they don't see it. */}
               {nav.filter((item) => isAdmin || !item.adminsOnly).map((item) => {
                 const active = item.match(pathname);
-                const isInboxItem = item.to === base;
+                const isInboxItem = item.to === inbox;
                 const count = isInboxItem ? (typeof openCount === "number" ? openCount : 0) : linkCounts[item.to] ?? 0;
                 return (
                   <li key={item.to} className={s.navItem}>
@@ -253,21 +283,6 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               })}
             </ul>
           </nav>
-          <div className={s.navItem}>
-            <button
-              type="button"
-              className={s.collapseBtn}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={toggleSidebar}
-            >
-              <span className={`${s.navIcon} ${s.chevron}`}>{chevronsIcon}</span>
-              <span className={`${s.navText} ${s.fade}`} aria-hidden="true" data-sidebar-clip>
-                <span className={s.navLabel}>Collapse sidebar</span>
-              </span>
-            </button>
-            <span className={s.tip} aria-hidden="true">Expand sidebar</span>
-          </div>
         </aside>
 
         <div className={s.main}>
@@ -286,6 +301,18 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
                 onChange={(e) => search(e.target.value)}
               />
             </form>
+            <div className={s.topRight}>
+            <NotificationBell
+              notices={notices}
+              isRead={(key) => isRead(session.agentId, key)}
+              onOpen={(n) => {
+                markRead(session.agentId, [n.key]);
+                setReadTick((t) => t + 1);
+                const c = conversations.find((x) => x.id === n.requestId);
+                navigate(c ? requestPath(me, c) : `${base}/requests/${n.requestId}`);
+              }}
+              onMarkAllRead={() => { markRead(session.agentId, notices.map((n) => n.key)); setReadTick((t) => t + 1); }}
+            />
             <UserMenu
               name={session.firstName}
               role={roleLabel}
@@ -299,25 +326,26 @@ export function Shell({ session, base, logo, nav, roleLabel }: ShellProps) {
               onSwitch={askSwitch}
               onSignOut={askSignOut}
             />
+            </div>
           </header>
           <div className={s.page}>
-            {/* A new route fades in and moves up 6px (theme.css .motion-page). The sidebar and top bar stay put. */}
-            <div key={pathname} className="motion-page">
+            {/* A new route: each page plays its own entrance (lib/motion useEntrance). The sidebar and top bar stay put. */}
+            <div key={pathname}>
               <Outlet />
             </div>
           </div>
           <Modal
             open={pendingNav !== null}
-            title="Leave without saving?"
+            title={chatbotUnsaved ? "Discard your changes?" : "Leave without saving?"}
             onClose={() => setPendingNav(null)}
             actions={
               <>
-                <Button variant="secondary" onClick={leave}>Leave without saving</Button>
-                <Button onClick={() => setPendingNav(null)}>Stay</Button>
+                <Button variant="secondary" onClick={leave}>{chatbotUnsaved ? "Discard" : "Leave without saving"}</Button>
+                <Button onClick={() => setPendingNav(null)}>{chatbotUnsaved ? "Keep editing" : "Stay"}</Button>
               </>
             }
           >
-            <p>You changed some settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : pendingNav?.startsWith(SWITCH) ? "switch user" : "leave"} now, those changes are lost.</p>
+            <p>You changed some {chatbotUnsaved ? "chatbot " : ""}settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : pendingNav?.startsWith(SWITCH) ? "switch user" : "leave"} now, those changes are lost.</p>
           </Modal>
           <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
         </div>
