@@ -18,7 +18,7 @@ export function NotFoundPage({ what = "page" }: { what?: string }) {
   return (
     <div className={s.page}>
       <h1 className={s.h1}>This {what} has moved</h1>
-      <p className={s.lead}>Search for it below, or ask the assistant.</p>
+      <p className={s.lead}>Search for it below, or ask us in the chat.</p>
       <AskBox label="Search help articles" placeholder="Search help articles" value={query} onChange={setQuery} onAsk={ask} />
       <SearchMatches query={query} />
       <div className={s.links}>

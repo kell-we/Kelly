@@ -146,8 +146,20 @@ export interface Conversation {
   /** Set when this conversation is an account appeal. */
   appealId: ID | null;
   messages: Message[];
+  /**
+   * The customer's star rating, asked at the end of the chat (after "That fixed it", or when the team marks it
+   * solved). Optional: most chats won't have one. Admin view can show it on the request and in reports.
+   */
+  rating?: ConversationRating;
   createdAt: ISODate;
   updatedAt: ISODate;
+}
+
+/** 1–5 stars ("How helpful was this chat?"), plus an optional comment (offered for 1–3 stars). */
+export interface ConversationRating {
+  stars: 1 | 2 | 3 | 4 | 5;
+  comment: string | null;
+  ratedAt: ISODate;
 }
 
 // ---------- Messages ----------

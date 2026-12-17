@@ -33,7 +33,7 @@ export function SearchMatches({ query }: { query: string }) {
         {results ? `${results.length} ${results.length === 1 ? "article matches" : "articles match"}` : ""}
       </p>
       {failed ? (
-        <p className={s.note}>⚠ Couldn't search articles. You can still ask the assistant.</p>
+        <p className={s.note}>⚠ Couldn't search articles. You can still ask us in the chat.</p>
       ) : results === null ? (
         <p className={s.note}>Searching…</p>
       ) : results.length === 0 ? (
@@ -41,7 +41,7 @@ export function SearchMatches({ query }: { query: string }) {
           <span className={s.noneIcon} aria-hidden="true"><SparklesIcon size={18} /></span>
           <span className={s.noneText}>
             <span className={s.noneTitle}>No articles match “{q}”</span>
-            <span className={s.noneSub}>The assistant can still help. Press Enter or the send button to ask it.</span>
+            <span className={s.noneSub}>We can still help. Press Enter or the send button to ask in the chat.</span>
           </span>
         </div>
       ) : (

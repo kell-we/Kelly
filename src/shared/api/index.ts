@@ -12,7 +12,7 @@
  */
 import * as seed from "../mock/data";
 import type {
-  AccountBlock, AdminViewer, Agent, Appeal, Article, ArticleFeedback, BotAnswer, Conversation,
+  AccountBlock, AdminViewer, Agent, Appeal, Article, ArticleFeedback, BotAnswer, Conversation, ConversationRating,
   ConversationStatus, Customer, HandledBy, HelpService, ID, InternalNote, IssueType, LibraryScope,
   Message, MostAskedItem, Partner, Product, ReplyDue, ReplyTimeTarget, SavedReply,
 } from "../types";
@@ -206,6 +206,16 @@ export const api = {
     respond<Conversation>(() => {
       const c = mustFind(db.conversations, conversationId, "Conversation");
       c.status = solved ? "solved" : "waiting_for_team";
+      c.updatedAt = now();
+      emit(c);
+      return c;
+    }),
+
+  /** End-of-chat rating: "How helpful was this chat?" (1–5 stars, optional comment). Rating again replaces it. */
+  rateConversation: (conversationId: ID, stars: ConversationRating["stars"], comment: string | null) =>
+    respond<Conversation>(() => {
+      const c = mustFind(db.conversations, conversationId, "Conversation");
+      c.rating = { stars, comment: comment?.trim() || null, ratedAt: now() };
       c.updatedAt = now();
       emit(c);
       return c;

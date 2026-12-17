@@ -1,0 +1,351 @@
+/* Video + Why Ecomdy (Help home v2). Style guide: flat white cards with a 1px border, brand colour for accents,
+   brand red only as a small accent. */
+.head { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 640px; margin: 0 auto; }
+.eyebrow { margin: 0 0 var(--space-2); font: 600 var(--text-caption) / 1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary); }
+.h2 { margin: 0; font: 600 var(--text-h1) / 1.25 var(--font-heading); letter-spacing: -0.01em; color: var(--color-text); }
+.sub { margin: var(--space-2) 0 0; font: 400 var(--text-body) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.red { color: var(--color-brand-red, #ff003b); }
+
+/* ---------- Video ---------- */
+.video { display: grid; gap: var(--space-8); }
+/* Steps on the left (like v1's How it works), video on the right. */
+.videoSplit { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 48px; align-items: center; }
+.videoSplit .frame { max-width: none; margin: 0; }
+.side { min-width: 0; }
+.video:not(.videoSplit) .side { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 640px; margin: 0 auto; }
+
+/* Step panels: bordered white cards, the playing one gets a blue border; one progress line down their left. */
+.stepsWrap { position: relative; margin-top: var(--space-8); }
+.steps { list-style: none; margin: 0; padding: 0 0 0 var(--space-4); display: grid; gap: var(--space-2); }
+.step {
+  width: 100%; display: flex; gap: var(--space-4); padding: 20px var(--space-6); text-align: left; font: inherit; color: inherit;
+  border: 1px solid var(--color-border); border-radius: var(--radius-tile); background: var(--color-bg); cursor: pointer;
+  transition: border-color 350ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+.step:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.stepOn { border-color: var(--color-primary); }
+.stepIcon {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
+  border-radius: 50%; background: var(--color-bg-subtle); color: var(--color-text-secondary);
+  transition: background-color 350ms ease, color 350ms ease;
+}
+.stepOn .stepIcon { background: var(--color-primary-light); color: var(--color-primary); }
+.stepBody { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.stepTitle { display: flex; align-items: baseline; gap: var(--space-2); font: 600 var(--text-body) / 1.35 var(--font-heading); color: var(--color-text-secondary); transition: color 350ms ease; }
+.stepOn .stepTitle { color: var(--color-text); }
+.stepNum { font: 700 var(--text-small) / 1 var(--font-heading); color: var(--color-primary); }
+.stepText { font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.line { position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 3px; background: rgb(47 43 198 / 0.15); pointer-events: none; }
+.lineFill { position: absolute; inset: 0; border-radius: inherit; background: var(--color-primary); transform-origin: top; transform: scaleY(0); }
+@media (max-width: 1100px) { .videoSplit { grid-template-columns: 1fr; gap: 40px; } }
+@media (max-width: 767px) { .step { padding: var(--space-4); } }
+@media (prefers-reduced-motion: reduce) { .step, .stepIcon, .stepTitle { transition: none; } }
+.frame {
+  width: 100%; max-width: 960px; margin: 0 auto; aspect-ratio: 16 / 9; overflow: hidden;
+  border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-primary-light);
+}
+/* Background = the video's own light grey (#F9FAFB), so no dark edge shows at the rounded corners while it loads or plays. */
+.player { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 15px; background: var(--color-bg-subtle); }
+/* Custom controls: one bar at the bottom (play, time, progress, sound, full screen). */
+.playerFrame { position: relative; }
+.playerFrame video { cursor: pointer; }
+.full { max-width: none; border: 0; border-radius: 0; background: #000; }
+.full .player { border-radius: 0; object-fit: contain; }
+.bar {
+  position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; gap: var(--space-3);
+  height: 48px; padding: 0 var(--space-3); border-radius: 12px; background: rgb(31 41 55 / 0.82); color: #fff;
+  transition: opacity 200ms ease-out, translate 200ms ease-out;
+}
+.idle .bar { opacity: 0; translate: 0 8px; pointer-events: none; }
+.bar:focus-within { opacity: 1; translate: 0 0; pointer-events: auto; }
+.ctl {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px;
+  border: 0; border-radius: 8px; background: transparent; color: #fff; cursor: pointer;
+}
+.ctl:hover { background: rgb(255 255 255 / 0.14); }
+.ctl:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.time { flex: none; min-width: 84px; font: 500 var(--text-caption) / 1 var(--font-body); font-variant-numeric: tabular-nums; color: rgb(255 255 255 / 0.9); }
+.sound { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+/* Range inputs: thin white track, filled part white, round thumb. --fill is set from the component. */
+.seek, .vol {
+  appearance: none; -webkit-appearance: none; height: 4px; margin: 0; border-radius: 2px; cursor: pointer;
+  background: linear-gradient(to right, #fff var(--fill, 0%), rgb(255 255 255 / 0.3) var(--fill, 0%));
+}
+.seek { flex: 1; min-width: 0; }
+.vol { width: 72px; }
+.seek::-webkit-slider-thumb, .vol::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.seek::-moz-range-thumb, .vol::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.seek:focus-visible, .vol:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+@media (max-width: 767px) {
+  .bar { left: 8px; right: 8px; bottom: 8px; height: 40px; gap: var(--space-2); padding: 0 var(--space-2); }
+  .time { min-width: 0; }
+  .vol { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+.placeholder {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); height: 100%;
+}
+.play {
+  display: inline-flex; align-items: center; justify-content: center; width: 80px; height: 80px; padding-left: 4px; box-sizing: border-box;
+  border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary);
+  box-shadow: 0 0 0 12px rgb(47 43 198 / 0.08);
+}
+.soon { font: 500 var(--text-small) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+
+/* Entrance when the section scrolls into view (see VideoSection). Uses the separate translate / scale
+   properties so it never clashes with the transforms already on these parts. */
+.enter .eyebrow, .enter .h2, .enter .sub, .enter .steps > li, .enter .line, .enter .frame {
+  transition: opacity 700ms cubic-bezier(0.2, 0.8, 0.2, 1), translate 800ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale 900ms cubic-bezier(0.2, 0.8, 0.2, 1), clip-path 1000ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.enter:not(.entered) .eyebrow, .enter:not(.entered) .h2, .enter:not(.entered) .sub { opacity: 0; translate: 0 24px; }
+.enter:not(.entered) .steps > li { opacity: 0; translate: -40px 0; }
+.enter:not(.entered) .line { scale: 1 0; }
+.enter .line { transform-origin: top; }
+.enter:not(.entered) .frame { opacity: 0; translate: 0 48px; scale: 0.92; clip-path: inset(6% 6% 6% 6% round 24px); }
+.enter .frame { clip-path: inset(0 0 0 0 round 0); }
+.enter .h2 { transition-delay: 80ms; }
+.enter .sub { transition-delay: 160ms; }
+.enter .frame { transition-delay: 200ms; }
+.enter .line { transition-delay: 320ms; transition-duration: 1100ms; }
+.enter .steps > li:nth-child(1) { transition-delay: 320ms; }
+.enter .steps > li:nth-child(2) { transition-delay: 460ms; }
+.enter .steps > li:nth-child(3) { transition-delay: 600ms; }
+
+/* ---------- Why Ecomdy: two rows of reviews sliding opposite ways, with the blue/cyan glow (Kelly's favourite)
+   drifting along the bottom edge (mockup K4, user 2026-12-17). White background: the dark band was removed. ---------- */
+.why { position: relative; overflow: hidden; isolation: isolate; padding: 96px 0 104px; background: #fff; }
+.whyInner { position: relative; z-index: 3; max-width: 1312px; margin: 32px auto 0; padding: 0 var(--space-8); box-sizing: border-box; display: flex; justify-content: flex-end; }
+/* The flowing water-like light (see WaterGlow in Promo.tsx): one band behind the two review rows. It runs the
+   full width of the screen (no fade at the sides) and melts away slowly at the top and bottom with an eased,
+   many-step fade, so there's no visible edge (user, 2026-12-17). */
+.whyStage { position: relative; }
+/* The cards fade into the section's white at both screen edges: white overlays on top of the rows (not a
+   see-through fade, which let the blue glow show through the cards; user 2026-12-17). */
+.whyStage::before, .whyStage::after {
+  content: ""; position: absolute; top: -76px; bottom: -100px; width: clamp(120px, 12vw, 200px); /* covers the glow's full height */ z-index: 2; pointer-events: none;
+}
+.whyStage::before { left: 0; background: linear-gradient(to right, #fff 15%, rgb(255 255 255 / 0.8) 45%, rgb(255 255 255 / 0)); }
+.whyStage::after { right: 0; background: linear-gradient(to left, #fff 15%, rgb(255 255 255 / 0.8) 45%, rgb(255 255 255 / 0)); }
+.whyHead { position: relative; z-index: 1; margin-bottom: 48px; padding: 0 var(--space-8); }
+.whyMascot { margin-bottom: var(--space-4); }
+.whyGlow {
+  /* Organic top and bottom edges (user, 2026-12-17: "don't always make it straight; flow at different heights").
+     A solid core behind the cards, plus soft oval "swells" along the top and bottom edges. Each swell rises,
+     falls and grows on its own timing (different lengths and start points), so the edge is always wavy and
+     never moves in step. */
+  position: absolute; inset: -72px 0 -96px; z-index: 0; pointer-events: none;
+  --fade:
+    linear-gradient(to bottom, transparent 16%, rgb(0 0 0 / 0.6) 22%, #000 28%, #000 72%, rgb(0 0 0 / 0.6) 78%, transparent 84%),
+    radial-gradient(26% var(--wh1) at 8% var(--wy1), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh2) at 27% var(--wy2), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh3) at 48% var(--wy3), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh4) at 68% var(--wy4), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh5) at 90% var(--wy5), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh6) at 14% var(--wy6), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh7) at 36% var(--wy7), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh8) at 57% var(--wy8), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh9) at 79% var(--wy9), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%),
+    radial-gradient(26% var(--wh10) at 97% var(--wy10), rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.45) 45%, transparent 85%);
+  -webkit-mask-image: var(--fade); mask-image: var(--fade);
+  animation: wv1 9.0s ease-in-out 0s infinite alternate, wv2 11.5s ease-in-out -3s infinite alternate, wv3 8.2s ease-in-out -5s infinite alternate, wv4 12.6s ease-in-out -1s infinite alternate, wv5 10.1s ease-in-out -7s infinite alternate, wv6 10.8s ease-in-out -2s infinite alternate, wv7 8.7s ease-in-out -6s infinite alternate, wv8 12.1s ease-in-out -4s infinite alternate, wv9 9.6s ease-in-out -8s infinite alternate, wv10 11.2s ease-in-out -1s infinite alternate;
+}
+@property --wy1 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wh1 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy2 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wh2 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy3 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wh3 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy4 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wh4 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy5 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wh5 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy6 { syntax: "<percentage>"; inherits: false; initial-value: 84%; }
+@property --wh6 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy7 { syntax: "<percentage>"; inherits: false; initial-value: 84%; }
+@property --wh7 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy8 { syntax: "<percentage>"; inherits: false; initial-value: 84%; }
+@property --wh8 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy9 { syntax: "<percentage>"; inherits: false; initial-value: 84%; }
+@property --wh9 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@property --wy10 { syntax: "<percentage>"; inherits: false; initial-value: 84%; }
+@property --wh10 { syntax: "<percentage>"; inherits: false; initial-value: 16%; }
+@keyframes wv1 { 0% { --wy1: 24%; --wh1: 11%; } 50% { --wy1: 15%; --wh1: 17%; } 100% { --wy1: 21%; --wh1: 13%; } }
+@keyframes wv2 { 0% { --wy2: 24%; --wh2: 11%; } 50% { --wy2: 15%; --wh2: 17%; } 100% { --wy2: 21%; --wh2: 13%; } }
+@keyframes wv3 { 0% { --wy3: 24%; --wh3: 11%; } 50% { --wy3: 15%; --wh3: 17%; } 100% { --wy3: 21%; --wh3: 13%; } }
+@keyframes wv4 { 0% { --wy4: 24%; --wh4: 11%; } 50% { --wy4: 15%; --wh4: 17%; } 100% { --wy4: 21%; --wh4: 13%; } }
+@keyframes wv5 { 0% { --wy5: 24%; --wh5: 11%; } 50% { --wy5: 15%; --wh5: 17%; } 100% { --wy5: 21%; --wh5: 13%; } }
+@keyframes wv6 { 0% { --wy6: 76%; --wh6: 11%; } 50% { --wy6: 86%; --wh6: 17%; } 100% { --wy6: 80%; --wh6: 13%; } }
+@keyframes wv7 { 0% { --wy7: 76%; --wh7: 11%; } 50% { --wy7: 86%; --wh7: 17%; } 100% { --wy7: 80%; --wh7: 13%; } }
+@keyframes wv8 { 0% { --wy8: 76%; --wh8: 11%; } 50% { --wy8: 86%; --wh8: 17%; } 100% { --wy8: 80%; --wh8: 13%; } }
+@keyframes wv9 { 0% { --wy9: 76%; --wh9: 11%; } 50% { --wy9: 86%; --wh9: 17%; } 100% { --wy9: 80%; --wh9: 13%; } }
+@keyframes wv10 { 0% { --wy10: 76%; --wh10: 11%; } 50% { --wy10: 86%; --wh10: 17%; } 100% { --wy10: 80%; --wh10: 13%; } }
+@media (prefers-reduced-motion: reduce) { .whyGlow { animation: none; } }
+.whyShader { position: absolute; inset: 0; width: 100%; height: 100%; }
+.arrow {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; cursor: pointer;
+  border: 1px solid var(--color-border); border-radius: 50%; background: #fff; color: var(--color-text);
+  transition: color 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out;
+}
+.arrow:hover { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.arrow:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* The rows: solid cards right to the screen edges (no edge fade: faded cards let the glow show through them,
+   user 2026-12-17). Stop while keyboard focus is inside, or with the pause button. */
+.marqueeView {
+  position: relative; z-index: 1; display: flex; flex-direction: column; gap: 24px; overflow: hidden;
+}
+.marquee {
+  list-style: none; margin: 0; padding: 0; display: flex; width: max-content;
+  animation: marquee 45s linear infinite; /* faster (user, 2026-12-17; was 70s) */
+}
+.marqueeReverse { animation-direction: reverse; animation-duration: 52s; margin-left: -200px; }
+.marqueeView:focus-within .marquee { animation-play-state: paused; } /* keyboard users can stop it to read (pause button removed, user 2026-12-17) */
+@keyframes marquee { to { transform: translateX(-50%); } }
+.review {
+  flex: none; width: 380px; margin-right: 20px; box-sizing: border-box;
+  display: flex; flex-direction: column; padding: 24px 28px; /* smaller cards (user, 2026-12-16) */
+  border: 1px solid var(--color-border); border-radius: 20px; background: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee { animation: none; }
+  .marqueeView { overflow-x: auto; scrollbar-width: none; }
+  .marqueeReverse { margin-left: 0; }
+}
+.reviewTitle { margin: 0 0 12px; font: 600 var(--text-body) / 1.4 var(--font-heading); color: var(--color-primary); }
+.reviewQuote { flex: 1; margin: 0 0 20px; font: 400 var(--text-small) / 1.6 var(--font-body); color: var(--color-text); }
+.reviewBy { display: flex; align-items: center; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px;
+  border-radius: 50%; background: var(--color-primary-light, #eeeefc); color: var(--color-primary); font: 600 var(--text-body) / 1 var(--font-heading);
+}
+img.avatar { object-fit: cover; background: var(--color-primary-light, #eeeefc); }
+.reviewWho { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.reviewWho strong { font: 600 var(--text-body) / 1.3 var(--font-body); color: var(--color-text); }
+.reviewWho span { font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+.source { display: inline-flex; align-items: center; gap: 2px; flex: none; font: 500 var(--text-caption) / 1 var(--font-body); color: var(--color-text-secondary); text-decoration: none; }
+.source:hover { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.source:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+
+/* No hover effect on review cards: testimonials aren't interactive (user, 2026-12-17). */
+
+@media (max-width: 767px) {
+  .video { gap: var(--space-6); }
+  .h2 { font-size: var(--text-h2); }
+  .sub { font-size: var(--text-small); }
+  .play { width: 64px; height: 64px; }
+  .why { padding: 64px 0 56px; }
+  .whyInner { padding: 0 var(--space-4); margin-top: 24px; }
+  .whyHead { margin-bottom: 32px; padding: 0 var(--space-4); }
+  .marqueeView { gap: 16px; }
+  .whyStage::before, .whyStage::after { width: 32px; }
+  .review { width: 280px; margin-right: 16px; padding: 20px 22px; border-radius: 16px; }
+  .avatar { width: 40px; height: 40px; font-size: var(--text-small); }
+}
+
+/* Safari Low Power Mode: the video plays as a silent moving picture on top; a click starts the real video. */
+.still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.bar[hidden] { display: none; }
+
+/* ---------- Numbers (StatsRow) and TikTok awards (AwardsLine), both inside the Why Ecomdy section ---------- */
+/* Inside the Why Ecomdy section now (merged, 2026-12-17). */
+.track { position: relative; z-index: 3; max-width: 1120px; margin: 112px auto 0; padding: 0 var(--space-8); box-sizing: border-box; } /* clear of the glow under the reviews */
+.awardsLabel { margin: 0 0 var(--space-8); text-align: center; font: 600 var(--text-caption) / 1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-secondary); }
+.stats { position: relative; z-index: 1; list-style: none; max-width: 1120px; box-sizing: border-box; margin: 0 auto 56px; padding: 0 var(--space-8); display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-6); text-align: center; }
+.stats li { display: flex; flex-direction: column; gap: 6px; }
+.statValue { font: 700 var(--text-hero) / 1 var(--font-heading); letter-spacing: -0.02em; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+.plus { color: var(--color-brand-red, #ff003b); }
+.statLabel { font: 400 var(--text-small) / 1.4 var(--font-body); color: var(--color-text-secondary); }
+
+/* Awards: one line through the dots, brand blue (oldest) to Ecomdy red (newest); it draws in from the left. */
+.awards { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-6); }
+.award { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.awardYear { font: 600 var(--text-small) / 1 var(--font-body); color: var(--color-text-secondary); }
+.awardDot {
+  width: 14px; height: 14px; margin: 13px 0 16px; border-radius: 50%; box-sizing: border-box;
+  background: #fff; border: 3px solid var(--color-primary);
+}
+.award:nth-child(2) .awardDot { border-color: color-mix(in srgb, var(--color-primary) 67%, var(--color-brand-red, #ff003b)); }
+.award:nth-child(3) .awardDot { border-color: color-mix(in srgb, var(--color-primary) 33%, var(--color-brand-red, #ff003b)); }
+.award:nth-child(4) .awardDot { border-color: var(--color-brand-red, #ff003b); }
+.awardTitle { font: 600 var(--text-body) / 1.35 var(--font-heading); color: var(--color-text); max-width: 220px; white-space: pre-line; }
+.awardBy { margin-top: 4px; font: 400 var(--text-small) / 1.4 var(--font-body); color: var(--color-text-secondary); white-space: pre-line; }
+
+/* The line between the awards: one piece from each dot to the next, coloured from that dot's colour to the
+   next one's. */
+.award { --c: var(--color-primary); --cn: color-mix(in srgb, var(--color-primary) 67%, var(--color-brand-red, #ff003b)); }
+.award:nth-child(2) { --c: color-mix(in srgb, var(--color-primary) 67%, var(--color-brand-red, #ff003b)); --cn: color-mix(in srgb, var(--color-primary) 33%, var(--color-brand-red, #ff003b)); }
+.award:nth-child(3) { --c: color-mix(in srgb, var(--color-primary) 33%, var(--color-brand-red, #ff003b)); --cn: var(--color-brand-red, #ff003b); }
+.award:not(:last-child)::after {
+  content: ""; position: absolute; z-index: 0; left: 50%; top: 33px; width: calc(100% + var(--space-6)); height: 2px;
+  background: linear-gradient(90deg, var(--c), var(--cn)); transform-origin: left;
+}
+.awardDot { position: relative; z-index: 1; }
+
+/* Entrance, one step at a time (user, 2026-12-17): the first award appears, the line draws to the second,
+   the second appears, the line draws on, and so on to the newest. Step = 650ms. */
+.track .award > * { transition: opacity 400ms ease-out, translate 500ms cubic-bezier(0.2, 0.8, 0.2, 1), scale 400ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.track .award::after { transition: scale 450ms cubic-bezier(0.45, 0, 0.55, 1); }
+.track:not(.trackIn) .award > * { opacity: 0; translate: 0 10px; }
+.track:not(.trackIn) .awardDot { translate: none; scale: 0.3; }
+.track:not(.trackIn) .award::after { scale: 0 1; }
+.award:nth-child(1) > * { transition-delay: 150ms; }
+.award:nth-child(1)::after { transition-delay: 350ms; }
+.award:nth-child(2) > * { transition-delay: 800ms; }
+.award:nth-child(2)::after { transition-delay: 1000ms; }
+.award:nth-child(3) > * { transition-delay: 1450ms; }
+.award:nth-child(3)::after { transition-delay: 1650ms; }
+.award:nth-child(4) > * { transition-delay: 2100ms; }
+@media (prefers-reduced-motion: reduce) { .track .award > *, .track .award::after { transition: none; } }
+
+@media (max-width: 767px) {
+  .track { margin-top: 48px; padding: 0 var(--space-4); }
+  .stats { padding: 0 var(--space-4); margin-bottom: 40px; }
+  .stats { grid-template-columns: repeat(2, 1fr); row-gap: var(--space-8); }
+  .statValue { font-size: 40px; }
+  /* Awards stack; the line runs down the left through the dots. */
+  .awards { grid-template-columns: 1fr; gap: var(--space-6); }
+  .award:not(:last-child)::after { left: 6px; top: 9px; width: 2px; height: calc(100% + var(--space-6)); background: linear-gradient(180deg, var(--c), var(--cn)); transform-origin: top; }
+  .track:not(.trackIn) .award::after { scale: 1 0; }
+  .award { display: grid; grid-template-columns: 14px auto 1fr; column-gap: var(--space-4); align-items: baseline; text-align: left; }
+  .awardDot { grid-row: 1 / span 2; grid-column: 1; margin: 2px 0 0; align-self: start; }
+  .awardYear { grid-column: 2; grid-row: 1 / span 2; }
+  .awardTitle { grid-column: 3; max-width: none; white-space: normal; }
+  .awardBy { grid-column: 3; white-space: normal; }
+}
+
+/* ---------- Why Ecomdy scroll entrances (play once; see WhyEcomdy) ---------- */
+/* Heading parts and the numbers rise in one after another. Separate translate/scale properties, so they never
+   clash with other transforms (the mascot's float, the marquee). */
+.rise > * { transition: opacity 700ms ease-out, translate 800ms cubic-bezier(0.2, 0.8, 0.2, 1), scale 800ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.rise:not(.riseIn) > * { opacity: 0; translate: 0 28px; }
+.stats.rise:not(.riseIn) > * { scale: 0.9; }
+.rise > :nth-child(2) { transition-delay: 90ms; }
+.rise > :nth-child(3) { transition-delay: 180ms; }
+.rise > :nth-child(4) { transition-delay: 270ms; }
+.stats.rise > :nth-child(1) { transition-delay: 100ms; }
+.stats.rise > :nth-child(2) { transition-delay: 220ms; }
+.stats.rise > :nth-child(3) { transition-delay: 340ms; }
+.stats.rise > :nth-child(4) { transition-delay: 460ms; }
+
+/* Review rows slide in from opposite sides (the top row from the right, the bottom from the left) and the glow
+   swells up from a thin line behind them. */
+.stageEnter .marquee { transition: opacity 900ms ease-out, translate 1200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stageEnter:not(.stageIn) .marquee { opacity: 0; translate: 120px 0; }
+.stageEnter:not(.stageIn) .marqueeReverse { translate: -120px 0; }
+.stageEnter .marqueeReverse { transition-delay: 150ms; }
+/* Then, once the cards are in, the light flows in from the left like water filling the band: a long, soft front
+   edge sweeps across over about 2.6 s, easing out as it reaches the far side. */
+@property --flow { syntax: "<percentage>"; inherits: false; initial-value: 140%; }
+.stageEnter .whyShader {
+  --front: linear-gradient(to right, #000 calc(var(--flow) - 40%), rgb(0 0 0 / 0.6) calc(var(--flow) - 22%), rgb(0 0 0 / 0.2) calc(var(--flow) - 8%), transparent var(--flow));
+  -webkit-mask-image: var(--front); mask-image: var(--front);
+}
+.stageEnter:not(.stageIn) .whyShader { --flow: 0%; }
+.stageEnter.stageIn .whyShader { animation: water-in 2600ms cubic-bezier(0.33, 0, 0.15, 1) 700ms both; }
+@keyframes water-in { from { --flow: 0%; } to { --flow: 140%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise > *, .stageEnter .marquee { transition: none; }
+  .stageEnter .whyShader { animation: none !important; --flow: 140%; }
+}

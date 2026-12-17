@@ -96,7 +96,7 @@ export function AskBox({ label, placeholder, value, onChange, onAsk, shortcut, s
           />
         )}
         {beforeAsk}
-        <button type="submit" className={s.ask} aria-label="Ask the assistant" title="Ask the assistant">
+        <button type="submit" className={s.ask} aria-label="Ask" title="Ask">
           <ArrowUpIcon size={compact ? 16 : 20} />
         </button>
       </div>
