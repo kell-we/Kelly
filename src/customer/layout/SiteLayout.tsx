@@ -8,6 +8,7 @@ import logo from "../assets/ecomdy-media-logo.svg";
 import { prefetchArticleFromLink } from "../lib/articleData";
 import s from "./SiteLayout.module.css";
 import { SITE_NAME } from "../brand";
+import { appPath } from "../lib/basePath";
 
 /** Help center website (HiDY, see brand.ts) frame: skip link, top nav, page, chat launcher (D1–D5). */
 export function SiteLayout() {
@@ -78,7 +79,7 @@ function ScrollToTop() {
   useEffect(() => {
     if (!isHome(pathname)) { homeIsReady = false; return; }
     // Check the live address: the reset to the top on the next page must not overwrite the saved spot.
-    const save = () => { if (isHome(window.location.pathname)) saveHomeY(window.scrollY); };
+    const save = () => { if (isHome(appPath())) saveHomeY(window.scrollY); };
     window.addEventListener("scroll", save, { passive: true });
     return () => window.removeEventListener("scroll", save);
   }, [pathname]);

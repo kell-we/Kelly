@@ -15,6 +15,7 @@ import { useLoad } from "../lib/useLoad";
 import { useIsMobile } from "../lib/useMediaQuery";
 import s from "./HelpHome.module.css";
 import { tabTitle } from "../brand";
+import { BASE } from "../lib/basePath";
 
 /**
  * D1 Help home, v2 (supervisor feedback, 2026-12-11). v1 (Ask panel + FAQ hero, How it works, What's new) is
@@ -62,7 +63,7 @@ export function HelpHome() {
       const h = (box as HTMLElement).offsetHeight;
       const y = id === "popular" && h + 64 < room ? top - header - (room - h) / 2 : top - header - 32;
       window.scrollTo({ top: Math.max(0, y), behavior: reduce ? "auto" : "smooth" });
-      history.replaceState(history.state, "", location.pathname + location.search);
+      history.replaceState(history.state, "", BASE + location.pathname + location.search);
     };
     frame = requestAnimationFrame(go);
     return () => cancelAnimationFrame(frame);

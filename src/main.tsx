@@ -17,7 +17,7 @@ const ComponentsPage = import.meta.env.DEV
 //   /components  preview of every shared component (development only)
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         <Route path="/" element={<Navigate to="/help" replace />} />
         <Route path="/help/*" element={<CustomerRoutes />} />
