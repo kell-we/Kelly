@@ -324,7 +324,10 @@ export function TestMessage({ value, onChange, onTest, result }: {
   return (
     <form className={s.test} onSubmit={submit} role="search" aria-label="Test a customer message">
       <div className={s.testRow}>
-        <span className={s.testIcon} aria-hidden="true">✦</span>
+        {/* ✦ as an SVG, so it always shows (no font needed). */}
+        <svg className={s.testIcon} viewBox="0 0 16 16" aria-hidden="true">
+          <path fill="currentColor" d="M8 0c.5 4.3 3.7 7.5 8 8-4.3.5-7.5 3.7-8 8-.5-4.3-3.7-7.5-8-8 4.3-.5 7.5-3.7 8-8z" />
+        </svg>
         <label htmlFor={`${id}-input`} className="sr-only">Test a customer message</label>
         <input ref={inputRef} id={`${id}-input`} className={s.testInput} value={value} placeholder="Test a customer message…"
           aria-describedby={`${id}-note`} autoComplete="off" onChange={(e) => onChange(e.target.value)} />

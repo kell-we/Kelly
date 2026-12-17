@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
+import { BannerGlow, BannerSweep, popClass, useBannerWelcome, useCountUp, type BannerWelcome } from "../components/BannerWelcome";
 import { RecentActivity } from "../components/RecentActivity";
 import { StatCards, StatCardsLoading } from "../components/StatCards";
 import { OwnerName } from "../components/OwnerName";
@@ -60,6 +61,8 @@ export function Overview() {
   useEffect(() => { clearPrefetchedOverview(); }, []);
   // Entrance on first load (lib/motion), also straight after the welcome: banner, the 4 cards, the chart, then the 2 columns.
   const entrance = useEntrance(state.kind !== "loading", { cards: 4, tabs: true });
+  // Straight after sign-in only: a ~3s welcome moment on the banner and rating card (components/BannerWelcome).
+  const welcome = useBannerWelcome();
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const inbox = inboxPath();
@@ -99,7 +102,8 @@ export function Overview() {
           {data ? <p className={s.sub}>{urgentLine(data.urgentCount, data.urgentMine)}</p>
             : <span className={s.subLoading} aria-hidden="true" />}
         </div>
-        <YourRating />
+        <YourRating welcome={welcome} />
+        <BannerSweep welcome={welcome} />
       </section>
 
       {state.kind === "error" && (
@@ -149,14 +153,16 @@ export function Overview() {
  * requests they solved ("helped"). No company name, no chatbot numbers.
  * Tilted -3deg. Hover (mouse): straightens, then flips to the back after 150ms; mouse out: back to the front.
  * Touch and keyboard: tap / click / Enter / Space flips it. Reduced motion: no tilt or flip, the faces just swap (CSS).
+ * Straight after sign-in: the gold glow, star pop and count-up of components/BannerWelcome (once, ~3s).
  * Hidden for someone with no numbers yet.
  */
-function YourRating() {
+function YourRating({ welcome }: { welcome: BannerWelcome }) {
   const [flipped, setFlipped] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const descId = useId();
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const mine = getPersonStats(me.side === "ecomdy" ? "ecomdy" : me.partnerId, me.agentId);
+  const shownRating = useCountUp(mine?.avgRating ?? 0, welcome);
   if (!mine || mine.avgRating === null) return null;
   const change = ratingChange(mine);
   const changeText = change === null ? null : change === 0 ? "±0.0" : `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}`;
@@ -185,15 +191,16 @@ function YourRating() {
   return (
     <div className={`${s.rateCard} ${flipped ? s.flipped : ""}`} onPointerEnter={enter} onPointerLeave={leave}>
       <div className={s.tilt}>
+        <BannerGlow welcome={welcome} />
         <div role="button" tabIndex={0} className={s.flipper} aria-pressed={flipped} aria-label="Show last month's rating" aria-describedby={descId}
           onClick={toggle}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}>
           <div className={`${s.face} ${s.faceFront}`} aria-hidden="true">
             <span className={s.frontTop}>
-              <span className={s.starDot}>{starIcon}</span>
+              <span className={`${s.starDot} ${popClass(welcome)}`}>{starIcon}</span>
               <span className={s.frontText}>
                 <span className={s.ratingLine}>
-                  <b className={s.bigRating}>{mine.avgRating.toFixed(1)}</b> <span className={s.outOf}>/ 5</span>
+                  <b className={s.bigRating}>{shownRating.toFixed(1)}</b> <span className={s.outOf}>/ 5</span>
                   {changeText && <span className={`${s.change} ${changeClass}`}>{changeText}</span>}
                 </span>
                 <span className={s.rateLabel}>Your rating · this month</span>

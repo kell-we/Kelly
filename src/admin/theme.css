@@ -267,6 +267,20 @@
 @keyframes admin-flash { from { background-color: #eeeefc; } }
 
 /*
+ * Selected row: the ONE look for a selected row or card in every admin list (today: the Split view's left list on
+ * the Inbox, Ecomdy Inbox and Escalated, components/SplitView). Put .row-selected on whatever paints the selection.
+ * Light main colour (#EEEEFC) with a square 3px main-colour bar on the left edge; the row's text keeps its normal
+ * colours (dark title, red / blue / grey urgency, status dots), only the secondary grey steps up to the tint grey
+ * (#4B5563, ≥ 4.5:1 on #EEEEFC). Hover on other rows stays grey (#F9FAFB), so hover and selected look different.
+ */
+.admin-theme .row-selected {
+  border-radius: 0 12px 12px 0;
+  background: var(--color-main-light);
+  box-shadow: inset 3px 0 0 var(--color-main);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+
+/*
  * List view switch (Inbox, Ecomdy Inbox, Escalated): Table ⇄ Split with the View Transitions API
  * (components/SplitView: switchView). Names: request-list (table card / left column), split-preview,
  * split-highlight + split-selected (opening only), view-switch-thumb / -table / -split (the switch).
@@ -278,7 +292,7 @@
 ::view-transition-new(request-list) { height: 100%; object-fit: none; object-position: left top; }
 
 /* Opening (Table → Split), ~300ms: the table fades fast as the list narrows; the preview slides in from the
-   right 80ms later; the selected row's main-colour background comes in last. */
+   right 80ms later; the selected row's light background comes in last. */
 :root[data-list-vt="split"]::view-transition-group(request-list) { animation-duration: 300ms; animation-timing-function: var(--ease-out); }
 :root[data-list-vt="split"]::view-transition-old(request-list) { animation: admin-vt-out 120ms var(--ease-in) both; }
 :root[data-list-vt="split"]::view-transition-new(request-list) { animation: admin-vt-in var(--motion-base) var(--ease-out) both; }
