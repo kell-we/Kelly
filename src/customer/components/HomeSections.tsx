@@ -1,46 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Article, HelpService } from "@shared/types";
-import { formatDate, formatRecentDate } from "../lib/format";
-import {
-  ArrowRightIcon, ChevronRightIcon, SparklesIcon,
-} from "./Icons";
+import { ArrowRightIcon, SparklesIcon } from "./Icons";
 import s from "./HomeSections.module.css";
-
-/* ------------------------------------------------------------------------------------------------
- * 2. Recently updated: what changed, newest first. Each row: date (relative within a week, full date on
- *    hover) · title + "New" / "Updated" tag. Link to every update.
- * ---------------------------------------------------------------------------------------------- */
-export function RecentlyUpdated({ articles }: { articles: Article[] }) {
-  const recent = [...articles].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
-  if (recent.length === 0) return null;
-  return (
-    <section aria-labelledby="recent" className={s.recent}>
-      <div>
-        <p className={s.eyebrow}>What's new</p>
-        <h2 id="recent" className={s.h2}>Recently updated</h2>
-        <p className={s.sub}>Rules and payment methods change. Here's what changed in our guides lately.</p>
-        <Link to="/help/articles?sort=updated" className={s.allUpdates}>
-          See all updates <ArrowRightIcon size={16} />
-        </Link>
-      </div>
-      <ul className={s.changelog}>
-        {recent.map((a) => (
-          <li key={a.id}>
-            <Link to={`/help/articles/${a.slug}`} className={s.logRow}>
-              <time dateTime={a.updatedAt} title={formatDate(a.updatedAt)} className={s.logDate}>{formatRecentDate(a.updatedAt)}</time>
-              <span className={s.logTitle}>{a.title}</span>
-              <span className={[s.logTag, a.change?.kind === "new" ? s.logTagNew : s.logTagUpdated].join(" ")}>
-                {a.change?.kind === "new" ? "New" : "Updated"}
-              </span>
-              <ChevronRightIcon size={18} className={s.logChevron} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 /* ------------------------------------------------------------------------------------------------
  * 3. New to Ecomdy: centred heading, then the guides as three illustrated cards.

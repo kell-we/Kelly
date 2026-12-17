@@ -71,17 +71,9 @@
   .bubbleFace { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 58px; height: 58px; }
   .bubbleFace > span { --s: 58px !important; }
 }
-/* The bot's colours (BotAvatar body). Only the bottom-right corner of this layer shows while the bubble is
-   small (it's clipped to the bubble), so the bot's look is drawn there, at the chat button's size: brand blue,
-   lit top-left, a small touch of Ecomdy red low on the right. Further out it's plain brand blue to electric blue. */
-.bubbleBot {
-  z-index: 6;
-  background:
-    radial-gradient(52px 42px at calc(100% - 46px) calc(100% - 56px), rgb(255 255 255 / 0.32), rgb(255 255 255 / 0)),
-    radial-gradient(44px 36px at calc(100% - 52px) calc(100% - 40px), rgb(111 160 255 / 0.55), rgb(111 160 255 / 0)),
-    radial-gradient(30px 26px at calc(100% - 12px) calc(100% - 12px), rgb(255 0 59 / 0.35), rgb(255 0 59 / 0)),
-    radial-gradient(circle at calc(100% - 34px) calc(100% - 34px), #3a4fe0 0, #2f2bc6 90px, #3d7bff 520px);
-}
+/* The small bubble's fill while it unfolds: plain white, so the HiDY mascot on top reads as itself (the old blue
+   blob avatar's colours were drawn here before, user 2026-12-17). */
+.bubbleBot { z-index: 6; background: #fff; }
 /* Closing: the opening bubble played backwards (ChatProvider waits CLOSE_MS, 480ms, before hiding it). */
 .closing { pointer-events: none; } /* shape animation: bubbleClose (bubbleOpen.ts) */
 

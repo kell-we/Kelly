@@ -23,7 +23,7 @@ const COMPANY = [
 ];
 /* This site's own column (Market Tools has "Tools" and "Skills" here). */
 const PRODUCT = [
-  { label: "Topics", to: "/help#topics" },
+  { label: "FAQ", to: "/help#popular" },
   { label: "All articles", to: "/help/articles" },
 ];
 

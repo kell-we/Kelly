@@ -222,7 +222,7 @@ function Head({ article, service }: { article: Article; service: HelpService | u
   );
 }
 
-/** Ask the assistant, with this article attached. */
+/** Ask in the chat, with this article attached. */
 function StillStuck({ title }: { title: string }) {
   const chat = useChat();
   return (
@@ -230,10 +230,10 @@ function StillStuck({ title }: { title: string }) {
       <BotAvatar size={52} />
       <div className={s.stuckText}>
         <h2 id="stuck" className={s.stuckTitle}>Still stuck?</h2>
-        <p className={s.stuckSub}>The assistant knows this article and answers in seconds.</p>
+        <p className={s.stuckSub}>Ask us in the chat. We already know which article you read.</p>
       </div>
       <button type="button" className={s.stuckButton} onClick={() => chat.open({ readArticleTitle: title })}>
-        Ask the assistant
+        Ask {ASSISTANT_NAME}
       </button>
     </section>
   );

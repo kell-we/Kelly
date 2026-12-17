@@ -1,0 +1,305 @@
+/* Help home v2 hero. Before the first message: a normal website hero (headline, big message box, popular
+   questions, "Your chats"). After it: the same column becomes a chat card (style guide: flat white card, 1px
+   border; brand colour only on buttons, links and the customer's bubble). */
+.hero { position: relative; z-index: 20; width: 100%; max-width: 800px; margin: 0 auto; }
+
+/* ---------- Before the first message ---------- */
+.welcomeMode { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.welcome { display: flex; flex-direction: column; align-items: center; }
+/* SC/Hero: Montserrat Bold 48/56, -2% tracking (website hero only). */
+.h1 { margin: 0; font: 700 var(--text-hero) / 56px var(--font-heading); letter-spacing: -0.02em; color: var(--color-text); }
+.accent { display: block; color: var(--color-primary); }
+/* The paragraph under the headline was removed (user, 2026-12-16). Gaps made roomier the same day ("more breathing
+   room"): headline → box 72 (was 56), box → FAQ 64 (was 40), the reply notice → headline 32 (was 24). */
+.welcome { margin-bottom: 72px; }
+.welcomeMode .dock { width: 100%; text-align: left; }
+.below { width: 100%; margin-top: 40px; text-align: left; }
+
+/* Above the headline, only when a team reply is waiting (returning customers). */
+.notice {
+  display: inline-flex; align-items: center; gap: var(--space-3); max-width: 100%; margin: 0 0 var(--space-8);
+  padding: 6px 6px 6px 14px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg);
+  font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-text); cursor: pointer;
+  box-shadow: 0 1px 2px rgb(31 41 55 / 0.04); transition: border-color 180ms ease-out;
+  animation: notice-in 320ms ease-out both;
+}
+.notice:hover { border-color: var(--color-primary); }
+@keyframes notice-in { from { opacity: 0; transform: translateY(-4px); } }
+.noticeDot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--color-brand-red); }
+.noticeText { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.noticeGo {
+  flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px;
+  background: var(--color-primary); color: var(--color-on-primary); font: 600 var(--text-caption) / 1 var(--font-body);
+}
+/* Inside the box: the online status (replaces the Enter hint). */
+.online, .statusText { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+@media (max-width: 479px) { .onlineMore { display: none; } }
+
+/* ---------- After it: chat card ---------- */
+.chatMode {
+  display: flex; flex-direction: column;
+  height: clamp(520px, calc(100svh - 89px - 96px), 680px);
+  border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-bg);
+  text-align: left; animation: card-in 240ms ease-out both;
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(8px); } }
+.topbar {
+  display: flex; align-items: center; gap: var(--space-3); flex: none; height: 60px; box-sizing: border-box;
+  padding: 0 var(--space-3); border-bottom: 1px solid var(--color-border);
+}
+.topTitle {
+  flex: 1; min-width: 0; text-align: center; font: 600 var(--text-small) / 1.3 var(--font-body); color: var(--color-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.close {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px;
+  border: 0; border-radius: var(--radius); background: none; color: var(--color-text-secondary); cursor: pointer;
+  transition: background-color 180ms ease-out, color 180ms ease-out;
+}
+.close:hover { background: rgb(47 43 198 / 0.08); color: var(--color-primary); }
+.close:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.offline {
+  display: flex; align-items: center; gap: var(--space-2); flex: none; margin: 0;
+  padding: var(--space-2) var(--space-4); background: var(--color-amber-bg); color: var(--color-amber);
+  font: 500 var(--text-caption) / 1.3 var(--font-body);
+}
+.welcomeMode .offline { margin-bottom: var(--space-4); border-radius: var(--radius); }
+.thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-6) var(--space-6) var(--space-2); scrollbar-width: thin; }
+.chatMode .dock { flex: none; padding: var(--space-3) var(--space-4) var(--space-4); }
+
+/* ---------- Message box with the flowing border (same effect as v1's Ask panel) ---------- */
+.composerBox {
+  --flow-border: 2px;
+  position: relative; border: var(--flow-border) solid transparent; border-radius: 16px;
+  background: var(--color-bg) padding-box;
+}
+@property --sweep { syntax: "<angle>"; inherits: false; initial-value: 380deg; }
+@property --sweep-from { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.flowRing, .flowGlow {
+  --sweep-mask: conic-gradient(from var(--sweep-from), #000 calc(var(--sweep) - 12deg), transparent var(--sweep));
+  position: absolute; inset: calc(var(--flow-border) * -1); border-radius: inherit; pointer-events: none;
+  background-image: repeating-conic-gradient(
+    var(--color-primary) 0%, var(--color-beam-electric) 8.33%, #c4d5ff 16.67%, var(--color-beam-electric) 25%,
+    var(--color-primary) 33.33%
+  );
+}
+.flowRing {
+  contain: strict;
+  border: var(--flow-border) solid transparent; background-origin: border-box; background-clip: border-box;
+  -webkit-mask: var(--sweep-mask), linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: source-in, xor;
+  mask: var(--sweep-mask) intersect, linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+}
+.flowGlow {
+  --glow-room: 24px;
+  inset: calc(var(--flow-border) * -1 - var(--glow-room)); padding: var(--glow-room);
+  border-radius: calc(16px + var(--glow-room));
+  background-origin: content-box; background-clip: content-box;
+  z-index: -1; filter: blur(12px); opacity: 0.35;
+}
+
+/* Status dots: green = online, amber = waiting for the team (real statuses only). */
+.dot, .dotAmber { position: relative; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--color-green); }
+.dot { box-shadow: 0 0 6px 1px rgb(21 128 61 / 0.45); }
+.dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--color-green);
+  animation: online-pulse 2s ease-out infinite;
+}
+.dotAmber { background: var(--color-amber); }
+@keyframes online-pulse { 0% { transform: scale(1); opacity: 0.5; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+
+.notice:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* ---------- Intro (first visit only, see lib/intro.ts): the parts rise in one after another ---------- */
+.introWait .welcome > *, .introWait .dock, .introWait .below { opacity: 0; }
+.intro .h1 { animation-delay: 80ms; }
+@keyframes intro-rise { from { opacity: 0; transform: translate3d(0, 16px, 0); } }
+.intro .welcome > *, .intro .dock, .intro .below { animation: intro-rise 1000ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.intro .dock { animation-delay: 240ms; }
+.intro .below { animation-delay: 380ms; }
+.intro .flowRing { --sweep: 0deg; } /* drawn round by sweepBorder once the box has arrived */
+.intro .flowGlow { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro *, .introWait * { animation: none !important; opacity: 1 !important; }
+  .flowGlow { opacity: 0.35 !important; }
+  .dot::after { animation: none; opacity: 0; }
+  .chatMode, .notice { animation: none; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 767px) {
+  .h1 { font-size: 32px; line-height: 40px; }
+  .welcome { margin-bottom: 40px; } /* phones keep it compact */
+  .below { margin-top: 32px; }
+  .notice { font-size: var(--text-caption); }
+  .noticeGo { display: none; }
+  .chatMode { height: clamp(480px, calc(100svh - 56px - 32px), 680px); border-radius: 16px; }
+  .topbar { padding: 0 var(--space-2); gap: var(--space-2); justify-content: space-between; }
+  .thread { padding: var(--space-4) var(--space-3) var(--space-2); }
+  .chatMode .dock { padding: var(--space-2) var(--space-3) var(--space-3); }
+}
+
+/* Welcome box (user, 2026-12-16): two rows, the question on top and Your chats + status + send on one line at
+   the bottom, 20px padding top and sides, 12px below the bottom row (user: nearer the border), 36px between the rows. 136px tall (the docked chat box keeps its size). */
+.welcomeMode .composerBox form > div { padding: 20px 20px 12px; row-gap: 36px; }
+.welcomeMode .composerBox textarea,
+.welcomeMode .composerBox form > div > div::after { padding: 0; min-height: 24px; }
+/* Bottom row: (narrow screens) Your chats, then the online status, on the left, on the send button's bottom line. */
+.welcomeMode .composerBox form > div > span { align-self: end; justify-self: stretch; display: flex; align-items: flex-end; gap: var(--space-3); min-height: 40px; }
+/* Online status bottom left (user, 2026-12-16), level with the send button as before. With the in-box "Your chats"
+   button (narrow screens) it follows that button. */
+.welcomeMode .composerBox .online { align-self: flex-end; margin-bottom: 4px; }
+
+/* ---------- Opening / closing the chat (View Transitions, started from HeroChat's morph()) ----------
+   The hero and the message box each morph between their two places; closing is the same animation backwards.
+   Same length and easing for every part. */
+.hero { view-transition-name: hero-chat; }
+.composerBox { view-transition-name: hero-box; }
+:global(::view-transition-group(hero-chat)),
+:global(::view-transition-group(hero-box)),
+:global(::view-transition-old(hero-chat)),
+:global(::view-transition-new(hero-chat)),
+:global(::view-transition-old(hero-box)),
+:global(::view-transition-new(hero-box)) {
+  animation-duration: 480ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+/* The hero's old and new looks stay inside its morphing outline (no spill while it grows or shrinks). */
+:global(::view-transition-group(hero-chat)) { overflow: clip; border-radius: 24px; }
+/* The message box sits above the hero while it glides. */
+:global(::view-transition-group(hero-box)) { z-index: 2; }
+/* Old look leaves quickly, the new one comes in a beat later, so they never show half-and-half. */
+:global(::view-transition-old(hero-chat)) { animation-name: hc-out; animation-duration: 200ms; }
+:global(::view-transition-new(hero-chat)) { animation-name: hc-in; animation-delay: 120ms; animation-duration: 360ms; animation-fill-mode: both; }
+@keyframes hc-out { to { opacity: 0; } }
+@keyframes hc-in { from { opacity: 0; transform: translateY(8px); } }
+/* The box's old and new insides swap fast (same timing both ways, so the box stays solid while it glides). */
+:global(::view-transition-old(hero-box)),
+:global(::view-transition-new(hero-box)) { animation-duration: 240ms; height: 100%; object-fit: cover; object-position: left top; }
+/* Fix (2026-12-16, "jerk" on open/close): the two box pictures have different shapes, so the stretched one
+   spilled out to the right as a ghost box. Keep them inside the gliding box, and let the send button and the
+   online status glide to their new places on their own instead of being stretched with the box. */
+:global(::view-transition-group(hero-box)) { overflow: clip; border-radius: 16px; }
+.composerBox form button[type="submit"] { view-transition-name: hero-send; }
+.composerBox .online, .composerBox .statusText { view-transition-name: hero-status; }
+:global(::view-transition-group(hero-send)),
+:global(::view-transition-group(hero-status)) { z-index: 3; animation-duration: 480ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+:global(::view-transition-old(hero-send)), :global(::view-transition-new(hero-send)),
+:global(::view-transition-old(hero-status)), :global(::view-transition-new(hero-status)) { animation-duration: 240ms; height: 100%; }
+:global(::view-transition-old(hero-status)), :global(::view-transition-new(hero-status)) { width: auto; height: auto; object-fit: none; }
+/* The FAQ under the box only exists before the first message. It got cut off by the hero's outline while it
+   changed size, so it popped in after the animation. Now it fades on its own, in step with the hero. */
+.welcomeMode .below { view-transition-name: hero-below; }
+:global(::view-transition-old(hero-below)) { animation: hc-out 200ms ease-out both; }
+:global(::view-transition-new(hero-below)) { animation: hc-fade 360ms 120ms ease-out both; }
+:global(::view-transition-group(hero-below)) { animation-duration: 480ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+@keyframes hc-fade { from { opacity: 0; } }
+
+/* ---------- "Your chats" sidebar (mockups 1–3 layout, mockup B look; 2026-12-16) ----------
+   A panel down the left edge of the hero band (HelpHome's .hero is the positioned parent), no fill and no box:
+   title with a small pen (New chat), then one thin line with the chats on it, like the article page's
+   "On this page". Wide screens (≥1180px): the hero moves right to make room. Narrower: a drawer over the page. */
+.topSpacer { width: 36px; flex: none; }
+@media (min-width: 1180px) {
+  .hero { margin-left: calc((100% - 800px) / 2); transition: margin-left 320ms cubic-bezier(0.2, 0, 0, 1); }
+  /* Panel (--sb-w, set on the hero band in HelpHome) + 32 gap from the band's edge (the band has 24px
+     padding): centred in what's left. */
+  .heroShifted { margin-left: max(calc(var(--sb-w) + 8px), calc((100% + var(--sb-w) + 8px - 800px) / 2)); }
+}
+.sidebar {
+  /* Ends where the hero's content ends (FAQ / chat card), not at the band's edge (user, 2026-12-16). */
+  position: absolute; z-index: 25; top: 0; left: 0; bottom: var(--hero-pad-b, 0px); width: var(--sb-w); box-sizing: border-box; text-align: left;
+  background: none; border-right: 1px solid var(--color-border); transform: translateX(-100%); visibility: hidden; opacity: 0;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 240ms ease-out, visibility 0s linear 320ms;
+  view-transition-name: hero-sidebar;
+}
+.sidebar[data-open] { transform: none; visibility: visible; opacity: 1; transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 240ms ease-out; }
+/* The list stays in view under the sticky header (97px) while the hero scrolls past. */
+.sbInner {
+  position: sticky; top: 97px; display: flex; flex-direction: column; box-sizing: border-box;
+  height: min(100%, calc(100vh - 97px)); max-height: calc(100vh - 97px); padding: var(--space-6) var(--space-4) var(--space-4) var(--space-6);
+}
+.sidebar { display: flex; flex-direction: column; }
+.sidebar > .sbInner { flex: none; }
+/* Narrower screens: a drawer over the whole page, with a dimmed backdrop. */
+.sidebarOverlay {
+  position: fixed; z-index: 60; top: 0; bottom: 0; width: min(340px, calc(100vw - 40px)); border-right: 0;
+  background: var(--color-bg); /* the drawer covers the page, so it keeps its white */
+  box-shadow: 0 0 40px rgb(31 41 55 / 0.18);
+}
+.sidebarOverlay .sbInner { position: static; height: 100%; max-height: none; }
+.sbScrim { position: fixed; inset: 0; z-index: 59; background: rgb(31 41 55 / 0.32); animation: hc-fade 200ms ease-out both; }
+
+/* Burger in the site header (portal into SiteLayout's slot): a plain grey icon, no box; blue + faint tint on hover. */
+.sbToggle {
+  position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; flex: none;
+  border: 0; border-radius: var(--radius); background: none; color: var(--color-text-secondary); cursor: pointer;
+  transition: color 160ms ease-out, background-color 160ms ease-out;
+}
+.sbToggle:hover, .sbToggle[aria-expanded="true"] { color: var(--color-primary); }
+.sbToggle:hover { background: rgb(47 43 198 / 0.06); }
+.sbBurger, .sbBurgerBtn {
+  position: relative; display: grid; place-items: center; width: 32px; height: 32px; flex: none;
+  border: 0; border-radius: var(--radius); background: none; color: var(--color-text-secondary);
+  transition: color 160ms ease-out, background-color 160ms ease-out;
+}
+.sbBurgerBtn { cursor: pointer; }
+.sbBurgerBtn:hover { color: var(--color-primary); background: rgb(47 43 198 / 0.06); }
+.sbDot { position: absolute; top: 2px; right: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand-red); border: 2px solid var(--color-bg); }
+.sbHead { display: flex; align-items: center; gap: var(--space-2); height: 32px; margin-bottom: 22px; padding-left: 10px; }
+.sidebarOverlay .sbHead { padding-left: 0; }
+.sbTitle { flex: 1; font: 600 15px / 1 var(--font-heading); color: var(--color-text); }
+/* New chat: a plain pen icon, same look as the burger (user, 2026-12-16): grey, no box; blue + faint tint on hover. */
+.sbNew {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 0; border-radius: var(--radius);
+  background: none; color: var(--color-text-secondary); cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.sbNew:hover { background: rgb(47 43 198 / 0.06); color: var(--color-primary); }
+
+/* The list: one thin line down the left, the open chat marked on it in blue. */
+/* Lined up (2026-12-16): the thin line runs under the centre of the burger (24 + 16 = 40px) and only as far
+   as the list goes; chat titles and group labels start under "Your chats" (64px). */
+.sbScroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.sbLine { margin-left: 0; } /* no vertical line (user, 2026-12-16) */
+.sbGroup { margin: 0; padding: var(--space-4) 0 6px 10px; font: 500 var(--text-caption) / 1.2 var(--font-body); color: var(--color-text-secondary); }
+.sbLine > section:first-child .sbGroup { padding-top: 0; }
+.sbList { list-style: none; margin: 0; padding: 0; }
+.sbRow { position: relative; }
+.sbItem {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-width: 0; box-sizing: border-box;
+  padding: 7px 8px 7px 10px; border: 0; background: none; cursor: pointer; text-align: left;
+  font: 400 var(--text-small) / 1.4 var(--font-body); color: var(--color-text-secondary);
+  transition: color 160ms ease-out;
+}
+.sbItemTitle { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbItem:hover { color: var(--color-text); }
+.sbRow[data-new] .sbItem { color: var(--color-text); font-weight: 600; }
+.sbRow[data-current] .sbItem { color: var(--color-primary); font-weight: 600; }
+.sbNewTag { flex: none; font: 600 11px / 1.3 var(--font-body); color: var(--color-brand-red); }
+.sbWait { flex: none; font: 500 11px / 1.3 var(--font-body); color: var(--color-amber); }
+/* × to delete: on hover / keyboard focus (always on touch screens, which can't hover). */
+.sbDelete {
+  position: absolute; top: 50%; right: 0; width: 24px; height: 24px; margin-top: -12px; display: grid; place-items: center;
+  border: 0; border-radius: 6px; background: none; color: var(--color-text-secondary); cursor: pointer;
+  opacity: 0; transition: opacity 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+}
+.sbRow:hover .sbDelete, .sbDelete:focus-visible { opacity: 1; }
+/* Titles use the full width; room for the × is made only while it shows. */
+.sbRow:hover .sbItem, .sbRow:focus-within .sbItem { padding-right: 30px; }
+@media (hover: none) { .sbDelete { opacity: 1; } .sbItem { padding-right: 30px; } }
+.sbDelete:hover { background: rgb(47 43 198 / 0.06); color: var(--color-primary); }
+.sbEmpty { margin: 0; padding: 0 0 0 10px; font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text-secondary); }
+.sbFoot {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex: none;
+  margin-top: var(--space-3); padding: var(--space-3) 0 0 10px; /* lock icon centred under the line */
+  font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary);
+}
+.sbFoot > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.sbClear { white-space: nowrap; flex: none; }
+.sbClear { padding: 0; border: 0; background: none; cursor: pointer; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); text-decoration: underline; }
+.sbClear:hover { color: var(--color-text); }
+.sbToggle:focus-visible, .sbBurgerBtn:focus-visible, .sbNew:focus-visible, .sbItem:focus-visible,
+.sbDelete:focus-visible, .sbClear:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .sidebar, .sidebar[data-open], .hero { transition: none; } }
+

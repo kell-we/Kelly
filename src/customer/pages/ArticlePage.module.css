@@ -12,7 +12,7 @@
      the article always equals the space right of the side column. */
   .page { grid-template-columns: minmax(0, 720px) 300px; justify-content: center; column-gap: 80px; }
   /* Stays in view while reading, just below the sticky header. */
-  .side { position: sticky; top: calc(88px + var(--space-8)); display: flex; flex-direction: column; gap: var(--space-6); }
+  .side { position: sticky; top: calc(96px + var(--space-8)); display: flex; flex-direction: column; gap: var(--space-6); }
   .main .stuck { display: none; } /* the side column's "Still stuck?" card takes its place */
 }
 .loading { display: grid; gap: var(--space-4); }
@@ -35,12 +35,11 @@
    indigo block looked heavy): thin border, brand accent bar on the left, regular-weight text. */
 .short {
   scroll-margin-top: 112px; padding: 20px var(--space-6) 20px 22px;
-  border: 1px solid var(--color-border); border-left: 3px solid var(--color-primary); border-radius: var(--radius-card);
-  background: var(--color-bg);
+  border: 1px solid rgb(47 43 198 / 0.12); border-left: 3px solid var(--color-primary); border-radius: var(--radius-card);
+  background: var(--color-primary-light); /* light brand blue, black text (user, 2026-12-17) */
 }
 .shortLabel { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 var(--space-2); font: 600 11px / 1 var(--font-body); color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.08em; }
-/* Dark blue: the brand colour darkened, so it follows a partner's colour too. */
-.shortText { margin: 0; font: 400 17px / 1.65 var(--font-body); color: color-mix(in srgb, var(--color-primary) 78%, #000); }
+.shortText { margin: 0; font: 400 17px / 1.65 var(--font-body); color: #000; }
 
 /* Reading text. Clear levels, still plain white: a larger dark intro, greyer body text so headings and bold
    words stand out, and a hairline above each section so the sections read as separate blocks. */
