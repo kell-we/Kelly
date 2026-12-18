@@ -1,3 +1,4 @@
+import { appPath } from "./basePath";
 import { useEffect, useState } from "react";
 
 /**
@@ -11,7 +12,7 @@ import { useEffect, useState } from "react";
 let played = false;
 // The visit started on Help home: /help, or the bare site address (/), which redirects there. (Checking only
 // /help skipped the hero intro for anyone typing the site's address; it only showed after a refresh.)
-const landedOnHome = /^\/(help\/?)?$/.test(window.location.pathname);
+const landedOnHome = /^\/(help\/?)?$/.test(appPath());
 
 let ready: Promise<void> | null = null;
 function whenReady(): Promise<void> {

@@ -1,3 +1,4 @@
+import { asset } from "../lib/basePath";
 /**
  * Content for the "Why Ecomdy" section (replaces "What's new", supervisor 2026-12-11) and the video.
  *
@@ -12,9 +13,9 @@
 
 /** The marketing video (Kelly is making it). Leave empty to show the "coming soon" frame. */
 export const VIDEO = {
-  src: "/video/hidy-how-it-works.mp4",
+  src: asset("/video/hidy-how-it-works.mp4"),
   /** Optional still shown before it plays. */
-  poster: "/video/hidy-how-it-works-poster.jpg",
+  poster: asset("/video/hidy-how-it-works-poster.jpg"),
   title: "See how HiDY works",
   length: "38 sec",
 };
@@ -48,7 +49,7 @@ export const TESTIMONIALS: Testimonial[] = [
     title: "Love to work on the next project",
     quote: "Ecomdy is an amazing company. The best in ad management and agency business around! I definitely suggest working with them! They provide amazing and fast replies, along with outstanding customer service.",
     name: "Alexander David Manns",
-    photo: "/testimonials/alexander-david-manns.png",
+    photo: asset("/testimonials/alexander-david-manns.png"),
     country: "US",
     location: [39, -98],
     detail: "Owner of Krushley · US",
@@ -59,7 +60,7 @@ export const TESTIMONIALS: Testimonial[] = [
     title: "Awesome support",
     quote: "Awesome support! My account was suspended without any violations, but the customer support team at Ecomdy was incredibly helpful...",
     name: "Phuong Ly",
-    photo: "/testimonials/phuong-ly.png",
+    photo: asset("/testimonials/phuong-ly.png"),
     country: "Vietnam",
     location: [16, 107],
     detail: "Vietnam",
@@ -69,7 +70,7 @@ export const TESTIMONIALS: Testimonial[] = [
     title: "Best team ever!",
     quote: "Just an amazing service support on WhatsApp as well, resolving issues within minutes, plus giving ad suggestions with positive results...",
     name: "Peter W.",
-    photo: "/testimonials/peter-w.png",
+    photo: asset("/testimonials/peter-w.png"),
     country: "Thailand",
     location: [15, 101],
     detail: "Thailand",
@@ -79,7 +80,7 @@ export const TESTIMONIALS: Testimonial[] = [
     title: "Great Customer Service",
     quote: "Well, last month, my TikTok account got suspended because of a policy violation. But Tina was there to guide me & she helped me resolve the issue...",
     name: "Kiddie Wink",
-    photo: "/testimonials/kiddie-wink.png",
+    photo: asset("/testimonials/kiddie-wink.png"),
     country: "Pakistan",
     location: [30, 70],
     detail: "Pakistan",
@@ -89,7 +90,7 @@ export const TESTIMONIALS: Testimonial[] = [
     title: "Impressive Showcase!",
     quote: "Excellent marketing agency. I have managed to scale a couple of stores to good numbers...",
     name: "Ali Husain Abdul Hadi",
-    photo: "/testimonials/ali-husain-abdul-hadi.png",
+    photo: asset("/testimonials/ali-husain-abdul-hadi.png"),
     country: "Ecuador",
     location: [-1.8, -78],
     detail: "Ecuador",
@@ -100,7 +101,7 @@ export const TESTIMONIALS: Testimonial[] = [
     title: "Impressive Showcase!",
     quote: "A life saver solution for people who want to target US and other big countries. I'll recommend it to all my friends!",
     name: "Zinedine Omari",
-    photo: "/testimonials/zinedine-omari.png",
+    photo: asset("/testimonials/zinedine-omari.png"),
     country: "Algeria",
     location: [28, 3],
     detail: "Algeria",
