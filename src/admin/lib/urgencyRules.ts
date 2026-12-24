@@ -241,7 +241,8 @@ export function urgencyOf(c: Conversation): RequestUrgency {
  * Appeals use their own "Decide by" instead (lib/requests appealDecideBy).
  */
 export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue {
-  if (c.status !== "waiting_for_team" && c.status !== "team_replied") return { dueAt: null, overdue: false };
+  // Only while the team owes a reply: a sent reply ("team_replied") stops the clock, and so does waiting for the customer.
+  if (c.status !== "waiting_for_team") return { dueAt: null, overdue: false };
   const due = addBusinessHours(c.createdAt, urgencyOf(c).replyHours);
   return { dueAt: due.toISOString(), overdue: due.getTime() < now.getTime() };
 }

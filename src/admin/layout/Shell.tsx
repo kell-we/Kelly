@@ -88,6 +88,19 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
    * The motion (labels fade, then width; width, then labels) is all CSS: AdminLayout.module.css.
    */
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
+  /*
+   * Sidebar tooltips show on hover only (and on keyboard focus). A link keeps focus after a click, and the sticky
+   * sidebar stays under a still mouse while the page scrolls, so CSS alone could leave a tooltip up. They hide when
+   * the page scrolls or the mouse leaves the sidebar, and come back on the next hover or Tab.
+   */
+  const [tipsOff, setTipsOff] = useState(false);
+  useEffect(() => {
+    const off = () => setTipsOff(true);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Tab") setTipsOff(false); };
+    window.addEventListener("scroll", off, { passive: true });
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("scroll", off); window.removeEventListener("keydown", onKey); };
+  }, []);
   function toggleSidebar() {
     setCollapsed((c) => { saveSidebarCollapsed(!c); return !c; });
   }
@@ -204,7 +217,9 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
   return (
     <div className="admin-theme">
       <div className={[s.shell, collapsed && s.collapsed, fadeIn && s.signInFade].filter(Boolean).join(" ")}>
-        <aside className={s.sidebar}>
+        <aside className={[s.sidebar, tipsOff && s.tipsOff].filter(Boolean).join(" ")}
+          onMouseOver={(e) => { if ((e.target as HTMLElement).closest("li, [data-tip]")) setTipsOff(false); }}
+          onMouseLeave={() => setTipsOff(true)}>
           {/*
             Logo row: the logo, and the collapse button on its right (same height). Collapsed: only the logo's mark,
             with the button under it (Ecomdy: the mark; partner: the box with its first letter).
@@ -228,7 +243,7 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />
             : <div role="img" aria-label={logo.alt}><LogoBox label={logo.label} /></div>}
             {/* The only collapse button. Chevrons point left when open, right when collapsed. Tooltip on hover / focus. */}
-            <div className={s.collapseWrap}>
+            <div className={s.collapseWrap} data-tip>
               <button
                 type="button"
                 className={s.collapseBtn}

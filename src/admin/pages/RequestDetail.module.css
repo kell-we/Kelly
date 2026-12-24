@@ -49,6 +49,15 @@
 .solveHint { color: var(--color-text-secondary); font-size: var(--admin-small); }
 
 /* ---------- Notices + banners ---------- */
+/* Toasts float at the top right, over the page, so they never push the layout down. */
+.toast {
+  position: fixed;
+  top: calc(64px + var(--space-4)); /* under the 64px header bar */
+  right: var(--space-8);
+  z-index: 60;
+  max-width: min(440px, calc(100vw - 2 * var(--space-8)));
+  box-shadow: 0 8px 24px rgb(17 24 39 / 0.12), 0 2px 6px rgb(17 24 39 / 0.06);
+}
 .noticeOk, .noticeError {
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -80,7 +89,56 @@
 @media (max-width: 1100px) {
   .columns { grid-template-columns: 1fr; }
 }
-.main, .side { display: grid; gap: var(--space-4); min-width: 0; }
+/* Middle: a column whose last child (the composer) is pushed to the bottom; its min-height is set in JS
+   (RequestDetail useComposerAnchor) so the composer starts at the bottom of the screen. */
+.main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+/* Summary + chat + composer. Fills the rest of the middle column, so the composer still starts at the bottom of the
+   screen. It starts below the Appeal card: the sticky composer can't rise above it, so it never covers the Proof. */
+.thread { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.side { display: grid; gap: var(--space-4); min-width: 0; }
+/* A new message scrolls into view above the sticky composer, not behind it. */
+.main [id^="chat-item-"] { scroll-margin-bottom: calc(var(--composer-h, 0px) + var(--space-8) + var(--space-4)); }
+
+/*
+ * Sticky composer (+ an appeal's decision bar): always 32px above the bottom of the screen (the page's own bottom
+ * padding), whether the page is short, scrolled, or scrolled to the end, so it never moves. Page-coloured behind it
+ * and in the 32px strip below it, so the chat scrolling underneath never shows through.
+ */
+.composer {
+  position: sticky;
+  bottom: var(--space-8);
+  z-index: 10;
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  background: var(--color-page);
+}
+.composer::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--space-8);
+  background: var(--color-page);
+}
+
+/* Appeals: "Decide this appeal" + Ask for more info · Keep block · Unblock, just above the composer. */
+.decisionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.decisionText { display: grid; gap: 2px; min-width: 0; }
+.decisionTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
 
 /* ---------- 2. Middle ---------- */
 .summary {
@@ -167,15 +225,18 @@
 }
 .event::before, .event::after { content: ""; flex: 1; border-top: 1px solid var(--color-border); }
 
+/* Internal notes in the chat: quiet. A pale fill and a 3px yellow left edge (no bright block), and the
+   "🔒 Internal note" label in the note's yellow-brown, so it never reads like a reply the customer saw. */
 .note {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
   background: var(--color-note);
-  border: 1px solid var(--color-note-border);
-  border-radius: var(--radius);
+  border-left: 3px solid var(--color-note-edge);
+  border-radius: 0 var(--radius) var(--radius) 0;
   --color-text-secondary: var(--color-text-secondary-tint);
 }
+.note .noteLabel { color: var(--color-note-label); }
 .note p, .partnerNote p { margin: 0; }
 /* A7b: the partner's notes, in their own colour (purple, dashed, "🔒 Partner note") so Ecomdy never mixes them up
    with its own notes (yellow) or with a staff reply (solid main light). */
@@ -216,7 +277,7 @@
 .facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 
 .email { display: block; overflow-wrap: anywhere; } /* a long email wraps inside the card */
-.tagVerified, .tagMissing {
+.tagVerified, .tagMissing, .tagNone {
   display: inline-block;
   margin-top: var(--space-1);
   padding: 0 var(--space-2);
@@ -225,6 +286,8 @@
 }
 .tagVerified { background: var(--tag-verified-bg); color: var(--tag-verified-text); }
 .tagMissing { background: var(--tag-missing-bg); color: var(--tag-missing-text); --color-text-secondary: var(--color-text-secondary-tint); }
+/* Email is optional: the customer gave none (outline, so it doesn't read like "not found"). */
+.tagNone { background: none; color: var(--tag-missing-text); box-shadow: inset 0 0 0 1px var(--color-control-border); }
 
 .muted { margin: 0; color: var(--color-text-secondary); }
 .past { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
@@ -257,7 +320,9 @@
 .modalError { margin: 0; font-weight: 600; }
 .modalHint { margin: calc(var(--space-1) * -1) 0 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
 
-.quote { margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
+/* "Send & solve": the follow-up warning. Neutral with a main-colour edge (red is only for late, amber only for Escalated). */
+.warning { margin: 0; padding: var(--space-3) var(--space-4); border-left: 4px solid var(--color-main); border-radius: var(--radius); background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
+.quote { white-space: pre-wrap; margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* ---------- States ---------- */
 .state { display: grid; justify-items: start; gap: var(--space-3); }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
@@ -15,18 +15,29 @@ import {
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import { fullDateText, todayLabel } from "../lib/time";
 import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
-import { useEntrance, usePresent, useSwapFade } from "../lib/motion";
+import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
 import { OwnerName } from "../components/OwnerName";
 import { UrgencyPill } from "../components/UrgencyPill";
+import { VeryLateBadge } from "../components/VeryLateBadge";
 import s from "./Inbox.module.css";
 import e from "./Escalated.module.css";
 
 /**
  * A7a · Escalated (Ecomdy). Ecomdy's ONLY window into partner requests: the ones a partner escalated,
  * or that went up automatically because nobody replied in time. Privacy rule: nothing else from a partner shows.
- * Sorted by urgency (Urgent → Normal → Low), oldest first in each group, Solved at the bottom. Filters live in the address (?partner=…&product=…&why=…),
- * so Back from a request keeps them.
+ * Two tabs: Open (the default) and Solved (?tab=solved), so solved requests never mix into the open list.
+ * Open is sorted with "Very late" (over 1 working day late) on top, then by urgency (Urgent → Normal → Low), oldest first in each group.
+ * Filters live in the address (?tab=…&partner=…&product=…&why=…), so Back from a request keeps them.
+ * One set of rows for every number: the sidebar's Escalated count = the Open tab with no filters = the subtitle;
+ * "Solved this week" (here and on the Overview) = the Solved tab's rows solved since Monday.
  */
+
+type EscTab = "open" | "solved";
+const escTabs: { id: EscTab; label: string }[] = [
+  { id: "open", label: "Open" },
+  // Every solved request, whenever it was solved. "Solved this week" (the card) counts this week's only.
+  { id: "solved", label: "All solved" },
+];
 
 interface Loaded {
   conversations: Conversation[];
@@ -53,7 +64,7 @@ const errorText = (err: unknown) => (err instanceof Error && err.message ? err.m
 export function Escalated() {
   const [state, setState] = useState<State>({ kind: "loading" });
   // Entrance on first load (lib/motion); later filter / sort / search changes only crossfade the list.
-  const entrance = useEntrance(state.kind !== "loading", { cards: ESCALATED_STATS.length });
+  const entrance = useEntrance(state.kind !== "loading", { cards: ESCALATED_STATS.length, tabs: true });
   const [params, setParams] = useSearchParams();
   const listFade = useSwapFade(params.toString());
   const navigate = useNavigate();
@@ -65,6 +76,7 @@ export function Escalated() {
   const toastError = usePresent(noticeError);
   const base = basePath();
   const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -99,16 +111,38 @@ export function Escalated() {
     return () => { live = false; };
   }, [load, version]);
 
-  function setParam(key: "partner" | "product" | "why" | "stat", value: string) {
+  function setParam(key: "tab" | "partner" | "product" | "why" | "stat", value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
     setNotice(null);
   }
 
-  /** A stat card: show only its rows. Same card again clears it. */
+  /** A stat card: show only its rows, on the tab they live in (Solved this week → Solved). Same card again clears it. */
   function toggleStat(id: StatId) {
-    setParam("stat", stat === id ? "" : id);
+    const next = new URLSearchParams(params);
+    if (stat === id) next.delete("stat");
+    else { next.set("stat", id); if (id === "solved") next.set("tab", "solved"); else next.delete("tab"); }
+    setParams(next, { replace: true });
+    setNotice(null);
+  }
+
+  function onTabKey(ev: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    ev.preventDefault();
+    const nextTab = escTabs[(index + step + escTabs.length) % escTabs.length];
+    pickTab(nextTab.id);
+    tabRefs.current[nextTab.id]?.focus();
+  }
+
+  /** Switching tab drops a card filter that belongs to the other tab. */
+  function pickTab(id: EscTab) {
+    const next = new URLSearchParams(params);
+    if (id === "open") next.delete("tab"); else next.set("tab", id);
+    if (stat && (stat === "solved") !== (id === "solved")) next.delete("stat");
+    setParams(next, { replace: true });
+    setNotice(null);
   }
 
   function clearFilters() {
@@ -149,6 +183,10 @@ export function Escalated() {
   const statParam = params.get("stat");
   // Also "urgent" and "waiting", from the Overview's cards (no tile here for them).
   const stat: StatId | null = isStatId(statParam, [...ESCALATED_STATS, "urgent", "waiting"]) ? statParam : null;
+  // "Solved this week" lives on the Solved tab; every other card on Open.
+  const tab: EscTab = stat === "solved" || params.get("tab") === "solved" ? "solved" : "open";
+  // Sliding underline under the selected tab (counts change tab widths, so re-measure when data or filters change).
+  const tabsRef = useTabIndicator(tab, state, params.toString());
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const filtersOn = Boolean(partnerParam || productParam || whyParam || stat);
   const now = new Date();
@@ -158,14 +196,26 @@ export function Escalated() {
     .filter((r) => (!partnerParam || r.partnerId === partnerParam) && (!productParam || r.productId === productParam) && (!whyParam || r.why === whyParam));
   const isIn = (r: EscalatedRow, id: StatId) => inStat(r, id, solved.get(r.id) ?? null, now);
   const statCount = (id: StatId) => dropdownRows.filter((r) => isIn(r, id)).length;
-  const rows = (stat ? dropdownRows.filter((r) => isIn(r, stat)) : dropdownRows).sort(byUrgency);
+  const inEscTab = (r: EscalatedRow, t: EscTab) => (t === "solved" ? r.done : !r.done);
+  const tabCounts: Record<EscTab, number> = {
+    open: dropdownRows.filter((r) => inEscTab(r, "open")).length,
+    solved: dropdownRows.filter((r) => inEscTab(r, "solved")).length,
+  };
+  const tabRows = dropdownRows.filter((r) => inEscTab(r, tab));
+  // Solved tab: newest solved first. Open: very late first, then urgency (lib/requests byUrgency).
+  const rows = (stat ? tabRows.filter((r) => isIn(r, stat)) : tabRows)
+    .sort(tab === "solved" ? (a, b) => (solved.get(b.id)?.getTime() ?? 0) - (solved.get(a.id)?.getTime() ?? 0) : byUrgency);
   // Header line: every open escalated request (not affected by filters), like the sidebar count.
   const allOpen = allRows.filter((r) => !r.done).length;
   const backSearch = params.toString() ? `?${params}` : "";
 
   const emptyNode = (
     <>
-      <p>{filtersOn ? "No escalated requests match these filters." : "No escalated requests. When a partner escalates one, it shows up here."}</p>
+      <p>{stat === "solved" && !partnerParam && !productParam && !whyParam && tabCounts.solved > 0
+        ? `Nothing solved this week. ${tabCounts.solved} solved earlier: clear the filter to see ${tabCounts.solved === 1 ? "it" : "them"}.`
+        : filtersOn ? "No escalated requests match these filters."
+        : tab === "solved" ? "No solved escalated requests yet."
+        : "No open escalated requests. When a partner escalates one, it shows up here."}</p>
       {filtersOn && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
     </>
   );
@@ -216,9 +266,31 @@ export function Escalated() {
         />
       )}
 
-      <div className={s.viewRow}><ViewSwitch view={view} onChange={setView} /></div>
+      <div className={`${s.tabsRow} enter-tabs`}>
+        <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Escalated requests">
+          {escTabs.map((t, i) => (
+            <button
+              key={t.id}
+              ref={(el) => { tabRefs.current[t.id] = el; }}
+              type="button"
+              role="tab"
+              id={`esc-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls="escalated-panel"
+              tabIndex={tab === t.id ? 0 : -1}
+              className={s.tab}
+              onClick={() => pickTab(t.id)}
+              onKeyDown={(ev) => onTabKey(ev, i)}
+            >
+              {t.label}
+              {data && <span className={s.count}>{tabCounts[t.id]}</span>}
+            </button>
+          ))}
+        </div>
+        <ViewSwitch view={view} onChange={setView} />
+      </div>
 
-      <section className={s.panel} aria-label="Escalated requests">
+      <section key={tab} id="escalated-panel" role="tabpanel" aria-labelledby={`esc-tab-${tab}`} className={`${s.panel} motion-fade`}>
         {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam("stat", "")} />}
         {toast.item && (
           <p key={toast.item} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>{toast.item}</p>
@@ -268,8 +340,8 @@ export function Escalated() {
               </tbody>
             </table>
             <footer className={s.footer}>
-              <span>Sorted by urgency · Oldest first in each group</span>
-              <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
+              <span>{tab === "solved" ? "Newest solved first" : "Very late first · then by urgency · Oldest first in each group"}</span>
+              <span aria-live="polite">Showing {rows.length} of {tabCounts[tab]}</span>
             </footer>
           </div>
         )}
@@ -314,8 +386,11 @@ function Row({ row, now, base, backSearch, onOpen }: {
       {/* Auto-assigned to Ecomdy staff when it arrives ("Auto"), or reassigned by the team leader. */}
       <td><OwnerName row={row} /></td>
       <td className={s.due} title={row.dueAt && !row.done ? `Due ${fullDateText(row.dueAt)}` : undefined}>
-        {/* Red "Late by" only for Urgent; Normal and Low stay grey. No row tint. */}
-        {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+        {/* Every late row: bold red "Late by". No row tint. Over 1 working day late: "Very late" above it too. */}
+        <span className={s.dueStack}>
+          <VeryLateBadge show={row.veryLate} />
+          {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+        </span>
       </td>
     </tr>
   );

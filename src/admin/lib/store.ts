@@ -18,7 +18,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { api, NotAllowedError } from "./adminApi";
-import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
+import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote } from "@shared/types";
 import { AUTO_ESCALATION_NOTE } from "./requests";
 import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from "./activity";
 import { logEvent } from "./chatEvents";
@@ -29,6 +29,7 @@ import { awayMessage, isAway } from "./presence";
 import { getRules, isRemoved, markRemoved } from "./settings";
 import { businessHoursBetween } from "./time";
 import { ruleReplyDue } from "./urgencyRules";
+import { isQuestion, markQuestion } from "./questions";
 
 /**
  * Status changes the api can't make yet (Solve without a reply). Each remembers the request's
@@ -36,11 +37,6 @@ import { ruleReplyDue } from "./urgencyRules";
  */
 const local = new Map<ID, { status: Conversation["status"]; at: string }>();
 
-/**
- * Staff messages sent with "Ask for more info". In the data they look like any staff message,
- * so the store remembers them: a question doesn't solve anything.
- */
-const questionIds = new Set<ID>();
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -71,17 +67,8 @@ function statusFromApi(c: Conversation): Conversation {
   return c;
 }
 
-/**
- * Was this staff message a question ("Ask for more info") rather than a real reply?
- * Either the store saw it being asked, or (fake data) it's the latest staff message while the
- * request is still Waiting for customer: that's the question they haven't answered yet.
- */
-export function isQuestion(c: Conversation, m: Message): boolean {
-  if (m.from !== "team") return false;
-  if (questionIds.has(m.id)) return true;
-  const lastStaff = [...c.messages].reverse().find((x) => x.from === "team");
-  return c.status === "waiting_for_customer" && lastStaff?.id === m.id;
-}
+/** "Ask for more info" questions live in lib/questions (shared with lib/requests); re-exported for older imports. */
+export { isQuestion };
 
 /** Staff replies that answer the customer (questions don't count). */
 const realReplies = (c: Conversation) => c.messages.filter((m) => m.from === "team" && !isQuestion(c, m));
@@ -246,7 +233,7 @@ export const requests = {
   async askForMoreInfo(c: Conversation, question: string): Promise<Conversation> {
     const updated = await api.askForMoreInfo(me, c.id, question);
     const asked = [...updated.messages].reverse().find((m) => m.from === "team");
-    if (asked) questionIds.add(asked.id);
+    if (asked) markQuestion(asked.id);
     track("asked_info", updated);
     return statusFromApi(updated);
   },
@@ -270,17 +257,20 @@ export const requests = {
     return withLocal(c);
   },
 
-  /** Unblock: the customer gets "Your account is unblocked." in the chat + email; status → Solved. */
-  async unblock(c: Conversation): Promise<Conversation> {
+  /**
+   * Unblock: the customer gets "Your account is unblocked." in the chat (+ email when they gave one), followed by the optional
+   * note for the customer; status → Solved.
+   */
+  async unblock(c: Conversation, note?: string): Promise<Conversation> {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
-    await api.decideAppeal(me, c.appealId, { unblock: true });
+    await api.decideAppeal(me, c.appealId, { unblock: true, note: note?.trim() || undefined });
     solvedNow(c);
     const updated = await api.getConversationForAdmin(me, c.id);
     track("unblocked", updated);
     return statusFromApi(updated);
   },
 
-  /** Keep block: the customer gets the reason in the chat + email; it stays Blocked and counts as done. */
+  /** Keep block: the customer gets the reason in the chat (+ email when they gave one); it stays Blocked and counts as done. */
   async keepBlock(c: Conversation, reason: string): Promise<Conversation> {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
     await api.decideAppeal(me, c.appealId, { unblock: false, reason });
@@ -289,7 +279,7 @@ export const requests = {
     return statusFromApi(updated);
   },
 
-  /** Ecomdy on an escalated request: the reply goes to the customer's chat + email, status → Solved. The owner stays. */
+  /** Ecomdy on an escalated request: the reply goes to the customer's chat (+ email when they gave one), status → Solved. The owner stays. */
   async replyAndSolve(c: Conversation, text: string): Promise<Conversation> {
     const updated = solvedNow(await api.sendTeamReply(me, c.id, text, true));
     track("replied", updated);

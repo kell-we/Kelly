@@ -25,8 +25,11 @@
   --color-login-bg: #f0f1f5; /* behind the login card */
   --color-card: #ffffff;
   --color-danger: #b91c1c;
-  --color-note: #fef9c3; /* internal notes (only staff see them) */
+  /* Internal notes (only staff see them): quiet, a pale fill + a 3px yellow left edge, never a bright block. */
+  --color-note: #fefce8;
   --color-note-border: #fde68a;
+  --color-note-edge: #eab308; /* the 3px left edge (note box in the composer, notes in the chat) */
+  --color-note-label: #854d0e; /* "🔒 Internal note" text: 7:1 on white and on the pale fill */
   --color-partner-note: #f1f0fd; /* Ecomdy screens: a partner's internal note (not Ecomdy's own yellow) */
   --color-partner-note-border: #a78bfa; /* dashed, with a "🔒 Partner note" label: never mistaken for a staff reply */
   --color-bot-bubble: #f3f4f6; /* Request detail: chatbot bubble, file chips */
@@ -323,3 +326,6 @@
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
+
+/* The header bar is sticky (64px): anything scrolled into view (focus, links to #ids) stops below it, not under it. */
+html:has(.admin-theme) { scroll-padding-top: calc(64px + var(--space-4, 16px)); }

@@ -1,5 +1,6 @@
 import type { AccountBlock, Appeal, ID } from "@shared/types";
 import s from "./AppealCard.module.css";
+import { dueDateText } from "../lib/time";
 
 interface AppealCardProps {
   appeal: Appeal;
@@ -14,7 +15,8 @@ interface AppealCardProps {
   decideBy?: { text: string; late: boolean; full: string } | null;
 }
 
-const date = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** "2 Dec, 3:00 AM": the admin clock (UTC+7, lib/time), like every other time in the admin. */
+const date = (iso: string) => dueDateText(iso);
 
 function decisionText(a: Appeal, nameOf: (id: ID | null) => string): string | null {
   if (a.status === "unblocked") return `Unblocked by ${nameOf(a.decidedBy)}${a.decidedAt ? ` · ${date(a.decidedAt)}` : ""}`;

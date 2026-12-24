@@ -23,7 +23,8 @@
  */
 import { hasStarted, ownerOf } from "./owners";
 import type { AssignedBy } from "./requestInfo";
-import { businessHoursBetween } from "./time";
+import { businessHoursBetween, clockText, dueDateText, lateByText, sameDay } from "./time";
+import { lastRealReplyMessage, waitingSpans } from "./questions";
 import { addBusinessHours } from "@shared/api";
 import { APPEAL_DECIDE_HOURS, ruleReplyDue, urgencyOf, urgencyRank, type Urgency } from "./urgencyRules";
 import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Partner, Product, ReplyTimeTarget } from "@shared/types";
@@ -101,6 +102,13 @@ export interface InboxRow {
   accountNote: string | null;
   dueAt: Date | null;
   overdue: boolean;
+  /**
+   * More than 1 working day (VERY_LATE_HOURS) past its reply / decide-by time, and not solved.
+   * Shows a strong red "Very late" badge and sorts above everything else, whatever the sort.
+   */
+  veryLate: boolean;
+  /** When the team's latest real reply went out, while it waits on the customer ("Replied 14:05"). null otherwise. */
+  repliedAt: Date | null;
   /** From the urgency rule it matched (or a hand change on Request detail). */
   urgency: Urgency;
   createdAt: string;
@@ -159,6 +167,8 @@ export function requestPath(viewer: AdminViewer, c: Conversation): string {
 
 export function requestStatus(c: Conversation): RequestStatus {
   if (c.status === "solved" || c.status === "closed") return "solved";
+  // An appeal after "Ask for more info": waiting for the customer (not a decision; the decide-by clock pauses).
+  if (c.appealId && c.status === "waiting_for_customer") return "waiting";
   if (c.appealId) return "blocked";
   // Both sides see "Escalated" (Bel): on Ecomdy's side the Owner shows who has it.
   if (isEscalatedToEcomdy(c)) return "escalated";
@@ -200,15 +210,23 @@ type RowData = {
 /**
  * Appeals' own "Decide by": APPEAL_DECIDE_HOURS working hours after the appeal was sent (the request's created time
  * if the appeal isn't loaded). Not from the urgency. None once it's decided or solved.
+ * Paused while waiting for the customer ("Ask for more info"): none while it waits, and afterwards the working hours
+ * spent waiting are added back, so the team gets them back.
  */
 export function appealDecideBy(c: Conversation, appeal: Appeal | undefined, now: Date = new Date()): { dueAt: string | null; overdue: boolean } {
   if (c.status === "solved" || c.status === "closed" || (appeal && (appeal.status === "unblocked" || appeal.status === "kept_blocked"))) return { dueAt: null, overdue: false };
-  const due = addBusinessHours(appeal?.sentAt ?? c.createdAt, APPEAL_DECIDE_HOURS);
+  if (c.status === "waiting_for_customer") return { dueAt: null, overdue: false };
+  const sent = appeal?.sentAt ?? c.createdAt;
+  const pausedHours = waitingSpans(c, sent, now).reduce((h, [from, to]) => h + businessHoursBetween(from, to), 0);
+  const due = addBusinessHours(sent, APPEAL_DECIDE_HOURS + pausedHours);
   return { dueAt: due.toISOString(), overdue: due.getTime() < now.getTime() };
 }
 
-/** "Late by" is red only for Urgent requests (Sơn: urgency, not time). Normal and Low show it in grey. */
-export const redLate = (row: Pick<InboxRow, "overdue" | "urgency" | "done">) => row.overdue && !row.done && row.urgency === "urgent";
+/** "Very late": more than 1 working day (8 working hours) past the reply / decide-by time. */
+export const VERY_LATE_HOURS = 8;
+
+/** "Late by" is bold red on every late row, whatever the urgency (Bel, 24 Dec: late must never look grey). */
+export const redLate = (row: Pick<InboxRow, "overdue" | "done">) => row.overdue && !row.done;
 
 /** One request as the admin screens show it (status, owner, product, reply due). Pass it through withLocal() first. */
 export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): InboxRow {
@@ -235,6 +253,9 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
         accountNote: accountNote(appeal),
         dueAt: due.dueAt ? new Date(due.dueAt) : null,
         overdue: due.overdue,
+        veryLate: status !== "solved" && due.overdue && !!due.dueAt && businessHoursBetween(new Date(due.dueAt), new Date()) > VERY_LATE_HOURS,
+        // The reply stopped the clock: show when it went out instead of "Late by".
+        repliedAt: !c.appealId && c.status === "team_replied" && lastRealReplyMessage(c) ? new Date(lastRealReplyMessage(c)!.sentAt) : null,
         urgency: urgencyOf(c).urgency,
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
@@ -254,10 +275,23 @@ export function staffName(viewer: AdminViewer, agentId: ID | undefined, team: Ag
   return agent.id === viewer.agentId ? `${agent.firstName} (you)` : agent.firstName;
 }
 
+// ---------- Customer email (optional) ----------
+
+/** Email is optional: a customer can talk to the chatbot without giving one (empty email = none given). */
+export const hasEmail = (c: Pick<Conversation, "customer">) => c.customer.email.trim() !== "";
+
+/** The email tag: "verified" (matches an account), "not_found" (no account with it) or "none" (no email given). */
+export type EmailState = "verified" | "not_found" | "none";
+export const emailState = (c: Pick<Conversation, "customer">): EmailState =>
+  !hasEmail(c) ? "none" : c.customer.knownAccount ? "verified" : "not_found";
+
+/** Where a reply goes: "the customer's chat + email", or just "the customer's chat" when they gave no email. */
+export const sendsTo = (c: Pick<Conversation, "customer">) => (hasEmail(c) ? "the customer's chat + email" : "the customer's chat");
+
 /** "Next action" box on Request detail: whose turn it is, in one line. */
 export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], appeal?: Appeal | null): string {
   const status = requestStatus(c);
-  if (appeal?.status === "kept_blocked") return "Done. The block stays, and the customer has the reason in the chat + email.";
+  if (appeal?.status === "kept_blocked") return `Done. The block stays, and the customer has the reason in ${hasEmail(c) ? "the chat + email" : "the chat"}.`;
   if (appeal?.status === "unblocked") return "Done. The account is unblocked, and the customer has been told.";
   if (c.handledBy !== viewer.side) {
     return c.appealId
@@ -265,6 +299,7 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
       : "Ecomdy's turn: they reply in the customer's chat. You can add internal notes.";
   }
   if (status === "solved") return "Done. If the customer says it isn't solved, it comes back to you.";
+  if (c.appealId && c.status === "waiting_for_customer") return "Customer's turn: waiting for the extra info you asked for. The decide-by clock is paused. You can still Unblock or Keep block.";
   if (status === "waiting" || c.status === "waiting_for_customer") return "Customer's turn: waiting for their answer. The reply clock is paused.";
   // Every request has an owner (auto-assign), so it's always someone's turn.
   const owner = ownerOf(c).agentId;
@@ -296,8 +331,19 @@ export const sorts: { id: SortId; label: string; note: string }[] = [
 
 export const isSortId = (v: string | null): v is SortId => sorts.some((x) => x.id === v);
 
+/**
+ * Very late on top (whatever the sort), most late first; Solved at the bottom. The earlier the due time, the later
+ * the request (working hours only grow with time), so comparing due times orders them by how late they are.
+ */
+const veryLateFirst = (a: InboxRow, b: InboxRow) =>
+  Number(a.done) - Number(b.done)
+  || Number(b.veryLate) - Number(a.veryLate)
+  || (a.veryLate && b.veryLate && a.dueAt && b.dueAt ? a.dueAt.getTime() - b.dueAt.getTime() : 0);
+
 /** Late first (most late on top), then soonest due, then no due time, then Solved at the bottom. */
 export function byReplyDue(a: InboxRow, b: InboxRow): number {
+  const first = veryLateFirst(a, b);
+  if (first !== 0) return first;
   const rank = (r: InboxRow) => (r.done ? 3 : !r.dueAt ? 2 : r.overdue ? 0 : 1);
   const diff = rank(a) - rank(b);
   if (diff !== 0) return diff;
@@ -305,9 +351,9 @@ export function byReplyDue(a: InboxRow, b: InboxRow): number {
   return b.updatedAt.localeCompare(a.updatedAt);
 }
 
-/** Urgent → Normal → Low, oldest first inside each group, Solved at the bottom. Late rows stay in their group. */
+/** Very late first, then Urgent → Normal → Low, oldest first inside each group, Solved at the bottom. Other late rows stay in their group. */
 export function byUrgency(a: InboxRow, b: InboxRow): number {
-  return Number(a.done) - Number(b.done)
+  return veryLateFirst(a, b)
     || urgencyRank[a.urgency] - urgencyRank[b.urgency]
     || a.createdAt.localeCompare(b.createdAt);
 }
@@ -315,9 +361,8 @@ export function byUrgency(a: InboxRow, b: InboxRow): number {
 export function sortRows(rows: InboxRow[], sort: SortId): InboxRow[] {
   if (sort === "urgency") return [...rows].sort(byUrgency);
   if (sort === "due") return [...rows].sort(byReplyDue);
-  const solvedLast = (r: InboxRow) => (r.done ? 1 : 0);
   return [...rows].sort((a, b) =>
-    solvedLast(a) - solvedLast(b) ||
+    veryLateFirst(a, b) ||
     (sort === "newest" ? b.updatedAt.localeCompare(a.updatedAt) : a.updatedAt.localeCompare(b.updatedAt)),
   );
 }
@@ -333,10 +378,23 @@ function workSpan(hours: number): string {
   return `${Math.floor(hours)}h`;
 }
 
-/** "Late by 3h", "Due in 2h" (working hours), "Paused" (waiting for the customer) or "—". */
+/** "Replied 3:54 PM" today, "Replied 15 Dec, 3:54 PM" on another day (the admin clock, UTC+7: lib/time). */
+export function repliedText(at: Date, now: Date = new Date()): string {
+  return `Replied ${sameDay(at, now) ? clockText(at) : dueDateText(at)}`;
+}
+
+/** Over this many working hours late, "Late by" counts days instead (lib/time lateByText, like Appeals). */
+const LATE_IN_DAYS_AFTER_HOURS = 24;
+
+/**
+ * "Late by 3h", "Due in 2h" (working hours), "Late by 4 days" (over 24 working hours late: days since the due time,
+ * same as Appeals), "Replied 3:54 PM" (the reply stopped the clock), "Paused" (waiting for the customer) or "—".
+ */
 export function replyDueText(row: InboxRow, now: Date = new Date()): string {
+  if (row.repliedAt) return repliedText(row.repliedAt, now);
   if (!row.dueAt) return row.status === "waiting" ? "Paused" : "—";
   const hours = row.overdue ? businessHoursBetween(row.dueAt, now) : businessHoursBetween(now, row.dueAt);
+  if (row.overdue && hours > LATE_IN_DAYS_AFTER_HOURS) return lateByText(row.dueAt, now);
   return row.overdue ? `Late by ${workSpan(hours)}` : `Due in ${workSpan(hours)}`;
 }
 

@@ -21,6 +21,7 @@
   --sidebar-w: 72px;
   transition-delay: 120ms; /* closing: after the labels have faded */
 }
+.collapsed .topbar { transition-delay: 120ms; }
 
 /* ---------- Sidebar ---------- */
 .sidebar {
@@ -230,11 +231,29 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   transform: translate(0, -50%);
   transition-delay: 0s;
 }
+/* Hidden after a scroll or once the mouse leaves the sidebar, until the next hover or Tab (Shell tipsOff). */
+.tipsOff .tip, .tipsOff .collapseTip { visibility: hidden !important; opacity: 0 !important; transition: none; }
 
 /* ---------- Header bar ---------- */
-.main { display: flex; flex-direction: column; min-width: 0; }
+/* The header is fixed (below), so the page column starts 64px down to leave room for it. */
+.main { display: flex; flex-direction: column; min-width: 0; padding-top: 64px; }
 
+/*
+ * Fixed at the top on every admin page, partner and Ecomdy: the page scrolls under it. Fixed, not sticky, so no
+ * parent (overflow, height, scroll container) can ever make it scroll away. It starts at the sidebar's edge and
+ * follows the sidebar's width change (same 250ms; after the labels when closing, like .shell).
+ * Solid white, a hairline + a soft shadow so nothing shows through. Above the page (the request composer is z 10),
+ * below the sidebar (20, its tooltips) and dialogs (top layer).
+ */
 .topbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: var(--sidebar-w);
+  z-index: 15;
+  box-sizing: border-box;
+  transition: left 250ms ease-in-out 0ms;
+  box-shadow: 0 1px 3px rgb(17 24 39 / 0.06);
   display: flex;
   align-items: center;
   justify-content: space-between;

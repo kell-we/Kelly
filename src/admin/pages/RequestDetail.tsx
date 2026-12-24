@@ -1,5 +1,5 @@
-import { dueDateText, fullDateText, lateByText } from "../lib/time";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { clockText, dueDateText, fullDateText, lateByText, sameDay } from "../lib/time";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, ChatLog } from "@shared/components";
 import { api, canAct, NotFoundError } from "../lib/adminApi";
@@ -24,7 +24,7 @@ import { library } from "../lib/library";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, inboxPath, me } from "../lib/me";
 import {
-  ESCALATION_OWNER, accountNote, ecomdySection, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
+  ESCALATION_OWNER, accountNote, ecomdySection, emailState, hasEmail, sendsTo, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
@@ -45,6 +45,15 @@ import s from "./RequestDetail.module.css";
  * A7e · Ecomdy appeal (/admin/ecomdy/appeals/:id): the A4 appeal page for a block Ecomdy placed, on its own customer
  * or a partner's. Same Unblock / Keep block. A partner customer's appeal shows the partner's name, and Ecomdy's
  * reply reaches the customer under the partner's brand (white label), never as Ecomdy.
+ *
+ * The composer (reply box) is sticky at the bottom of the screen, and the middle column is at least as tall as the
+ * screen below it, so the composer starts at the bottom and never moves: a new note, reply or toast doesn't shift it.
+ * Toasts float (top right) instead of pushing the page down.
+ * Appeals: the decision bar (Ask for more info, Keep block, Unblock) sits in the same sticky block, just above the
+ * composer, so the admin can read the proof and decide without scrolling up. Ask for more info is not a decision:
+ * it sets Waiting for customer and pauses the decide-by clock.
+ * Ecomdy's escalated requests: "Send reply" (stays open) and "Send & solve" (asks first, and warns when the
+ * message promises a follow-up).
  */
 
 interface Loaded {
@@ -75,8 +84,8 @@ type State =
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** "15 Dec, 3:54 PM": the admin clock (lib/time), same as the rest of the admin. */
+const shortDate = (iso: string) => dueDateText(iso);
 
 async function load(id: ID): Promise<State> {
   try {
@@ -102,7 +111,7 @@ async function load(id: ID): Promise<State> {
     // Same customer, same place (a partner, or Ecomdy's own), and only what this side may see:
     // on an escalated request Ecomdy sees the customer's past ESCALATED requests, never their other partner requests.
     const past = all
-      .filter((x) => x.id !== id && x.customer.email === c.customer.email && x.partnerId === c.partnerId && isShownTo(me, x))
+      .filter((x) => x.id !== id && hasEmail(c) && x.customer.email === c.customer.email && x.partnerId === c.partnerId && isShownTo(me, x))
       .map(withLocal);
     // Second round only when there are appeals: this one (+ its block) and the ones behind past requests.
     const pastAppealIds = past.flatMap((p) => (p.appealId ? [p.appealId] : []));
@@ -139,6 +148,14 @@ function RequestDetail({ id }: { id: ID }) {
   const [botOpen, setBotOpen] = useState(false);
   const [sendBackOpen, setSendBackOpen] = useState(false);
   const [urgencyOpen, setUrgencyOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  /** "Send & solve" waiting for the confirmation: the message, and how to tell the reply box (sent or not). */
+  // Send & solve's question. `sending` tells the composer which button to show "Sending…" on, once a choice is made.
+  const [solveConfirm, setSolveConfirm] = useState<{ text: string; done: (sent: boolean) => void; sending: (kind: "send" | "solve" | null) => void } | null>(null);
+  // The composer starts at the bottom of the screen and stays there (see useComposerAnchor).
+  const mainRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  useComposerAnchor(mainRef, composerRef);
   const version = useRequestsVersion();
   const location = useLocation();
   const navigate = useNavigate();
@@ -236,6 +253,9 @@ function RequestDetail({ id }: { id: ID }) {
   const partnerCustomer = me.side === "ecomdy" && c.partnerId !== null;
   // A7b only: escalation actions, partner staff and partner notes in the history.
   const escalatedView = partnerCustomer && !c.appealId;
+  // Email is optional: replies go to the customer's chat, + email only when they gave one.
+  const email = emailState(c);
+  const to = sendsTo(c);
   // A7e: an appeal of Ecomdy's block, on Ecomdy's screen. Decide by sits in the Appeal card.
   const ecomdyAppeal = me.side === "ecomdy" && Boolean(c.appealId);
   const partnerName = partners.find((p) => p.id === c.partnerId)?.name ?? "Partner";
@@ -270,8 +290,13 @@ function RequestDetail({ id }: { id: ID }) {
   const canReassign = mine && isTeamLeader(me) && !solved && !decided;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
-  const canEscalate = me.side === "partner" && mine && !solved && status !== "blocked" && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
-  const canSolve = mine && !solved && status !== "blocked" && !escalatedView; // Ecomdy uses Reply & solve
+  const canEscalate = me.side === "partner" && mine && !solved && !c.appealId && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
+  // Appeals end with Unblock / Keep block, never Solve. Ecomdy's escalated requests also have "Send & solve" in the composer;
+  // Solve here closes one after a "Send reply".
+  const canSolve = mine && !solved && !c.appealId;
+  // Hide "Sent back to your team" once the owner has replied (or solved it): it's been dealt with.
+  const sentBackOpen = c.escalation?.state === "sent_back" && mine && !solved
+    && !c.messages.some((m) => m.from === "team" && m.sentAt > c.escalation!.at);
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
   const noReplyReason = isEscalated
@@ -304,8 +329,8 @@ function RequestDetail({ id }: { id: ID }) {
             <div><dt>Owner</dt><dd><OwnerName row={row} /></dd></div>
             {!solved && !decided && !ecomdyAppeal && (
               <div>
-                <dt>{c.appealId ? "Decide by" : "Reply due"}</dt>
-                {/* Same as the lists: red "Late by …" only for Urgent (appeals: when the decision is late), else grey; the full date on hover. */}
+                <dt>{c.appealId ? "Decide by" : row.repliedAt ? "Reply" : "Reply due"}</dt>
+                {/* Same as the lists: bold red "Late by …" when late (appeals: when the decision is late), else grey; the full date on hover. */}
                 <dd className={(c.appealId ? row.overdue : redLate(row)) ? s.late : s.dueGrey} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
                   {c.appealId && row.dueAt ? (
                     row.overdue ? <>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {dueDateText(row.dueAt)})</span></> : dueDateText(row.dueAt)
@@ -337,7 +362,6 @@ function RequestDetail({ id }: { id: ID }) {
 
         {mine && (
           <div className={`${s.actionsWrap} enter-filters`}>
-          {customerSeesHint && canDecide && <p className={s.customerSeesTop}>{customerSees()}</p>}
           <div className={s.actions}>
             {canReassign && <Button variant="secondary" onClick={() => setReassignOpen(true)}>Reassign</Button>}
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
@@ -351,15 +375,10 @@ function RequestDetail({ id }: { id: ID }) {
                 disabled={!staffReplied}
                 loading={busy === "solve"}
                 onSolve={async () => {
-                  if (await act("solve", () => requests.solve(c), "Request solved.")) setBotOpen(true);
+                  // Ecomdy on a partner's request: no "Add to chatbot answers" (that's the partner's chatbot).
+                  if (await act("solve", () => requests.solve(c), "Request solved.") && !escalatedView) setBotOpen(true);
                 }}
               />
-            )}
-            {canDecide && (
-              <>
-                <Button variant="secondary" className="admin-danger" onClick={() => setDecision("keep")}>Keep block</Button>
-                <Button onClick={() => setDecision("unblock")}>Unblock</Button>
-              </>
             )}
           </div>
           </div>
@@ -368,7 +387,7 @@ function RequestDetail({ id }: { id: ID }) {
 
       {toast.item && (
         <p key={toast.item.text}
-          className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
+          className={`${s.toast} ${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
           role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
           {toast.item.kind === "error" && "⚠ "}{toast.item.text}
         </p>
@@ -404,18 +423,24 @@ function RequestDetail({ id }: { id: ID }) {
           <p className={s.whyTried}><strong>What the partner tried:</strong> {partnerTried(c, notes, agents)}</p>
         </section>
       )}
-      {c.escalation?.state === "sent_back" && mine && (
-        <Banner title="Sent back to your team">“{c.escalation.note}”</Banner>
+      {sentBackOpen && (
+        <Banner title="Sent back to your team">“{c.escalation!.note}”</Banner>
       )}
 
       <div className={s.columns}>
         {/* ---------- 2. Middle ---------- */}
-        <div className={`${s.main} enter-rows`}>
+        <div ref={mainRef} className={`${s.main} enter-rows`}>
           {appeal && (
             <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf}
-              decideBy={ecomdyAppeal && row.dueAt ? { text: row.overdue ? lateByText(row.dueAt) : dueDateText(row.dueAt), late: row.overdue, full: fullDateText(row.dueAt) } : null} />
+              decideBy={!ecomdyAppeal ? null
+                : row.dueAt ? { text: row.overdue ? lateByText(row.dueAt) : dueDateText(row.dueAt), late: row.overdue, full: fullDateText(row.dueAt) }
+                : status === "waiting" ? { text: "Paused", late: false, full: "Paused while waiting for the customer's answer" }
+                : null} />
           )}
 
+          {/* The sticky composer lives in here, and a sticky box can't rise above its own container: so on an appeal
+              it never covers the Appeal card (its Proof stays fully visible above the decide bar). */}
+          <div className={s.thread}>
           <section className={s.summary} aria-labelledby="summary-title">
             <h2 id="summary-title" className="admin-label">Chatbot summary</h2>
             {c.summary ? (
@@ -468,20 +493,38 @@ function RequestDetail({ id }: { id: ID }) {
             </ChatLog>
           </section>
 
-          {customerSeesHint && <p className={s.customerSees}>{customerSees()}</p>}
-          <ReplyBox
-            canReply={mine && !solved && !decided}
-            sendVariant={canDecide ? "secondary" : "primary"}
-            noReplyReason={noReplyReason}
-            savedReplies={saved}
-            sendLabel={escalatedView ? "Reply & solve" : undefined}
-            replyHint={escalatedView ? "Sends to the customer's chat + email, and solves the request" : undefined}
-            onReply={escalatedView
-              ? async (text) => { show(await requests.replyAndSolve(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email. Request solved." }); }
-              : async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: "Reply sent to the customer's chat + email." }); }}
-            onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: "Question sent. Status: Waiting for customer." }); }}
-            onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
-          />
+          {/* Sticky at the bottom of the screen: the appeal's decision bar (if any), then the composer. */}
+          <div ref={composerRef} className={s.composer}>
+            {canDecide && (
+              <section className={s.decisionBar} aria-labelledby="decide-title">
+                <div className={s.decisionText}>
+                  <h2 id="decide-title" className={s.decisionTitle}>Decide this appeal</h2>
+                  {customerSeesHint && <p className={s.customerSeesTop}>{customerSees()}</p>}
+                </div>
+                <div className={s.actions}>
+                  {/* Not a decision: asks the customer, sets Waiting for customer and pauses the decide-by clock. */}
+                  <Button variant="secondary" onClick={() => setAskOpen(true)}>Ask for more info</Button>
+                  <Button variant="secondary" className="admin-danger" onClick={() => setDecision("keep")}>Keep block</Button>
+                  <Button onClick={() => setDecision("unblock")}>Unblock</Button>
+                </div>
+              </section>
+            )}
+            {customerSeesHint && !canDecide && <p className={s.customerSees}>{customerSees()}</p>}
+            <ReplyBox
+              canReply={mine && !solved && !decided}
+              sendVariant={canDecide ? "secondary" : "primary"}
+              noReplyReason={noReplyReason}
+              savedReplies={saved}
+              showAsk={!c.appealId}
+              sendLabel={escalatedView ? "Send reply" : undefined}
+              replyHint={`Sends to ${to}${escalatedView ? ". Send reply keeps the request open." : ""}`}
+              onReply={async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: `Reply sent to ${to}.` }); }}
+              onReplyAndSolve={escalatedView ? (text, sending) => new Promise<boolean>((done) => setSolveConfirm({ text, done, sending })) : undefined}
+              onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
+              onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
+            />
+          </div>
+          </div>
         </div>
 
         {/* ---------- 3. Right panel ---------- */}
@@ -498,9 +541,10 @@ function RequestDetail({ id }: { id: ID }) {
                 <div>
                   <dt>Email</dt>
                   <dd>
-                    <span className={s.email}>{c.customer.email}</span>
-                    <span className={c.customer.knownAccount ? s.tagVerified : s.tagMissing}>
-                      {c.customer.knownAccount ? "Email ✓ verified" : <><span aria-hidden="true">⚠ </span>not found</>}
+                    {/* Email is optional: "No email" when the customer gave none (replies then go to the chat only). */}
+                    {email !== "none" && <span className={s.email}>{c.customer.email}</span>}
+                    <span className={email === "verified" ? s.tagVerified : email === "none" ? s.tagNone : s.tagMissing}>
+                      {email === "verified" ? "Email ✓ verified" : email === "none" ? "No email" : <><span aria-hidden="true">⚠ </span>not found</>}
                     </span>
                   </dd>
                 </div>
@@ -580,24 +624,58 @@ function RequestDetail({ id }: { id: ID }) {
       />
 
       <UnblockModal
+        to={to}
         open={decision === "unblock"}
         onClose={() => setDecision(null)}
-        onUnblock={async () => {
-          show(await requests.unblock(c), { status: "unblocked", decidedBy: me.agentId, decidedAt: new Date().toISOString() });
+        onUnblock={async (note) => {
+          show(await requests.unblock(c, note), { status: "unblocked", decidedBy: me.agentId, decidedAt: new Date().toISOString() });
           setDecision(null);
-          setNotice({ kind: "ok", text: "Account unblocked and request solved. The customer got the message in the chat + email." });
+          setNotice({ kind: "ok", text: `Account unblocked and request solved. The message went to ${to}.` });
           // No "Add to chatbot answers": an appeal is about one person's account, not a reusable answer (Bel).
         }}
       />
 
       <KeepBlockModal
+        to={to}
         open={decision === "keep"}
         onClose={() => setDecision(null)}
         onKeep={async (reason) => {
           show(await requests.keepBlock(c, reason), { status: "kept_blocked", decisionReason: reason, decidedBy: me.agentId, decidedAt: new Date().toISOString() });
           setDecision(null);
-          setNotice({ kind: "ok", text: "Block kept and request solved. The customer got your reason in the chat + email." });
+          setNotice({ kind: "ok", text: `Block kept and request solved. Your reason went to ${to}.` });
           // No "Add to chatbot answers" here either (see Unblock).
+        }}
+      />
+
+      <AskInfoModal
+        to={to}
+        open={askOpen}
+        onClose={() => setAskOpen(false)}
+        onAsk={async (question) => {
+          show(await requests.askForMoreInfo(c, question));
+          setAskOpen(false);
+          setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer. The decide-by clock is paused.` });
+        }}
+      />
+
+      <SendSolveModal
+        to={to}
+        request={solveConfirm}
+        onCancel={() => { solveConfirm?.done(false); setSolveConfirm(null); }}
+        onReplyOnly={async (text) => {
+          // Only now does the composer's button say "Sending…" (not while the question is open).
+          solveConfirm?.sending("send");
+          try { show(await requests.reply(c, text)); } catch (e) { solveConfirm?.sending(null); throw e; }
+          solveConfirm?.done(true);
+          setSolveConfirm(null);
+          setNotice({ kind: "ok", text: `Reply sent to ${to}. The request stays open.` });
+        }}
+        onSolve={async (text) => {
+          solveConfirm?.sending("solve");
+          try { show(await requests.replyAndSolve(c, text)); } catch (e) { solveConfirm?.sending(null); throw e; }
+          solveConfirm?.done(true);
+          setSolveConfirm(null);
+          setNotice({ kind: "ok", text: `Reply sent to ${to}. Request solved.` });
         }}
       />
 
@@ -631,13 +709,19 @@ const customerSees = () =>
 
 /** "Decide by" for appeals: a real date, e.g. "Wed 9 Dec, 17:00". */
 
-function UnblockModal({ open, onClose, onUnblock }: { open: boolean; onClose: () => void; onUnblock: () => Promise<void> }) {
+/**
+ * Unblock, with an optional note for the customer (sent with "Your account is unblocked." to the customer's chat,
+ * + email when they gave one). `to`: lib/requests sendsTo.
+ */
+function UnblockModal({ to, open, onClose, onUnblock }: { to: string; open: boolean; onClose: () => void; onUnblock: (note: string) => Promise<void> }) {
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const id = useId();
   async function go() {
     setBusy(true);
     setError(null);
-    try { await onUnblock(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    try { await onUnblock(note.trim()); setNote(""); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   }
   return (
     <Modal
@@ -651,14 +735,28 @@ function UnblockModal({ open, onClose, onUnblock }: { open: boolean; onClose: ()
         </>
       }
     >
-      <p>The customer can use their account again. They get this in the chat + email:</p>
-      <p className={s.quote}>“Your account is unblocked.”</p>
+      <p>The customer can use their account again. This goes to {to}:</p>
+      <p className={s.quote}>
+        “Your account is unblocked.”
+        {note.trim() && <><br /><br />{note.trim()}</>}
+      </p>
+      <label htmlFor={id} className="admin-label">Note for the customer (optional)</label>
+      <textarea
+        id={id}
+        className={s.modalText}
+        rows={3}
+        value={note}
+        onChange={(e) => { setNote(e.target.value); setError(null); }}
+        placeholder="e.g. Thanks for the statement. Please keep your card details up to date."
+        aria-describedby={`${id}-hint`}
+      />
+      <p id={`${id}-hint`} className={s.modalHint}>If you write one, it's sent after “Your account is unblocked.”</p>
       {error && <p className={s.modalError} role="alert">⚠ {error}</p>}
     </Modal>
   );
 }
 
-function KeepBlockModal({ open, onClose, onKeep }: { open: boolean; onClose: () => void; onKeep: (reason: string) => Promise<void> }) {
+function KeepBlockModal({ to, open, onClose, onKeep }: { to: string; open: boolean; onClose: () => void; onKeep: (reason: string) => Promise<void> }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -681,7 +779,7 @@ function KeepBlockModal({ open, onClose, onKeep }: { open: boolean; onClose: () 
         </>
       }
     >
-      <p>The account stays blocked. Your reason is sent to the customer's chat + email.</p>
+      <p>The account stays blocked. Your reason is sent to {to}.</p>
       <label htmlFor={id} className="admin-label">Reason (required)</label>
       <textarea
         id={id}
@@ -697,6 +795,125 @@ function KeepBlockModal({ open, onClose, onKeep }: { open: boolean; onClose: () 
       {error && <p id={`${id}-error`} className={s.modalError} role="alert">⚠ {error}</p>}
     </Modal>
   );
+}
+
+/**
+ * Appeals: "Ask for more info". A message is required; it goes to the customer's chat (+ email), the status becomes
+ * Waiting for customer and the decide-by clock pauses. Not a decision: Unblock and Keep block stay available.
+ */
+function AskInfoModal({ to, open, onClose, onAsk }: { to: string; open: boolean; onClose: () => void; onAsk: (question: string) => Promise<void> }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  async function go() {
+    if (!text.trim()) { setError("Write what you need from the customer."); return; }
+    setBusy(true);
+    setError(null);
+    try { await onAsk(text.trim()); setText(""); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <Modal
+      open={open}
+      title="Ask the customer for more info"
+      onClose={() => { setError(null); onClose(); }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
+          <Button loading={busy} loadingLabel="Sending…" onClick={go}>Send question</Button>
+        </>
+      }
+    >
+      <p>This isn't a decision. The question goes to {to}, the status becomes Waiting for customer, and the decide-by clock pauses until they answer.</p>
+      <label htmlFor={id} className="admin-label">Message (required)</label>
+      <textarea
+        id={id}
+        className={s.modalText}
+        rows={4}
+        value={text}
+        onChange={(e) => { setText(e.target.value); setError(null); }}
+        placeholder="e.g. Please send a bank statement that shows the card owner's name."
+        aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
+        aria-invalid={error ? true : undefined}
+      />
+      <p id={`${id}-hint`} className={s.modalHint}>The customer will see this message</p>
+      {error && <p id={`${id}-error`} className={s.modalError} role="alert">⚠ {error}</p>}
+    </Modal>
+  );
+}
+
+/** Words that promise the customer more to come. Solving after one of these leaves a promise unkept. */
+const FOLLOW_UP = /\b(update you|get back|within|follow[ -]?up)\b/i;
+
+/**
+ * "Send & solve" (Ecomdy, escalated requests): asks first. If the message promises a follow-up ("we'll update you",
+ * "get back", "within 24h", "follow up"), it warns, and offers "Send reply only" (keeps the request open) instead.
+ */
+function SendSolveModal({ to, request, onCancel, onReplyOnly, onSolve }: {
+  to: string;
+  request: { text: string } | null;
+  onCancel: () => void;
+  onReplyOnly: (text: string) => Promise<void>;
+  onSolve: (text: string) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<"reply" | "solve" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const text = request?.text ?? "";
+  const promise = FOLLOW_UP.exec(text)?.[0];
+  async function go(kind: "reply" | "solve") {
+    setBusy(kind);
+    setError(null);
+    try { await (kind === "solve" ? onSolve(text) : onReplyOnly(text)); } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
+  }
+  return (
+    <Modal
+      open={request !== null}
+      title={promise ? "This reply promises a follow-up" : "Send and solve?"}
+      onClose={() => { setError(null); onCancel(); }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => { setError(null); onCancel(); }}>Cancel</Button>
+          {promise && <Button variant="secondary" loading={busy === "reply"} loadingLabel="Sending…" disabled={busy === "solve"} onClick={() => go("reply")}>Send reply only</Button>}
+          <Button variant={promise ? "secondary" : "primary"} loading={busy === "solve"} loadingLabel="Sending…" disabled={busy === "reply"} onClick={() => go("solve")}>
+            {promise ? "Send & solve anyway" : "Send & solve"}
+          </Button>
+        </>
+      }
+    >
+      {promise ? (
+        <p className={s.warning} role="note">
+          <strong>It says “{promise}”.</strong> If you solve it now, nobody is left to follow up. Send the reply only and keep the request open, or solve it anyway.
+        </p>
+      ) : (
+        <p>The reply goes to {to}, and the request is marked Solved.</p>
+      )}
+      <p className={s.quote}>{text}</p>
+      {error && <p className={s.modalError} role="alert">⚠ {error}</p>}
+    </Modal>
+  );
+}
+
+/**
+ * Keeps the composer at the bottom of the screen from the start: the middle column is made at least as tall as the
+ * space between its top and the bottom of the screen, and the composer (margin-top: auto) sits at its end. Once the
+ * chat is taller, the composer is sticky (CSS). Re-measured on every render and on resize, so banners above don't break it.
+ * Also gives chat items a scroll margin the composer's height, so a new message scrolls into view above it.
+ */
+function useComposerAnchor(mainRef: React.RefObject<HTMLDivElement | null>, composerRef: React.RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const fit = () => {
+      const main = mainRef.current;
+      if (!main) return;
+      // offsetTop chain, not getBoundingClientRect: the page entrance moves things with transforms.
+      let top = 0;
+      for (let el: HTMLElement | null = main; el; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
+      main.style.minHeight = `calc(100dvh - ${top}px - var(--space-8))`;
+      main.style.setProperty("--composer-h", `${composerRef.current?.offsetHeight ?? 0}px`);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  });
 }
 
 function BackLink({ to, label = "Inbox" }: { to: string; label?: string }) {
@@ -743,12 +960,10 @@ function timeline(messages: Message[], notes: InternalNote[], events: ChatEvent[
   ].sort((a, b) => a.at.localeCompare(b.at) || order(a) - order(b));
 }
 
-/** "2:15 PM"; with the day ("6 Dec, 2:15 PM") on the first item and whenever the day changes. */
+/** "2:15 PM"; with the day ("6 Dec, 2:15 PM") on the first item and whenever the day changes. Admin clock (UTC+7, lib/time). */
 function chatTime(iso: string, previous?: string): string {
-  const d = new Date(iso);
-  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  if (previous && new Date(previous).toDateString() === d.toDateString()) return time;
-  return `${d.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
+  if (previous && sameDay(previous, iso)) return clockText(iso);
+  return dueDateText(iso);
 }
 
 /** Divider text. null = don't show it (the viewer may not see who it is). */

@@ -157,6 +157,16 @@
 }
 .tagVerified { background: var(--tag-verified-bg); color: var(--tag-verified-text); }
 .tagMissing { background: var(--tag-missing-bg); color: var(--tag-missing-text); --color-text-secondary: var(--color-text-secondary-tint); }
+/* Email is optional: the customer gave none. Outline only, so it doesn't read like "not found". */
+.tagNone {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-round);
+  color: var(--tag-missing-text);
+  font: 500 var(--admin-small) / 18px var(--font-body);
+  white-space: nowrap;
+}
 
 /* Status pills: see components/StatusPill. */
 
@@ -173,6 +183,8 @@
 /* "Due in 3h" stays grey; only late is red. */
 /* Wraps at a space when the column is narrow (1024 wide), instead of spilling out of the row. */
 .due { color: var(--color-text-secondary); overflow-wrap: break-word; }
+/* "Very late" badge above the due text (Inbox, Escalated, Appeals). */
+.dueStack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 
 /* ---------- Footer ---------- */
 .footer {

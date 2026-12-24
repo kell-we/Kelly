@@ -25,7 +25,7 @@ const ATTENTION_MAX = 8;
 export interface OverviewData {
   /**
    * The stat cards under the banner (the Urgent card uses `urgentCount`). Urgency comes from the rules (message context), never from time,
-   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: escalated rows (Solved: both, like the chart).
+   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: escalated rows only, the Escalated page's (Solved included).
    */
   cards: {
     waiting: number;
@@ -33,7 +33,7 @@ export interface OverviewData {
     /** How many of "Assigned to you" are urgent (the card's footer). */
     mineUrgent: number;
     solved: number;
-    /** "Last week: 4" (same solved time as "Solved this week"). */
+    /** "Last week: 4 · All solved: 9" (lib/stats lastWeekNote: last week, and every solved row whenever). */
     lastWeek: string;
   };
   /**
@@ -170,7 +170,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     };
   }
 
-  // Ecomdy: partner requests escalated to it (cards, Needs attention) + its own Inbox (Solved, chart). Never any other partner request.
+  // Ecomdy: partner requests escalated to it, for EVERY number (cards, Needs attention, chart), so they match the
+  // Escalated page and the sidebar count: same rows, same rules. Never any other partner request.
   const escConvs = conversations.filter(isEscalatedToEcomdy);
   const escRows = escConvs.map((c) => toRow(viewer, c, data));
   const partnerName = (id: ID | null) => partners.find((p) => p.id === id)?.name ?? "—";
@@ -179,8 +180,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
       waiting: count(escRows, "waiting"),
       mine: count(escRows, "mine"),
       mineUrgent: mineUrgent(escRows),
-      solved: count(inboxRows, "solved") + count(escRows, "solved"),
-      lastWeek: lastWeekNote([...inboxRows, ...escRows], solved, now),
+      solved: count(escRows, "solved"),
+      lastWeek: lastWeekNote(escRows, solved, now),
     },
     attention: openByUrgency(escRows).map((row) => ({
       row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null),
@@ -188,8 +189,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     urgentCount: openWith(escRows, "urgent"),
     urgentMine: mineUrgent(escRows),
     normalCount: openWith(escRows, "normal"),
-    // Own requests count the day they arrive; escalated ones the day they reached Ecomdy.
-    days: thisWeek([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], [...solvedOn(inboxRows), ...solvedOn(escRows)], extras, now),
+    // New = the day each request reached Ecomdy; Solved = the same solved times as "Solved this week" (Escalated's Solved tab).
+    days: thisWeek(escConvs.map((c) => c.escalation!.at), solvedOn(escRows), extras, now),
     weekRange,
   };
 }

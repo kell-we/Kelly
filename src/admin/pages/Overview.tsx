@@ -63,10 +63,10 @@ export function Overview() {
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const inbox = inboxPath();
-  // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter). Ecomdy: Escalated.
-  // Ecomdy's Solved card also counts its own Inbox (like the chart), so it isn't a link.
+  // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter).
+  // Ecomdy: Escalated (every Ecomdy number here comes from its rows; Solved this week opens its Solved tab).
   const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
-    isEcomdy ? (stat === "solved" ? undefined : `${base}/escalated?stat=${stat}`)
+    isEcomdy ? (stat === "solved" ? `${base}/escalated?tab=solved&stat=solved` : `${base}/escalated?stat=${stat}`)
     : stat === "mine" ? `${inbox}?tab=mine` : stat === "waiting" ? `${inbox}?tab=waiting` : `${inbox}?tab=all&stat=${stat}`;
   // Banner button: your urgent requests. Partner: Mine tab + the Urgent filter. Ecomdy: Escalated has no
   // "urgent + mine" filter, so it opens "Assigned to you" (urgent rows come first there).

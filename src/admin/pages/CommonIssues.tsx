@@ -30,8 +30,13 @@ type State = { kind: "loading" } | { kind: "error"; message: string; period: Per
 /** What the modal is answering: a topic in the table. */
 interface Writing { question: string; issueType: IssueType | null }
 
-/** Under this share the chatbot needs an answer: "Add to Chatbot knowledge". At 50% or more: "Covered". */
-const COVERED_FROM = 0.5;
+/**
+ * One rule for every row: the chatbot answered 70% or more = "Covered"; under 70% = "Add to Chatbot knowledge".
+ * Judged on the same whole % the row shows, so a row that reads "70%" is always Covered.
+ */
+const COVERED_FROM_PCT = 70;
+const pctOf = (rate: number) => Math.round(rate * 100);
+const isCovered = (rate: number) => pctOf(rate) >= COVERED_FROM_PCT;
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 
@@ -155,13 +160,13 @@ export function CommonIssues() {
                     <td>{askedBy(r.partnersAsking)}</td>
                     <td><BotShare rate={r.botRate} /></td>
                     <td className={c.action}>
-                      {r.botRate < COVERED_FROM ? (
+                      {!isCovered(r.botRate) ? (
                         <Button variant="secondary" className={s.small} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
                           onClick={() => { setNotice(null); setWriting({ question: r.question, issueType: r.issueType }); }}>
                           Add to Chatbot knowledge
                         </Button>
                       ) : (
-                        <span className={c.covered} title="The chatbot already answers most of these.">Covered</span>
+                        <span className={c.covered} title={`The chatbot answers ${COVERED_FROM_PCT}% or more of these.`}>Covered</span>
                       )}
                     </td>
                   </tr>
@@ -171,7 +176,10 @@ export function CommonIssues() {
           </div>
         )}
 
-        <p className={c.privacy}>Requests from partners and Ecomdy's own customers. Topics and counts only.</p>
+        <p className={c.privacy}>
+          Covered = the chatbot answers {COVERED_FROM_PCT}% or more. Under {COVERED_FROM_PCT}%: add an answer to Chatbot knowledge.
+          {" "}Requests from partners and Ecomdy's own customers. Topics and counts only.
+        </p>
       </section>
 
       <AnswerModal
@@ -220,7 +228,7 @@ const askedBy = (n: number) => (n === 0 ? "Ecomdy customers" : `${n} ${n === 1 ?
 
 /** "62%" + a small bar in the main colour. One colour for every value: no good/bad traffic lights. */
 function BotShare({ rate }: { rate: number }) {
-  const pct = Math.round(rate * 100);
+  const pct = pctOf(rate);
   return (
     <span className={c.share}>
       <span className={c.shareValue}>{pct}%</span>

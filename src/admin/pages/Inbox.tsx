@@ -5,13 +5,14 @@ import { api } from "../lib/adminApi";
 import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
-import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
+import { StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { OwnerName } from "../components/OwnerName";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { getRequestInfo } from "../lib/requestInfo";
 import { UrgencyPill } from "../components/UrgencyPill";
+import { VeryLateBadge } from "../components/VeryLateBadge";
 import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
@@ -21,7 +22,7 @@ import {
 } from "../lib/requests";
 import { fullDateText, todayLabel } from "../lib/time";
 import {
-  inStat, isStatId, lastWeekNote, solvedTimes, statLabel, type StatId,
+  inStat, isStatId, solvedTimes, type StatId,
 } from "../lib/stats";
 import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
 import s from "./Inbox.module.css";
@@ -33,8 +34,9 @@ import s from "./Inbox.module.css";
  * partner requests it handles go to Escalated and Appeals.
  * Tabs are the work queues: Mine (the default), Waiting, Escalated, Appeals, All. No Unassigned tab and no
  * "Assign to me": every request gets an owner from the start (auto-assign, lib/owners).
- * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group,
- * Solved at the bottom. No row tint; only Urgent requests show a red "Late by".
+ * No stat cards: the Overview has them (and links here); the tab counts show the numbers on this page.
+ * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group, Solved at the bottom; anything
+ * more than 1 working day late ("Very late" badge) sorts above all of them. No row tint; only Urgent requests show a red "Late by".
  * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2&q=…),
  * so Back from a request keeps it. The search box is in the header bar (AdminLayout) and sets ?q=.
  */
@@ -56,7 +58,7 @@ type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: 
 
 type ParamKey = "tab" | "product" | "status" | "owner" | "sort" | "page" | "stat";
 
-/** Filters from ?stat=: the 4 stat cards here (the Overview's: urgency, not time). */
+/** Filters from ?stat= (the Overview cards link here with one): urgency, not time. */
 const INBOX_STATS: StatId[] = ["urgent", "waiting", "mine", "solved"];
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
@@ -95,7 +97,7 @@ export function Inbox() {
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
   // Entrance on first load (lib/motion); later tab / filter / sort / search changes only crossfade the list.
-  const entrance = useEntrance(state.kind !== "loading", { cards: 4, tabs: true });
+  const entrance = useEntrance(state.kind !== "loading", { tabs: true });
   const listFade = useSwapFade(params.toString());
 
   const load = useCallback(async (): Promise<State> => {
@@ -152,15 +154,6 @@ export function Inbox() {
     setParams(next, { replace: true });
   }
 
-  /** A stat card: show only its rows (in All, so none hide behind another tab). Same card again clears it. */
-  function toggleStat(id: StatId) {
-    const next = new URLSearchParams(params);
-    next.delete("page");
-    if (stat === id) next.delete("stat");
-    else { next.set("stat", id); next.set("tab", "all"); }
-    setParams(next, { replace: true });
-    setNotice(null);
-  }
 
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -209,8 +202,7 @@ export function Inbox() {
     (!owner || r.ownerKey === owner) &&
     (!query || matchesSearch(r, query)),
   );
-  // Stat cards count the rows the dropdowns and search leave; a clicked card then narrows the table and tab counts too.
-  const statCount = (id: StatId) => dropdownFiltered.filter((r) => inStat(r, id, solved.get(r.id) ?? null, now)).length;
+  // A filter from the Overview's cards (?stat=…, shown as the "Showing: …" chip) narrows the table and tab counts too.
   const filtered = stat ? dropdownFiltered.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)) : dropdownFiltered;
   const counts = Object.fromEntries(tabs.map((t) => [t.id, filtered.filter((r) => inTab(r, t.id, me.agentId)).length])) as Record<TabId, number>;
   const rows = sortRows(filtered.filter((r) => inTab(r, tab, me.agentId)), sort);
@@ -259,22 +251,7 @@ export function Inbox() {
         )}
       </header>
 
-      {state.kind === "loading" && <StatCardsLoading labels={[statLabel.urgent, statLabel.waiting, statLabel.mine, statLabel.solved]} />}
-      {data && (
-        <StatCards
-          className="enter-cards"
-          active={stat}
-          onToggle={toggleStat}
-          cards={[
-            // The Overview's 4 cards, same rules (lib/stats inStat), so with no filters on the numbers match it.
-            // Notes use the same rows as the numbers (dropdowns and search applied).
-            { id: "urgent", label: statLabel.urgent, value: statCount("urgent"), note: "Reply to these first" },
-            { id: "waiting", label: statLabel.waiting, value: statCount("waiting"), note: "Paused until they reply" },
-            { id: "mine", label: statLabel.mine, value: statCount("mine"), note: `${dropdownFiltered.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length} urgent` },
-            { id: "solved", label: statLabel.solved, value: statCount("solved"), note: lastWeekNote(dropdownFiltered, solved, now) },
-          ]}
-        />
-      )}
+      {/* No stat cards here: they live on the Overview (its cards link to these tabs and filters). The tab counts do the job. */}
 
       <div className={`${s.tabsRow} enter-tabs`}>
       <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Request queues">
@@ -419,8 +396,12 @@ function Row({ row, now, backSearch, base, onOpen }: {
       {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
       <td><OwnerName row={row} /></td>
       <td className={s.due} title={row.dueAt ? `Due ${fullDateText(row.dueAt)}` : undefined}>
-        {/* Red "Late by" only for Urgent (urgency, not time); Normal and Low stay grey. No row tint. */}
-        {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+        {/* Every late row: bold red "Late by" (over 24 working hours late: in days). No row tint.
+            More than 1 working day late: the solid red "Very late" badge above it too. */}
+        <span className={s.dueStack}>
+          <VeryLateBadge show={row.veryLate} />
+          {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
+        </span>
       </td>
     </tr>
   );

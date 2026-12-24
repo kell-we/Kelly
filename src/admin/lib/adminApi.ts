@@ -7,7 +7,8 @@
  *   notifications and activity all read the same chat;
  * - partner escalations that happened before the prototype opens (c-15) are made once, before any read,
  *   so the api agrees about who handles the request;
- * - team leader reassigns are dated from the chat (requestInfo.reassignMinutesAfterHandover).
+ * - team leader reassigns are dated from the chat (requestInfo.reassignMinutesAfterHandover);
+ * - requests with no email given (requestInfo emailStatus "none") get an empty email.
  * Everything else is the shared api, unchanged.
  */
 import { api as shared } from "@shared/api";
@@ -70,10 +71,19 @@ export function adminChat(c: Conversation): Conversation {
   return { ...c, messages, escalation, createdAt, updatedAt };
 }
 
+/**
+ * Email is optional: requests lib/requestInfo marks "none" (the customer gave no email) get an empty email here,
+ * so every admin screen shows "No email" and says replies go to "the customer's chat" only (lib/requests sendsTo).
+ */
+function withoutEmail(c: Conversation): Conversation {
+  if (requestInfo[c.id]?.emailStatus !== "none" || c.customer.email === "") return c;
+  return { ...c, customer: { ...c.customer, email: "", knownAccount: false } };
+}
+
 function copy<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v) => copy(v)) as T;
   if (value && typeof value === "object" && "messages" in value && Array.isArray((value as unknown as Conversation).messages)) {
-    return adminChat(value as unknown as Conversation) as T;
+    return withoutEmail(adminChat(value as unknown as Conversation)) as T;
   }
   return value;
 }

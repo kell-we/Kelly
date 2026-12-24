@@ -18,23 +18,45 @@ interface ReplyBoxProps {
   sendVariant?: "primary" | "secondary";
   /** Reply-mode send button, e.g. "Reply & solve" on Ecomdy's escalated requests. Default "Send". */
   sendLabel?: string;
-  /** Reply-mode hint under the box. Default "Sends to the customer's chat + email". */
+  /**
+   * Reply mode: where it goes, shown above the box. Default "Sends to the customer's chat". Pages pass
+   * "…chat + email" only when the customer gave an email (lib/requests sendsTo).
+   */
   replyHint?: string;
+  /**
+   * Show "Ask for more info" in Reply mode. Default true. Appeals turn it off: there it sits in the decision bar,
+   * next to Unblock and Keep block.
+   */
+  showAsk?: boolean;
+  /**
+   * Ecomdy's escalated requests: a second button, "Send & solve". The page asks for confirmation first and resolves
+   * true once it's sent (the box then empties) or false if cancelled (the text stays). While the question is open
+   * nothing says "Sending…": the page calls `sending` with the button that's really sending ("send" for
+   * "Send reply only", "solve" for "Send & solve"), or null if it failed.
+   */
+  onReplyAndSolve?: (text: string, sending: (kind: "send" | "solve" | null) => void) => Promise<boolean>;
 }
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
- * Reply box at the bottom of Request detail.
- * Reply mode sends to the customer's chat + email; Internal note mode is only for staff (yellow).
+ * Reply box at the bottom of Request detail (sticky there, so it never moves).
+ * Reply mode sends to the customer's chat (+ email when they gave one); Internal note mode is only for staff.
+ * The two must never be mixed up: the line above the box says where it goes ("🔒 Internal note · only staff see
+ * this" in note mode), and a note's box has a 3px yellow left edge. The box stays white in both modes.
  * Typing "/" at the start shows saved replies: ↑ ↓ to move, Enter to insert, Esc to close.
+ * Always the same height in both modes (the line above the box is one line in both; an error takes the empty
+ * footer space next to the buttons), so the Reply / Internal note tabs never move.
  */
-export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send", replyHint = "Sends to the customer's chat + email" }: ReplyBoxProps) {
+export function ReplyBox({
+  canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send",
+  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve,
+}: ReplyBoxProps) {
   const id = useId();
   const [chosenMode, setMode] = useState<Mode>("reply");
   const mode: Mode = canReply ? chosenMode : "note";
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState<"send" | "ask" | null>(null);
+  const [busy, setBusy] = useState<"send" | "ask" | "solve" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
@@ -76,16 +98,21 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
     else if (e.key === "Escape") { e.preventDefault(); setMenuClosed(true); }
   }
 
-  async function run(kind: "send" | "ask") {
+  async function run(kind: "send" | "ask" | "solve") {
     const value = text.trim();
     if (!value || (mode === "reply" && value.startsWith("/") && slash !== null)) {
       setError(kind === "ask" ? "Write your question in the box first." : mode === "reply" ? "Write a reply first." : "Write a note first.");
       boxRef.current?.focus();
       return;
     }
-    setBusy(kind);
     setError(null);
     try {
+      if (kind === "solve") {
+        // The page asks first; "Sending…" shows only once a send choice is made. Cancelled: keep the text.
+        if (onReplyAndSolve && (await onReplyAndSolve(value, setBusy))) setText("");
+        return;
+      }
+      setBusy(kind);
       if (kind === "ask") await onAskForInfo(value);
       else if (mode === "reply") await onReply(value);
       else await onNote(value);
@@ -101,13 +128,13 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
   const errorId = `${id}-error`;
 
   return (
-    <section className={[s.box, mode === "note" && s.noteMode].filter(Boolean).join(" ")} aria-label="Reply">
+    <section className={s.box} aria-label="Reply">
       {canReply ? (
         <div className={s.toggle} role="group" aria-label="Write a">
           <button type="button" className={s.toggleButton} aria-pressed={mode === "reply"} onClick={() => { setMode("reply"); setError(null); }}>
             Reply
           </button>
-          <button type="button" className={s.toggleButton} aria-pressed={mode === "note"} onClick={() => { setMode("note"); setError(null); }}>
+          <button type="button" className={`${s.toggleButton} ${s.noteToggle}`} aria-pressed={mode === "note"} onClick={() => { setMode("note"); setError(null); }}>
             Internal note
           </button>
         </div>
@@ -115,12 +142,17 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
         noReplyReason && <p className={s.reason}>{noReplyReason}</p>
       )}
 
+      {/* Where it goes, right above the box: one line in both modes, so nothing moves when switching. */}
+      <p id={hintId} className={mode === "note" ? s.noteLabel : s.hint}>
+        {mode === "note" ? <><span aria-hidden="true">🔒 </span>Internal note · only staff see this</> : replyHint}
+      </p>
+
       <div className={s.field}>
         <label htmlFor={`${id}-text`} className="sr-only">{mode === "reply" ? "Reply to the customer" : "Internal note"}</label>
         <textarea
           ref={boxRef}
           id={`${id}-text`}
-          className={s.textarea}
+          className={`${s.textarea} ${mode === "note" ? s.noteText : ""}`}
           rows={3}
           value={text}
           placeholder={mode === "reply" ? "Write a reply… Type / for saved replies" : "Write an internal note…"}
@@ -163,19 +195,21 @@ export function ReplyBox({ canReply, noReplyReason, savedReplies, onReply, onAsk
         )}
       </div>
 
-      {error && <p id={errorId} className={s.error} role="alert">⚠ {error}</p>}
-
       <div className={s.footer}>
-        <p id={hintId} className={s.hint}>
-          {mode === "reply" ? replyHint : "Internal note · only staff see this"}
-        </p>
+        {/* Errors use the empty space next to the buttons (same line), so the box never grows. */}
+        {error ? <p id={errorId} className={s.error} role="alert">⚠ {error}</p> : <span />}
         <div className={s.buttons}>
-          {mode === "reply" && (
-            <Button variant="secondary" loading={busy === "ask"} loadingLabel="Sending…" disabled={busy === "send"} onClick={() => run("ask")}>
+          {mode === "reply" && showAsk && (
+            <Button variant="secondary" loading={busy === "ask"} loadingLabel="Sending…" disabled={busy !== null && busy !== "ask"} onClick={() => run("ask")}>
               Ask for more info
             </Button>
           )}
-          <Button variant={sendVariant} loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy === "ask"} onClick={() => run("send")}>
+          {mode === "reply" && onReplyAndSolve && (
+            <Button variant="secondary" loading={busy === "solve"} loadingLabel="Sending…" disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
+              Send &amp; solve
+            </Button>
+          )}
+          <Button variant={sendVariant} loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy !== null && busy !== "send"} onClick={() => run("send")}>
             {mode === "reply" ? sendLabel : "Add note"}
           </Button>
         </div>

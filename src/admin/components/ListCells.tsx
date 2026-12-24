@@ -27,8 +27,9 @@ export function RequestCell({ to, from, title, meta, dot }: {
   );
 }
 
-/** Email, then a small check when it's verified, or the "⚠ not found" tag. */
+/** Email, then a small check when it's verified, or the "⚠ not found" tag. Email is optional: "No email" when none was given. */
 export function EmailCell({ email, verified }: { email: string; verified: boolean }) {
+  if (!email.trim()) return <td><span className={s.tagNone}>No email</span></td>;
   return (
     <td>
       <span className={s.emailLine}>

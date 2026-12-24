@@ -8,8 +8,9 @@ import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { basePath, me } from "../lib/me";
 import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
-import { dueDateText, fullDateText, lateByText, todayLabel } from "../lib/time";
+import { dayText, dueDateText, fullDateText, lateByText, todayLabel } from "../lib/time";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
+import { VeryLateBadge } from "../components/VeryLateBadge";
 import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
 
@@ -58,7 +59,7 @@ interface AppealRow extends InboxRow {
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 const shortDate = dueDateText;
-const dayDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
+const dayDate = (iso: string) => dayText(iso); // admin clock (UTC+7, lib/time)
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
 export function Appeals() {
@@ -323,8 +324,9 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
       {tab === "to_decide" ? (
         // Same look as the Inbox's Reply due: red "Late by 1 day" when late, grey date otherwise. Wraps, never spills.
         <td className={`${s.due} ${a.decideBy}`} title={row.dueAt ? `Decide by ${fullDateText(row.dueAt)}` : undefined}>
-          {!row.dueAt ? "—" : late
-            ? <strong className={s.lateText}>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {shortDate(row.dueAt)})</span></strong>
+          {/* Waiting for the customer's extra info: the clock is paused. Over 1 working day late: "Very late". */}
+          {!row.dueAt ? (row.status === "waiting" ? "Paused" : "—") : late
+            ? <span className={s.dueStack}><VeryLateBadge show={row.veryLate} /><strong className={s.lateText}>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {shortDate(row.dueAt)})</span></strong></span>
             : shortDate(row.dueAt)}
         </td>
       ) : (
