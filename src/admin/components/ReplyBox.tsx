@@ -35,12 +35,14 @@ interface ReplyBoxProps {
    * "Send reply only", "solve" for "Send & solve"), or null if it failed.
    */
   onReplyAndSolve?: (text: string, sending: (kind: "send" | "solve" | null) => void) => Promise<boolean>;
+  /** Small grey line left of the buttons, e.g. "Customer sees: Support team (your name stays hidden)". */
+  footerNote?: string;
 }
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
- * Reply box at the bottom of Request detail (sticky there, so it never moves).
+ * Reply box on Request detail, right under the chat card (normal flow; the chat scrolls inside its card).
  * Reply mode sends to the customer's chat (+ email when they gave one); Internal note mode is only for staff.
  * The two must never be mixed up: the line above the box says where it goes ("🔒 Internal note · only staff see
  * this" in note mode), and a note's box has a 3px yellow left edge. The box stays white in both modes.
@@ -50,7 +52,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
  */
 export function ReplyBox({
   canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send",
-  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve,
+  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, footerNote,
 }: ReplyBoxProps) {
   const id = useId();
   const [chosenMode, setMode] = useState<Mode>("reply");
@@ -129,6 +131,8 @@ export function ReplyBox({
 
   return (
     <section className={s.box} aria-label="Reply">
+      {/* One row: Reply / Internal note, then where it goes. One line in both modes, so nothing moves when switching. */}
+      <div className={s.topRow}>
       {canReply ? (
         <div className={s.toggle} role="group" aria-label="Write a">
           <button type="button" className={s.toggleButton} aria-pressed={mode === "reply"} onClick={() => { setMode("reply"); setError(null); }}>
@@ -141,11 +145,10 @@ export function ReplyBox({
       ) : (
         noReplyReason && <p className={s.reason}>{noReplyReason}</p>
       )}
-
-      {/* Where it goes, right above the box: one line in both modes, so nothing moves when switching. */}
       <p id={hintId} className={mode === "note" ? s.noteLabel : s.hint}>
         {mode === "note" ? <><span aria-hidden="true">🔒 </span>Internal note · only staff see this</> : replyHint}
       </p>
+      </div>
 
       <div className={s.field}>
         <label htmlFor={`${id}-text`} className="sr-only">{mode === "reply" ? "Reply to the customer" : "Internal note"}</label>
@@ -153,7 +156,7 @@ export function ReplyBox({
           ref={boxRef}
           id={`${id}-text`}
           className={`${s.textarea} ${mode === "note" ? s.noteText : ""}`}
-          rows={3}
+          rows={2}
           value={text}
           placeholder={mode === "reply" ? "Write a reply… Type / for saved replies" : "Write an internal note…"}
           onChange={(e) => change(e.target.value)}
@@ -196,8 +199,8 @@ export function ReplyBox({
       </div>
 
       <div className={s.footer}>
-        {/* Errors use the empty space next to the buttons (same line), so the box never grows. */}
-        {error ? <p id={errorId} className={s.error} role="alert">⚠ {error}</p> : <span />}
+        {/* Left of the buttons: an error, else the small note (e.g. "Customer sees: …"). Same line: the box never grows. */}
+        {error ? <p id={errorId} className={s.error} role="alert">⚠ {error}</p> : <p className={s.footerNote}>{footerNote}</p>}
         <div className={s.buttons}>
           {mode === "reply" && showAsk && (
             <Button variant="secondary" loading={busy === "ask"} loadingLabel="Sending…" disabled={busy !== null && busy !== "ask"} onClick={() => run("ask")}>

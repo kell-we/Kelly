@@ -78,6 +78,22 @@
   --color-text-secondary: var(--color-text-secondary-white);
 }
 .banner strong { color: var(--status-escalated-text); }
+/* "Sent back to your team": one line. The reason is cut with "…"; "Show more" opens it in full. */
+.bannerLine { display: flex; align-items: baseline; gap: var(--space-2); padding-block: var(--space-2); }
+.bannerLine strong { flex: none; }
+.bannerCut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bannerFull { flex: 1 1 auto; min-width: 0; }
+.bannerMore {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-main);
+  font: 600 var(--admin-body) / 20px var(--font-body);
+  cursor: pointer;
+}
+.bannerMore:hover { text-decoration: underline; }
+.bannerMore:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
 
 /* ---------- Columns ---------- */
 .columns {
@@ -89,42 +105,18 @@
 @media (max-width: 1100px) {
   .columns { grid-template-columns: 1fr; }
 }
-/* Middle: a column whose last child (the composer) is pushed to the bottom; its min-height is set in JS
-   (RequestDetail useComposerAnchor) so the composer starts at the bottom of the screen. */
+/* Middle: (Appeal card) → summary → chat card → composer, top to bottom, all in normal flow. */
 .main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-/* Summary + chat + composer. Fills the rest of the middle column, so the composer still starts at the bottom of the
-   screen. It starts below the Appeal card: the sticky composer can't rise above it, so it never covers the Proof. */
-.thread { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .side { display: grid; gap: var(--space-4); min-width: 0; }
-/* A new message scrolls into view above the sticky composer, not behind it. */
-.main [id^="chat-item-"] { scroll-margin-bottom: calc(var(--composer-h, 0px) + var(--space-8) + var(--space-4)); }
 
-/*
- * Sticky composer (+ an appeal's decision bar): always 32px above the bottom of the screen (the page's own bottom
- * padding), whether the page is short, scrolled, or scrolled to the end, so it never moves. Page-coloured behind it
- * and in the 32px strip below it, so the chat scrolling underneath never shows through.
- */
+/* Composer (+ an appeal's decision bar right above it): directly under the chat card, in normal flow. It never
+   covers a message: the messages scroll inside the chat card instead (.chatScroll). */
 .composer {
-  position: sticky;
-  bottom: var(--space-8);
-  z-index: 10;
   display: grid;
   gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  background: var(--color-page);
-}
-.composer::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  height: var(--space-8);
-  background: var(--color-page);
 }
 
-/* Appeals: "Decide this appeal" + Ask for more info · Keep block · Unblock, just above the composer. */
+/* Appeals: "Decide this appeal" + Ask for more info · Keep block · Unblock, in the Appeal card under the proof. */
 .decisionBar {
   display: flex;
   flex-wrap: wrap;
@@ -138,6 +130,8 @@
   --color-text-secondary: var(--color-text-secondary-white);
 }
 .decisionText { display: grid; gap: 2px; min-width: 0; }
+/* In the Appeal card, right under the proof: a row split off by a line, not a card of its own. */
+.decisionInCard { padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: none; }
 .decisionTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
 
 /* ---------- 2. Middle ---------- */
@@ -154,7 +148,7 @@
 
 .chat {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
   background: var(--color-card);
   border: 1px solid var(--color-border);
@@ -162,6 +156,16 @@
   --color-text-secondary: var(--color-text-secondary-white);
 }
 .sectionTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
+/* The chat's messages scroll inside the card. Height set in JS (RequestDetail useChatPanel), so the composer below
+   is on screen at 1440 × 900 and never moves. Scrolling stops at the panel's ends (doesn't carry on to the page). */
+.chatScroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-right: calc(var(--space-6) * -1 + var(--space-2)); /* the scrollbar sits near the card's edge */
+  padding-right: calc(var(--space-6) - var(--space-2));
+  border-radius: var(--radius);
+}
+.chatScroll:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* Customer on the LEFT; chatbot and staff on the RIGHT, with their icon / avatar beside the bubble. */
 .message {
@@ -349,7 +353,6 @@
 .whyTried strong { color: var(--color-text); font-weight: 600; }
 /* Above the reply box: what the customer sees as the sender. */
 /* Same left edge as the chat card's messages (its 24px side padding), so it never looks cut off. */
-.customerSees { margin: 0 0 calc(-1 * var(--space-2)); padding: 0 var(--space-6); color: var(--color-text-secondary); font-size: var(--admin-small); }
 
 /* A7e: the white-label hint above Unblock / Keep block (partner customers). */
 .actionsWrap { display: grid; justify-items: end; gap: var(--space-1); }

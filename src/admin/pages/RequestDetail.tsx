@@ -28,7 +28,7 @@ import {
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
-import { scrollIntoViewGently, useEntrance, usePresent } from "../lib/motion";
+import { prefersReducedMotion, useEntrance, usePresent } from "../lib/motion";
 import s from "./RequestDetail.module.css";
 
 /**
@@ -46,11 +46,11 @@ import s from "./RequestDetail.module.css";
  * or a partner's. Same Unblock / Keep block. A partner customer's appeal shows the partner's name, and Ecomdy's
  * reply reaches the customer under the partner's brand (white label), never as Ecomdy.
  *
- * The composer (reply box) is sticky at the bottom of the screen, and the middle column is at least as tall as the
- * screen below it, so the composer starts at the bottom and never moves: a new note, reply or toast doesn't shift it.
- * Toasts float (top right) instead of pushing the page down.
- * Appeals: the decision bar (Ask for more info, Keep block, Unblock) sits in the same sticky block, just above the
- * composer, so the admin can read the proof and decide without scrolling up. Ask for more info is not a decision:
+ * The chat card is a scrollable panel with a fixed height (useChatPanel); the composer (reply box) sits right under it,
+ * in normal flow, and never covers a message. A new note or reply scrolls the chat, not the page, so the composer and
+ * its Reply / Internal note tabs never move. Toasts float (top right) instead of pushing the page down.
+ * Appeals: the decision bar (Ask for more info, Keep block, Unblock) sits right above the composer (not sticky); the
+ * Appeal card with its proof stays above, fully visible. Ask for more info is not a decision:
  * it sets Waiting for customer and pauses the decide-by clock.
  * Ecomdy's escalated requests: "Send reply" (stays open) and "Send & solve" (asks first, and warns when the
  * message promises a follow-up).
@@ -152,25 +152,26 @@ function RequestDetail({ id }: { id: ID }) {
   /** "Send & solve" waiting for the confirmation: the message, and how to tell the reply box (sent or not). */
   // Send & solve's question. `sending` tells the composer which button to show "Sending…" on, once a choice is made.
   const [solveConfirm, setSolveConfirm] = useState<{ text: string; done: (sent: boolean) => void; sending: (kind: "send" | "solve" | null) => void } | null>(null);
-  // The composer starts at the bottom of the screen and stays there (see useComposerAnchor).
-  const mainRef = useRef<HTMLDivElement>(null);
+  // The chat scrolls inside its card; the composer sits right under it, in normal flow (see useChatPanel).
+  const chatScrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
-  useComposerAnchor(mainRef, composerRef);
+  useChatPanel(chatScrollRef, composerRef, state.kind === "ready" ? state.data.c.id : null, state.kind === "ready" && Boolean(state.data.c.appealId));
   const version = useRequestsVersion();
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Chat motion: messages and notes already there on first load don't animate. One that arrives later
-  // (a reply or note just sent) fades in + 6px up, and the page scrolls gently to it.
+  // Chat motion: messages and notes already there on first load don't animate, and the chat opens at the newest.
+  // One that arrives later (a reply or note just sent) fades in + 6px up, and the chat (not the page) scrolls to it.
   const seen = useRef<Set<ID> | null>(null);
   const chatIds = state.kind === "ready" ? [...state.data.c.messages.map((m) => m.id), ...state.data.notes.map((n) => n.id)] : null;
   const chatKey = chatIds?.join(",");
   useEffect(() => {
     if (!chatIds) return;
-    if (!seen.current) { seen.current = new Set(chatIds); return; }
+    const panel = chatScrollRef.current;
+    if (!seen.current) { seen.current = new Set(chatIds); if (panel) panel.scrollTop = panel.scrollHeight; return; }
     const fresh = chatIds.filter((x) => !seen.current!.has(x));
     fresh.forEach((x) => seen.current!.add(x));
-    if (fresh.length) scrollIntoViewGently(document.getElementById(`chat-item-${fresh[fresh.length - 1]}`));
+    if (fresh.length && panel) panel.scrollTo({ top: panel.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatKey]);
   const isNew = (x: ID) => seen.current !== null && !seen.current.has(x);
@@ -423,24 +424,33 @@ function RequestDetail({ id }: { id: ID }) {
           <p className={s.whyTried}><strong>What the partner tried:</strong> {partnerTried(c, notes, agents)}</p>
         </section>
       )}
-      {sentBackOpen && (
-        <Banner title="Sent back to your team">“{c.escalation!.note}”</Banner>
-      )}
+      {sentBackOpen && <SentBackBanner note={c.escalation!.note} />}
 
       <div className={s.columns}>
         {/* ---------- 2. Middle ---------- */}
-        <div ref={mainRef} className={`${s.main} enter-rows`}>
+        <div className={`${s.main} enter-rows`}>
           {appeal && (
             <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf}
+              decide={canDecide ? (
+              <section className={`${s.decisionBar} ${s.decisionInCard}`} aria-labelledby="decide-title">
+                <div className={s.decisionText}>
+                  <h2 id="decide-title" className={s.decisionTitle}>Decide this appeal</h2>
+                  {customerSeesHint && <p className={s.customerSeesTop}>{customerSees()}</p>}
+                </div>
+                <div className={s.actions}>
+                  {/* Not a decision: asks the customer, sets Waiting for customer and pauses the decide-by clock. */}
+                  <Button variant="secondary" onClick={() => setAskOpen(true)}>Ask for more info</Button>
+                  <Button variant="secondary" className="admin-danger" onClick={() => setDecision("keep")}>Keep block</Button>
+                  <Button onClick={() => setDecision("unblock")}>Unblock</Button>
+                </div>
+              </section>
+              ) : undefined}
               decideBy={!ecomdyAppeal ? null
                 : row.dueAt ? { text: row.overdue ? lateByText(row.dueAt) : dueDateText(row.dueAt), late: row.overdue, full: fullDateText(row.dueAt) }
                 : status === "waiting" ? { text: "Paused", late: false, full: "Paused while waiting for the customer's answer" }
                 : null} />
           )}
 
-          {/* The sticky composer lives in here, and a sticky box can't rise above its own container: so on an appeal
-              it never covers the Appeal card (its Proof stays fully visible above the decide bar). */}
-          <div className={s.thread}>
           <section className={s.summary} aria-labelledby="summary-title">
             <h2 id="summary-title" className="admin-label">Chatbot summary</h2>
             {c.summary ? (
@@ -452,6 +462,8 @@ function RequestDetail({ id }: { id: ID }) {
 
           <section className={s.chat} aria-labelledby="chat-title">
             <h2 id="chat-title" className={s.sectionTitle}>Chat</h2>
+            {/* Messages scroll inside the card (height: useChatPanel), so the composer below never covers one. */}
+            <div ref={chatScrollRef} className={s.chatScroll} tabIndex={0} aria-label="Chat messages, scrollable">
             <ChatLog label="Chat with the customer">
               {timeline(c.messages, notes, chatEvents(c, notes, appeal, solved)).map((item, i, all) => {
                 const when = chatTime(item.at, all[i - 1]?.at);
@@ -491,31 +503,18 @@ function RequestDetail({ id }: { id: ID }) {
                 );
               })}
             </ChatLog>
+            </div>
           </section>
 
-          {/* Sticky at the bottom of the screen: the appeal's decision bar (if any), then the composer. */}
+          {/* Right under the chat card, in normal flow (not sticky). An appeal's decide row is in the Appeal card, under the proof. */}
           <div ref={composerRef} className={s.composer}>
-            {canDecide && (
-              <section className={s.decisionBar} aria-labelledby="decide-title">
-                <div className={s.decisionText}>
-                  <h2 id="decide-title" className={s.decisionTitle}>Decide this appeal</h2>
-                  {customerSeesHint && <p className={s.customerSeesTop}>{customerSees()}</p>}
-                </div>
-                <div className={s.actions}>
-                  {/* Not a decision: asks the customer, sets Waiting for customer and pauses the decide-by clock. */}
-                  <Button variant="secondary" onClick={() => setAskOpen(true)}>Ask for more info</Button>
-                  <Button variant="secondary" className="admin-danger" onClick={() => setDecision("keep")}>Keep block</Button>
-                  <Button onClick={() => setDecision("unblock")}>Unblock</Button>
-                </div>
-              </section>
-            )}
-            {customerSeesHint && !canDecide && <p className={s.customerSees}>{customerSees()}</p>}
             <ReplyBox
               canReply={mine && !solved && !decided}
               sendVariant={canDecide ? "secondary" : "primary"}
               noReplyReason={noReplyReason}
               savedReplies={saved}
               showAsk={!c.appealId}
+              footerNote={customerSeesHint && !canDecide ? customerSees() : undefined}
               sendLabel={escalatedView ? "Send reply" : undefined}
               replyHint={`Sends to ${to}${escalatedView ? ". Send reply keeps the request open." : ""}`}
               onReply={async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: `Reply sent to ${to}.` }); }}
@@ -523,7 +522,6 @@ function RequestDetail({ id }: { id: ID }) {
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
               onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
             />
-          </div>
           </div>
         </div>
 
@@ -894,30 +892,78 @@ function SendSolveModal({ to, request, onCancel, onReplyOnly, onSolve }: {
 }
 
 /**
- * Keeps the composer at the bottom of the screen from the start: the middle column is made at least as tall as the
- * space between its top and the bottom of the screen, and the composer (margin-top: auto) sits at its end. Once the
- * chat is taller, the composer is sticky (CSS). Re-measured on every render and on resize, so banners above don't break it.
- * Also gives chat items a scroll margin the composer's height, so a new message scrolls into view above it.
+ * The chat card is a scrollable panel. Its message area gets a fixed height so that, with the page at the top, the
+ * composer under it ends 32px above the bottom of the screen. Never under MIN_CHAT_PX (about 4–5 messages): a
+ * readable chat matters more than fitting on one screen, so the page then scrolls a little. On an appeal (tall
+ * Appeal card above) the chat card + composer then fill the screen once scrolled down to them.
+ * The height doesn't depend on the messages, so adding a note, sending a reply or switching Reply / Internal note
+ * never moves the composer. If something above goes away (e.g. the "Sent back" banner after a reply), the panel
+ * grows by the same amount, so the composer still stays where it was. Re-measured on every render and on resize.
  */
-function useComposerAnchor(mainRef: React.RefObject<HTMLDivElement | null>, composerRef: React.RefObject<HTMLDivElement | null>) {
+const MIN_CHAT_PX = 300;
+function useChatPanel(scrollRef: React.RefObject<HTMLDivElement | null>, composerRef: React.RefObject<HTMLDivElement | null>, requestId: string | null, fillScreen: boolean) {
+  // Where the composer's bottom goes (page coordinates), fixed on the first measure of each request and on resize.
+  const target = useRef<{ id: string | null; bottom: number } | null>(null);
   useLayoutEffect(() => {
-    const fit = () => {
-      const main = mainRef.current;
-      if (!main) return;
-      // offsetTop chain, not getBoundingClientRect: the page entrance moves things with transforms.
-      let top = 0;
-      for (let el: HTMLElement | null = main; el; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
-      main.style.minHeight = `calc(100dvh - ${top}px - var(--space-8))`;
-      main.style.setProperty("--composer-h", `${composerRef.current?.offsetHeight ?? 0}px`);
+    const fit = (reset: boolean) => {
+      const panel = scrollRef.current;
+      const composer = composerRef.current;
+      if (!panel || !composer) return;
+      // Page coordinates from the offsetTop chain, not getBoundingClientRect: the page entrance moves things with transforms.
+      const top = (el: HTMLElement) => { let y = 0; for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop; return y; };
+      // Everything from the bottom of the message area to the bottom of the composer (card padding, gap, composer).
+      const below = top(composer) + composer.offsetHeight - (top(panel) + panel.offsetHeight);
+      const pageBottomPad = 32; // the page's own bottom padding (var(--space-8))
+      if (reset || !target.current || target.current.id !== requestId) {
+        const onScreen = window.innerHeight - pageBottomPad; // composer ends just above the bottom of the screen
+        const atMin = top(panel) + MIN_CHAT_PX + below; // the chat at its minimum: the page scrolls a little
+        let bottom = Math.max(onScreen, atMin);
+        if (atMin > onScreen && fillScreen) {
+          // An appeal (tall Appeal card above): the page scrolls anyway, so the chat card + composer fill the screen
+          // under the 64px header once scrolled down to them.
+          const card = panel.closest("section") as HTMLElement | null;
+          if (card) bottom = Math.max(atMin, top(card) - 64 - 16 + window.innerHeight - pageBottomPad);
+        }
+        target.current = { id: requestId, bottom };
+      }
+      // Fixed while the request is open: if something above goes away (the "Sent back" banner after a reply),
+      // the chat grows by that much, so the composer and its tabs don't move.
+      const height = Math.max(MIN_CHAT_PX, target.current.bottom - below - top(panel));
+      if (panel.style.height !== `${height}px`) panel.style.height = `${height}px`;
     };
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    fit(false);
+    const onResize = () => fit(true);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   });
 }
 
 function BackLink({ to, label = "Inbox" }: { to: string; label?: string }) {
   return <Link to={to} className={s.back}>← {label}</Link>;
+}
+
+/** "Sent back to your team": one line, the reason cut with "…" and a "Show more" link (only when it's cut). */
+function SentBackBanner({ note }: { note: string }) {
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  const textRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const measure = () => { const el = textRef.current; if (el && !open) setCut(el.scrollWidth > el.clientWidth + 1); };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [note, open]);
+  return (
+    <section className={`${s.banner} ${s.bannerLine}`} role="note">
+      <strong>Sent back to your team:</strong>
+      <span ref={textRef} className={open ? s.bannerFull : s.bannerCut}>“{note}”</span>
+      {(cut || open) && (
+        <button type="button" className={s.bannerMore} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </section>
+  );
 }
 
 function Banner({ title, children }: { title: string; children: ReactNode }) {
