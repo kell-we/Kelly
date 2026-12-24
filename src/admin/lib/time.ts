@@ -72,12 +72,19 @@ export const dueDateText = (d: Date | string) => `${dayText(d)}, ${clockText(d)}
 export const fullDateText = (d: Date | string) =>
   `${new Date(d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ADMIN_TZ })}, ${clockText(d)}`;
 
-/** Appeals: "Late by 1 day", "Late by 3 days", "Late by 5h", "Late by 20m" (real time since the decide-by date). */
+/** A working day: 8 working hours (9:00–17:00). */
+export const WORKING_DAY_HOURS = WORK.endHour - WORK.startHour;
+
+/**
+ * The one "Late by" in the admin (requests and appeals), on the working clock: "Late by 20m", "Late by 5h"
+ * (working hours), then "Late by 1 working day", "Late by 9 working days" (8 working hours = 1 working day,
+ * whole days only). Same clock as "Very late" (over 1 working day late) and the reply / decide-by deadlines.
+ */
 export function lateByText(due: Date, now: Date = new Date()): string {
-  const minutes = Math.max(1, Math.floor((now.getTime() - due.getTime()) / 60_000));
+  const hours = businessHoursBetween(due, now);
+  const minutes = Math.max(1, Math.round(hours * 60));
   if (minutes < 60) return `Late by ${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Late by ${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `Late by ${days} ${days === 1 ? "day" : "days"}`;
+  if (hours < WORKING_DAY_HOURS) return `Late by ${Math.max(1, Math.floor(hours))}h`;
+  const days = Math.floor(hours / WORKING_DAY_HOURS);
+  return `Late by ${days} working ${days === 1 ? "day" : "days"}`;
 }

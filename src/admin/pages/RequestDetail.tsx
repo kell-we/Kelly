@@ -322,7 +322,7 @@ function RequestDetail({ id }: { id: ID }) {
             <div><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
             <div>
               <dt className="sr-only">Status</dt>
-              <dd><StatusPill status={status} note={accountNote(appeal)} /></dd>
+              <dd><StatusPill status={status} note={accountNote(appeal)} full /></dd>
               {row.ownerLabel === ESCALATION_OWNER && (
                 <dd className={s.handledBy}><span aria-hidden="true">🔒 </span>Handled by Ecomdy · view only</dd>
               )}
@@ -515,10 +515,10 @@ function RequestDetail({ id }: { id: ID }) {
               savedReplies={saved}
               showAsk={!c.appealId}
               footerNote={customerSeesHint && !canDecide ? customerSees() : undefined}
-              sendLabel={escalatedView ? "Send reply" : undefined}
-              replyHint={`Sends to ${to}${escalatedView ? ". Send reply keeps the request open." : ""}`}
+              sendLabel="Send reply"
+              replyHint={`Sends to ${to}${canSolve ? ". Send reply keeps the request open." : ""}`}
               onReply={async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: `Reply sent to ${to}.` }); }}
-              onReplyAndSolve={escalatedView ? (text, sending) => new Promise<boolean>((done) => setSolveConfirm({ text, done, sending })) : undefined}
+              onReplyAndSolve={canSolve ? (text, sending) => new Promise<boolean>((done) => setSolveConfirm({ text, done, sending })) : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
               onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
             />
@@ -674,6 +674,8 @@ function RequestDetail({ id }: { id: ID }) {
           solveConfirm?.done(true);
           setSolveConfirm(null);
           setNotice({ kind: "ok", text: `Reply sent to ${to}. Request solved.` });
+          // Same as the Solve button: a partner's own request offers "Add to chatbot answers" (not on Ecomdy's view of a partner's).
+          if (!escalatedView) setBotOpen(true);
         }}
       />
 
@@ -844,7 +846,7 @@ function AskInfoModal({ to, open, onClose, onAsk }: { to: string; open: boolean;
 const FOLLOW_UP = /\b(update you|get back|within|follow[ -]?up)\b/i;
 
 /**
- * "Send & solve" (Ecomdy, escalated requests): asks first. If the message promises a follow-up ("we'll update you",
+ * "Send & solve" (every request that can be solved): asks first. If the message promises a follow-up ("we'll update you",
  * "get back", "within 24h", "follow up"), it warns, and offers "Send reply only" (keeps the request open) instead.
  */
 function SendSolveModal({ to, request, onCancel, onReplyOnly, onSolve }: {

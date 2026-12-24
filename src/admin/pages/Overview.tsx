@@ -13,7 +13,8 @@ import { useSession } from "../lib/session";
 import { getPersonStats, ratingChange } from "../lib/requestInfo";
 import { statLabel } from "../lib/stats";
 import { useRequestsVersion } from "../lib/store";
-import { todayLabel } from "../lib/time";
+import { fullDateText, todayLabel } from "../lib/time";
+import { redLate, replyDueText } from "../lib/requests";
 import s from "./Overview.module.css";
 
 /**
@@ -249,7 +250,7 @@ function BannerPattern() {
 
 // ---------- Needs attention ----------
 /**
- * Urgency first (the Inbox's dot + word), then oldest first in each level. No time column: urgency comes from rules,
+ * Urgency first (the Inbox's dot + word), then most late first in each level (lib/overview byAttention). No time column: urgency comes from rules,
  * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request "See all" opens).
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
  * Status column: partners only. Ecomdy's card lists only escalated requests, so every row would say "Escalated":
@@ -257,6 +258,7 @@ function BannerPattern() {
  */
 function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
   const showStatus = !isEcomdy;
+  const now = new Date();
 
   return (
     <section className={s.attention} aria-labelledby="ov-attention">
@@ -267,14 +269,14 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
             {" · "}<span className={data.urgentCount > 0 ? s.urgentCount : undefined}>{data.urgentCount} urgent</span>{" · "}{data.normalCount} normal
           </span>
         </h2>
-        {/* The full list, sorted by urgency like here. */}
+        {/* The full list. */}
         <Link to={isEcomdy ? `${base}/escalated` : `${inboxPath()}?tab=all`} className={s.seeAll}>See all</Link>
       </div>
       {data.attention.length === 0 ? (
         <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
       ) : (
         <table className={`${s.attentionTable} ${isEcomdy ? s.withPartner : ""}`}>
-          <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), oldest first in each group.</caption>
+          <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), most late first in each group.</caption>
           <thead className="sr-only">
             <tr>
               <th scope="col">Urgency</th>
@@ -282,6 +284,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
               {isEcomdy && <th scope="col">Partner</th>}
               {showStatus && <th scope="col">Status</th>}
               <th scope="col">Owner</th>
+              <th scope="col">Reply due</th>
             </tr>
           </thead>
           <tbody>
@@ -299,6 +302,12 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                   {showStatus && <td><StatusPill status={row.status} /></td>}
                   {/* Every request has an owner from the start (auto-assign); a tag only when it was reassigned. */}
                   <td><OwnerName row={row} /></td>
+                  {/* Same text and colours as the Inbox's Reply due: red bold "Late by …", grey "Due in …" / "Paused". */}
+                  <td className={s.attDue} title={row.dueAt ? `Due ${fullDateText(row.dueAt)}` : undefined}>
+                    {redLate(row)
+                      ? <strong className={s.attLate}>{replyDueText(row, now)}<span className="sr-only"> (late)</span></strong>
+                      : replyDueText(row, now)}
+                  </td>
                 </tr>
             ))}
           </tbody>
@@ -382,7 +391,7 @@ function Chart({ title, range, days }: { title: string; range: string; days: Ove
               {[0, half, top].map((v) => (
                 <g key={v}>
                   <line className={s.grid} x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(v)} y2={y(v)} strokeWidth="1" />
-                  <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="11">{v}</text>
+                  <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="12">{v}</text>
                 </g>
               ))}
               {days.map((d, i) => {
@@ -402,7 +411,7 @@ function Chart({ title, range, days }: { title: string; range: string; days: Ove
                         {b.n > 0 && <text className={`${b.text} ${s.valueIn}`} x={b.x + barW / 2} y={y(b.n) - 4} textAnchor="middle" fontSize="12" fontWeight="600">{b.n}</text>}
                       </g>
                     ))}
-                    <text className={labelCls} x={cx} y={H - 18} textAnchor="middle" fontSize="11" fontWeight={d.today ? 700 : 400}>
+                    <text className={labelCls} x={cx} y={H - 18} textAnchor="middle" fontSize="12" fontWeight={d.today ? 700 : 400}>
                       <tspan x={cx}>{d.today ? "Today" : d.label}</tspan>
                       <tspan x={cx} dy="14">{d.date}</tspan>
                     </text>

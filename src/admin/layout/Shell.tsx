@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/adminApi";
@@ -162,6 +162,20 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
   // Search lives in the header but filters the Inbox (?q=…). Typing on another page opens the Inbox.
   const onInbox = isInbox(pathname);
   const query = onInbox ? params.get("q") ?? "" : "";
+  // Ctrl+K (⌘K on a Mac) jumps to the search box from anywhere in the admin.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   function search(value: string) {
     const next = onInbox ? new URLSearchParams(params) : new URLSearchParams();
     if (value) next.set("q", value); else next.delete("q");
@@ -308,13 +322,20 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
                 <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
               </svg>
               <input
+                ref={searchRef}
                 id="admin-search"
                 type="search"
                 className={s.searchInput}
-                placeholder="Search requests by email, #id or words"
+                // Short at rest; once focused, what you can search by.
+                placeholder={searchFocused ? "Search by email, #id or words" : "Search requests…"}
+                aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
                 value={query}
                 onChange={(e) => search(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
               />
+              {/* Keyboard hint. Hidden while there's text in the box. */}
+              {!query && <kbd className={s.searchKbd} data-kbd-hint aria-hidden="true">{isMac ? "⌘ K" : "Ctrl K"}</kbd>}
             </form>
             <div className={s.topRight}>
             <NotificationBell

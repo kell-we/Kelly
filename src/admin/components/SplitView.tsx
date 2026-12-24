@@ -349,7 +349,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
           <p className={s.label}>Request details</p>
           <div className={s.idLine}>
             <h2 className={s.id}>#{row.id}</h2>
-            <span className={s.pillOnMain}><StatusPill status={row.status} note={row.accountNote} /></span>
+            <span className={s.pillOnMain}><StatusPill status={row.status} note={row.accountNote} full /></span>
           </div>
         </div>
         <dl className={s.people}>

@@ -16,7 +16,7 @@ interface ReplyBoxProps {
   onNote: (text: string) => Promise<void>;
   /** "secondary" when another button is this screen's primary (e.g. Unblock on an appeal). Default "primary". */
   sendVariant?: "primary" | "secondary";
-  /** Reply-mode send button, e.g. "Reply & solve" on Ecomdy's escalated requests. Default "Send". */
+  /** Reply-mode send button. Default "Send reply". */
   sendLabel?: string;
   /**
    * Reply mode: where it goes, shown above the box. Default "Sends to the customer's chat". Pages pass
@@ -29,7 +29,7 @@ interface ReplyBoxProps {
    */
   showAsk?: boolean;
   /**
-   * Ecomdy's escalated requests: a second button, "Send & solve". The page asks for confirmation first and resolves
+   * Every request that can be solved: a second button, "Send & solve". The page asks for confirmation first and resolves
    * true once it's sent (the box then empties) or false if cancelled (the text stays). While the question is open
    * nothing says "Sending…": the page calls `sending` with the button that's really sending ("send" for
    * "Send reply only", "solve" for "Send & solve"), or null if it failed.
@@ -51,7 +51,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
  * footer space next to the buttons), so the Reply / Internal note tabs never move.
  */
 export function ReplyBox({
-  canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send",
+  canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send reply",
   replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, footerNote,
 }: ReplyBoxProps) {
   const id = useId();

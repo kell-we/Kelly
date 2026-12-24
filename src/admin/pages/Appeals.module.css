@@ -1,14 +1,14 @@
 /* A7e Appeals (Ecomdy). The table, tabs, filters and states come from Inbox.module.css; this adds 7 columns + the privacy note. */
 
 /* table.table beats the Inbox's 6-column widths. */
-/* Decide by gets enough room for "Late by 3 days" / "15 Dec, 12:41" on one line at 1280+; narrower, it wraps. */
+/* Decide by (last) has the fixed width from Inbox.module.css, so "Late by 11 working days" fits on one line; these percentages share what's left. */
 table.table th:nth-child(1) { width: 19%; }
 table.table th:nth-child(2) { width: 18%; }
 table.table th:nth-child(3) { width: 12%; }
 table.table th:nth-child(4) { width: 10%; }
 table.table th:nth-child(5) { width: 17%; }
 table.table th:nth-child(6) { width: 10%; }
-table.table th:nth-child(7) { width: 14%; }
+table.table th:nth-child(7) { width: var(--due-col); }
 
 /* Decide by: wraps onto a second line instead of spilling past the row's right edge. */
 .decideBy { white-space: normal; overflow-wrap: break-word; }

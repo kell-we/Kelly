@@ -80,21 +80,25 @@
   table-layout: fixed;
   font-size: var(--admin-body);
 }
-/* Escalated and Appeals: Request, Customer email, Product, Status, Owner, Reply due. */
+/*
+ * Request, Customer email, Product, Status, Owner, Reply due. The last column (Reply due / Decide by) has a fixed
+ * width so "Replied 10:59 AM" (115px) always fits on one line; a long "Late by 13 working days" wraps once, between
+ * words. The cell's 16px padding each side comes on top. The other columns are percentages: they share what's left.
+ */
+.table { --due-col: 120px; }
 .table th:nth-child(1) { width: 28%; }
 .table th:nth-child(2) { width: 22%; }
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
 .table th:nth-child(5) { width: 12%; }
-.table th:nth-child(6) { width: 12%; }
+.table th:last-child { width: var(--due-col); }
 /* Inbox: Urgency first, then the same six. */
 .withUrgency th:nth-child(1) { width: 8%; }
 .withUrgency th:nth-child(2) { width: 24%; }
-.withUrgency th:nth-child(3) { width: 20%; }
-.withUrgency th:nth-child(4) { width: 12%; }
-.withUrgency th:nth-child(5) { width: 15%; }
+.withUrgency th:nth-child(3) { width: 15%; }
+.withUrgency th:nth-child(4) { width: 11%; }
+.withUrgency th:nth-child(5) { width: 18%; }
 .withUrgency th:nth-child(6) { width: 11%; }
-.withUrgency th:nth-child(7) { width: 10%; }
 .urgencyCell { white-space: nowrap; }
 
 .table th {
@@ -182,7 +186,9 @@
 
 /* "Due in 3h" stays grey; only late is red. */
 /* Wraps at a space when the column is narrow (1024 wide), instead of spilling out of the row. */
-.due { color: var(--color-text-secondary); overflow-wrap: break-word; }
+/* Wraps only between words (never mid-word); the column fits "Replied 10:59 AM" on one line. */
+.due { color: var(--color-text-secondary); overflow-wrap: normal; }
+.listPage .table td.due { overflow-wrap: normal; }
 /* "Very late" badge above the due text (Inbox, Escalated, Appeals). */
 .dueStack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 
@@ -246,23 +252,23 @@
 .titleBlock { display: grid; gap: var(--space-1); min-width: 0; }
 .listPage .header h1 { font: 700 32px / 1.2 var(--font-heading); color: var(--color-text); }
 .subtitle { margin: 0; color: var(--color-text-secondary-tint); font-size: 15px; line-height: 1.4; }
+/* Flows as one sentence: when the title block is narrow it wraps like text, and the lock stays with the first word. */
 .privacyLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  display: block;
   margin: 0;
   color: var(--color-text-secondary-tint);
   font-size: var(--admin-body);
 }
 .lockIcon { flex: none; }
-.privacyLink { color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 4px; }
+.privacyLine > svg { display: inline-block; margin-right: 6px; vertical-align: -2px; }
+.privacyLink { margin-left: 6px; color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 4px; }
 .privacyLink:hover { text-decoration: underline; }
 .privacyLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Chips sit level with the title (38px line vs 36px chip). */
 /* If the chips don't fit next to the title (a long product name), they wrap onto a new row; nothing spills. */
-.listPage .titleBlock { flex: 0 1 auto; min-width: 220px; }
-.listPage .filters { flex: 0 1 auto; min-width: 0; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
+.listPage .titleBlock { flex: 1 1 auto; min-width: 220px; }
+/* Filters stay on one row (from 1280px up next to the title, which wraps its own lines instead). */
+.listPage .filters { flex: none; flex-wrap: nowrap; min-width: 0; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
 @media (max-width: 1099px) {
   .listPage .header { flex-direction: column; }
   .listPage .filters { justify-content: flex-start; margin-top: 0; }
@@ -357,7 +363,11 @@
   height: 9px;
   border-radius: 50%;
   outline: none;
+  position: relative;
+  cursor: help;
 }
+/* A 21px hover target around the 9px dot, so the tooltip is easy to reach. */
+.kDot::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
 .kYes { background: #15803d; }
 .kNo { border: 1.5px solid #9ca3af; background: transparent; }
 .kDot:focus-visible { box-shadow: var(--focus-ring); }

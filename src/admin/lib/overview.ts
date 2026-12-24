@@ -10,11 +10,12 @@
 import { api } from "./adminApi";
 import type { ID } from "@shared/types";
 import { me } from "./me";
-import { byUrgency, inInbox, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
+import { inInbox, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
 import { chartExtras } from "./requestInfo";
 import { inStat, lastWeekNote, solvedTimes, type StatId } from "./stats";
 import { appealsFor, runAutoEscalation, withLocal } from "./store";
 import { endOfToday, startOfWeek } from "./time";
+import { urgencyRank } from "./urgencyRules";
 
 /** One row of "Needs attention". */
 export interface AttentionRow { row: InboxRow; partnerName: string | null }
@@ -37,8 +38,8 @@ export interface OverviewData {
     lastWeek: string;
   };
   /**
-   * Open requests by urgency first (Urgent → Normal → Low), then oldest first inside each group (the Inbox's
-   * default sort). At most 8. Ecomdy: open escalated requests.
+   * Open requests by urgency first (Urgent → Normal → Low), then most late first inside each group (byAttention).
+   * At most 8. Ecomdy: open escalated requests.
    */
   attention: AttentionRow[];
   /**
@@ -141,8 +142,9 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   const count = (rows: InboxRow[], stat: StatId) => rows.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)).length;
   // Solved time per row, only for rows that count as solved (same rule as the tile).
   const solvedOn = (rows: InboxRow[]) => rows.flatMap((r) => (inStat(r, "solved", solved.get(r.id) ?? null, now) ? [solved.get(r.id)!.toISOString()] : []));
-  // Needs attention: urgency first, then oldest first in each level (the Inbox's default sort). No time shown.
-  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byUrgency).slice(0, ATTENTION_MAX);
+  // Needs attention: urgency first (so the "N urgent" header matches the top rows), then most late first, then
+  // soonest due, then oldest first. Unlike the Inbox's sort, very late Normal rows don't jump above Urgent ones.
+  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byAttention).slice(0, ATTENTION_MAX);
   const mineUrgent = (rows: InboxRow[]) => rows.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length;
   const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [] };
   const weekRange = weekRangeText(now);
@@ -193,4 +195,17 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     days: thisWeek(escConvs.map((c) => c.escalation!.at), solvedOn(escRows), extras, now),
     weekRange,
   };
+}
+
+/**
+ * "Needs attention" order: Urgent → Normal → Low; inside each level the most late first (the earliest due time is
+ * the latest, as the working clock only grows), then those still due (soonest first), then no due time (Waiting),
+ * then oldest first.
+ */
+export function byAttention(a: InboxRow, b: InboxRow): number {
+  const rank = (r: InboxRow) => (!r.dueAt ? 2 : r.overdue ? 0 : 1);
+  return urgencyRank[a.urgency] - urgencyRank[b.urgency]
+    || rank(a) - rank(b)
+    || (a.dueAt && b.dueAt ? a.dueAt.getTime() - b.dueAt.getTime() : 0)
+    || a.createdAt.localeCompare(b.createdAt);
 }

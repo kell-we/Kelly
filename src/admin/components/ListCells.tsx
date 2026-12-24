@@ -58,8 +58,8 @@ export function LockIcon() {
 }
 
 // ---------- Chatbot dot (Inbox) ----------
-export const KNOWLEDGE_YES = "The chatbot can answer this";
-export const KNOWLEDGE_NO = "The chatbot can't answer this";
+export const KNOWLEDGE_YES = "Chatbot can answer this";
+export const KNOWLEDGE_NO = "Chatbot can't answer this";
 
 /**
  * Small dot before a request title (lib/requestInfo chatbotCanAnswer): filled green = the chatbot can answer,

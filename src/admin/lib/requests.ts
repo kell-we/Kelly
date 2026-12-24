@@ -304,7 +304,7 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
   // Every request has an owner (auto-assign), so it's always someone's turn.
   const owner = ownerOf(c).agentId;
   const who = owner === viewer.agentId ? "Your" : `${team.find((a) => a.id === owner)?.firstName ?? "The owner"}'s`;
-  if (status === "blocked") return `${who} turn: decide this appeal (Unblock or Keep block).`;
+  if (status === "blocked") return `${who} turn: decide this appeal (Unblock, Keep block, or Ask for more info).`;
   if (c.status === "team_replied") return "Customer's turn: waiting to hear if the reply solved it.";
   return `${who} turn: reply to the customer.`;
 }
@@ -383,19 +383,16 @@ export function repliedText(at: Date, now: Date = new Date()): string {
   return `Replied ${sameDay(at, now) ? clockText(at) : dueDateText(at)}`;
 }
 
-/** Over this many working hours late, "Late by" counts days instead (lib/time lateByText, like Appeals). */
-const LATE_IN_DAYS_AFTER_HOURS = 24;
-
 /**
- * "Late by 3h", "Due in 2h" (working hours), "Late by 4 days" (over 24 working hours late: days since the due time,
- * same as Appeals), "Replied 3:54 PM" (the reply stopped the clock), "Paused" (waiting for the customer) or "—".
+ * "Late by 3h", "Due in 2h" (working hours), "Late by 4 working days" (from 8 working hours late: lib/time
+ * lateByText, the same text as Appeals), "Replied 3:54 PM" (the reply stopped the clock), "Paused" (waiting for
+ * the customer) or "—".
  */
 export function replyDueText(row: InboxRow, now: Date = new Date()): string {
   if (row.repliedAt) return repliedText(row.repliedAt, now);
   if (!row.dueAt) return row.status === "waiting" ? "Paused" : "—";
-  const hours = row.overdue ? businessHoursBetween(row.dueAt, now) : businessHoursBetween(now, row.dueAt);
-  if (row.overdue && hours > LATE_IN_DAYS_AFTER_HOURS) return lateByText(row.dueAt, now);
-  return row.overdue ? `Late by ${workSpan(hours)}` : `Due in ${workSpan(hours)}`;
+  if (row.overdue) return lateByText(row.dueAt, now);
+  return `Due in ${workSpan(businessHoursBetween(now, row.dueAt))}`;
 }
 
 // ---------- Ecomdy Escalated (A7a / A7b) ----------
