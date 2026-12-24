@@ -68,6 +68,9 @@ export function Overview() {
   const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
     isEcomdy ? (stat === "solved" ? undefined : `${base}/escalated?stat=${stat}`)
     : stat === "mine" ? `${inbox}?tab=mine` : stat === "waiting" ? `${inbox}?tab=waiting` : `${inbox}?tab=all&stat=${stat}`;
+  // Banner button: your urgent requests. Partner: Mine tab + the Urgent filter. Ecomdy: Escalated has no
+  // "urgent + mine" filter, so it opens "Assigned to you" (urgent rows come first there).
+  const myUrgentLink = isEcomdy ? `${base}/escalated?stat=mine` : `${inbox}?tab=mine&stat=urgent`;
 
   const load = useCallback(async (): Promise<State> => {
     try { return { kind: "ready", data: await loadOverview(me) }; }
@@ -90,14 +93,17 @@ export function Overview() {
       <h1 className="sr-only">Overview</h1>
 
       <section className={`${s.banner} enter-title`} aria-label="Today">
-        <span className={`${s.circle} ${s.circleLight}`} aria-hidden="true" />
-        <span className={`${s.circle} ${s.circleDark}`} aria-hidden="true" />
+        <BannerPattern />
         <div className={s.bannerText}>
           <p className={s.date}>{todayLabel()}</p>
           <p className={s.welcome}>{greeting()}, {session?.firstName ?? ""}</p>
           {/* Same urgent count as the Urgent card and "Needs attention". A grey bar while it loads. */}
           {data ? <p className={s.sub}>{urgentLine(data.urgentCount, data.urgentMine)}</p>
             : <span className={s.subLoading} aria-hidden="true" />}
+          {/* Only when some urgent requests are yours (otherwise the list it opens would be empty). */}
+          {data && data.urgentMine > 0 && (
+            <Link to={myUrgentLink} className={s.urgentLink}>View my urgent requests <span aria-hidden="true">→</span></Link>
+          )}
         </div>
         <YourRating />
       </section>
@@ -147,8 +153,10 @@ export function Overview() {
 /**
  * The signed-in person's own numbers only (lib/requestInfo): the average of the ratings customers gave them, and the
  * requests they solved ("helped"). No company name, no chatbot numbers.
- * Tilted -3deg. Hover (mouse): straightens, then flips to the back after 150ms; mouse out: back to the front.
- * Touch and keyboard: tap / click / Enter / Space flips it. Reduced motion: no tilt or flip, the faces just swap (CSS).
+ * Straight at rest (no tilt), 12px corners, a soft shadow, 4/8/12/16/24 spacing.
+ * Hover (mouse): flips to the back after 150ms; mouse out: back to the front. Both faces hide their backface, and
+ * the back face is pre-turned 180deg, so it never shows mirrored.
+ * Touch and keyboard: tap / click / Enter / Space flips it. Reduced motion: no flip, the faces just swap (CSS).
  * Hidden for someone with no numbers yet.
  */
 function YourRating() {
@@ -211,6 +219,31 @@ function YourRating() {
       </div>
       <span id={descId} className="sr-only">{description}</span>
     </div>
+  );
+}
+
+// ---------- Banner pattern (right side, behind the rating card) ----------
+/**
+ * Flat pieces of our UI (chat bubbles, a typing bubble, a pill, dots) in white at 6–12% opacity. Decoration only.
+ * Drawn in a 560 × 180 box pinned to the banner's right edge; every shape sits fully inside it (nothing cut off).
+ * The rating card covers about x 228–528, so most shapes sit to its left and peek out around it. No blur, no tilt.
+ */
+function BannerPattern() {
+  return (
+    <svg className={s.pattern} viewBox="0 0 560 180" fill="#ffffff" aria-hidden="true" focusable="false">
+      <rect x="40" y="24" width="112" height="36" rx="12" opacity="0.1" />
+      <rect x="96" y="72" width="96" height="32" rx="12" opacity="0.07" />
+      <rect x="24" y="128" width="64" height="20" rx="10" opacity="0.08" />
+      <rect x="120" y="124" width="56" height="28" rx="14" opacity="0.06" />
+      <circle cx="136" cy="138" r="3" opacity="0.06" />
+      <circle cx="148" cy="138" r="3" opacity="0.06" />
+      <circle cx="160" cy="138" r="3" opacity="0.06" />
+      <circle cx="12" cy="84" r="3" opacity="0.1" />
+      <circle cx="188" cy="24" r="4" opacity="0.08" />
+      <circle cx="212" cy="160" r="3" opacity="0.1" />
+      <circle cx="544" cy="24" r="3" opacity="0.08" />
+      <circle cx="544" cy="160" r="4" opacity="0.1" />
+    </svg>
   );
 }
 
