@@ -40,8 +40,6 @@ th.action, td.action { text-align: right; white-space: nowrap; }
 }
 .fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-main); }
 
-/* One grey line under the topics list. */
-.privacy { margin: 0; padding: 0 var(--space-1); color: var(--color-text-secondary-tint); font-size: var(--admin-small); }
 
 
 /* "Covered": the chatbot already answers 50% or more, so no button. A small grey tag (like "Off" in Chatbot knowledge). */
@@ -54,3 +52,7 @@ th.action, td.action { text-align: right; white-space: nowrap; }
   font: 500 var(--admin-small) / 20px var(--font-body);
 }
 
+
+/* "Add to Chatbot knowledge": a light text action in the main colour (no border), so the column doesn't shout. */
+.addLink { height: auto; min-height: 32px; padding: 0 var(--space-1); border: 0; color: var(--color-main); font: 600 var(--admin-body) / 20px var(--font-body); text-decoration: none; }
+.addLink:hover { text-decoration: underline; text-underline-offset: 3px; }

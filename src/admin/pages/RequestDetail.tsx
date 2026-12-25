@@ -24,7 +24,7 @@ import { library } from "../lib/library";
 import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, inboxPath, me } from "../lib/me";
 import {
-  ESCALATION_OWNER, accountNote, ecomdySection, emailState, hasEmail, sendsTo, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
+  ESCALATION_OWNER, accountNote, ecomdySection, emailState, sameCustomer, sendsTo, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
@@ -112,7 +112,7 @@ async function load(id: ID): Promise<State> {
     // Same customer, same place (a partner, or Ecomdy's own), and only what this side may see:
     // on an escalated request Ecomdy sees the customer's past ESCALATED requests, never their other partner requests.
     const past = all
-      .filter((x) => x.id !== id && hasEmail(c) && x.customer.email === c.customer.email && x.partnerId === c.partnerId && isShownTo(me, x))
+      .filter((x) => x.id !== id && sameCustomer(x, c) && x.partnerId === c.partnerId && isShownTo(me, x))
       .map(withLocal);
     // Second round only when there are appeals: this one (+ its block) and the ones behind past requests.
     const pastAppealIds = past.flatMap((p) => (p.appealId ? [p.appealId] : []));

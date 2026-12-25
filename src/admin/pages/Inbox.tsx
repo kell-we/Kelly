@@ -12,15 +12,15 @@ import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { getRequestInfo } from "../lib/requestInfo";
 import { UrgencyPill } from "../components/UrgencyPill";
-import { VeryLateBadge } from "../components/VeryLateBadge";
+import { DueCell } from "../components/DueCell";
 import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
-  ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, redLate, replyDueText, sortRows, sorts, statusLabel,
+  ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, sortRows, sorts, statusLabel,
   statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
-import { fullDateText, todayLabel } from "../lib/time";
+import { todayLabel } from "../lib/time";
 import {
   inStat, isStatId, solvedTimes, type StatId,
 } from "../lib/stats";
@@ -232,12 +232,6 @@ export function Inbox() {
           <p className={s.subtitle}>
             {data && `${openCount} open ${openCount === 1 ? "request" : "requests"} · `}{todayLabel()}
           </p>
-          {isEcomdy && (
-            <p className={s.privacyLine}>
-              <LockIcon />Partner requests only show here when they're escalated.
-              <Link to={`${base}/escalated`} className={s.privacyLink}>Go to Escalated →</Link>
-            </p>
-          )}
         </div>
         {data && (
           <div className={`${s.filters} enter-filters`}>
@@ -352,6 +346,14 @@ export function Inbox() {
 
         {/* What the dot before each title means (Table and Split). */}
         {data && rows.length > 0 && <KnowledgeLegend />}
+
+        {/* 🔒 note: one line under the table, like Escalated, Appeals and Common issues (table.css). */}
+        {isEcomdy && (
+          <p className="admin-table-note">
+            <LockIcon />Partner requests only show here when they're escalated.
+            <Link to={`${base}/escalated`} className={s.privacyLink}>Go to Escalated →</Link>
+          </p>
+        )}
       </section>
     </main>
   );
@@ -367,7 +369,7 @@ function Head() {
         <th scope="col">Product</th>
         <th scope="col">Status</th>
         <th scope="col">Owner</th>
-        <th scope="col">Reply due</th>
+        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
         <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
       </tr>
     </thead>
@@ -377,7 +379,6 @@ function Head() {
 function Row({ row, now, backSearch, base, onOpen }: {
   row: InboxRow; now: Date; backSearch: string; base: string; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
-  const dueText = replyDueText(row, now);
   return (
     <tr className={["admin-table-row", s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
       {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
@@ -390,14 +391,8 @@ function Row({ row, now, backSearch, base, onOpen }: {
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
       {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
       <td><OwnerName row={row} /></td>
-      <td className={s.due} title={row.dueAt ? `Due ${fullDateText(row.dueAt)}` : undefined}>
-        {/* Every late row: bold red "Late by" (over 24 working hours late: in days). No row tint.
-            More than 1 working day late: the solid red "Very late" badge above it too. */}
-        <span className={s.dueStack}>
-          <VeryLateBadge show={row.veryLate} />
-          {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
-        </span>
-      </td>
+      {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
+      <DueCell row={row} now={now} />
       <td className="admin-table-chevron" aria-hidden="true">›</td>
     </tr>
   );

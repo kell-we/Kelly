@@ -13,8 +13,8 @@ import { useSession } from "../lib/session";
 import { getPersonStats, ratingChange } from "../lib/requestInfo";
 import { statLabel } from "../lib/stats";
 import { useRequestsVersion } from "../lib/store";
-import { fullDateText, todayLabel } from "../lib/time";
-import { redLate, replyDueText } from "../lib/requests";
+import { todayLabel } from "../lib/time";
+import { DueCell } from "../components/DueCell";
 import s from "./Overview.module.css";
 
 /**
@@ -284,7 +284,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
               {isEcomdy && <th scope="col">Partner</th>}
               {showStatus && <th scope="col">Status</th>}
               <th scope="col">Owner</th>
-              <th scope="col">Reply due</th>
+              <th scope="col">Reply due (working time)</th>
             </tr>
           </thead>
           <tbody>
@@ -303,11 +303,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                   {/* Every request has an owner from the start (auto-assign); a tag only when it was reassigned. */}
                   <td><OwnerName row={row} /></td>
                   {/* Same text and colours as the Inbox's Reply due: red bold "Late by …", grey "Due in …" / "Paused". */}
-                  <td className={s.attDue} title={row.dueAt ? `Due ${fullDateText(row.dueAt)}` : undefined}>
-                    {redLate(row)
-                      ? <strong className={s.attLate}>{replyDueText(row, now)}<span className="sr-only"> (late)</span></strong>
-                      : replyDueText(row, now)}
-                  </td>
+                  <DueCell row={row} now={now} className={s.attDue} />
                 </tr>
             ))}
           </tbody>

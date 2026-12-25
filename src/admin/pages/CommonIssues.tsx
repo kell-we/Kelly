@@ -4,6 +4,7 @@ import { Button } from "@shared/components";
 import type { IssueType } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
+import { LockIcon } from "../components/ListCells";
 import { StatCards, StatCardsLoading, statIcons } from "../components/StatCards";
 import { isPeriod, loadCommonIssues, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
 import { library } from "../lib/library";
@@ -158,7 +159,7 @@ export function CommonIssues() {
                     <td><BotShare rate={r.botRate} /></td>
                     <td className={c.action}>
                       {!isCovered(r.botRate) ? (
-                        <Button variant="secondary" className={s.small} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
+                        <Button variant="link" className={c.addLink} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
                           onClick={() => { setNotice(null); setWriting({ question: r.question, issueType: r.issueType }); }}>
                           Add to Chatbot knowledge
                         </Button>
@@ -173,9 +174,8 @@ export function CommonIssues() {
           </div>
         )}
 
-        <p className={c.privacy}>
-          Covered = the chatbot answers {COVERED_FROM_PCT}% or more. Under {COVERED_FROM_PCT}%: add an answer to Chatbot knowledge.
-          {" "}Requests from partners and Ecomdy's own customers. Topics and counts only.
+        <p className="admin-table-note">
+          Covered = the chatbot answers {COVERED_FROM_PCT}% or more. <LockIcon />Topics and counts only, from partners and Ecomdy's own customers.
         </p>
       </section>
 

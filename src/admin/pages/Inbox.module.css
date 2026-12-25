@@ -75,14 +75,14 @@
  * words. The cell's 16px padding each side comes on top. The other columns are percentages: they share what's left.
  */
 /* 168px from about 1300px wide (the longest "Late by 13 working days" fits on one line), down to 120px at 1024. */
-.table { --due-col: clamp(120px, 13vw, 168px); }
+.table { --due-col: clamp(152px, 13vw, 176px); --urgency-col: 96px; }
 .table th:nth-child(1) { width: 28%; }
 .table th:nth-child(2) { width: 22%; }
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
 .table th:nth-child(5) { width: 12%; }
 /* Inbox: Urgency first, then the same six. */
-.withUrgency th:nth-child(1) { width: 8%; }
+.withUrgency th:nth-child(1) { width: var(--urgency-col); }
 .withUrgency th:nth-child(2) { width: 24%; }
 .withUrgency th:nth-child(3) { width: 15%; }
 .withUrgency th:nth-child(4) { width: 11%; }
@@ -197,15 +197,7 @@
 .titleBlock { display: grid; gap: var(--space-1); min-width: 0; }
 .listPage .header h1 { font: 700 32px / 1.2 var(--font-heading); color: var(--color-text); }
 .subtitle { margin: 0; color: var(--color-text-secondary-tint); font-size: 15px; line-height: 1.4; }
-/* Flows as one sentence: when the title block is narrow it wraps like text, and the lock stays with the first word. */
-.privacyLine {
-  display: block;
-  margin: 0;
-  color: var(--color-text-secondary-tint);
-  font-size: var(--admin-body);
-}
 .lockIcon { flex: none; }
-.privacyLine > svg { display: inline-block; margin-right: 6px; vertical-align: -2px; }
 .privacyLink { margin-left: 6px; color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 4px; }
 .privacyLink:hover { text-decoration: underline; }
 .privacyLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -223,7 +215,10 @@
 .listPage .tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* ---------- Table: the shared admin table (../table.css). Cells may break long words rather than spill. ---------- */
-.listPage .table td { overflow-wrap: break-word; }
+/* Short text may use 2 lines, which still fits the 56px row (2 × 20px), so every row stays the same height.
+   Emails and titles end in "…" on their own line. Urgency and Reply due never wrap. */
+.listPage .table td { overflow: hidden; overflow-wrap: normal; }
+.listPage .table td.urgencyCell { white-space: nowrap; }
 
 /* Request cell: title + #id (no letter tile). */
 .requestText { display: grid; min-width: 0; }
@@ -304,3 +299,8 @@
 
 /* #id (Inbox), then the urgency pill (Escalated). */
 .metaLine { display: inline-flex; align-items: center; gap: 6px; }
+
+/* "⚠ not found" under the email: a 20px line of its own (no extra top gap), so the row stays 56px like the rest. */
+.listPage .table .tagMissing { display: block; width: fit-content; max-width: 100%; margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listPage .table .emailLine { white-space: nowrap; }
+.listPage .table .email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

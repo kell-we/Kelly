@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState, type CSSProperties } from "rea
 import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent } from "@shared/types";
+import { LockIcon } from "../components/ListCells";
 import { InviteModal } from "../components/InviteModal";
 import { RemoveTeammateModal } from "../components/RemoveTeammateModal";
 import { me } from "../lib/me";
@@ -271,7 +272,8 @@ function SettingsForm() {
                 <h2 id="auto-title">Auto-assign</h2>
                 <p className={s.cardNote}>Every new request gets an owner straight away. Nobody has to pick requests.</p>
               </div>
-              <span className={s.tagActive}>On</span>
+              {/* Can't be turned off: a lock and "Always on", not a switch or a pill, so it doesn't look clickable. */}
+              <span className={s.alwaysOn}><LockIcon />Always on</span>
             </div>
             <dl className={s.autoList}>
               <div><dt>Rule</dt><dd>Urgent first, to the least busy person. People who are Away get no new requests.</dd></div>

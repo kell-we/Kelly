@@ -23,7 +23,7 @@
  */
 import { hasStarted, ownerOf } from "./owners";
 import type { AssignedBy } from "./requestInfo";
-import { businessHoursBetween, clockText, dueDateText, lateByText, sameDay } from "./time";
+import { businessHoursBetween, clockText, dayText, dueDateText, fullDateText, lateByText, lateShortText, sameDay } from "./time";
 import { lastRealReplyMessage, waitingSpans } from "./questions";
 import { addBusinessHours } from "@shared/api";
 import { APPEAL_DECIDE_HOURS, ruleReplyDue, urgencyOf, urgencyRank, type Urgency } from "./urgencyRules";
@@ -238,7 +238,7 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
   return {
         id: c.id,
         title: requestTitle(c),
-        email: c.customer.email,
+        email: customerEmail(c) ?? "",
         emailVerified: c.customer.knownAccount,
         productId: c.productId,
         productKey: c.productId ?? (website ? WEBSITE_PRODUCT.id : null),
@@ -278,7 +278,29 @@ export function staffName(viewer: AdminViewer, agentId: ID | undefined, team: Ag
 // ---------- Customer email (optional) ----------
 
 /** Email is optional: a customer can talk to the chatbot without giving one (empty email = none given). */
-export const hasEmail = (c: Pick<Conversation, "customer">) => c.customer.email.trim() !== "";
+/**
+ * The customer's email, trimmed and lower-case, or null when they gave none. "", null and undefined all mean
+ * "no email". Every email check in the admin goes through this one.
+ */
+export const customerEmail = (c: Pick<Conversation, "customer">): string | null => {
+  const e = (c.customer?.email ?? "").trim().toLowerCase();
+  return e === "" ? null : e;
+};
+export const hasEmail = (c: Pick<Conversation, "customer">) => customerEmail(c) !== null;
+
+/** The account ID ("AC-10284"), trimmed, or null. */
+const customerAccount = (c: Pick<Conversation, "customer">): string | null => (c.customer?.accountId ?? "").trim() || null;
+
+/**
+ * Same customer? Never on an empty email: guests with no email would all match each other (Kelly's privacy bug).
+ * Both have an email: compare emails. Otherwise compare account IDs when both have one. Nothing to compare: not the same.
+ */
+export function sameCustomer(a: Pick<Conversation, "customer">, b: Pick<Conversation, "customer">): boolean {
+  const ea = customerEmail(a), eb = customerEmail(b);
+  if (ea && eb) return ea === eb;
+  const aa = customerAccount(a), ab = customerAccount(b);
+  return aa !== null && aa === ab;
+}
 
 /** The email tag: "verified" (matches an account), "not_found" (no account with it) or "none" (no email given). */
 export type EmailState = "verified" | "not_found" | "none";
@@ -305,7 +327,7 @@ export function nextAction(viewer: AdminViewer, c: Conversation, team: Agent[], 
   const owner = ownerOf(c).agentId;
   const who = owner === viewer.agentId ? "Your" : `${team.find((a) => a.id === owner)?.firstName ?? "The owner"}'s`;
   if (status === "blocked") return `${who} turn: decide this appeal (Unblock, Keep block, or Ask for more info).`;
-  if (c.status === "team_replied") return "Customer's turn: waiting to hear if the reply solved it.";
+  if (c.status === "team_replied") return "Reply sent. Solve it when the customer confirms it's fixed.";
   return `${who} turn: reply to the customer.`;
 }
 
@@ -393,6 +415,19 @@ export function replyDueText(row: InboxRow, now: Date = new Date()): string {
   if (!row.dueAt) return row.status === "waiting" ? "Paused" : "—";
   if (row.overdue) return lateByText(row.dueAt, now);
   return `Due in ${workSpan(businessHoursBetween(now, row.dueAt))}`;
+}
+
+/**
+ * The one-line Reply due cell for tables (Inbox, Escalated, Overview, Split list): "Late · 13 days", "Due in 23m",
+ * "Replied 11:35 AM" (today) / "Replied 24 Dec" (earlier), "Paused". `full` is the tooltip: "Late by 13 working days".
+ */
+export function replyDueCell(row: InboxRow, now: Date = new Date()): { text: string; full?: string } {
+  if (row.repliedAt) {
+    return { text: `Replied ${sameDay(row.repliedAt, now) ? clockText(row.repliedAt) : dayText(row.repliedAt)}`, full: `Replied ${fullDateText(row.repliedAt)}` };
+  }
+  if (!row.dueAt) return { text: row.status === "waiting" ? "Paused" : "—", full: row.status === "waiting" ? "Waiting for the customer: the reply clock is paused." : undefined };
+  if (row.overdue) return { text: lateShortText(row.dueAt, now), full: `${lateByText(row.dueAt, now)} (due ${fullDateText(row.dueAt)})` };
+  return { text: replyDueText(row, now), full: `Due ${fullDateText(row.dueAt)}` };
 }
 
 // ---------- Ecomdy Escalated (A7a / A7b) ----------

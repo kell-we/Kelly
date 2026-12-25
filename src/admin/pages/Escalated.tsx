@@ -10,15 +10,15 @@ import { SplitView, ViewSwitch, listMorphClass, useListView } from "../component
 import { WhyText } from "../components/WhyPill";
 import { basePath, me } from "../lib/me";
 import {
-  byUrgency, isEscalatedToEcomdy, redLate, isShownProduct, replyDueText, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
+  byUrgency, isEscalatedToEcomdy, isShownProduct, toRow, whyEscalated, whyLabel, type InboxRow, type WhyEscalated,
 } from "../lib/requests";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
-import { fullDateText, todayLabel } from "../lib/time";
+import { todayLabel } from "../lib/time";
 import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
 import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
 import { OwnerName } from "../components/OwnerName";
 import { UrgencyPill } from "../components/UrgencyPill";
-import { VeryLateBadge } from "../components/VeryLateBadge";
+import { DueCell } from "../components/DueCell";
 import { useToast } from "../components/Toasts";
 import s from "./Inbox.module.css";
 import e from "./Escalated.module.css";
@@ -342,7 +342,7 @@ export function Escalated() {
           </div>
         )}
 
-        <p className={e.privacy}>
+        <p className="admin-table-note">
           <LockIcon /> You only see partner requests that were escalated. Partners' other requests stay private.
         </p>
       </section>
@@ -354,13 +354,14 @@ function Head() {
   return (
     <thead>
       <tr>
+        <th scope="col">Urgency</th>
         <th scope="col">Request</th>
         <th scope="col">Partner</th>
         <th scope="col">Customer email</th>
         <th scope="col">Product</th>
         <th scope="col">Why escalated</th>
         <th scope="col">Owner</th>
-        <th scope="col">Reply due</th>
+        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
         <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
       </tr>
     </thead>
@@ -371,24 +372,20 @@ function Row({ row, now, base, backSearch, onOpen }: {
   row: EscalatedRow; now: Date; base: string; backSearch: string;
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
-  const dueText = row.done ? "Solved" : replyDueText(row, now);
   return (
     <tr className={["admin-table-row", s.row, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+      {/* Urgency first, the same column as the Inbox (dot + word). */}
+      <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
       <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title}
-        meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} dot /></span>} />
+        meta={<span className={s.metaLine}>#{row.id}</span>} />
       <td>{row.partnerName}</td>
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
       <td><WhyText c={row.conversation} /></td>
       {/* Auto-assigned to Ecomdy staff when it arrives ("Auto"), or reassigned by the team leader. */}
       <td><OwnerName row={row} /></td>
-      <td className={s.due} title={row.dueAt && !row.done ? `Due ${fullDateText(row.dueAt)}` : undefined}>
-        {/* Every late row: bold red "Late by". No row tint. Over 1 working day late: "Very late" above it too. */}
-        <span className={s.dueStack}>
-          <VeryLateBadge show={row.veryLate} />
-          {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
-        </span>
-      </td>
+      {/* One line, the same cell as the Inbox. Solved rows: "Solved". */}
+      {row.done ? <DueCell text="Solved" /> : <DueCell row={row} now={now} />}
       <td className="admin-table-chevron" aria-hidden="true">›</td>
     </tr>
   );
@@ -403,7 +400,7 @@ function LoadingTable() {
         <tbody aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 8 }, (_, j) => (
+              {Array.from({ length: 9 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

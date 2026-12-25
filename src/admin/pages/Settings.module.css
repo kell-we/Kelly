@@ -181,3 +181,6 @@
 .autoList > div { display: grid; grid-template-columns: 120px 1fr; gap: var(--space-3); }
 .autoList dt { color: var(--color-text-secondary); font: 500 var(--admin-small) / 20px var(--font-body); text-transform: uppercase; }
 .autoList dd { margin: 0; }
+
+/* Auto-assign: read-only state, plain grey text with a lock (not a control). */
+.alwaysOn { display: inline-flex; flex: none; align-items: center; gap: 6px; color: #6b7280; font-size: var(--admin-body); font-weight: 600; white-space: nowrap; }

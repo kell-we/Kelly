@@ -5,7 +5,8 @@ import s from "./VeryLateBadge.module.css";
  * Solid red with white text, the strongest red in the admin, so it stands out from the plain red "Late by".
  * Not colour alone: the words say it. Rows that have it also sort to the top of every list.
  */
-export function VeryLateBadge({ show }: { show: boolean }) {
+export function VeryLateBadge({ show, detail }: { show: boolean; detail?: string }) {
   if (!show) return null;
-  return <span className={s.badge}>Very late</span>;
+  // detail: the table cells' one-line form, "Very late · 13 days".
+  return <span className={s.badge}>Very late{detail && ` · ${detail}`}</span>;
 }

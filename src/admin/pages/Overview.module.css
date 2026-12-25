@@ -233,7 +233,6 @@
 .attMuted { color: var(--color-text-secondary); }
 /* Reply due, right-aligned (the Inbox's column): grey "Due in …" / "Paused", red bold "Late by …". */
 .attentionTable td.attDue { padding-left: var(--space-4); color: #6b7280; text-align: right; }
-.attLate { color: var(--late-text); font-weight: 700; }
 
 /* ---------- Loading / error ---------- */
 .greyRow { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 20px; margin: 10px 0; border-radius: 4px; background: var(--color-border); }

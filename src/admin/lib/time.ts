@@ -80,6 +80,11 @@ export const WORKING_DAY_HOURS = WORK.endHour - WORK.startHour;
  * (working hours), then "Late by 1 working day", "Late by 9 working days" (8 working hours = 1 working day,
  * whole days only). Same clock as "Very late" (over 1 working day late) and the reply / decide-by deadlines.
  */
+/** Short, one-line form for table cells: "Late · 20m", "Late · 5h", "Late · 13 days" (working time, like lateByText). */
+export function lateShortText(due: Date, now: Date = new Date()): string {
+  return lateByText(due, now).replace(/^Late by /, "Late · ").replace(/ working (days?)$/, " $1");
+}
+
 export function lateByText(due: Date, now: Date = new Date()): string {
   const hours = businessHoursBetween(due, now);
   const minutes = Math.max(1, Math.round(hours * 60));

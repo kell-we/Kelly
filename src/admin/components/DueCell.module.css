@@ -1,0 +1,3 @@
+/* One line in every table: same row height everywhere. */
+.due { color: var(--color-text-secondary); white-space: nowrap; }
+.late { color: var(--late-text); font-weight: 700; }
