@@ -1,26 +1,26 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChatPanel } from "./ChatPanel";
-import s from "./ChatPanel.module.css";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useChatEngine, type ChatEngine, type ChatStart } from "./engine";
 
-/** What a page hands to the chat when it opens it. */
-export interface ChatStart {
-  /** D1/D2 "Ask": the customer's question, sent as the first message. */
-  question?: string;
-  /** D2 "Ask about …": topic already chosen, so the A4 chips are skipped. */
-  serviceName?: string;
-  /** D3 "No, ask the assistant": the article they already read. */
-  readArticleTitle?: string;
-}
+export type { ChatStart } from "./engine";
 
-/** A ChatStart plus a counter, so the panel can tell a new hand-over from the one it already handled. */
-export type ChatRequest = ChatStart & { seq: number };
+/** The big chat on Help home (HeroChat) while it's on the page. */
+interface InlineChat { el: HTMLElement; focus: () => void }
 
 interface ChatApi {
+  /** Opens the chat: the big one on Help home (other pages go to Help home first). */
   open: (start?: ChatStart) => void;
   close: () => void;
   isOpen: boolean;
   /** The chat button's bot has its eyes closed: for 2 s after the chat closes (not when it opens). */
   launcherEyesClosed: boolean;
+  /** The conversation, shared by both chat views. */
+  engine: ChatEngine;
+  /** HeroChat registers itself here (null when it leaves the page). */
+  setInline: (c: InlineChat | null) => void;
+  /** The big chat is on screen: the floating chat button hides. */
+  inlineVisible: boolean;
+  setInlineVisible: (v: boolean) => void;
 }
 
 const Ctx = createContext<ChatApi | null>(null);
@@ -40,30 +40,54 @@ const EYES_SHUT_MS = 2000; // after closing, the chat button's bot keeps its eye
  * clicking outside, never loses the conversation: opening it again shows the same chat, like Intercom.
  */
 export function ChatProvider({ children }: { children: ReactNode }) {
-  const [request, setRequest] = useState<ChatRequest | null>(null); // null = not built yet (see the prepare effect)
+  const engine = useChatEngine();
+  const inline = useRef<InlineChat | null>(null);
+  const [inlineVisible, setInlineVisible] = useState(false);
+  // Tell the conversation whether it's really on screen, so replies that arrive meanwhile get the unread dot.
+  const { setViewing } = engine;
+  useEffect(() => {
+    const update = () => setViewing(inlineVisible && !document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [inlineVisible, setViewing]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const pendingFocus = useRef(false); // a page asked to open the chat: focus the big chat once it's on the page
+  const setInline = useCallback((c: InlineChat | null) => {
+    inline.current = c;
+    if (!c) { setInlineVisible(false); return; }
+    if (pendingFocus.current) { pendingFocus.current = false; requestAnimationFrame(() => c.focus()); }
+  }, []);
   const [isOpen, setOpen] = useState(false);
-  const [closing, setClosing] = useState(false);
+  const [, setClosing] = useState(false);
   const [eyesClosed, setEyesClosed] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const openTimer = useRef(0);
   const isOpenRef = useRef(false);
   isOpenRef.current = isOpen;
   const closeTimer = useRef(0);
-  const seq = useRef(0);
   const panel = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
 
   // Opening: the window unfolds straight out of the chat button's bot (bubbleOpen), eyes open. If the chat is
   // already open (or closing), it just takes the new question.
   const open = useCallback((st: ChatStart = {}) => {
-    clearTimeout(closeTimer.current);
-    clearTimeout(openTimer.current);
-    setClosing(false);
-    if (!isOpenRef.current) opener.current = document.activeElement as HTMLElement | null;
-    setEyesClosed(false);
-    setRequest({ ...st, seq: ++seq.current });
-    setOpen(true);
-  }, []);
+    // Help home: the big chat is the chat. Scroll to it and hand it the question instead of opening a window.
+    const big = inline.current;
+    if (big && big.el.isConnected) {
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      engine.start(st);
+      big.focus();
+      return;
+    }
+    // Other pages: no floating chat on the Support Center (HiDY floats only on the other Ecomdy websites).
+    // Hand the question to the chat, then go to Help home, where the big chat picks it up (see setInline).
+    engine.start(st);
+    pendingFocus.current = true;
+    if (location.pathname !== "/help") navigate("/help");
+  }, [engine, navigate, location.pathname]);
 
   const close = useCallback(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -89,19 +113,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     restoreFocus.current = true; // see the effect below
   }, []);
 
-  // Build the chat window ahead of time, hidden, once the page has settled (after the intro animation), so the
-  // first open doesn't have to build it while the bubble is growing: that dropped a frame or two right at the
-  // start. seq 0 = prepared only; the panel ignores it, and the first real open (seq 1) starts the chat as before.
-  useEffect(() => {
-    let idle = 0;
-    const timer = window.setTimeout(() => {
-      const prepare = () => setRequest((r) => r ?? { seq: 0 });
-      if ("requestIdleCallback" in window) idle = requestIdleCallback(prepare, { timeout: 2000 });
-      else prepare();
-    }, 3000);
-    return () => { clearTimeout(timer); if (idle) cancelIdleCallback(idle); };
-  }, []);
-
   // Once the chat has closed and the chat button is back on the page: give focus back to what opened the chat,
   // unless the click outside already moved it somewhere. Opened from the chat button: that button left the page
   // while the chat was open, so focus the one that's back.
@@ -117,12 +128,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [isOpen]);
 
   return (
-    <Ctx.Provider value={{ open, close, isOpen, launcherEyesClosed: eyesClosed }}>
+    <Ctx.Provider value={{ open, close, isOpen, launcherEyesClosed: eyesClosed, engine, setInline, inlineVisible, setInlineVisible }}>
       {children}
-      {/* Soft dim behind the chat so it stands out from the page. Clicking (or tapping) it only closes the chat:
-          it covers the page, so the click never reaches a link or button underneath. The page still scrolls. */}
-      {isOpen && <div className={[s.scrim, closing && s.scrimOut].filter(Boolean).join(" ")} aria-hidden="true" onClick={close} />}
-      {request && <ChatPanel ref={panel} request={request} open={isOpen} closing={closing} onClose={close} onClosed={finishClose} />}
     </Ctx.Provider>
   );
 }

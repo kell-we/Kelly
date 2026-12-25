@@ -259,7 +259,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
             onKeyDown={onKey}
           >
             {highlight && (
-              <span aria-hidden="true" className={`${s.highlight} ${slide ? s.slide : ""}`}
+              <span aria-hidden="true" className={`${s.highlight} row-selected ${slide ? s.slide : ""}`}
                 style={{ transform: `translateY(${highlight.y}px)`, height: highlight.h }} />
             )}
             {rows.map((r) => {
@@ -286,7 +286,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                     {metaAfter ? (
                       <span className={s.metaLine}>
                         <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
-                        {/* On the selected (main colour) row this becomes a small white pill, so the urgency keeps its colour. */}
+                        {/* The urgency keeps its own colour, also on the selected (light) row. */}
                         <span className={s.metaAfter}>{metaAfter(r)}</span>
                       </span>
                     ) : (
@@ -302,8 +302,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                       : <StatusDot status={r.status} />}
                     <VeryLateBadge show={r.veryLate} />
                     {!r.done && (
-                      // Selected + late: a white pill with red text, so late stays red on the main colour.
-                      <span className={late ? `${s.dueLate}${isSel ? ` ${s.latePill}` : ""}` : s.due}>
+                      <span className={late ? s.dueLate : s.due}>
                         {replyDueText(r, now)}{late && <span className="sr-only"> (late)</span>}
                       </span>
                     )}

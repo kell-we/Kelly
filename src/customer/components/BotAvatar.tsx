@@ -1,16 +1,16 @@
 import { useEffect, useRef, type CSSProperties } from "react";
+import { HidyMascot } from "./HidyMascot";
 import s from "./BotAvatar.module.css";
 
 interface BotAvatarProps {
-  /** Width and height in px. Everything inside scales with it. */
+  /** Width and height of the box in px. The mascot fills its width and sits in the middle. */
   size?: number;
   /** Soft coloured halo around it (welcome screen, launcher). */
   glow?: boolean;
   /** Eyes look towards the mouse pointer (the floating chat button). */
   followPointer?: boolean;
-  /** Resting: eyes shut, holding still (no float, swirl or glance), halo and ground shadow faded out. Used while
-   *  the bot turns into the chat window and back, so the bot and the window's bubble look identical at the hand-
-   *  over. Changing it closes / opens the eyes smoothly (200ms) and fades the halo. */
+  /** Resting: eyes shut, holding still (no float or blink), halo and ground shadow faded out. Used while the bot
+   *  turns into the chat window and back. Changing it closes / opens the eyes smoothly (200ms) and fades the halo. */
   resting?: boolean;
   /** Eyes shut (default: shut while resting). */
   eyesClosed?: boolean;
@@ -18,13 +18,13 @@ interface BotAvatarProps {
 }
 
 /**
- * The assistant's face: a soft 3D "squircle" with a slowly swirling body in the company colours (brand blue,
- * electric blue, Ecomdy red) and two glowing eyes that blink and glance now and then. Pure CSS (no image), so it
- * stays sharp at any size. Decorative: aria-hidden. Reduced motion: no swirl, blink, glance or pointer follow.
+ * The assistant's face: the HiDY mascot (user, 2026-12-17: "change all to the actual mascot"; replaces the old
+ * blue blob). It floats gently with a soft ground shadow, blinks now and then, and can look towards the pointer.
+ * Decorative: aria-hidden. Reduced motion: no float, blink or pointer follow.
  */
 export function BotAvatar({ size = 40, glow = false, followPointer = false, resting = false, eyesClosed, className }: BotAvatarProps) {
-  const eyes = useRef<HTMLSpanElement>(null);
-  useLookAtPointer(eyes, followPointer && !resting, size);
+  const eyes = useRef<SVGGElement>(null);
+  useLookAtPointer(eyes, followPointer && !resting);
   useEyelids(eyes, eyesClosed ?? resting);
 
   return (
@@ -34,10 +34,7 @@ export function BotAvatar({ size = 40, glow = false, followPointer = false, rest
       aria-hidden="true"
     >
       <span className={s.float}>
-        <span className={s.body} />
-        <span className={s.shine} />
-        <span className={s.gloss} />
-        <span ref={eyes} className={[s.eyes, followPointer && s.following].filter(Boolean).join(" ")}><i /><i /></span>
+        <HidyMascot fill eyesRef={eyes} eyesClassName={[s.eyes, followPointer && s.following].filter(Boolean).join(" ")} />
       </span>
     </span>
   );
@@ -45,13 +42,12 @@ export function BotAvatar({ size = 40, glow = false, followPointer = false, rest
 
 /**
  * Closes / opens the eyes: each eye squashes to a thin line (scaleY 0.08) and back, 200ms, held while closed.
- * Mounted already closed (e.g. the chat button reappearing as the chat closes): starts shut, no animation.
- * Reduced motion: switches straight away.
+ * Mounted already closed: starts shut, no animation. Reduced motion: switches straight away.
  */
-function useEyelids(ref: React.RefObject<HTMLElement | null>, closed: boolean) {
+function useEyelids(ref: React.RefObject<SVGGElement | null>, closed: boolean) {
   const first = useRef(true);
   useEffect(() => {
-    const lids = ref.current ? [...ref.current.querySelectorAll("i")] : [];
+    const lids = ref.current ? [...ref.current.querySelectorAll("rect")] : [];
     const shut = "scaleY(0.08)", open = "scaleY(1)";
     const instant = first.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
     first.current = false;
@@ -65,15 +61,15 @@ function useEyelids(ref: React.RefObject<HTMLElement | null>, closed: boolean) {
 }
 
 /**
- * Moves the eyes towards the pointer, anywhere on the page. The further away the pointer, the further the eyes
- * look (up to ~16% of the face sideways, ~13% up/down), eased each frame so they glide instead of jumping. When the
- * pointer leaves the window the eyes drift back to the centre. Off for reduced motion.
+ * Moves the eyes towards the pointer, anywhere on the page, inside the visor. The further away the pointer, the
+ * further the eyes look, eased each frame so they glide. Distances are in the drawing's own units (the visor is
+ * 124 wide), so it works at any size. When the pointer leaves the window the eyes drift back. Off for reduced motion.
  */
-function useLookAtPointer(ref: React.RefObject<HTMLElement | null>, on: boolean, size: number) {
+function useLookAtPointer(ref: React.RefObject<SVGGElement | null>, on: boolean) {
   useEffect(() => {
     const el = ref.current;
     if (!on || !el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const maxX = size * 0.16, maxY = size * 0.13, REACH = 320; // px of pointer distance for a full look
+    const maxX = 14, maxY = 8, REACH = 320; // drawing units; px of pointer distance for a full look
     let tx = 0, ty = 0, x = 0, y = 0, frame = 0;
 
     const tick = () => {
@@ -98,5 +94,5 @@ function useLookAtPointer(ref: React.RefObject<HTMLElement | null>, on: boolean,
       cancelAnimationFrame(frame);
       el.style.removeProperty("transform");
     };
-  }, [ref, on, size]);
+  }, [ref, on]);
 }

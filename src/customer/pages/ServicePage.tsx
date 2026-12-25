@@ -12,7 +12,8 @@ import { useIsMobile } from "../lib/useMediaQuery";
 import { NotFoundPage } from "./NotFoundPage";
 import s from "./ServicePage.module.css";
 import { BACK_TO_HOME } from "../layout/SiteLayout";
-import { tabTitle } from "../brand";
+import { ASSISTANT_NAME, tabTitle } from "../brand";
+import { BotAvatar } from "../components/BotAvatar";
 
 /**
  * D2 Help by service: /help/services/:slug
@@ -84,12 +85,12 @@ export function ServicePage({ all = false }: { all?: boolean }) {
           <ErrorState message="Couldn't load articles." onRetry={data.retry} />
         ) : data.data!.articles.length === 0 ? (
           q ? (
-            <EmptyState action={<Button variant="secondary" onClick={() => ask(q)}>Ask the assistant</Button>}>
+            <EmptyState action={<Button variant="secondary" onClick={() => ask(q)}>Ask in the chat</Button>}>
               No articles match “{q}”.
             </EmptyState>
           ) : (
-            <EmptyState action={<Button variant="secondary" onClick={askAbout}>Ask the assistant</Button>}>
-              No articles here yet. Ask the assistant.
+            <EmptyState action={<Button variant="secondary" onClick={askAbout}>Ask in the chat</Button>}>
+              No articles here yet. Ask us in the chat.
             </EmptyState>
           )
         ) : (
@@ -102,12 +103,16 @@ export function ServicePage({ all = false }: { all?: boolean }) {
         )}
       </div>
 
+      {/* Same "Ask HiDY" card as beside articles (user, 2026-12-17). */}
       <aside className={s.side} aria-labelledby="cant-find">
-        <h2 id="cant-find" className={s.sideTitle}>Can't find it?</h2>
-        <p className={s.sideText}>
-          {all ? "Ask the assistant." : `Ask the assistant about ${name.toLowerCase()}.`} If it can't help, the team replies in the same chat.
-        </p>
-        <Button onClick={askAbout} fullWidth>{all ? "Ask the assistant" : `Ask about ${name.toLowerCase()}`}</Button>
+        <div className={s.askHead}>
+          <BotAvatar size={40} />
+          <div>
+            <h2 id="cant-find" className={s.askTitle}>Can't find it?</h2>
+            <p className={s.askSub}>{ASSISTANT_NAME} answers in seconds. If we need to check something, we reply in the same chat.</p>
+          </div>
+        </div>
+        <button type="button" className={s.askButton} onClick={askAbout}>Ask {ASSISTANT_NAME}</button>
       </aside>
     </div>
   );

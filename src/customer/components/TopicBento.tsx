@@ -105,7 +105,7 @@ function AskTile({ onAsk }: { onAsk: (q: string) => void }) {
       <span className={s.tileIcon}><SparklesIcon size={22} /></span>
       <span>
         <h3 id={`${id}-title`} className={s.askTitle}>Can't see your topic?</h3>
-        <p className={s.tileDesc}>Ask the assistant instead.</p>
+        <p className={s.tileDesc}>Ask us in the chat instead.</p>
       </span>
       <div className={[s.askField, error && s.askInvalid].filter(Boolean).join(" ")}>
         <label htmlFor={id} className="sr-only">Your question</label>
@@ -121,11 +121,11 @@ function AskTile({ onAsk }: { onAsk: (q: string) => void }) {
           aria-describedby={error ? `${id}-err` : undefined}
           onChange={(e) => { setValue(e.target.value); if (error) setError(false); }}
         />
-        <button type="submit" className={s.askSend} aria-label="Ask the assistant">
+        <button type="submit" className={s.askSend} aria-label="Ask in the chat">
           <ArrowUpIcon size={18} />
         </button>
       </div>
-      {error && <p id={`${id}-err`} className={s.askError} role="alert">⚠ Type your question first</p>}
+      {error && <p id={`${id}-err`} className={s.askError} role="alert">Type your question first</p>}
     </form>
   );
 }

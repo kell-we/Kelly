@@ -87,15 +87,16 @@
 }
 .list:focus { outline: none; }
 .list:focus-visible { outline: 2px solid var(--color-main); outline-offset: 2px; }
+/* Keyboard focus moves the selection, so the focus ring goes on the selected row (the list's own ring only when empty). */
+.list:focus-visible:has(.highlight) { outline: none; }
+.list:focus-visible .highlight { outline: 2px solid var(--color-main); outline-offset: 2px; }
 
-/* The selected background: one shape that slides to the selected row. */
+/* The selected background: one shape that slides to the selected row. Its look is the shared .row-selected (../theme.css). */
 .highlight {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  border-radius: 12px;
-  background: var(--color-main);
   pointer-events: none;
 }
 .slide { transition: transform var(--motion-base) var(--ease-out), height var(--motion-base) var(--ease-out); }
@@ -112,7 +113,8 @@
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 .option:not(.selected):hover { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
-.selected { color: var(--on-main); }
+/* Selected: the row keeps its normal colours on the light background; secondary grey steps up to the tint grey. */
+.selected { --color-text-secondary: var(--color-text-secondary-tint); }
 
 .tile {
   display: grid;
@@ -126,7 +128,6 @@
   font: 700 var(--admin-card) / 1 var(--font-heading);
   transition: background-color var(--motion-fast) var(--ease-out);
 }
-.selected .tile { background: #ffffff; color: var(--color-main); }
 
 .text { display: grid; flex: 1; min-width: 0; }
 .title {
@@ -136,25 +137,15 @@
   white-space: nowrap;
 }
 .meta { overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; white-space: nowrap; }
-/* Inbox: the chatbot knowledge dot before the title. On the selected (main colour) row it gets a white ring. */
+/* Inbox: the chatbot knowledge dot before the title. */
 .titleLine { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.selected .titleLine > [role="img"] { box-shadow: 0 0 0 2px #ffffff; }
-/* The empty "can't answer" circle: white at 80% on the main colour (its grey border would vanish). */
-.selected .titleLine > [role="img"]:not([aria-label^="Chatbot can answer"]) { border-color: rgb(255 255 255 / 0.8); box-shadow: none; }
-/* #id · product, then the urgency pill. */
+/* #id · product, then the urgency (dot + word). */
 .metaLine { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/*
- * Selected row (main colour): only white text or white at 80%. The urgency (red / blue / grey) sits in a small white
- * pill with its own colours, so none of the three blends into the blue.
- */
-.selected .meta { color: rgb(var(--on-main-rgb) / 0.8); }
 .metaAfter { display: inline-flex; flex: none; }
-.selected .metaAfter { padding: 0 var(--space-2); border-radius: var(--radius-round); background: #ffffff; }
 
 /* Right column: pill over reply due, 6px apart, right-aligned, centred on the 2 text lines (12px from them: .option gap). */
 /* Ecomdy Escalated: the reason in place of the repeated Escalated pill. Pill height, so rows don't change. */
-.why { color: #6b7280; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
-.selected .why { color: rgb(var(--on-main-rgb) / 0.8); }
+.why { color: var(--color-text-secondary); font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
 /* Inbox lists: status dot + word instead of a pill. Pill height (24px), so rows don't change. */
 .status { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
@@ -164,14 +155,11 @@
 .dot_escalated { background: #b45309; }
 .dot_solved { background: #15803d; }
 .dot_blocked { background: #b91c1c; }
-.selected .status { color: rgb(var(--on-main-rgb) / 0.8); }
-.selected .dot { box-shadow: 0 0 0 1.5px #ffffff; } /* white ring, so the dot shows on blue */
 .side { display: grid; flex: none; align-self: center; justify-items: end; align-content: center; gap: 6px; }
-/* One line height for plain and late (white pill) due text, so selected and unselected rows are the same height. */
+/* One line height for plain and late due text (and the preview's late pill), so rows are all the same height. */
 .due, .dueLate { display: inline-flex; align-items: center; gap: 4px; font-size: var(--admin-small); line-height: 18px; white-space: nowrap; }
 .due { color: var(--color-text-secondary); }
 .dueLate { color: var(--late-text); font-weight: 700; }
-.selected .due, .selected .dueLate { color: var(--on-main); }
 .warn { flex: none; }
 
 .listEmpty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-6) var(--space-3); color: var(--color-text-secondary); }
@@ -180,7 +168,7 @@
 /* Status pills keep their normal colours on the main colour; only the note under one (decided appeal) turns light. */
 .pillOnMain > span > span + span { color: rgb(var(--on-main-rgb) / 0.75); }
 
-/* Late on the main colour: a small white pill with red text (selected row + "Reply due" tile). */
+/* Late on the main colour: a small white pill with red text (the preview's "Reply due" tile). */
 .latePill {
   display: inline-flex;
   align-items: center;
@@ -193,7 +181,6 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.selected .dueLate.latePill { color: var(--late-text); }
 /* Wraps inside the white pill rather than running out of it onto the main colour ("Late by 13 working days"). */
 .tileValue .latePill { max-width: 100%; box-sizing: border-box; padding: 2px var(--space-3); border-radius: 12px; font-size: 16px; line-height: 1.4; white-space: normal; }
 .tileValue .latePill .warn { width: 16px; height: 16px; }

@@ -146,8 +146,20 @@ export interface Conversation {
   /** Set when this conversation is an account appeal. */
   appealId: ID | null;
   messages: Message[];
+  /**
+   * The customer's star rating, asked at the end of the chat (after "That fixed it", or when the team marks it
+   * solved). Optional: most chats won't have one. Admin view can show it on the request and in reports.
+   */
+  rating?: ConversationRating;
   createdAt: ISODate;
   updatedAt: ISODate;
+}
+
+/** 1–5 stars ("How helpful was this chat?"), plus an optional comment (offered for 1–3 stars). */
+export interface ConversationRating {
+  stars: 1 | 2 | 3 | 4 | 5;
+  comment: string | null;
+  ratedAt: ISODate;
 }
 
 // ---------- Messages ----------
@@ -204,6 +216,8 @@ export interface AccountBlock {
   /** The partner whose customer this is. null = Ecomdy's own customer. */
   partnerId: ID | null;
   customerEmail: string;
+  /** The blocked ad account's ID, e.g. "AC-10820": how a customer who isn't signed in names their block. */
+  accountId?: string;
   reason: string;
   blockedBy: BlockedBy;
   /**
@@ -218,6 +232,12 @@ export interface AccountBlock {
 
 export type AppealStatus = "sent" | "in_review" | "unblocked" | "kept_blocked";
 
+/**
+ * What the appeal form learns from an account ID. Anyone can type an ID, so it never carries the block's details
+ * (reason, who placed it), and "not_found" is the same for a wrong ID and an account without a block.
+ */
+export type BlockLookup = { result: "ok"; blockId: ID } | { result: "not_found" } | { result: "already_appealed" };
+
 export interface Appeal {
   id: ID;
   blockId: ID;
@@ -225,6 +245,8 @@ export interface Appeal {
   /** Customer's explanation (C3). */
   explanation: string;
   proof: Attachment[];
+  /** Optional: where the customer also wants the decision sent (typed in the appeal form, not verified). */
+  contactEmail?: string;
   status: AppealStatus;
   /** Required when status === "kept_blocked"; shown to the customer (C5). */
   decisionReason: string | null;

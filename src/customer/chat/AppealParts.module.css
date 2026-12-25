@@ -1,0 +1,58 @@
+/* Customer appeal: the form in the chat, and the card for the sent appeal. */
+.form { display: grid; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg); }
+.field { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.label { font: 500 var(--text-small) / 1.2 var(--font-body); color: var(--color-text); }
+.text {
+  width: 100%; box-sizing: border-box; min-height: 76px; resize: vertical; padding: 10px var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg);
+  font: 400 16px / 1.45 var(--font-body); color: var(--color-text); /* 16px on phones: no iOS zoom */
+}
+@media (min-width: 768px) { .text { font-size: var(--text-small); } }
+.text::placeholder { color: var(--color-text-secondary); }
+.text:focus { outline: 2px solid var(--color-primary); outline-offset: -1px; border-color: transparent; }
+.text.invalid, .file.invalid { border-color: var(--color-red); }
+.text.invalid:focus { outline: none; box-shadow: 0 0 0 3px var(--color-red-bg); }
+.error { display: flex; align-items: center; gap: 5px; margin: 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-red); }
+.error > svg { flex: none; }
+.note { margin: 0; font: 400 var(--text-caption) / 1.45 var(--font-body); color: var(--color-text-secondary); }
+
+.files { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 6px; }
+.files > li { display: grid; gap: 6px; min-width: 0; }
+.file {
+  display: flex; align-items: center; gap: var(--space-2); min-width: 0; height: 40px; box-sizing: border-box; padding: 0 6px 0 var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-text);
+}
+.file > svg { flex: none; color: var(--color-text-secondary); }
+.fileName { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fileRemove, .clip { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--color-text-secondary); cursor: pointer; }
+.fileRemove:hover, .clip:hover { background: var(--color-primary-light); color: var(--color-primary); }
+.add { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; font: 500 var(--text-small) / 1.3 var(--font-body); color: var(--color-primary); cursor: pointer; }
+.add:hover { text-decoration: underline; }
+.add:focus-visible, .clip:focus-visible, .fileRemove:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- The sent appeal (style B) ---------- */
+.card { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg); }
+/* The status part takes the status colour, like the "Looking into it" box (user, 2026-12-24). Words stay dark. */
+.cardHead { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--color-amber-bg); }
+.cardHead[data-status="unblocked"] { background: var(--color-green-bg); }
+.cardHead[data-status="kept_blocked"] { background: var(--color-red-bg); }
+.cardHead .cardSub { color: var(--color-text); }
+.cardIcon { flex: none; display: grid; padding-top: 2px; color: var(--color-amber); }
+.cardHead[data-status="unblocked"] .cardIcon { color: var(--color-green); }
+.cardHead[data-status="kept_blocked"] .cardIcon { color: var(--color-red); }
+.cardTitle { margin: 0; font: 600 var(--text-small) / 1.4 var(--font-body); color: var(--color-text); }
+.cardSub { margin: 2px 0 0; font: 400 var(--text-caption) / 1.45 var(--font-body); color: var(--color-text-secondary); }
+.cardReason { margin: 6px 0 0; font: 400 var(--text-small) / 1.45 var(--font-body); color: var(--color-text); overflow-wrap: anywhere; }
+.sent { padding: var(--space-3) var(--space-4) var(--space-4); }
+.sent .cardSub { margin: 0; }
+.sentText { margin: 4px 0 0; font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sent .sentFiles { color: var(--color-text-secondary); }
+
+/* Files on a message or in the card */
+.sentFiles { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.sentFiles:first-child { margin-top: 0; }
+.sentFiles > li { display: flex; align-items: center; gap: 6px; font-size: var(--text-small); overflow-wrap: anywhere; }
+.sentFiles svg { flex: none; }
+
+/* Files waiting in the message box */
+.attachBar { margin-bottom: var(--space-2); }

@@ -1,16 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { ChatProvider, useChat } from "../chat/ChatContext";
-import { ArrowUpRightIcon, ChevronRightIcon, LockIcon, TopicIcon } from "../components/Icons";
-import { api } from "../../shared/api";
-import type { HelpService } from "../../shared/types";
+import { Footer } from "./Footer";
+import { HidyMascot } from "../components/HidyMascot";
 import { useIntro } from "../lib/intro";
-import { BotAvatar } from "../components/BotAvatar";
 import logo from "../assets/ecomdy-media-logo.svg";
 import { prefetchArticleFromLink } from "../lib/articleData";
 import s from "./SiteLayout.module.css";
 import { SITE_NAME } from "../brand";
+import { appPath } from "../lib/basePath";
 
 /** Help center website (HiDY, see brand.ts) frame: skip link, top nav, page, chat launcher (D1–D5). */
 export function SiteLayout() {
@@ -31,7 +29,6 @@ export function SiteLayout() {
         <Outlet />
       </main>
       <Footer />
-      <Launcher />
       </div>
     </ChatProvider>
   );
@@ -66,7 +63,7 @@ const isHome = (path: string) => /^\/help\/?$/.test(path);
  * (BrowserRouter keeps the window's scroll position between pages by default.)
  * Exception: going Back/Forward to the help home, or using a "back to the home" link (breadcrumb "Help"),
  * returns to where you left it. The logo and nav links still open the home at the top.
- * Not when only the search words (?q=) change, and not for links to a section (#topics): the page scrolls there.
+ * Not when only the search words (?q=) change, and not for links to a section (#popular): the page scrolls there.
  */
 function ScrollToTop() {
   const { pathname, hash, state } = useLocation();
@@ -82,7 +79,7 @@ function ScrollToTop() {
   useEffect(() => {
     if (!isHome(pathname)) { homeIsReady = false; return; }
     // Check the live address: the reset to the top on the next page must not overwrite the saved spot.
-    const save = () => { if (isHome(window.location.pathname)) saveHomeY(window.scrollY); };
+    const save = () => { if (isHome(appPath())) saveHomeY(window.scrollY); };
     window.addEventListener("scroll", save, { passive: true });
     return () => window.removeEventListener("scroll", save);
   }, [pathname]);
@@ -117,11 +114,6 @@ function ScrollToTop() {
   return null;
 }
 
-/** "Team login": the admin view's sign-in, built by Bel (src/admin, /admin/ecomdy-login, on her branch
- *  bel/inbox until it's merged). This website is Ecomdy-branded, so it opens Ecomdy's door; partners sign in
- *  through their own door (/admin/login). TO CONFIRM with Bel. */
-const TEAM_LOGIN = "/admin/ecomdy-login";
-
 function Header() {
   // First visit only: the header slides down into place (see lib/intro).
   const intro = useIntro();
@@ -140,30 +132,15 @@ function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Help topics for the "Topics" dropdown. If they can't load, the dropdown still offers "All topics".
-  const [topics, setTopics] = useState<HelpService[]>([]);
-  useEffect(() => {
-    let live = true;
-    api.listHelpServices().then((all) => { if (live) setTopics(all.filter((sv) => sv.group === "help")); }, () => {});
-    return () => { live = false; };
-  }, []);
-
-  // Same order as the home page: FAQ (in the hero), How it works, Topics, New to Ecomdy.
+  // Home page sections, in the order they appear on the page (user, 2026-12-17): FAQ (in the hero), How it
+  // works (the video), Why Ecomdy, New to Ecomdy. Topics moved into the FAQ as filter chips (1A, 2026-12-16), so
+  // there's no Topics link or dropdown any more.
   // "New to Ecomdy" = the home page's "Just getting started?" section (its own link goes on to all the guides).
-  const links = (dropdown: boolean) => (
+  const links = () => (
     <>
       <Link to="/help#popular">FAQ</Link>
-      <Link to="/help#how-it-works">How it works</Link>
-      {dropdown ? <TopicsMenu topics={topics} /> : (
-        <>
-          <Link to="/help#topics">Topics</Link>
-          {topics.map((sv) => (
-            <Link key={sv.id} to={`/help/services/${sv.slug}`} className={s.mobileSub}>
-              <TopicIcon slug={sv.slug} size={16} /> {sv.name}
-            </Link>
-          ))}
-        </>
-      )}
+      <Link to="/help#video">How it works</Link>
+      <Link to="/help#why">Why Ecomdy</Link>
       <Link to="/help#new-here">New to Ecomdy</Link>
     </>
   );
@@ -171,21 +148,18 @@ function Header() {
   return (
     <header className={[s.header, onHome && s.headerTint, scrolled && s.headerScrolled, intro === "wait" && s.introWaitHeader, intro === "play" && s.introHeader].filter(Boolean).join(" ")}>
       <div className={s.bar}>
+        {/* Help home puts the "Your chats" burger here (HeroChat, via a portal). Empty elsewhere. */}
+        <span id="nav-menu-slot" className={s.menuSlot} />
         <Link to="/help" className={s.brand} aria-label={`${SITE_NAME}, Ecomdy Media Support Center home`}>
           {/* Ecomdy Media logo with "Support Center" small underneath | the help center's name (brand.ts) */}
           <span className={s.logoStack}>
             <img src={logo} alt="" className={s.logo} />
             <span className={s.siteSub}>Support Center</span>
           </span>
-          <span className={s.divider} aria-hidden="true" />
-          <span className={s.siteName}>{SITE_NAME}</span>
+          <span className={s.siteName}><HidyMascot size={30} />{SITE_NAME}</span>
         </Link>
         <nav aria-label="Main" className={s.nav}>
-          {links(true)}
-          {/* Sign-in is for the support team only (Lark → admin view). Customers never sign in: replies reach
-              them in the chat, and by email if they've left. So it's a quiet grey link after a divider, not a
-              button: present for staff, out of the way for customers. Chat = the floating launcher. */}
-          <Link to={TEAM_LOGIN} className={s.teamLink}><LockIcon size={15} /> Team login</Link>
+          {links()}
         </nav>
         <button
           type="button"
@@ -200,8 +174,7 @@ function Header() {
       </div>
       {menuOpen && (
         <nav id="mobile-menu" aria-label="Main" className={s.mobileMenu}>
-          {links(false)}
-          <Link to={TEAM_LOGIN}>Team login</Link>
+          {links()}
           <button type="button" onClick={() => { setMenuOpen(false); chat.open(); }}>Chat with us</button>
         </nav>
       )}
@@ -209,158 +182,5 @@ function Header() {
   );
 }
 
-/**
- * "Topics" in the top nav: a short dropdown, each help topic (icon + name), then "All articles". Opens on hover (closes a moment after the pointer leaves, so it
- * survives crossing the gap) and on click/Enter/Space/↓. Esc closes and returns focus to "Topics"; clicking
- * elsewhere, tabbing out or opening a page closes it. ↑/↓ move between the links.
- */
-function TopicsMenu({ topics }: { topics: HelpService[] }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const closeTimer = useRef(0);
-  const location = useLocation();
-  useEffect(() => setOpen(false), [location]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [open]);
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
-  const items = () => [...(wrap.current?.querySelectorAll<HTMLAnchorElement>("[data-menu-item]") ?? [])];
-  // A click soon after the pointer opened it (most mouse users click as well as hover) keeps it open, not toggle shut.
-  const hoverOpenedAt = useRef(0);
-  const show = () => { clearTimeout(closeTimer.current); if (!open) hoverOpenedAt.current = performance.now(); setOpen(true); };
-  const hideSoon = () => { clearTimeout(closeTimer.current); closeTimer.current = window.setTimeout(() => setOpen(false), 160); };
-
-  const onKey = (e: ReactKeyboardEvent) => {
-    if (e.key === "Escape" && open) { e.preventDefault(); setOpen(false); button.current?.focus(); return; }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    if (!open) { setOpen(true); requestAnimationFrame(() => items()[0]?.focus()); return; }
-    const list = items();
-    const i = list.indexOf(document.activeElement as HTMLAnchorElement);
-    const next = e.key === "ArrowDown" ? (i + 1) % list.length : (i <= 0 ? list.length - 1 : i - 1);
-    list[next]?.focus();
-  };
-
-  return (
-    <div ref={wrap} className={s.navMenu} onPointerEnter={(e) => { if (e.pointerType === "mouse") show(); }}
-      onPointerLeave={(e) => { if (e.pointerType === "mouse") hideSoon(); }} onKeyDown={onKey}
-      onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
-      <button ref={button} type="button" className={s.navMenuButton} aria-expanded={open} aria-controls="topics-menu"
-        onClick={() => { if (open && performance.now() - hoverOpenedAt.current < 600) return; setOpen((o) => !o); }}>
-        Topics <ChevronRightIcon size={14} className={s.navChevron} aria-hidden="true" />
-      </button>
-      <div id="topics-menu" className={s.dropdown} data-open={open || undefined} hidden={!open}>
-        <ul className={s.dropList}>
-          {topics.map((sv) => (
-            <li key={sv.id}>
-              <Link to={`/help/services/${sv.slug}`} className={s.dropItem} data-menu-item>
-                <span className={s.dropIcon} aria-hidden="true"><TopicIcon slug={sv.slug} size={16} /></span>
-                {sv.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <Link to="/help/articles" className={s.dropAll} data-menu-item>All articles <ChevronRightIcon size={14} /></Link>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Site footer, modelled on Ecomdy's official sites (ecomdy.com: tagline + logo, link columns, legal line;
- * ecomdymedia.com: Product & Tools, Partnership, About, Open Account / Login, Blog, Terms and Policy).
- * Only links that exist today. No email, phone or social links: none are on the official sites (TO CONFIRM).
- */
-const ECOMDY_MEDIA = "https://ecomdymedia.com";
-const ACCOUNT_SITE = "https://tiktok.ecomdymedia.com";
-
-function Footer() {
-  const ext = (href: string, label: string) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      <ArrowUpRightIcon size={14} className={s.extIcon} />{label}<span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  );
-  return (
-    <footer className={s.footer}>
-      <div className={s.footInner}>
-        <div className={s.footTop}>
-          <div className={s.footBrand}>
-            <Link to="/help" className={s.brand} aria-label={`${SITE_NAME}, Ecomdy Media Support Center home`}>
-              {/* Ecomdy Media logo with "Support Center" small underneath | the help center's name (brand.ts) */}
-              <span className={s.logoStack}>
-                <img src={logo} alt="" className={s.logo} />
-                <span className={s.siteSub}>Support Center</span>
-              </span>
-              <span className={s.divider} aria-hidden="true" />
-              <span className={s.siteName}>{SITE_NAME}</span>
-            </Link>
-            <p className={s.tagline}>Official TikTok agency. Stable ad accounts, expert support and help whenever you need it.</p>
-          </div>
-
-          <nav aria-label="Footer" className={s.footCols}>
-            <div>
-              <h2 className={s.footHead}>Help</h2>
-              <ul>
-                <li><Link to="/help#popular">FAQ</Link></li>
-                <li><Link to="/help#how-it-works">How it works</Link></li>
-                <li><Link to="/help#topics">Topics</Link></li>
-                <li><Link to="/help/articles">All articles</Link></li>
-                <li><Link to="/help#new-here">New to Ecomdy</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h2 className={s.footHead}>Accounts</h2>
-              <ul>
-                <li>{ext(`${ACCOUNT_SITE}/register`, "Open an ad account")}</li>
-                <li>{ext(`${ACCOUNT_SITE}/login`, "Log in to Ecomdy Media")}</li>
-                <li><Link to={TEAM_LOGIN}>Support team sign in</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h2 className={s.footHead}>Ecomdy Media</h2>
-              <ul>
-                <li>{ext(`${ECOMDY_MEDIA}/tools`, "Product & tools")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/strategic-partner`, "Partnership")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/casestudy/textiles`, "Case studies")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/blog`, "Blog")}</li>
-                <li>{ext(`${ECOMDY_MEDIA}/company-about-us`, "About us")}</li>
-              </ul>
-            </div>
-          </nav>
-        </div>
-
-        <div className={s.footBottom}>
-          <span>© {new Date().getFullYear()} Ecomdy Media. All rights reserved.</span>
-          <span className={s.footLegal}>
-            {ext(`${ECOMDY_MEDIA}/terms-policy`, "Terms and policy")}
-          </span>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
-/** Floating chat button (icon only, labelled "Chat with us" for screen readers), bottom-right on every page. Hidden while the chat is open. */
-function Launcher() {
-  const chat = useChat();
-  // First visit only: pops in last, after the page has built itself (see lib/intro).
-  const intro = useIntro();
-  // Once it has popped in (or the chat has been opened), the pop-in never replays: the button comes back after
-  // the chat closes exactly where the shrinking chat window became the bot.
-  const [introDone, setIntroDone] = useState(false);
-  useEffect(() => { if (chat.isOpen) setIntroDone(true); }, [chat.isOpen]);
-  if (chat.isOpen) return null;
-  const phase = introDone ? "none" : intro;
-  return (
-    <button type="button" className={[s.launcher, phase === "wait" && s.introWaitLauncher, phase === "play" && s.introLauncher].filter(Boolean).join(" ")}
-      onAnimationEnd={(e) => { if (e.target === e.currentTarget) setIntroDone(true); }} onClick={() => chat.open()} aria-label="Chat with us" title="Chat with us" data-chat-launcher>
-      <BotAvatar size={68} glow followPointer resting={chat.launcherEyesClosed} />
-    </button>
-  );
-}

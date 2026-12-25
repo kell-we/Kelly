@@ -1,3 +1,4 @@
+import { appPath } from "./basePath";
 import { useEffect, useState } from "react";
 
 /**
@@ -11,7 +12,7 @@ import { useEffect, useState } from "react";
 let played = false;
 // The visit started on Help home: /help, or the bare site address (/), which redirects there. (Checking only
 // /help skipped the hero intro for anyone typing the site's address; it only showed after a refresh.)
-const landedOnHome = /^\/(help\/?)?$/.test(window.location.pathname);
+const landedOnHome = /^\/(help\/?)?$/.test(appPath());
 
 let ready: Promise<void> | null = null;
 function whenReady(): Promise<void> {
@@ -36,8 +37,16 @@ export function useIntro(onHome = false): IntroPhase {
     played = true;
     if (phase !== "wait") return;
     let alive = true;
-    whenReady().then(() => { if (alive) setPhase("play"); });
-    return () => { alive = false; };
+    let done = 0;
+    whenReady().then(() => {
+      if (!alive) return;
+      setPhase("play");
+      // Then off for good. Staying on "play" made the intro replay whenever parts were shown again (closing the
+      // chat brought back the headline, box and FAQ rising in one by one: the "jerk", user 2026-12-16).
+      // Longest intro part: 380ms delay + 1000ms.
+      done = window.setTimeout(() => { if (alive) setPhase("none"); }, 1600);
+    });
+    return () => { alive = false; clearTimeout(done); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- runs once on mount
   return phase;
 }

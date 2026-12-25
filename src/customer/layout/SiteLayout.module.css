@@ -27,16 +27,24 @@
 /* Sticky header. Below the chat launcher (40) and chat panel (50). */
 .header {
   position: sticky; top: 0; z-index: 30;
-  border-bottom: 1px solid var(--color-border); background: var(--color-bg);
-  transition: background-color 200ms ease-out, border-color 200ms ease-out;
+  background: var(--color-bg);
+  transition: background-color 200ms ease-out;
 }
-.headerTint { border-bottom-color: transparent; background: var(--color-hero-bg); }
-/* After scrolling: white with a thin line, whatever the page, so it reads over any content. */
-.headerScrolled { border-bottom-color: var(--color-border); background: var(--color-bg); }
+.headerTint { background: var(--color-hero-bg); }
+/* After scrolling: white, whatever the page, so it reads over any content. */
+.headerScrolled { background: var(--color-bg); }
+/* The line under the nav doesn't run edge to edge (user, 2026-12-16): see .header::after. */
 .bar {
+  position: relative; --bar-pad: var(--line-in); /* logo and last link line up with the line + the "Your chats" burger (user, 2026-12-16: sides too empty) */
   display: flex; align-items: center; gap: var(--space-6);
-  max-width: 1312px; margin: 0 auto; height: 88px; padding: 0 var(--space-8); box-sizing: border-box;
+  margin: 0 auto; height: 96px; padding: var(--space-2) var(--bar-pad) 0; box-sizing: border-box;
 }
+/* Starts where the "Your chats" burger icon's lines start (24px button + 10px inside), same gap on the right. */
+.header::after { content: ""; position: absolute; left: var(--line-in); right: var(--line-in); bottom: 0; height: 1px; background: var(--color-border); pointer-events: none; }
+.header { --line-in: 34px; }
+/* "Your chats" history button (help home only): its icon starts at the bar's edge, 24px before the logo. */
+.menuSlot { display: flex; margin: 0 0 0 -8px; }
+.menuSlot:empty { display: none; }
 .brand { display: inline-flex; align-items: center; gap: var(--space-4); text-decoration: none; border-radius: var(--radius); }
 /* Logo → Help home: a light fade on hover, so it reads as a link. */
 .brand { transition: opacity 180ms ease-out; }
@@ -46,9 +54,11 @@
 /* "Support Center", small under the logo, lined up with the start of the "ECOMDY media" wordmark (which
    begins 1.2 × the logo's height in, after the red mark) */
 .siteSub { margin: calc(var(--logo-h) * -0.08) 0 0 calc(var(--logo-h) * 1.2); font: 500 11px / 1 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-secondary); }
-.divider { width: 1px; height: 36px; border-radius: 1px; background: var(--color-text-secondary); opacity: 0.4; }
 /* The help center's name (brand.ts): a thin, simple text wordmark until there's a logo. */
 .siteName { font: 300 20px / 1 var(--font-heading); letter-spacing: 0.01em; color: var(--color-text); }
+/* "HiDY" sits in the centre of the nav bar, no divider after the logo (user, 2026-12-16). Still part of the home link. */
+.siteName { position: absolute; left: 50%; top: 50%; transform: translate(-50%, calc(-50% + var(--space-2) / 2)); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 10px; } /* with the HiDY robot in front (user, 2026-12-16) */
 .nav { margin-left: auto; display: flex; align-items: center; gap: var(--space-8); }
 .nav > a { color: var(--color-text); font: 500 var(--text-body) / 1 var(--font-body); text-decoration: none; }
 .nav > a:hover { color: var(--color-primary); }
@@ -59,19 +69,7 @@
   width: 1.5px; height: 20px; transform: translateY(-50%); background: #c5c9d1;
   pointer-events: none;
 }
-/* "Team login": staff only, so small and muted (14px, grey) after a divider, with a thin outline so it reads
-   as a separate control. Hover: outline, text and icon turn brand blue. */
-.nav > a.teamLink {
-  display: inline-flex; align-items: center; gap: 6px; margin-left: var(--space-2);
-  height: 44px; padding: 0 20px; box-sizing: border-box; gap: var(--space-2);
-  border: 1px solid var(--color-border); border-radius: var(--radius); background: transparent;
-  font: 500 var(--text-small) / 1 var(--font-body); color: var(--color-text-secondary);
-  transition: color 200ms ease-out, border-color 200ms ease-out;
-}
-.nav > a.teamLink::before { left: calc(var(--space-8) / -2 - var(--space-2) / 2); height: 20px; } /* divider centred in the gap */
-.nav > a.teamLink:hover { color: var(--color-primary); border-color: var(--color-primary); }
-@media (prefers-reduced-motion: reduce) { .nav > a.teamLink { transition: none; } }
-.brand:focus-visible, .nav a:focus-visible, .menuButton:focus-visible, .mobileMenu > *:focus-visible, .launcher:focus-visible {
+.brand:focus-visible, .nav a:focus-visible, .menuButton:focus-visible, .mobileMenu > *:focus-visible {
   outline: 2px solid var(--color-primary); outline-offset: 2px;
 }
 .menuButton { display: none; }
@@ -115,26 +113,17 @@
 .main { outline: none; }
 /* At least a screen tall, so the footer never flashes into view while a page is still loading and then
    jumps down when the content arrives. */
-.main { min-height: calc(100svh - 88px); }
+.main { min-height: calc(100svh - 96px); }
 @media (max-width: 767px) { .main { min-height: calc(100svh - 56px); } }
 
-.launcher {
-  position: fixed; right: var(--space-6); bottom: var(--space-6); z-index: 40;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 68px; height: 68px; padding: 0;
-  /* The 3D assistant (BotAvatar) is the button itself. */
-  border: 0; border-radius: 36%; background: none; cursor: pointer;
-  transition: transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-.launcher:hover { transform: translateY(-2px) scale(1.06); }
-.launcher:active { transform: scale(0.96); }
 
 @media (max-width: 767px) {
-  .bar { height: 56px; padding: 0 var(--space-4); }
+  .bar { height: 56px; padding: 0 var(--bar-pad); --bar-pad: var(--space-4); }
+  .header { --line-in: 26px; } /* phone: burger sits 16px in */
   .logoStack { --logo-h: 22px; }
-  .divider { height: 30px; }
   .siteSub { font-size: 9px; }
-  .siteName { font-size: 17px; }
+  .siteName { font-size: 17px; position: static; transform: none; gap: 6px; }
+  .siteName svg { height: 24px; width: auto; } /* phones: no room in the middle, so beside the logo */
   .nav { display: none; }
   .menuButton {
     display: inline-flex; align-items: center; justify-content: center; margin-left: auto;
@@ -149,44 +138,12 @@
   /* Topics under "Topics", indented, quieter */
   .mobileMenu > .mobileSub { gap: var(--space-3); padding-left: var(--space-8); font-weight: 400; font-size: var(--text-small); color: var(--color-text-secondary); }
   .mobileMenu > .mobileSub svg { color: var(--color-primary); }
-  .launcher { right: var(--space-4); bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); width: 58px; height: 58px; }
-  .launcher > span { --s: 58px !important; }
-}
-
-/* ---------- Footer (light grey, same theme colours as the rest of the site) ---------- */
-.footer { border-top: 1px solid var(--color-border); background: var(--color-bg-subtle); }
-.footInner { max-width: 1312px; margin: 0 auto; padding: 64px var(--space-8) var(--space-8); box-sizing: border-box; }
-.footTop { display: grid; grid-template-columns: minmax(280px, 400px) 1fr; gap: 64px; }
-.footBrand { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
-.tagline { margin: 0; max-width: 36ch; font: 400 var(--text-small) / 1.55 var(--font-body); color: var(--color-text-secondary); }
-.footCols { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8); }
-.footHead { margin: 0 0 var(--space-4); font: 600 var(--text-caption) / 1.2 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-secondary); }
-.footCols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.footCols a, .footLegal a { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text); font: 400 var(--text-small) / 1.4 var(--font-body); text-decoration: none; }
-.footCols a:hover, .footLegal a:hover { color: var(--color-primary); }
-.extIcon { color: var(--color-text-secondary); }
-/* ↗ icons sit before the text, in one column; plain links in the same list are indented to match */
-.footCols a, .footLegal a { gap: 8px; }
-.footCols ul:has(.extIcon) a:not(:has(.extIcon)) { padding-left: 22px; } /* 14px icon + 8px gap */
-.footBottom {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3) var(--space-6); /* © left, Terms right */
-  margin-top: 56px; padding-top: var(--space-6); border-top: 1px solid var(--color-border);
-  font: 400 var(--text-caption) / 1.4 var(--font-body); color: var(--color-text-secondary);
-}
-.footLegal a { font-size: var(--text-caption); color: var(--color-text-secondary); }
-.footCols a:focus-visible, .footLegal a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 2px; }
-@media (max-width: 1100px) { .footTop { grid-template-columns: 1fr; gap: 48px; } }
-@media (max-width: 767px) {
-  .footInner { padding: 48px var(--space-4) 96px; } /* room for the floating chat button */
-  .footCols { grid-template-columns: 1fr 1fr; }
-  .footBottom { margin-top: 40px; }
 }
 
 /* ---------- Intro (first visit only, see lib/intro.ts) ---------- */
-.introWaitHeader, .introWaitLauncher { opacity: 0; }
+.introWaitHeader { opacity: 0; }
 @keyframes intro-header { from { opacity: 0; transform: translate3d(0, -10px, 0); } }
 .introHeader { animation: intro-header 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 /* Chat button: comes in last, rising and growing softly ("backwards": its hover lift still works afterwards) */
 @keyframes intro-pop { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.7); } }
-.introLauncher { animation: intro-pop 900ms cubic-bezier(0.16, 1, 0.3, 1) 800ms backwards; }
-@media (prefers-reduced-motion: reduce) { .introHeader, .introLauncher { animation: none; } .introWaitHeader, .introWaitLauncher { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .introHeader { animation: none; } .introWaitHeader { opacity: 1; } }

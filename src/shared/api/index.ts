@@ -12,7 +12,7 @@
  */
 import * as seed from "../mock/data";
 import type {
-  AccountBlock, AdminViewer, Agent, Appeal, Article, ArticleFeedback, BotAnswer, Conversation,
+  AccountBlock, AdminViewer, Agent, Appeal, Article, ArticleFeedback, Attachment, BlockLookup, BotAnswer, Conversation, ConversationRating,
   ConversationStatus, Customer, HandledBy, HelpService, ID, InternalNote, IssueType, LibraryScope,
   Message, MostAskedItem, Partner, Product, ReplyDue, ReplyTimeTarget, SavedReply,
 } from "../types";
@@ -85,10 +85,16 @@ function addMessage(c: Conversation, m: Omit<Message, "id" | "conversationId" | 
 // ---------- Search ----------
 
 const STOP = new Set(["the", "and", "for", "how", "can", "does", "what", "why", "was", "are", "you", "your", "my", "is", "do", "an", "a", "i", "to", "of", "in", "it", "on"]);
+/** Customers say "suspended" or "banned"; our articles say "blocked". "Banned" alone can be about products, so only with "account". */
+const sayBlocked = (q: string) => {
+  const t = q.toLowerCase();
+  const said = /\bsuspen(d|ded|sion)\b/.test(t) || (/\baccounts?\b/.test(t) && /\b(banned|disabled|restricted|locked)\b/.test(t));
+  return said ? `${t.replace(/\b(suspended|suspend|suspension|banned|disabled|restricted|locked)\b/g, "")} blocked` : q;
+};
 const words = (t: string) => t.toLowerCase().match(/[a-z0-9-]+/g)?.filter((w) => w.length > 1 && !STOP.has(w)) ?? [];
 
 function searchLocal(query: string, serviceId?: ID): Article[] {
-  const q = words(query);
+  const q = words(sayBlocked(query));
   if (q.length === 0) return [];
   return db.articles
     .filter((a) => !serviceId || a.serviceId === serviceId)
@@ -191,12 +197,21 @@ export const api = {
       return c;
     }),
 
-  sendCustomerMessage: (conversationId: ID, text: string) =>
+  sendCustomerMessage: (conversationId: ID, text: string, attachments?: Attachment[]) =>
     respond<Conversation>(() => {
       const c = mustFind(db.conversations, conversationId, "Conversation");
-      addMessage(c, { from: "customer", text });
+      addMessage(c, attachments?.length ? { from: "customer", text, attachments } : { from: "customer", text });
       // A customer reply puts it back in the team's queue (unless the bot is still handling it).
       if (c.status !== "bot_answering") c.status = "waiting_for_team";
+      emit(c);
+      return c;
+    }),
+
+  /** The customer gave their email after the conversation started, so the team can reply by email too. */
+  setConversationCustomer: (conversationId: ID, customer: Customer) =>
+    respond<Conversation>(() => {
+      const c = mustFind(db.conversations, conversationId, "Conversation");
+      c.customer = customer;
       emit(c);
       return c;
     }),
@@ -211,27 +226,48 @@ export const api = {
       return c;
     }),
 
+  /** End-of-chat rating: "How helpful was this chat?" (1–5 stars, optional comment). Rating again replaces it. */
+  rateConversation: (conversationId: ID, stars: ConversationRating["stars"], comment: string | null) =>
+    respond<Conversation>(() => {
+      const c = mustFind(db.conversations, conversationId, "Conversation");
+      c.rating = { stars, comment: comment?.trim() || null, ratedAt: now() };
+      c.updatedAt = now();
+      emit(c);
+      return c;
+    }),
+
   /** C1: the block notice for this customer + product, if any. */
   getBlock: (customerEmail: string, productId: ID) =>
     respond<AccountBlock | null>(
       () => db.blocks.find((b) => b.customerEmail === customerEmail && b.productId === productId) ?? null,
     ),
 
-  /** C3 → C4: send an appeal. Creates the conversation that carries it. */
-  submitAppeal: (input: { blockId: ID; explanation: string; proof: Appeal["proof"] }) =>
+  /** Appeal form: is there a block on this account ID that can be appealed? Says nothing about the block itself. */
+  findBlockToAppeal: (accountId: string) =>
+    respond<BlockLookup>(() => {
+      const id = accountId.trim().toUpperCase();
+      const block = db.blocks.find((b) => b.accountId === id);
+      if (!block) return { result: "not_found" };
+      if (db.appeals.some((a) => a.blockId === block.id)) return { result: "already_appealed" };
+      return { result: "ok", blockId: block.id };
+    }),
+
+  /** C3 → C4: send an appeal (one per block). Creates the conversation that carries it. */
+  submitAppeal: (input: { blockId: ID; explanation: string; proof: Appeal["proof"]; contactEmail?: string; entry?: Conversation["entry"] }) =>
     respond<Appeal>(() => {
       const block = mustFind(db.blocks, input.blockId, "Block");
+      if (db.appeals.some((a) => a.blockId === block.id)) throw new NotAllowedError("This block has already been appealed.");
       // Whoever placed the block decides the appeal.
       const handledBy: HandledBy = block.blockedBy === "partner" && block.partnerId ? "partner" : "ecomdy";
       const c: Conversation = {
-        id: newId("c"), customer: { email: block.customerEmail, knownAccount: true, productIds: [block.productId] },
+        id: newId("c"), customer: { email: block.customerEmail, knownAccount: true, productIds: [block.productId], ...(block.accountId ? { accountId: block.accountId } : {}) },
         productId: block.productId, partnerId: block.partnerId, handledBy, escalation: null,
-        entry: "product_chat", issueType: "account_blocked",
+        entry: input.entry ?? "product_chat", issueType: "account_blocked",
         status: "waiting_for_team", assigneeId: null, appealId: null, messages: [], createdAt: now(), updatedAt: now(),
       };
       const appeal: Appeal = {
         id: newId("ap"), blockId: block.id, conversationId: c.id, explanation: input.explanation,
-        proof: input.proof, status: "sent", decisionReason: null, decidedBy: null, sentAt: now(), decidedAt: null,
+        proof: input.proof, ...(input.contactEmail ? { contactEmail: input.contactEmail } : {}), status: "sent", decisionReason: null, decidedBy: null, sentAt: now(), decidedAt: null,
       };
       c.appealId = appeal.id;
       addMessage(c, { from: "customer", text: input.explanation, attachments: input.proof });

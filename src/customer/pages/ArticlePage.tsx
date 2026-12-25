@@ -88,7 +88,7 @@ export function ArticlePage() {
         </nav>
       )}
 
-      <StillStuck title={article.title} />
+      <StillStuck title={article.title} slug={article.slug} />
     </article>
 
     <SideColumn article={article} service={service} services={services} />
@@ -104,6 +104,9 @@ function sectionsOf(article: Article) {
     ...heads.map((h) => ({ id: headingId(h), label: h.replace(/\*\*|`/g, "") })),
   ];
 }
+
+/** Articles that also offer the appeal form. */
+const APPEAL_ARTICLES = new Set(["how-to-appeal-a-block", "why-was-my-ad-account-blocked"]);
 
 /** Wide screens: the right-hand column (stays in view while reading). */
 function SideColumn({ article, service, services }: { article: Article; service: HelpService | undefined; services: HelpService[] }) {
@@ -174,6 +177,9 @@ function SideColumn({ article, service, services }: { article: Article; service:
         <button type="button" className={s.askButton} onClick={() => chat.open({ readArticleTitle: article.title })}>
           Ask {ASSISTANT_NAME}
         </button>
+        {APPEAL_ARTICLES.has(article.slug) && (
+          <button type="button" className={s.askButton} onClick={() => chat.open({ appeal: true })}>Appeal a block</button>
+        )}
       </section>
 
       {services.length > 0 && (
@@ -222,19 +228,22 @@ function Head({ article, service }: { article: Article; service: HelpService | u
   );
 }
 
-/** Ask the assistant, with this article attached. */
-function StillStuck({ title }: { title: string }) {
+/** Ask in the chat, with this article attached. */
+function StillStuck({ title, slug }: { title: string; slug: string }) {
   const chat = useChat();
   return (
     <section className={s.stuck} aria-labelledby="stuck">
       <BotAvatar size={52} />
       <div className={s.stuckText}>
         <h2 id="stuck" className={s.stuckTitle}>Still stuck?</h2>
-        <p className={s.stuckSub}>The assistant knows this article and answers in seconds.</p>
+        <p className={s.stuckSub}>Ask us in the chat. We already know which article you read.</p>
       </div>
       <button type="button" className={s.stuckButton} onClick={() => chat.open({ readArticleTitle: title })}>
-        Ask the assistant
+        Ask {ASSISTANT_NAME}
       </button>
+      {APPEAL_ARTICLES.has(slug) && (
+        <button type="button" className={s.stuckButton} onClick={() => chat.open({ appeal: true })}>Appeal a block</button>
+      )}
     </section>
   );
 }
