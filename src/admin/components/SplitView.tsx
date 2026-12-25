@@ -285,7 +285,9 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                     )}
                     {metaAfter ? (
                       <span className={s.metaLine}>
-                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>{metaAfter(r)}
+                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                        {/* On the selected (main colour) row this becomes a small white pill, so the urgency keeps its colour. */}
+                        <span className={s.metaAfter}>{metaAfter(r)}</span>
                       </span>
                     ) : (
                       <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>

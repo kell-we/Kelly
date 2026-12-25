@@ -33,19 +33,7 @@
 .cardHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .cardNote { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
 
-/* ---------- Team table ---------- */
-.table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.table th {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font: 500 var(--admin-small) / 1.3 var(--font-body);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  text-align: left;
-}
-.table td { padding: var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
-.table tbody tr:last-child td { border-bottom: 0; }
+/* ---------- Team table: the shared admin table (../table.css) ---------- */
 .email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actionCell { text-align: right; }
 .strong { font-weight: 600; }
@@ -164,14 +152,6 @@
 }
 .error p { margin: 0; }
 
-.noticeOk, .noticeError {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  font-size: var(--admin-body);
-}
-.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
-.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
 
 /* ---------- Save bar: sticks to the bottom of the screen while there are unsaved changes ---------- */
 .saveBar {

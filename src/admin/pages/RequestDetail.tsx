@@ -28,7 +28,8 @@ import {
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
-import { prefersReducedMotion, useEntrance, usePresent } from "../lib/motion";
+import { prefersReducedMotion, useEntrance } from "../lib/motion";
+import { useToast } from "../components/Toasts";
 import s from "./RequestDetail.module.css";
 
 /**
@@ -140,7 +141,7 @@ export function RequestDetailRoute() {
 function RequestDetail({ id }: { id: ID }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const toast = usePresent(notice); // fades out for 150ms after it's cleared
+  useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
   const [busy, setBusy] = useState<"solve" | null>(null);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [escalateOpen, setEscalateOpen] = useState(false);
@@ -318,21 +319,42 @@ function RequestDetail({ id }: { id: ID }) {
         <div className={`${s.heading} enter-title`}>
           <BackLink to={backTo} label={listName} />
           <h1 className={s.title}>{row.title}</h1>
+          {/*
+            One row: status pill · urgency (dot + word, like the tables; its reason on hover; a pencil to change it) ·
+            then grey details: #id · Owner: name · reply status. Each item stays whole: a narrow screen wraps between items.
+          */}
           <dl className={s.meta}>
-            <div><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
-            <div>
+            <div className={s.metaItem}>
               <dt className="sr-only">Status</dt>
               <dd><StatusPill status={status} note={accountNote(appeal)} full /></dd>
               {row.ownerLabel === ESCALATION_OWNER && (
                 <dd className={s.handledBy}><span aria-hidden="true">🔒 </span>Handled by Ecomdy · view only</dd>
               )}
             </div>
-            <div><dt>Owner</dt><dd><OwnerName row={row} /></dd></div>
+            <div className={s.metaItem}>
+              <dt className="sr-only">Urgency</dt>
+              <dd className={s.urgency}>
+                <span className={s.urgencyWord} data-urgency title={`Reason: ${ruleText}`}>
+                  <UrgencyPill urgency={urg.urgency} dot body />
+                  <span className="sr-only"> (reason: {ruleText})</span>
+                </span>
+                {canChangeUrgency && (
+                  <button type="button" className={s.pencil} aria-label="Change urgency" title="Change urgency" onClick={() => setUrgencyOpen(true)}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                    </svg>
+                  </button>
+                )}
+              </dd>
+            </div>
+            <div className={`${s.metaItem} ${s.detail}`}><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
+            <div className={`${s.metaItem} ${s.detail}`}><dt>Owner:</dt><dd><OwnerName row={row} /></dd></div>
             {!solved && !decided && !ecomdyAppeal && (
-              <div>
-                <dt>{c.appealId ? "Decide by" : row.repliedAt ? "Reply" : "Reply due"}</dt>
-                {/* Same as the lists: bold red "Late by …" when late (appeals: when the decision is late), else grey; the full date on hover. */}
-                <dd className={(c.appealId ? row.overdue : redLate(row)) ? s.late : s.dueGrey} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
+              <div className={`${s.metaItem} ${s.detail}`}>
+                {/* Appeals keep their "Decide by" label (a bare date would mean nothing). Requests show only the status. */}
+                {c.appealId ? <dt>Decide by</dt> : <dt className="sr-only">Reply</dt>}
+                {/* Same as the lists: bold red "Late by …" when late, else the value colour; the full date on hover. */}
+                <dd className={(c.appealId ? row.overdue : redLate(row)) ? s.late : undefined} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
                   {c.appealId && row.dueAt ? (
                     row.overdue ? <>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {dueDateText(row.dueAt)})</span></> : dueDateText(row.dueAt)
                   ) : dueText}
@@ -340,15 +362,6 @@ function RequestDetail({ id }: { id: ID }) {
               </div>
             )}
           </dl>
-          <div className={s.urgencyLine}>
-            <p className={s.urgencyRule}>
-              <UrgencyPill urgency={urg.urgency} />
-              <span>· {ruleText}</span>
-            </p>
-            {canChangeUrgency && (
-              <Button variant="secondary" className={s.smallBtn} onClick={() => setUrgencyOpen(true)}>Change urgency</Button>
-            )}
-          </div>
           {urg.change && (
             <p className={s.urgencyChange}>
               Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}: {urg.change.reason}
@@ -385,14 +398,6 @@ function RequestDetail({ id }: { id: ID }) {
           </div>
         )}
       </header>
-
-      {toast.item && (
-        <p key={toast.item.text}
-          className={`${s.toast} ${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
-          role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
-          {toast.item.kind === "error" && "⚠ "}{toast.item.text}
-        </p>
-      )}
 
       {/* Special cases */}
       {isEscalated && solved && (

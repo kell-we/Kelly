@@ -23,6 +23,7 @@
   white-space: nowrap;
 }
 .dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.body { font-size: var(--admin-body); }
 .dot_urgent { background: #b91c1c; }
 .dot_normal { background: #1d4ed8; }
 .dot_low { background: #6b7280; }

@@ -25,6 +25,7 @@ import {
   inStat, isStatId, solvedTimes, type StatId,
 } from "../lib/stats";
 import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
+import { useToast } from "../components/Toasts";
 import s from "./Inbox.module.css";
 
 /**
@@ -78,7 +79,7 @@ export function Inbox() {
   const navigate = useNavigate();
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const toast = usePresent(notice); // fades out for 150ms after it's cleared
+  useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
 
   const tabs = tabsFor(me);
   const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "mine";
@@ -280,13 +281,6 @@ export function Inbox() {
       {/* key: the content fades in when the tab changes. */}
       <section key={tab} id="inbox-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`${s.panel} motion-fade`}>
         {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam("stat", null)} />}
-        {toast.item && (
-          <p key={toast.item.text}
-            className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
-            role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
-            {toast.item.kind === "error" && "⚠ "}{toast.item.text}
-          </p>
-        )}
 
         {state.kind === "error" && (
           <div className={s.error} role="alert">
@@ -318,8 +312,8 @@ export function Inbox() {
 
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
-          <div className={`${s.card} ${listMorphClass}`}>
-            <table className={`${s.table} ${s.withUrgency}`}>
+          <div className={`admin-table-card ${s.card} ${listMorphClass}`}>
+            <table className={`admin-table ${s.table} ${s.withUrgency}`}>
               <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
               <Head />
               {/* Rows come in one by one on first load; after that a change of tab / filter / page crossfades. */}
@@ -336,7 +330,7 @@ export function Inbox() {
                 ))}
               </tbody>
             </table>
-            <footer className={s.footer}>
+            <footer className={`admin-table-footer ${s.footer}`}>
               <span>{sortNote}</span>
               <div className={s.footerRight}>
                 <span aria-live="polite">Showing {pageRows.length} of {rows.length}</span>
@@ -374,6 +368,7 @@ function Head() {
         <th scope="col">Status</th>
         <th scope="col">Owner</th>
         <th scope="col">Reply due</th>
+        <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
       </tr>
     </thead>
   );
@@ -384,7 +379,7 @@ function Row({ row, now, backSearch, base, onOpen }: {
 }) {
   const dueText = replyDueText(row, now);
   return (
-    <tr className={[s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={["admin-table-row", s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
       {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
       <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
@@ -403,20 +398,21 @@ function Row({ row, now, backSearch, base, onOpen }: {
           {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
         </span>
       </td>
+      <td className="admin-table-chevron" aria-hidden="true">›</td>
     </tr>
   );
 }
 
 function LoadingTable() {
   return (
-    <div className={s.card}>
-      <table className={`${s.table} ${s.withUrgency}`} aria-busy="true">
+    <div className={`admin-table-card ${s.card}`}>
+      <table className={`admin-table ${s.table} ${s.withUrgency}`} aria-busy="true">
         <caption className="sr-only">Loading requests…</caption>
         <Head />
         <tbody aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 7 }, (_, j) => (
+              {Array.from({ length: 8 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

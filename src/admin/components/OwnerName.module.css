@@ -2,6 +2,8 @@
 /* In a narrow column the "Reassigned" tag drops under the name, and a long name is cut with "…" (never spills). */
 .owner { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; max-width: 100%; }
 .owner > .name { min-width: 0; max-width: 100%; }
+/* "🔒 Ecomdy team": the lock stays on the same line as the name. */
+.noWrap { flex-wrap: nowrap; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auto {
   flex: none;

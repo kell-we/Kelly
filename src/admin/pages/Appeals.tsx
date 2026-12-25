@@ -262,8 +262,8 @@ export function Appeals() {
         )}
 
         {data && rows.length > 0 && (
-          <div className={s.card}>
-            <table className={`${s.table} ${a.table}`}>
+          <div className={`admin-table-card ${s.card}`}>
+            <table className={`admin-table ${s.table} ${a.table}`}>
               <caption className="sr-only">
                 {tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
               </caption>
@@ -275,7 +275,7 @@ export function Appeals() {
                 ))}
               </tbody>
             </table>
-            <footer className={s.footer}>
+            <footer className={`admin-table-footer ${s.footer}`}>
               <span>{tab === "to_decide" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
               <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
             </footer>
@@ -301,6 +301,7 @@ function Head({ tab }: { tab: TabId }) {
         <th scope="col">Block reason</th>
         <th scope="col">Blocked by</th>
         <th scope="col">{tab === "to_decide" ? "Decide by" : "Decision"}</th>
+        <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
       </tr>
     </thead>
   );
@@ -313,7 +314,7 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
   const late = tab === "to_decide" && row.overdue;
   const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
   return (
-    <tr className={[s.row, late && s.late].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={`admin-table-row ${s.row}`} onClick={onOpen}>
       <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title}
         meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
       <EmailCell email={row.email} verified={row.emailVerified} />
@@ -337,20 +338,21 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
           {row.appeal?.decidedAt && <span className={s.meta}>{decider} · {dayDate(row.appeal.decidedAt)}</span>}
         </td>
       )}
+      <td className="admin-table-chevron" aria-hidden="true">›</td>
     </tr>
   );
 }
 
 function LoadingTable() {
   return (
-    <div className={s.card}>
-      <table className={`${s.table} ${a.table}`} aria-busy="true">
+    <div className={`admin-table-card ${s.card}`}>
+      <table className={`admin-table ${s.table} ${a.table}`} aria-busy="true">
         <caption className="sr-only">Loading appeals…</caption>
         <Head tab="to_decide" />
         <tbody aria-hidden="true">
           {Array.from({ length: 3 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 7 }, (_, j) => (
+              {Array.from({ length: 8 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

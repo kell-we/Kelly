@@ -12,7 +12,7 @@ import s from "./OwnerName.module.css";
 export function OwnerName({ row }: { row: Pick<InboxRow, "ownerId" | "ownerLabel" | "assignedBy"> }) {
   if (row.ownerLabel === ESCALATION_OWNER) {
     return (
-      <span className={s.owner}>
+      <span className={`${s.owner} ${s.noWrap}`}>
         <span className={s.lock}><LockIcon /></span>
         <span className={s.name}>{ESCALATION_OWNER}</span>
         <span className="sr-only"> (handled by Ecomdy, view only)</span>

@@ -24,7 +24,7 @@ const categoryName = (r: UrgencyRule) => categoryTabs.find((c) => c.id === r.cat
  * Chatbot knowledge → Urgency rules, as a board: one column per urgency (Urgent, Normal, Low).
  * Admins change a rule's urgency by dragging its card to another column, or with the card's "⋯" menu
  * (Move to…: the keyboard way). Agents see the same board without the menu and without dragging.
- * The default rule ("Anything else") always sits at the bottom of its column.
+ * The default rule ("Other") always sits at the bottom of its column.
  */
 export function RulesBoard({ rules, matchedThisWeek, isAdmin, searching, flashId, onEdit, onMove, onDelete, onAdd }: {
   /** This side's rules, with the category tab and search applied. */
@@ -301,7 +301,7 @@ export interface PreviewShown { key: number; rule: UrgencyRule; hidden: boolean 
  * "Test a message" (prototype): one line under the category chips, as high as the search box. Type what a
  * customer might write, press Enter or Test, and see which rule it matches (lib/urgencyRules previewMatch).
  * The result is one line under the input: "● Urgent · matched 'Payment charged twice or failed' · reply in 1h",
- * or "Anything else · Normal · reply in 4h" when no rule matches. Test also outlines the matched card on the board.
+ * or "Other · Normal · reply in 4h" when no rule matches. Test also outlines the matched card on the board.
  * The real chatbot reads the whole chat (said to screen readers only).
  */
 export function TestMessage({ value, onChange, onTest, result }: {

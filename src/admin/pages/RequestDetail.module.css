@@ -27,20 +27,46 @@
 .heading { display: grid; gap: var(--space-2); min-width: 0; }
 .title { margin: 0; }
 
+/*
+ * The details row: status pill, urgency, then "#c-3 · Owner: Linh (you) · Replied 24 Dec, 10:59 AM".
+ * Every label and value is 14px: labels #6B7280, values #1F2937 (late: red bold). Items never break inside
+ * themselves; when the row is too narrow it wraps between items.
+ */
 .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-2) var(--space-4);
   margin: 0;
+  font-size: var(--admin-body);
+  line-height: 24px;
 }
-.meta > div { display: flex; align-items: center; gap: var(--space-2); }
-.meta dt { color: var(--color-text-secondary); font-size: var(--admin-small); }
-.meta dd { margin: 0; font-weight: 500; }
+.metaItem { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.meta dt { color: #6b7280; font-size: var(--admin-body); font-weight: 400; }
+.meta dd { margin: 0; color: #1f2937; font-weight: 400; }
+/* " · " between the grey details (#id, Owner, reply status). */
+.detail + .detail::before { content: "·"; margin-right: var(--space-2); margin-left: calc(-1 * var(--space-2)); color: #6b7280; }
+.urgency { display: inline-flex; align-items: center; gap: var(--space-1); }
+.urgencyWord { display: inline-flex; cursor: help; }
+/* Pencil: a quiet 28px icon button, the full "Change urgency" in its tooltip and accessible name. */
+.pencil {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
+.pencil:hover { background: #f3f4f6; color: #1f2937; }
+.pencil:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Shows early that this team can only look: Ecomdy is handling it. Grey, not red. */
-.meta dd.handledBy { color: var(--color-text-secondary); font-size: var(--admin-small); font-weight: 500; white-space: nowrap; }
-.id { color: var(--color-text-secondary); font-weight: 400; }
-.late { color: var(--late-text); font-weight: 700; }
+.meta dd.handledBy { color: #6b7280; white-space: nowrap; }
+.meta dd.id { color: #6b7280; }
+.late, .meta dd.late { color: var(--late-text); font-weight: 700; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
 .solve { display: grid; justify-items: center; gap: var(--space-1); }
@@ -48,25 +74,7 @@
 .escalatedActions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
 .solveHint { color: var(--color-text-secondary); font-size: var(--admin-small); }
 
-/* ---------- Notices + banners ---------- */
-/* Toasts float at the top right, over the page, so they never push the layout down. */
-.toast {
-  position: fixed;
-  top: calc(64px + var(--space-4)); /* under the 64px header bar */
-  right: var(--space-8);
-  z-index: 60;
-  max-width: min(440px, calc(100vw - 2 * var(--space-8)));
-  box-shadow: 0 8px 24px rgb(17 24 39 / 0.12), 0 2px 6px rgb(17 24 39 / 0.06);
-}
-.noticeOk, .noticeError {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  font-size: var(--admin-body);
-}
-.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
-.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
-
+/* ---------- Banners ---------- */
 .banner {
   display: grid;
   gap: var(--space-1);
@@ -363,7 +371,4 @@
 .dueGrey { color: var(--color-text-secondary); }
 
 /* Urgency under the title: pill · the rule it matched, "Change urgency" (secondary), then who changed it and why. */
-.urgencyLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.urgencyRule { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text); font-size: var(--admin-body); }
 .urgencyChange { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
-.smallBtn { height: 32px; padding: 0 var(--space-3); font-size: var(--admin-small); }

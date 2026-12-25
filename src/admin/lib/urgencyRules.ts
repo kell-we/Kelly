@@ -64,7 +64,7 @@ export const FALLBACK_RULE_ID = "ur-other";
 /**
  * Starting rules. The first 5 are Bel's placeholders. The next 2 cover sample requests none of those match
  * (appeals and suspensions, invoices and refunds). 2 more Low ones (feedback, before buying) balance the board.
- * "Anything else" is last.
+ * "Other" is last.
  */
 const seed: UrgencyRule[] = [
   { id: "ur-pay-failed", category: "payment", text: "Payment charged twice or failed", urgency: "urgent", replyHours: 1,
@@ -85,7 +85,7 @@ const seed: UrgencyRule[] = [
     examples: ["It'd be great if…", "Suggestion for the dashboard"] },
   { id: "ur-before-buying", category: "other", text: "Before buying", urgency: "low", replyHours: 24,
     examples: ["Which plan should I pick?", "How much does it cost?"] },
-  { id: FALLBACK_RULE_ID, category: "other", text: "Anything else", urgency: "normal", replyHours: 4,
+  { id: FALLBACK_RULE_ID, category: "other", text: "Other", urgency: "normal", replyHours: 4,
     examples: ["Dashboard keeps logging me out", "Pixel not tracking purchases", "The dashboard won't load on my phone"] },
 ];
 
@@ -156,7 +156,7 @@ const sameWord = (a: string, b: string) => (a.length < 5 || b.length < 5 ? a ===
 /**
  * Preview only: which rule a customer message would match, by shared keywords with the rule text or one of its
  * example phrases (the best of them counts). Most shared words wins; a tie goes to the more urgent rule.
- * No shared word → "Anything else" (its examples are only shown, never matched: it's what's left over).
+ * No shared word → "Other" (its examples are only shown, never matched: it's what's left over).
  * (The real chatbot reads the whole chat.)
  */
 export function previewMatch(scope: RuleScope, message: string): UrgencyRule {
@@ -194,7 +194,7 @@ export const urgencyRules = {
     rule.replyHours = hoursFor(scope, urgency);
     changed();
   },
-  /** Requests linked to it fall back to "Anything else" (or Normal 4h if that's gone too). */
+  /** Requests linked to it fall back to "Other" (or Normal 4h if that's gone too). */
   remove(scope: RuleScope, id: ID): void {
     const list = rulesOf(scope);
     const i = list.findIndex((r) => r.id === id);
@@ -205,7 +205,7 @@ export const urgencyRules = {
 
 // ---------- One request's urgency ----------
 
-/** Used when a request's rule and the side's "Anything else" rule are both deleted. */
+/** Used when a request's rule and the side's "Other" rule are both deleted. */
 const NO_RULE: UrgencyRule = { id: "none", category: "other", text: "No rule matched", urgency: "normal", replyHours: 4 };
 
 export interface UrgencyChange { from: Urgency; to: Urgency; reason: string; byAgentId: ID; at: string }
@@ -220,7 +220,7 @@ export interface RequestUrgency {
   change: UrgencyChange | null;
 }
 
-/** The rule a request matched: its ruleId on its own side, else that side's "Anything else". */
+/** The rule a request matched: its ruleId on its own side, else that side's "Other". */
 export function ruleFor(c: Conversation): UrgencyRule {
   const list = rulesOf(scopeOfRequest(c));
   const id = getRequestInfo(c.id)?.ruleId;

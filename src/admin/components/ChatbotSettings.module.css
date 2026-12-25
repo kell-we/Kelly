@@ -203,21 +203,6 @@
 .saveActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @keyframes save-bar-in { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
 
-/* "Saved": a small toast in the same spot for 2 seconds. */
-.savedToast {
-  position: sticky;
-  bottom: var(--space-4);
-  z-index: 5;
-  justify-self: start;
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  background: var(--color-main-light);
-  color: var(--color-main);
-  font-weight: 600;
-  box-shadow: 0 4px 12px rgb(17 24 39 / 0.1);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .saveBar, .savedToast { animation: none; }
+  .saveBar { animation: none; }
 }

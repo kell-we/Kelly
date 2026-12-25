@@ -139,14 +139,22 @@
 /* Inbox: the chatbot knowledge dot before the title. On the selected (main colour) row it gets a white ring. */
 .titleLine { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .selected .titleLine > [role="img"] { box-shadow: 0 0 0 2px #ffffff; }
+/* The empty "can't answer" circle: white at 80% on the main colour (its grey border would vanish). */
+.selected .titleLine > [role="img"]:not([aria-label^="Chatbot can answer"]) { border-color: rgb(255 255 255 / 0.8); box-shadow: none; }
 /* #id · product, then the urgency pill. */
 .metaLine { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.selected .meta { color: rgb(var(--on-main-rgb) / 0.85); }
+/*
+ * Selected row (main colour): only white text or white at 80%. The urgency (red / blue / grey) sits in a small white
+ * pill with its own colours, so none of the three blends into the blue.
+ */
+.selected .meta { color: rgb(var(--on-main-rgb) / 0.8); }
+.metaAfter { display: inline-flex; flex: none; }
+.selected .metaAfter { padding: 0 var(--space-2); border-radius: var(--radius-round); background: #ffffff; }
 
 /* Right column: pill over reply due, 6px apart, right-aligned, centred on the 2 text lines (12px from them: .option gap). */
 /* Ecomdy Escalated: the reason in place of the repeated Escalated pill. Pill height, so rows don't change. */
 .why { color: #6b7280; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
-.selected .why { color: rgb(var(--on-main-rgb) / 0.75); }
+.selected .why { color: rgb(var(--on-main-rgb) / 0.8); }
 /* Inbox lists: status dot + word instead of a pill. Pill height (24px), so rows don't change. */
 .status { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
@@ -156,7 +164,7 @@
 .dot_escalated { background: #b45309; }
 .dot_solved { background: #15803d; }
 .dot_blocked { background: #b91c1c; }
-.selected .status { color: rgb(255 255 255 / 0.85); }
+.selected .status { color: rgb(var(--on-main-rgb) / 0.8); }
 .selected .dot { box-shadow: 0 0 0 1.5px #ffffff; } /* white ring, so the dot shows on blue */
 .side { display: grid; flex: none; align-self: center; justify-items: end; align-content: center; gap: 6px; }
 /* One line height for plain and late (white pill) due text, so selected and unselected rows are the same height. */
@@ -186,7 +194,8 @@
   white-space: nowrap;
 }
 .selected .dueLate.latePill { color: var(--late-text); }
-.tileValue .latePill { padding: 2px var(--space-3); font-size: 16px; line-height: 1.4; }
+/* Wraps inside the white pill rather than running out of it onto the main colour ("Late by 13 working days"). */
+.tileValue .latePill { max-width: 100%; box-sizing: border-box; padding: 2px var(--space-3); border-radius: 12px; font-size: 16px; line-height: 1.4; white-space: normal; }
 .tileValue .latePill .warn { width: 16px; height: 16px; }
 
 /* ---------- Right preview (the bold panel) ---------- */

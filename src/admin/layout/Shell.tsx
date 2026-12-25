@@ -6,6 +6,7 @@ import type { Agent, Conversation } from "@shared/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Modal } from "../components/Modal";
 import { UserMenu } from "../components/UserMenu";
+import { ToastHost } from "../components/Toasts";
 import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { isAway, setAway } from "../lib/presence";
@@ -19,6 +20,7 @@ import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib
 import { chevronsIcon, navIcons, type NavIcon } from "./navIcons";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
+import "../table.css";
 import s from "./AdminLayout.module.css";
 
 export interface NavItem {
@@ -364,6 +366,8 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
             />
             </div>
           </header>
+          {/* Every admin toast (components/Toasts): top right, newest on top, max 3. */}
+          <ToastHost />
           <div className={s.page}>
             {/* A new route: each page plays its own entrance (lib/motion useEntrance). The sidebar and top bar stay put. */}
             <div key={pathname}>

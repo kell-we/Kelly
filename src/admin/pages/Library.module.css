@@ -106,54 +106,11 @@
 .panelBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .panelNote { margin: 0; color: var(--color-text-secondary); }
 
-/* ---------- Table: one white table, light border, thin lines between rows ---------- */
-.card {
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  --color-text-secondary: var(--color-text-secondary-white);
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: var(--admin-body);
-}
-.table th {
-  height: 40px;
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font: 500 var(--admin-small) / 1.3 var(--font-body);
-  text-align: left;
-  white-space: nowrap;
-}
-.table td {
-  height: 48px;
-  box-sizing: border-box;
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background-color var(--motion-fast) var(--ease-out);
-}
-.table tbody tr:last-child td { border-bottom: 0; }
-
-/* Grey row hover, same as the Inbox (#F9FAFB, 150ms). */
-.row { cursor: pointer; }
-.row:hover td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
-/* Most asked rows don't open, but get the same grey (like Common issues), also when their button has focus. */
-.hoverRow:hover td,
-.hoverRow:focus-within td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
-/* Keyboard: the same grey + a 2px main-colour ring around the row. */
-.row:focus-visible { outline: none; }
-.row:focus-visible td { background: #f9fafb; box-shadow: inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
+/* ---------- Table: the shared admin table (../table.css). Cells here stay on one line, cut with "…". ---------- */
+.table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keyboard ring: the sides of the shared top/bottom ring on the end cells. */
 .row:focus-visible td:first-child { box-shadow: inset 2px 0 0 var(--color-main), inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
 .row:focus-visible td:last-child { box-shadow: inset -2px 0 0 var(--color-main), inset 0 2px 0 var(--color-main), inset 0 -2px 0 var(--color-main); }
-.table td.chevron { padding: 0; color: var(--color-text-secondary); font-size: 18px; text-align: center; }
 
 /* Row on/off switch, small (32 × 18) so the question stays the first thing you see: On = main colour, Off = grey */
 .switch {
@@ -275,17 +232,6 @@
 .empty { border: 1px dashed var(--color-border); color: var(--color-text-secondary); }
 .error { border: 1px solid var(--color-border); color: var(--color-text); }
 
-.noticeOk, .noticeError {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  font-size: var(--admin-body);
-}
-.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
-/* "Undo" in a toast: looks like a link in the toast's colour. */
-.toastAction { padding: 0; border: 0; background: none; color: inherit; font: 600 var(--admin-body) / inherit var(--font-body); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.toastAction:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
-.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }

@@ -19,6 +19,7 @@ import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/mo
 import { OwnerName } from "../components/OwnerName";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { VeryLateBadge } from "../components/VeryLateBadge";
+import { useToast } from "../components/Toasts";
 import s from "./Inbox.module.css";
 import e from "./Escalated.module.css";
 
@@ -72,8 +73,9 @@ export function Escalated() {
   // After "Send back to partner", Request detail comes back here with the result.
   const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null);
   const [noticeError, setNoticeError] = useState<string | null>(null);
-  const toast = usePresent(notice); // fades out for 150ms after it's cleared
-  const toastError = usePresent(noticeError);
+  // components/Toasts: success 4s (pause on hover), errors stay until closed.
+  useToast(notice, (n) => ({ kind: "ok", content: n }));
+  useToast(noticeError, (n) => ({ kind: "error", content: n }));
   const base = basePath();
   const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -292,12 +294,6 @@ export function Escalated() {
 
       <section key={tab} id="escalated-panel" role="tabpanel" aria-labelledby={`esc-tab-${tab}`} className={`${s.panel} motion-fade`}>
         {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam("stat", "")} />}
-        {toast.item && (
-          <p key={toast.item} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>{toast.item}</p>
-        )}
-        {toastError.item && (
-          <p key={toastError.item} className={`${s.noticeError} ${toastError.leaving ? "motion-leave" : "motion-toast"}`} role={toastError.leaving ? undefined : "alert"}>⚠ {toastError.item}</p>
-        )}
 
         {state.kind === "error" && (
           <div className={s.error} role="alert">
@@ -317,7 +313,7 @@ export function Escalated() {
             hrefFor={(id) => `${base}/escalated/${id}`}
             backSearch={backSearch}
             whyText={(r) => whyLabel[whyEscalated(r.conversation)]}
-            metaAfter={(r) => <UrgencyPill urgency={r.urgency} small />}
+            metaAfter={(r) => <UrgencyPill urgency={r.urgency} dot />}
             notify={(text) => { setNoticeError(null); setNotice(text); }}
             empty={emptyNode}
           />
@@ -328,8 +324,8 @@ export function Escalated() {
 
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
-          <div className={`${s.card} ${listMorphClass}`}>
-            <table className={`${s.table} ${e.table}`}>
+          <div className={`admin-table-card ${s.card} ${listMorphClass}`}>
+            <table className={`admin-table ${s.table} ${e.table}`}>
               <caption className="sr-only">Escalated partner requests. Sorted by urgency, oldest first in each group.</caption>
               <Head />
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
@@ -339,7 +335,7 @@ export function Escalated() {
                 ))}
               </tbody>
             </table>
-            <footer className={s.footer}>
+            <footer className={`admin-table-footer ${s.footer}`}>
               <span>{tab === "solved" ? "Newest solved first" : "Very late first · then by urgency · Oldest first in each group"}</span>
               <span aria-live="polite">Showing {rows.length} of {tabCounts[tab]}</span>
             </footer>
@@ -365,6 +361,7 @@ function Head() {
         <th scope="col">Why escalated</th>
         <th scope="col">Owner</th>
         <th scope="col">Reply due</th>
+        <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
       </tr>
     </thead>
   );
@@ -376,9 +373,9 @@ function Row({ row, now, base, backSearch, onOpen }: {
 }) {
   const dueText = row.done ? "Solved" : replyDueText(row, now);
   return (
-    <tr className={[s.row, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={["admin-table-row", s.row, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
       <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title}
-        meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} small /></span>} />
+        meta={<span className={s.metaLine}>#{row.id}<UrgencyPill urgency={row.urgency} dot /></span>} />
       <td>{row.partnerName}</td>
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td>{row.productName}</td>
@@ -392,20 +389,21 @@ function Row({ row, now, base, backSearch, onOpen }: {
           {redLate(row) ? <strong className={s.lateText}>{dueText}<span className="sr-only"> (late)</span></strong> : dueText}
         </span>
       </td>
+      <td className="admin-table-chevron" aria-hidden="true">›</td>
     </tr>
   );
 }
 
 function LoadingTable() {
   return (
-    <div className={s.card}>
-      <table className={`${s.table} ${e.table}`} aria-busy="true">
+    <div className={`admin-table-card ${s.card}`}>
+      <table className={`admin-table ${s.table} ${e.table}`} aria-busy="true">
         <caption className="sr-only">Loading escalated requests…</caption>
         <Head />
         <tbody aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 7 }, (_, j) => (
+              {Array.from({ length: 8 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

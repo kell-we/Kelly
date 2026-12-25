@@ -8,10 +8,11 @@ import s from "./UrgencyPill.module.css";
  * `dot`: the Urgency rules board's style instead of a pill: a coloured dot + the word (Inbox and Overview
  * "Needs attention" use it in their first column).
  */
-export function UrgencyPill({ urgency, small = false, dot = false }: { urgency: Urgency; small?: boolean; dot?: boolean }) {
+export function UrgencyPill({ urgency, small = false, dot = false, body = false }: { urgency: Urgency; small?: boolean; dot?: boolean; body?: boolean }) {
   if (dot) {
     return (
-      <span className={`${s.dotLabel} ${s[`word_${urgency}`]}`}>
+      // `body`: 14px, for the request header's details row (tables use 12px).
+      <span className={`${s.dotLabel} ${s[`word_${urgency}`]}${body ? ` ${s.body}` : ""}`}>
         <span className={`${s.dot} ${s[`dot_${urgency}`]}`} aria-hidden="true" />
         <span className="sr-only">Urgency: </span>{urgencyLabel[urgency]}
       </span>
