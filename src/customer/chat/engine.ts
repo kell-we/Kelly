@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@shared/api";
-import type { Customer, ID } from "@shared/types";
+import { api, NotFoundError } from "@shared/api";
+import type { Conversation, Customer, ID, Message } from "@shared/types";
 import {
-  asksAppealStatus, aboutBlock, dayLong, decideBy, findAccountId, toAttachments, wantsAppeal,
+  asksAppealStatus, asksWhen, aboutBlock, dayLong, decideBy, findAccountId, isDecided, smallTalk, toAccountId, toAttachments, wantsAppeal,
   type AppealDraft, type AppealSendResult, type PickedFile, type SentAppeal,
 } from "./appeal";
 import { loadChats, maskEmail, storeChats, titleOf, type SavedChat } from "./history";
@@ -33,7 +33,7 @@ export const REPLY_TIME = "about 4 hours";
 export type From = "bot" | "customer" | "team";
 export interface ArticleRef { id: ID; slug: string; title: string }
 export type NewItem =
-  | { kind: "msg"; from: From; text: string; articles?: ArticleRef[]; files?: string[]; failed?: () => void }
+  | { kind: "msg"; from: From; text: string; articles?: ArticleRef[]; files?: string[]; failed?: boolean; /** The team message this shows, so it never shows twice (two tabs). */ ref?: string }
   | { kind: "event"; tone: "solved"; text: string }
   /** End-of-chat rating (D4 star tray). stars = null until picked; done = sent (or skipped the comment). */
   | { kind: "rating"; stars: RatingStars | null; comment: string | null; done: boolean }
@@ -97,6 +97,8 @@ export interface ChatEngine {
   sendAppeal: (itemId: number, draft: AppealDraft) => Promise<AppealSendResult>;
   askAboutAppeal: () => void;
   start: (st: ChatStart) => void;
+  /** "Try again" under a message that wasn't sent. */
+  retry: (itemId: number) => void;
   skipEmail: () => void;
   solved: () => void;
   stillNeedHelp: () => void;
@@ -119,195 +121,313 @@ const GUEST: Customer = { email: "", knownAccount: false, productIds: [] }; // T
 const DEMO_DECIDE_MS = 15000;
 const DEMO_STAYS_BLOCKED = "AC-10835";
 
+/** The team has the chat: anything typed goes to them. */
+const TEAM_STEPS = new Set<Step>(["handed", "teamReplied", "appealSent", "appealDecided"]);
+
+type Followed = Pick<SentAppeal, "id" | "accountId" | "sentAt">;
+/** The sample data reuses appeal ids after a refresh, so the time it was sent is part of the key. */
+const followKey = (a: Followed) => `${a.id} ${a.sentAt}`;
+
+const STILL_NEED_HELP = "I still need help";
+const SORTED = "Great, glad that's sorted.";
+type Msg = Extract<Item, { kind: "msg" }>;
+const isCustomer = (it: Item): it is Msg => it.kind === "msg" && it.from === "customer";
+const lastWhere = (list: Item[], test: (it: Item) => boolean) => list.map(test).lastIndexOf(true);
+const lastCard = (list: Item[]): SentAppeal | null => {
+  const it = list[lastWhere(list, (x) => x.kind === "appeal")];
+  return it?.kind === "appeal" ? it.appeal : null;
+};
+/** The team has this chat and hasn't replied since. */
+const waitsForTeam = (list: Item[]) => lastWhere(list, (it) => it.kind === "waiting") > lastWhere(list, (it) => it.kind === "event" || (it.kind === "msg" && it.from === "team"));
+
+/** What changes in a chat. */
+interface Change {
+  add?: NewItem[];
+  edit?: (list: Item[]) => Item[];
+  step?: Step;
+  /** From the team: counts as unread when the customer isn't looking. */
+  team?: boolean;
+  /** Never counts as unread (e.g. the thank-you after "That fixed it"). */
+  quiet?: boolean;
+}
+
+/*
+ * Every chat is saved on the device as it changes, and the open chat is a view of one of them. Replies always carry the id
+ * of the chat they belong to, so closing, switching or refreshing never loses a reply or puts it in another chat.
+ */
 export function useChatEngine(): ChatEngine {
   const [items, setItems] = useState<Item[]>([]);
   const [step, setStep] = useState<Step>("ask");
-  const [typing, setTyping] = useState(false);
+  const [typingIn, setTypingIn] = useState<string[]>([]);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
   const [history, setHistory] = useState<SavedChat[]>(() => loadChats());
 
-  /** The open chat got a team reply while it was off screen (scrolled away, other page, other tab). */
-  const [missed, setMissed] = useState(false);
+  /** The open chat, always up to date (state only updates at the next render). null = none yet. */
+  const current = useRef<SavedChat | null>(null);
   const viewing = useRef(false);
-  const setViewing = useCallback((v: boolean) => { viewing.current = v; if (v) setMissed(false); }, []);
-
-  // Conversation facts that don't drive rendering. The customer (email) is kept for this visit only.
+  /** The customer (email), kept for this visit only. */
   const customer = useRef<Customer | null>(null);
-  const conversationId = useRef<ID | null>(null);
-  const chatIdRef = useRef<string | null>(null);
-  const nextId = useRef(1);
-  const timers = useRef<number[]>([]);
-  /** Demo team replies keep going when the customer switches chat: they land in that chat as unread. */
-  const teamTimers = useRef<number[]>([]);
+  const timers = useRef(new Set<number>());
+  /** DEMO: the scripted team reply on its way, per chat. */
+  const demoReplies = useRef(new Map<string, number>());
+  /** Goes up when the chat leaves the page: answers still being fetched then stop, and are asked again on return. */
+  const visit = useRef(0);
   const appealDrafts = useRef(new Map<string, AppealDraft>());
-  /** Where a cancelled appeal goes back to: the team if they already had this chat, otherwise free text. */
-  const beforeAppeal = useRef<Step>("ask");
+  /** Appeals we follow (followKey) → how to stop. */
+  const appealWatches = useRef(new Map<string, () => void>());
+  /** What a failed message needs to be sent again. Never saved: files can't be, and an email mustn't be. */
+  const unsent = useRef(new Map<string, { files?: PickedFile[]; email?: string }>());
 
-  useEffect(() => {
-    api.listPopularSearches().then((q) => setSuggestions(q.slice(0, 4))).catch(() => setSuggestions([]));
-    const on = () => setOnline(true), off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
-  }, []);
+  // ---------- Chats ----------
 
-  // Save the chat on this device whenever it changes (once the customer has said something).
-  useEffect(() => {
-    const id = chatIdRef.current;
-    if (!id) return;
-    // Title in proper terms (user, 2026-12-16): what they asked, rephrased (history.ts titleOf).
-    const title = titleOf(items);
-    if (!title) return;
-    setHistory((list) => {
-      // Time of the last message, not of opening it: reading an old chat doesn't make it the most recent one.
-      const updatedAt = items[items.length - 1].at ?? Date.now();
-      const saved: SavedChat = { id, title, updatedAt, items, step, conversationId: conversationId.current, unread: missed };
-      const next = [saved, ...list.filter((c) => c.id !== id)].sort((a, b) => b.updatedAt - a.updatedAt);
-      storeChats(next);
-      return next;
-    });
-  }, [items, step, missed]);
-
-  const push = (...add: NewItem[]) => {
-    if (!chatIdRef.current && add.some((it) => it.kind === "msg" && it.from === "customer")) {
-      chatIdRef.current = `chat-${Date.now().toString(36)}`;
-      setChatId(chatIdRef.current);
-    }
-    setItems((list) => [...list, ...add.map((it) => ({ ...it, id: nextId.current++, at: Date.now() }) as Item)]);
-  };
-  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
-  const stopTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; setTyping(false); };
-
-  /** A reply "types" for a moment, then appears. */
-  function says(text: string, then?: () => void, ms = 700, from: From = "bot") {
-    setTyping(true);
-    later(() => { setTyping(false); push({ kind: "msg", from, text }); then?.(); }, ms);
+  function show(c: SavedChat | null) {
+    current.current = c;
+    setChatId(c?.id ?? null);
+    setItems(c?.items ?? []);
+    setStep(c?.step ?? "ask");
   }
+
+  /** Changes the saved list. Always starts from what's saved now, so two open tabs don't undo each other. */
+  const saveList = (edit: (list: SavedChat[]) => SavedChat[]) => {
+    const next = edit(loadChats()).sort((a, b) => b.updatedAt - a.updatedAt);
+    storeChats(next);
+    setHistory(next);
+  };
+  const save = (c: SavedChat) => saveList((list) => [c, ...list.filter((x) => x.id !== c.id)]);
+
+  /** A chat as it is now. undefined = deleted. */
+  const read = (id: string): SavedChat | undefined => (current.current?.id === id ? current.current : loadChats().find((c) => c.id === id));
+
+  function update(id: string, { add = [], edit, step: next, team, quiet }: Change) {
+    const c = read(id);
+    if (!c) return;
+    const open = current.current?.id === id;
+    const kept = edit ? edit(c.items) : c.items;
+    let nextId = Math.max(0, ...c.items.map((it) => it.id));
+    const list = [...kept, ...add.map((it) => ({ ...it, id: ++nextId, at: Date.now() }) as Item)];
+    const saved: SavedChat = {
+      ...c, items: list, step: next ?? c.step, title: titleOf(list) ?? c.title,
+      // Time of the last message, not of opening it: reading an old chat doesn't make it the most recent one.
+      updatedAt: list[list.length - 1]?.at ?? c.updatedAt,
+      unread: c.unread || (add.length > 0 && !quiet && (open ? !!team && !viewing.current : true)),
+    };
+    save(saved);
+    if (open) show(saved);
+  }
+
+  /** Something the customer does in the open chat (starting one if there's none). Returns the chat's id. */
+  function push(add: NewItem, next?: Step): string {
+    if (!current.current) {
+      current.current = { id: `chat-${Date.now().toString(36)}`, title: "New chat", updatedAt: Date.now(), items: [], step: "ask", conversationId: null, unread: false };
+    }
+    const { id } = current.current;
+    update(id, { add: [add], step: next, quiet: true });
+    return id;
+  }
+
+  const setConversation = (id: string, conversation: ID | null) => {
+    const c = read(id);
+    if (!c) return;
+    const saved = { ...c, conversationId: conversation };
+    save(saved);
+    if (current.current?.id === id) current.current = saved;
+  };
+
+  const setViewing = useCallback((v: boolean) => {
+    viewing.current = v;
+    const c = current.current;
+    if (v && c?.unread) { current.current = { ...c, unread: false }; save(current.current); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- only uses refs
+
+  function later(fn: () => void, ms: number) {
+    const t = window.setTimeout(() => { timers.current.delete(t); fn(); }, ms);
+    timers.current.add(t);
+    return t;
+  }
+  const setTyping = (id: string, on: boolean) => setTypingIn((l) => (on ? [...l.filter((x) => x !== id), id] : l.filter((x) => x !== id)));
+
+  /** A reply "types" for a moment, then appears in its chat. */
+  function says(id: string, text: string, { ms = 700, then, add = [], ...change }: Change & { ms?: number; then?: () => void } = {}) {
+    setTyping(id, true);
+    later(() => {
+      setTyping(id, false);
+      update(id, { ...change, add: [{ kind: "msg", from: "bot", text }, ...add] });
+      then?.();
+    }, ms);
+  }
+
+  // ---------- Sending ----------
 
   /** Sends the customer's message to the conversation (creating it the first time). Throws if it fails. */
-  async function record(text: string, files: PickedFile[] = []) {
+  async function record(id: string, text: string, files: PickedFile[] = []) {
     if (!navigator.onLine) throw new Error("offline");
-    if (!conversationId.current) {
-      const c = await api.startConversation({ customer: customer.current ?? GUEST, productId: null, entry: "website", issueType: null, text });
-      conversationId.current = c.id;
-    } else {
-      await api.sendCustomerMessage(conversationId.current, text, toAttachments(files));
+    const c = read(id);
+    if (!c) return;
+    if (c.conversationId) {
+      try {
+        await api.sendCustomerMessage(c.conversationId, text, toAttachments(files));
+        return;
+      } catch (e) {
+        if (!(e instanceof NotFoundError)) throw e; // the sample data starts over on refresh: start it again below
+      }
     }
+    const started = await api.startConversation({ customer: customer.current ?? GUEST, productId: null, entry: "website", issueType: null, text });
+    if (files.length > 0) await api.sendCustomerMessage(started.id, "Files attached", toAttachments(files));
+    setConversation(id, started.id);
+    if (TEAM_STEPS.has(c.step)) await api.setSolvedByCustomer(started.id, false);
   }
 
-  /** The customer's last message didn't go through: shows "Not sent · Try again" under it. */
-  function markLastFailed(retry: () => void) {
-    setItems((list) => {
-      const i = list.map((it) => it.kind === "msg" && it.from === "customer").lastIndexOf(true);
-      if (i < 0) return list;
-      const copy = [...list];
-      const it = copy[i] as Extract<Item, { kind: "msg" }>;
-      copy[i] = {
-        ...it,
-        failed: () => {
-          setItems((l) => l.map((x) => (x.id === it.id ? { ...x, failed: undefined } : x)));
-          retry();
-        },
-      };
-      return copy;
+  const markFailed = (id: string, itemId: number, failed: boolean, next?: Step) =>
+    update(id, { step: next, edit: (list) => list.map((it) => (it.id === itemId && it.kind === "msg" ? { ...it, failed: failed || undefined } : it)) });
+
+  /** To the team: no automatic reply. */
+  function toTeam(id: string, itemId: number, text: string, files: PickedFile[] = []) {
+    return record(id, text || "Files attached", files).then(() => { unsent.current.delete(`${id}:${itemId}`); }).catch(() => {
+      if (files.length > 0) unsent.current.set(`${id}:${itemId}`, { files });
+      markFailed(id, itemId, true);
     });
+  }
+
+  /** Sends a failed message again: "Try again", or by itself once the connection is back. */
+  async function sendAgain(id: string, itemId: number) {
+    const c = read(id);
+    const it = c?.items.find((x) => x.id === itemId);
+    if (!c || !it || it.kind !== "msg" || !it.failed || !navigator.onLine) return;
+    const kept = unsent.current.get(`${id}:${itemId}`);
+    const remove = (list: Item[]) => list.filter((x) => x.id !== itemId);
+    if (c.step === "email") {
+      update(id, { edit: remove }); // still asking for it: after a refresh they type it again
+      if (kept?.email) await submitEmail(id, kept.email);
+      return;
+    }
+    if (it.files?.length && !kept?.files) {
+      update(id, { edit: remove, add: [{ kind: "msg", from: "bot", text: "Your files weren't sent. Please attach them again." }], quiet: true });
+      return;
+    }
+    markFailed(id, itemId, false);
+    if (TEAM_STEPS.has(c.step)) await toTeam(id, itemId, it.text, kept?.files);
+    else await respond(id, it);
+  }
+  const retry = (itemId: number) => { if (current.current) sendAgain(current.current.id, itemId); };
+
+  async function sendUnsent() {
+    for (const c of loadChats()) for (const it of c.items) if (it.kind === "msg" && it.failed) await sendAgain(c.id, it.id);
+  }
+
+  // ---------- Answers ----------
+
+  /** The automatic reply to something they typed, while the team doesn't have the chat. */
+  function respond(id: string, message: Msg): Promise<void> | void {
+    const c = read(id);
+    if (!c) return;
+    const { text } = message;
+    const back: Step = c.step === "thinking" || c.step === "answered" ? "ask" : c.step;
+    const talk = c.step === "handed" || c.step === "teamReplied" ? null : smallTalk(text);
+    if (talk) { update(id, { step: "thinking" }); says(id, talk, { step: back, ms: 500 }); return; }
+    const status = asksAppealStatus(text) ? appealStatus(findAccountId(text)) : null;
+    if (status) { update(id, { step: "thinking" }); says(id, status, { step: back }); return; }
+    const account = findAccountId(text);
+    if (c.step === "appealOffer" && toAccountId(text)) { openAppealForm(id, toAccountId(text)!); return; }
+    const said = c.items.some((it) => it.id !== message.id && isCustomer(it) && aboutBlock(it.text));
+    if (wantsAppeal(text) || (account && said && c.step !== "handed" && c.step !== "teamReplied")) { offerAppeal(id); return; }
+    if (c.step === "handed" || c.step === "teamReplied") return toTeam(id, message.id, text);
+    return answer(id, message);
   }
 
   /** Best-matching article as the answer, or straight to the team when nothing matches. */
-  async function answer(q: string) {
-    setStep("thinking");
-    setTyping(true);
+  async function answer(id: string, message: Msg) {
+    const now = visit.current;
+    update(id, { step: "thinking" });
+    setTyping(id, true);
     try {
-      await record(q);
-      const found = await api.searchArticles(q);
-      setTyping(false);
+      await record(id, message.text);
+      const found = await api.searchArticles(message.text);
+      if (visit.current !== now) return;
+      setTyping(id, false);
+      if (read(id)?.step !== "thinking") return; // answered in another tab, or deleted
       if (found.length > 0) {
-        push({
+        update(id, { step: "answered", add: [{
           kind: "msg", from: "bot", text: found[0].summary,
           articles: found.slice(0, 3).map((a) => ({ id: a.id, slug: a.slug, title: a.title })),
-        });
-        setStep("answered");
+        }] });
       } else {
-        push({ kind: "msg", from: "bot", text: "Good question. Let me look into this for you, and I'll get back to you in this chat." });
-        handOff(false);
+        update(id, { add: [{ kind: "msg", from: "bot", text: "Good question. Let me look into this for you, and I'll get back to you in this chat." }] });
+        handOff(id, false);
       }
     } catch {
-      setTyping(false);
-      markLastFailed(() => answer(q));
-      setStep("ask");
+      if (visit.current !== now) return;
+      setTyping(id, false);
+      markFailed(id, message.id, true, "ask");
     }
   }
 
   /** The team takes over. Asks for an (optional) email first if we don't have one. */
-  function handOff(announce = true) {
+  function handOff(id: string, announce = true) {
     // The team is told straight away, not after the email question: the chat already says we're looking into it.
-    if (conversationId.current) api.setSolvedByCustomer(conversationId.current, false).catch(() => {});
+    const conversation = read(id)?.conversationId;
+    if (conversation) api.setSolvedByCustomer(conversation, false).catch(() => {});
+    update(id, { step: "thinking" });
     const next = () => {
-      if (customer.current) finishHandOff();
-      else says(
-        "If you'd like our reply by email too, type your email below. Or skip it: this chat is saved on this device, so you can come back here for the reply.",
-        () => setStep("email"), 600,
-      );
+      if (customer.current) finishHandOff(id);
+      else says(id, "If you'd like our reply by email too, type your email below. Or skip it: this chat is saved on this device, so you can come back here for the reply.", { step: "email", ms: 600 });
     };
-    if (announce) says("No problem. Let me look into this for you. I'll reply in this chat.", next);
+    if (announce) says(id, "No problem. Let me look into this for you. I'll reply in this chat.", { then: next });
     else next();
   }
 
-  function finishHandOff() {
-    push({ kind: "waiting", email: customer.current ? maskEmail(customer.current.email) : null });
-    setStep("handed");
-    if (DEMO_TEAM_REPLY) demoTeamReply();
+  function finishHandOff(id: string) {
+    const conversation = read(id)?.conversationId;
+    // The team needs the email too, or they can't write to it.
+    if (customer.current && conversation) api.setConversationCustomer(conversation, customer.current).catch(() => {});
+    update(id, { step: "handed", quiet: true, add: [{ kind: "waiting", email: customer.current ? maskEmail(customer.current.email) : null }] });
+    demoTeamReply(id);
   }
 
-  /** DEMO: the team replies in the same chat, in the same voice (no "a person joined"). If the customer has
-   *  moved to another chat by then, the reply lands in this one's history, marked unread. */
-  function demoTeamReply() {
-    const id = chatIdRef.current;
-    // Never asks for an account ID they've already given (Hung, 2026-12-24).
-    // Decided when the reply lands, so an ID typed while waiting counts too.
-    const reply = (list: Item[]) => knownAccountId(list)
-      ? "Thanks for waiting. I've looked into this. Could you tell me when it started?"
-      : "Thanks for waiting. I've looked into this. Could you tell me when it started, and send the ad account ID if it's about an account?";
-    const here = () => chatIdRef.current === id;
-    teamTimers.current.push(window.setTimeout(() => {
-      if (here()) setTyping(true);
-      teamTimers.current.push(window.setTimeout(() => {
-        if (here()) {
-          setTyping(false);
-          const id = nextId.current++;
-          setItems((list) => [...list, { kind: "msg", from: "team", text: reply(list), id, at: Date.now() }]);
-          setStep("teamReplied");
-          if (!viewing.current) setMissed(true);
-          return;
-        }
-        setHistory((list) => {
-          const next = list.map((c) => c.id !== id ? c : {
-            ...c, step: "teamReplied" as Step, updatedAt: Date.now(), unread: true,
-            items: [...c.items, { kind: "msg", from: "team", text: reply(c.items), id: Math.max(0, ...c.items.map((it) => it.id)) + 1, at: Date.now() } as Item],
-          }).sort((a, b) => b.updatedAt - a.updatedAt);
-          storeChats(next);
-          return next;
-        });
+  /** DEMO: the team replies in the same chat, in the same voice (no "a person joined"). */
+  function demoTeamReply(id: string) {
+    if (!DEMO_TEAM_REPLY || demoReplies.current.has(id)) return;
+    demoReplies.current.set(id, later(() => {
+      setTyping(id, true);
+      demoReplies.current.set(id, later(() => {
+        demoReplies.current.delete(id);
+        setTyping(id, false);
+        const c = read(id);
+        if (c?.step !== "handed" || !waitsForTeam(c.items)) return;
+        // Never asks for an account ID they've already given (Hung, 2026-12-24), also while waiting.
+        const text = knownAccountId(c.items)
+          ? "Thanks for waiting. I've looked into this. Could you tell me when it started?"
+          : "Thanks for waiting. I've looked into this. Could you tell me when it started, and send the ad account ID if it's about an account?";
+        update(id, { step: "teamReplied", team: true, add: [{ kind: "msg", from: "team", text }] });
       }, 2200));
     }, 6000));
   }
+  function stopDemoReply(id: string) {
+    const t = demoReplies.current.get(id);
+    if (t === undefined) return;
+    clearTimeout(t);
+    timers.current.delete(t);
+    demoReplies.current.delete(id);
+    setTyping(id, false);
+  }
 
-  async function submitEmail(email: string) {
-    const masked = maskEmail(email.trim());
-    push({ kind: "msg", from: "customer", text: masked });
-    setStep("checking");
-    setTyping(true);
+  async function submitEmail(id: string, typed: string) {
+    const email = typed.trim();
+    const masked = maskEmail(email);
+    update(id, { step: "checking", quiet: true, add: [{ kind: "msg", from: "customer", text: masked }] });
+    const itemId = read(id)?.items.at(-1)?.id ?? 0;
+    const now = visit.current;
+    setTyping(id, true);
     try {
       if (!navigator.onLine) throw new Error("offline");
       customer.current = await api.checkEmail(email);
-      setTyping(false);
-      says(`Thanks. We'll also email ${masked} when we reply.`, finishHandOff, 500);
+      if (visit.current !== now) return;
+      says(id, `Thanks. We'll also email ${masked} when we reply.`, { ms: 500, quiet: true, then: () => finishHandOff(id) });
     } catch {
-      setTyping(false);
-      setStep("email");
-      markLastFailed(() => { setItems((l) => l.slice(0, -1)); submitEmail(email); });
+      setTyping(id, false);
+      unsent.current.set(`${id}:${itemId}`, { email });
+      markFailed(id, itemId, true, "email");
     }
   }
 
@@ -315,46 +435,43 @@ export function useChatEngine(): ChatEngine {
 
   function send(raw: string, files: PickedFile[] = []): SendResult {
     const text = raw.trim();
+    const at = current.current?.step ?? "ask";
     if (!text && files.length === 0) return "ok";
-    if (step === "thinking" || step === "checking") return "busy";
-    if (step === "email") {
+    if (at === "thinking" || at === "checking") return "busy";
+    if (at === "email" && current.current) {
       if (!EMAIL.test(text)) return "invalid-email";
-      submitEmail(text);
+      submitEmail(current.current.id, text);
       return "ok";
     }
-    if (step === "appealSent" || step === "appealDecided") {
-      const sent = () => record(text || "Files attached", files);
-      push({ kind: "msg", from: "customer", text, ...(files.length > 0 ? { files: files.map((f) => f.file.name) } : {}) });
-      sent().catch(() => markLastFailed(() => { sent().catch(() => {}); }));
-      if (step === "appealDecided") says("Thanks. Let me look into it, and I'll reply in this chat.", () => setStep("handed"));
+    const id = push({ kind: "msg", from: "customer", text, ...(files.length > 0 ? { files: files.map((f) => f.file.name) } : {}) });
+    const message = current.current!.items.at(-1) as Msg;
+    if (at === "appealSent" || at === "appealDecided") {
+      toTeam(id, message.id, text, files);
+      if (at === "appealDecided") { update(id, { step: "handed" }); says(id, "Thanks. Let me look into it, and I'll reply in this chat."); }
+      else if (asksWhen(text)) {
+        const status = appealStatus(findAccountId(text) ?? lastCard(current.current!.items)?.accountId ?? null);
+        if (status) says(id, status);
+      }
       return "ok";
     }
-    const said = items.some((it) => it.kind === "msg" && it.from === "customer" && aboutBlock(it.text));
-    const id = findAccountId(text);
-    push({ kind: "msg", from: "customer", text });
-    if (asksAppealStatus(text) && answerAppealStatus()) return "ok";
-    if (step === "appealOffer" && id) { openAppealForm(id); return "ok"; }
-    if (wantsAppeal(text) || (id && said && step !== "handed" && step !== "teamReplied")) { offerAppeal(); return "ok"; }
-    if (step === "handed" || step === "teamReplied") {
-      // The team has it: messages go to them, no automatic reply.
-      record(text).catch(() => markLastFailed(() => record(text)));
-      return "ok";
-    }
-    answer(text);
+    respond(id, message);
     return "ok";
   }
 
   function start({ question, readArticleTitle, appeal }: ChatStart) {
+    const asks = question?.trim();
+    if (!asks && !readArticleTitle && !appeal) return; // just opens the chat
+    // A new question only continues the open chat while that's still a plain question. An appeal, a chat the team has or a
+    // finished one stays as it is, so its status keeps meaning one thing (Hung, 2026-12-25).
+    const c = current.current;
+    if (c && (appeal || lastCard(c.items) || (c.step !== "ask" && c.step !== "answered"))) newChat();
     if (appeal) {
-      if (items.length > 0) newChat(); // an appeal gets its own chat, so its status is easy to find later
-      push({ kind: "msg", from: "customer", text: "I want to appeal a block" });
-      openAppealForm("");
+      openAppealForm(push({ kind: "msg", from: "customer", text: "I want to appeal a block" }), "");
       return;
     }
-    const asks = question?.trim();
     if (readArticleTitle) {
-      push({ kind: "msg", from: "customer", text: `I read “${readArticleTitle}”, but it didn't answer my question.` });
-      if (!asks) { says("Thanks for letting us know. Tell us what's still not working and we'll help.", () => setStep("ask")); return; }
+      const id = push({ kind: "msg", from: "customer", text: `I read “${readArticleTitle}”, but it didn't answer my question.` }, "ask");
+      if (!asks) { says(id, "Thanks for letting us know. Tell us what's still not working and we'll help."); return; }
     }
     // Opened without a question (e.g. from a topic page): the chat just opens; it never names the service.
     if (asks) send(asks);
@@ -363,76 +480,59 @@ export function useChatEngine(): ChatEngine {
   // ---------- Appeal ----------
 
   /** The latest account ID they typed in this chat, so it's never asked for twice. */
-  function knownAccountId(list: Item[] = items): string | null {
+  function knownAccountId(list: Item[]): string | null {
     for (const it of [...list].reverse()) {
-      const id = it.kind === "msg" && it.from === "customer" ? findAccountId(it.text) : null;
+      const id = isCustomer(it) ? findAccountId(it.text) : null;
       if (id) return id;
     }
     return null;
   }
 
-  /** "What's the status of my appeal?" Answers from the appeals sent on this device; false = none, answer as usual. */
-  function answerAppealStatus(): boolean {
-    for (const c of history) {
-      const found = [...c.items].reverse().find((it) => it.kind === "appeal");
-      if (found?.kind !== "appeal") continue;
-      const a = found.appeal;
-      const state = a.status === "unblocked" ? `Your account ${a.accountId} is unblocked.`
-        : a.status === "kept_blocked" ? `Your appeal is decided: ${a.accountId} stays blocked.`
-        : `Your appeal for ${a.accountId} is in review, with a decision by ${dayLong(decideBy(a.sentAt))}.`;
-      const back = step;
-      setStep("thinking");
-      says(`${state} Open “${c.title}” in your chat history to see it.`, () => setStep(back === "answered" ? "ask" : back));
-      return true;
+  /** "What's the status of my appeal?" From the appeals sent on this device: the account they named, or all of them.
+   *  null = none here, answer as usual. */
+  function appealStatus(accountId: string | null): string | null {
+    const found = new Map<string, SentAppeal>();
+    for (const c of loadChats()) for (const it of [...c.items].reverse()) {
+      if (it.kind === "appeal" && !found.has(it.appeal.accountId)) found.set(it.appeal.accountId, it.appeal);
     }
-    return false;
+    if (found.size === 0) return null;
+    if (accountId && !found.has(accountId)) return `I can't find an appeal for ${accountId} on this device. Check the ID, or look in the browser you sent it from.`;
+    const list = accountId ? [found.get(accountId)!] : [...found.values()];
+    const lines = list.map((a) => {
+      if (a.status === "unblocked") return `${a.accountId} is unblocked.`;
+      if (a.status === "kept_blocked") return `${a.accountId} stays blocked.${a.decisionReason ? ` Reason: ${a.decisionReason}` : ""}`;
+      const due = decideBy(a.sentAt);
+      return due.getTime() < Date.now() ? `Your appeal for ${a.accountId} is taking longer than planned. We're still reviewing it.`
+        : `Your appeal for ${a.accountId} is in review. You'll get a decision by ${dayLong(due)}.`;
+    });
+    return lines.join(" ");
   }
 
-  function offerAppeal() {
-    if (step !== "appealOffer") beforeAppeal.current = step === "handed" || step === "teamReplied" ? "handed" : "ask";
-    teamTimers.current.forEach(clearTimeout); // DEMO: a scripted reply mustn't land in the middle of the form
-    teamTimers.current = [];
-    setStep("thinking");
-    says("I can help you send an appeal. It takes a few minutes, and you can add screenshots or documents.", () => setStep("appealOffer"));
+  function offerAppeal(id: string) {
+    stopDemoReply(id); // DEMO: a scripted reply mustn't land in the middle of the form
+    update(id, { step: "thinking" });
+    says(id, "I can help you send an appeal. It takes a few minutes, and you can add screenshots or documents.", { step: "appealOffer" });
   }
 
-  function openAppealForm(accountId: string) {
-    push({ kind: "appealForm", accountId });
-    setStep("appealForm");
-  }
+  const openAppealForm = (id: string, accountId: string) => update(id, { step: "appealForm", quiet: true, add: [{ kind: "appealForm", accountId }] });
 
-  const startAppeal = () => openAppealForm(knownAccountId() ?? "");
+  const startAppeal = () => { const c = current.current; if (c) openAppealForm(c.id, knownAccountId(c.items) ?? ""); };
 
   function cancelAppeal(itemId: number) {
-    setItems((list) => list.filter((it) => it.id !== itemId));
-    appealDrafts.current.delete(`${chatIdRef.current}:${itemId}`);
-    const back = beforeAppeal.current;
-    beforeAppeal.current = "ask";
-    setStep("thinking");
-    says(back === "handed" ? "No problem. I'm still looking into your question." : "No problem. What else can we help with?", () => setStep(back), 400);
+    const c = current.current;
+    if (!c) return;
+    appealDrafts.current.delete(`${c.id}:${itemId}`);
+    // Back to the team if they already had this chat, otherwise free text.
+    const team = lastWhere(c.items, (it) => it.kind === "waiting") > lastWhere(c.items, (it) => it.kind === "event");
+    update(c.id, { step: team ? "handed" : "ask", edit: (list) => list.filter((it) => it.id !== itemId) });
+    says(c.id, team ? "No problem. I'm still looking into your question." : "No problem. What else can we help with?", { ms: 400 });
+    if (waitsForTeam(c.items)) demoTeamReply(c.id);
   }
-
-  /** Changes a chat whether it's the open one or not. unread = something new for the customer to see. */
-  function changeChat(id: string, next: Step | null, edit: (list: Item[]) => Item[], unread = false) {
-    if (chatIdRef.current === id) {
-      setItems(edit);
-      if (next) setStep(next);
-      if (unread && !viewing.current) setMissed(true);
-      return;
-    }
-    setHistory((list) => {
-      const out = list.map((c) => c.id !== id ? c : { ...c, title: titleOf(edit(c.items)) ?? c.title, items: edit(c.items), step: next ?? c.step, updatedAt: Date.now(), unread: unread || c.unread })
-        .sort((a, b) => b.updatedAt - a.updatedAt);
-      storeChats(out);
-      return out;
-    });
-  }
-  const make = (...add: NewItem[]) => add.map((it) => ({ ...it, id: nextId.current++, at: Date.now() }) as Item);
 
   async function sendAppeal(itemId: number, draft: AppealDraft): Promise<AppealSendResult> {
-    const id = chatIdRef.current;
+    const id = current.current?.id;
     if (!id) return "failed";
-    const accountId = draft.accountId.trim().toUpperCase();
+    const accountId = toAccountId(draft.accountId) ?? draft.accountId.trim().toUpperCase();
     const email = draft.email.trim();
     try {
       if (!navigator.onLine) throw new Error("offline");
@@ -447,146 +547,221 @@ export function useChatEngine(): ChatEngine {
         sentAt: ap.sentAt, status: ap.status, decisionReason: null, decidedAt: null,
       };
       appealDrafts.current.delete(`${id}:${itemId}`);
-      if (chatIdRef.current === id) conversationId.current = ap.conversationId;
-      else setHistory((list) => list.map((c) => (c.id === id ? { ...c, conversationId: ap.conversationId } : c)));
+      setConversation(id, ap.conversationId);
       const reply = `Your appeal is sent. The team that placed the block will review it, and I'll reply in this chat${appeal.email ? ` and by email to ${appeal.email}` : ""}.`;
-      const added = make({ kind: "appeal", appeal }, { kind: "msg", from: "bot", text: reply });
-      changeChat(id, "appealSent", (list) => [...list.filter((it) => it.id !== itemId), ...added]);
-      watchAppeal(id, ap.conversationId, ap.id, accountId);
+      update(id, { step: "appealSent", quiet: true, edit: (list) => list.filter((it) => it.id !== itemId), add: [{ kind: "appeal", appeal }, { kind: "msg", from: "bot", text: reply }] });
+      watchAppeal(id, ap.conversationId, appeal);
       return "ok";
     } catch {
       return "failed";
     }
   }
 
-  /** Shows what the team does with the appeal: their questions, then the decision. */
-  function watchAppeal(id: string, conversation: ID, appealId: ID, accountId: string) {
+  const cardOf = (id: string, a: Followed) => {
+    const it = read(id)?.items.find((x) => x.kind === "appeal" && followKey(x.appeal) === followKey(a));
+    return it?.kind === "appeal" ? it.appeal : null;
+  };
+
+  /** The decision, on the card and in words. Card, step and history change together, so they can't disagree (Hung, 2026-12-25). */
+  function showDecision(id: string, a: Followed, d: Pick<SentAppeal, "status" | "decisionReason" | "decidedAt">) {
+    const card = cardOf(id, a);
+    if (!appealWatches.current.has(followKey(a)) || !card || isDecided(card)) return; // closing, deleted, or already shown
+    update(id, {
+      step: "appealDecided", team: true,
+      edit: (list) => list.map((it) => (it.kind === "appeal" && followKey(it.appeal) === followKey(a) ? { ...it, appeal: { ...it.appeal, ...d } } : it)),
+      add: d.status === "unblocked"
+        // Solved, so it ends like any solved chat: the line, then the star rating (user, 2026-12-24).
+        ? [
+          { kind: "msg", from: "team", text: "Your account is unblocked. You can run ads on it again." },
+          { kind: "event", tone: "solved", text: "Chat solved" },
+          { kind: "rating", stars: null, comment: null, done: false },
+        ]
+        : [
+          { kind: "msg", from: "team", text: `Your account stays blocked. Reason: ${d.decisionReason}` },
+          { kind: "msg", from: "team", text: "This is our final decision on this block. You can still ask us about it here." },
+        ],
+    });
+  }
+
+  /**
+   * Follows an appeal: the team's questions, the decision, and their replies after it. Also picks up again after a refresh or
+   * a visit to another part of the site, so a decision made meanwhile still arrives.
+   */
+  function watchAppeal(id: string, conversation: ID | null, a: Followed, readUntil = 0) {
+    const key = followKey(a);
+    if (appealWatches.current.has(key)) return;
+    // The sample data starts over on refresh and reuses ids: only trust an appeal sent at the same moment.
+    const latest = async () => {
+      const ap = await api.getAppeal(a.id).catch(() => null);
+      return ap?.sentAt === a.sentAt ? ap : null;
+    };
+    const check = async () => {
+      const ap = await latest();
+      if (!ap || (ap.status !== "unblocked" && ap.status !== "kept_blocked")) return false;
+      showDecision(id, a, { status: ap.status, decisionReason: ap.decisionReason, decidedAt: ap.decidedAt });
+      return true;
+    };
+    let active = true;
     const seen = new Set<ID>();
-    let decided = false;
-    api.watchConversation(conversation, async (c) => {
+    const showTeam = (list: Message[], next?: Step) => {
+      const shown = new Set(read(id)?.items.map((it) => (it.kind === "msg" ? it.ref : undefined)));
+      const add = list.map((m): NewItem => ({ kind: "msg", from: "team", text: m.text, ref: `${m.id} ${m.sentAt}` })).filter((m) => m.kind === "msg" && !shown.has(m.ref));
+      if (add.length > 0) update(id, { step: next, team: true, add });
+    };
+    /** Team messages the customer hasn't got yet. The decision has its own wording, so its message isn't repeated. */
+    const catchUp = async (c: Conversation) => {
       const fresh = c.messages.filter((m) => m.from === "team" && !seen.has(m.id));
       fresh.forEach((m) => seen.add(m.id));
-      if (fresh.length === 0) return;
-      const ap = await api.getAppeal(appealId).catch(() => null);
-      if (ap && !decided && (ap.status === "unblocked" || ap.status === "kept_blocked")) {
-        decided = true;
-        const added = ap.status === "unblocked"
-          // Solved, so it ends like any solved chat: the line, then the star rating (user, 2026-12-24).
-          ? make(
-            { kind: "msg", from: "team", text: "Your account is unblocked. You can run ads on it again." },
-            { kind: "event", tone: "solved", text: "Chat solved" },
-            { kind: "rating", stars: null, comment: null, done: false },
-          )
-          : make(
-            { kind: "msg", from: "team", text: `Your account stays blocked. Reason: ${ap.decisionReason}` },
-            { kind: "msg", from: "team", text: "This is our final decision on this block. You can still ask us about it here." },
-          );
-        changeChat(id, "appealDecided", (list) => [
-          ...list.map((it) => it.kind === "appeal" && it.appeal.id === appealId
-            ? { ...it, appeal: { ...it.appeal, status: ap.status, decisionReason: ap.decisionReason, decidedAt: ap.decidedAt } } : it),
-          ...added,
-        ], true);
-        return;
-      }
-      const added = make(...fresh.map((m) => ({ kind: "msg" as const, from: "team" as const, text: m.text })));
-      changeChat(id, decided ? "teamReplied" : null, (list) => [...list, ...added], true);
-    });
-    if (DEMO_TEAM_REPLY) window.setTimeout(async () => {
-      const ap = await api.getAppeal(appealId).catch(() => null);
-      if (!ap || ap.decidedAt) return;
-      api.decideAppeal({ side: "ecomdy", agentId: "a-minh" }, appealId, accountId === DEMO_STAYS_BLOCKED
-        ? { unblock: false, reason: "The ads still show a product that isn't allowed." } : { unblock: true }).catch(() => {});
-    }, DEMO_DECIDE_MS);
+      const ap = fresh.length > 0 ? await latest() : null;
+      if (!ap || !active) return;
+      const card = cardOf(id, a);
+      // The decision's own message is the first one from the moment of deciding.
+      const decision = ap.decidedAt ? c.messages.find((m) => m.from === "team" && m.sentAt >= ap.decidedAt!) : undefined;
+      if (card && isDecided(card)) { showTeam(fresh.filter((m) => m.id !== decision?.id), "teamReplied"); return; }
+      // Decided meanwhile: what they asked before deciding still comes first.
+      showTeam(ap.decidedAt ? fresh.filter((m) => m.sentAt < ap.decidedAt!) : fresh);
+      await check();
+    };
+    const unwatch = conversation === null ? () => {} : api.watchConversation(conversation, catchUp);
+    // Picking up again: what they already read counts as seen, anything newer is shown now.
+    if (conversation !== null && readUntil) api.getConversation(conversation).then(async (c) => {
+      if (!(await latest()) || !active) return;
+      c.messages.forEach((m) => { if (new Date(m.sentAt).getTime() <= readUntil) seen.add(m.id); });
+      await catchUp(c);
+    }).catch(() => {});
+    // DEMO: see DEMO_DECIDE_MS. After a refresh the sample data no longer has the appeal, so the result is shown directly.
+    const demo = !DEMO_TEAM_REPLY ? undefined : window.setTimeout(async () => {
+      const card = cardOf(id, a);
+      if (!card || isDecided(card) || await check()) return; // deleted, or decided already (also in another tab)
+      const reason = a.accountId === DEMO_STAYS_BLOCKED ? "The ads still show a product that isn't allowed." : null;
+      if (await latest()) api.decideAppeal({ side: "ecomdy", agentId: "a-minh" }, a.id, reason ? { unblock: false, reason } : { unblock: true }).catch(() => {});
+      else showDecision(id, a, { status: reason ? "kept_blocked" : "unblocked", decisionReason: reason, decidedAt: new Date().toISOString() });
+    }, Math.max(1500, DEMO_DECIDE_MS - (Date.now() - new Date(a.sentAt).getTime())));
+    appealWatches.current.set(key, () => { active = false; unwatch(); clearTimeout(demo); });
   }
 
-  const askAboutAppeal = () => says("Sure. What would you like to ask?", undefined, 400);
+  const askAboutAppeal = () => { if (current.current) says(current.current.id, "Sure. What would you like to ask?", { ms: 400 }); };
 
   function skipEmail() {
-    push({ kind: "msg", from: "customer", text: "Skip email" });
-    finishHandOff();
+    finishHandOff(push({ kind: "msg", from: "customer", text: "Skip email" }));
   }
 
-  function solved() {
-    push({ kind: "msg", from: "customer", text: "That fixed it" });
-    if (conversationId.current) api.setSolvedByCustomer(conversationId.current, true).catch(() => {});
-    says("Great, glad that's sorted.", endWithRating);
-  }
+  const ending: NewItem[] = [{ kind: "event", tone: "solved", text: "Chat solved" }, { kind: "rating", stars: null, comment: null, done: false }];
 
   /** Every finished chat ends the same way: the "Chat solved" line, then "How helpful was this chat?". */
-  function endWithRating() {
-    push({ kind: "event", tone: "solved", text: "Chat solved" }, { kind: "rating", stars: null, comment: null, done: false });
-    setStep("solved");
+  function solved() {
+    const id = push({ kind: "msg", from: "customer", text: "That fixed it" }, "solved");
+    const conversation = read(id)?.conversationId;
+    if (conversation) api.setSolvedByCustomer(conversation, true).catch(() => {});
+    says(id, SORTED, { add: ending, quiet: true });
   }
 
   function teamSolved() {
-    stopTimers();
-    setTyping(false);
-    endWithRating();
+    if (current.current) update(current.current.id, { step: "solved", team: true, add: ending });
   }
 
   function rate(itemId: number, stars: RatingStars, comment: string | null, done: boolean) {
-    setItems((list) => list.map((it) => (it.id === itemId && it.kind === "rating" ? { ...it, stars, comment, done } : it)));
-    if (done && conversationId.current) api.rateConversation(conversationId.current, stars, comment).catch(() => {});
+    const c = current.current;
+    if (!c) return;
+    update(c.id, { edit: (list) => list.map((it) => (it.id === itemId && it.kind === "rating" ? { ...it, stars, comment, done } : it)) });
+    if (done && c.conversationId) api.rateConversation(c.conversationId, stars, comment).catch(() => {});
   }
 
   function stillNeedHelp() {
-    push({ kind: "msg", from: "customer", text: "I still need help" });
-    if (step === "teamReplied") {
-      if (conversationId.current) api.setSolvedByCustomer(conversationId.current, false).catch(() => {});
-      says("Tell us what's still not working and we'll pick it up here.", () => setStep("handed"));
-    } else handOff();
+    const replied = current.current?.step === "teamReplied";
+    const id = push({ kind: "msg", from: "customer", text: STILL_NEED_HELP }, replied ? "handed" : "thinking");
+    if (!replied) { handOff(id); return; }
+    const conversation = read(id)?.conversationId;
+    if (conversation) api.setSolvedByCustomer(conversation, false).catch(() => {});
+    says(id, "Tell us what's still not working and we'll pick it up here.");
   }
 
   function askSomethingElse() {
-    conversationId.current = null; // a new question = a new request for the team
-    says("Sure. What else can we help with?", () => setStep("ask"), 400);
+    const c = current.current;
+    if (!c) return;
+    setConversation(c.id, null); // a new question = a new request for the team
+    update(c.id, { step: "ask" });
+    says(c.id, "Sure. What else can we help with?", { ms: 400 });
   }
 
-  const newChat = useCallback(() => {
-    stopTimers();
-    setItems([]);
-    setStep("ask");
-    setMissed(false);
-    chatIdRef.current = null;
-    setChatId(null);
-    conversationId.current = null;
-  }, []);
+  const newChat = () => show(null);
 
   function openChat(id: string) {
-    const saved = history.find((c) => c.id === id);
+    const saved = loadChats().find((c) => c.id === id);
     if (!saved) return;
-    stopTimers();
-    chatIdRef.current = saved.id;
-    setChatId(saved.id);
-    conversationId.current = saved.conversationId;
-    nextId.current = Math.max(nextId.current, ...saved.items.map((it) => it.id + 1));
-    setItems(saved.items);
-    setMissed(false);
-    if (saved.unread) {
-      setHistory((list) => { const next = list.map((c) => (c.id === id ? { ...c, unread: false } : c)); storeChats(next); return next; });
-    }
-    // A reply that was on its way when the page closed can't resume: let them type again.
-    setStep(saved.step === "thinking" || saved.step === "checking" ? "ask" : saved.step);
+    const c = { ...saved, unread: false };
+    if (saved.unread) save(c);
+    show(c);
   }
 
   function deleteChat(id: string) {
-    setHistory((list) => { const next = list.filter((c) => c.id !== id); storeChats(next); return next; });
-    if (id === chatIdRef.current) newChat();
+    stopDemoReply(id);
+    if (id === current.current?.id) newChat();
+    saveList((list) => list.filter((c) => c.id !== id));
   }
 
   function clearHistory() {
-    storeChats([]);
-    setHistory([]);
     newChat();
+    saveList(() => []);
   }
 
-  const last = [...items].reverse().find((it) => it.kind === "appeal");
-  const appeal = last?.kind === "appeal" ? last.appeal : null;
+  // ---------- Opening and leaving the site ----------
+
+  /** Picks up what was still on its way when the page was last closed or refreshed. */
+  function resume(c: SavedChat) {
+    const last = c.items[c.items.length - 1];
+    if (c.step === "thinking" && last?.kind === "msg") {
+      if (last.from !== "customer") handOff(c.id, false);
+      else if (last.text === STILL_NEED_HELP) handOff(c.id);
+      else respond(c.id, last);
+    } else if (c.step === "checking") {
+      // The full email is never saved, so ask for it again.
+      const from = lastWhere(c.items, isCustomer);
+      update(c.id, { step: "email", edit: (list) => list.slice(0, from) });
+    } else if (c.step === "solved" && last && isCustomer(last)) {
+      update(c.id, { quiet: true, add: [{ kind: "msg", from: "bot", text: SORTED }, ...ending] }); // refreshed right after "That fixed it"
+    } else if (c.step === "handed" && waitsForTeam(c.items)) demoTeamReply(c.id);
+    for (const it of c.items) {
+      if (it.kind === "appeal" && !isDecided(it.appeal)) watchAppeal(c.id, c.conversationId, it.appeal, Math.max(...c.items.map((x) => x.at ?? 0)));
+    }
+  }
+
+  const back = useRef(sendUnsent);
+  back.current = sendUnsent;
+  useEffect(() => {
+    api.listPopularSearches().then((q) => setSuggestions(q.slice(0, 4))).catch(() => setSuggestions([]));
+    const on = () => { setOnline(true); back.current(); }, off = () => setOnline(false);
+    // Another tab changed the chats: show the same here.
+    const synced = () => {
+      const list = loadChats();
+      setHistory(list);
+      const open = list.find((c) => c.id === current.current?.id);
+      if (open && JSON.stringify(open) !== JSON.stringify(current.current)) show(open);
+    };
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    window.addEventListener("storage", synced);
+    const watches = appealWatches.current, running = timers.current, demos = demoReplies.current;
+    loadChats().forEach(resume);
+    if (navigator.onLine) back.current();
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+      window.removeEventListener("storage", synced);
+      visit.current++;
+      watches.forEach((stop) => stop());
+      watches.clear();
+      running.forEach((t) => clearTimeout(t));
+      running.clear();
+      demos.clear();
+      setTypingIn([]);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the site opens
 
   return {
-    items, step, typing, online, suggestions, chatId, history, unread: history.filter((c) => c.unread), setViewing,
-    send, start, skipEmail, solved, stillNeedHelp, askSomethingElse, newChat, openChat, deleteChat, clearHistory,
+    items, step, typing: chatId !== null && typingIn.includes(chatId), online, suggestions, chatId, history, unread: history.filter((c) => c.unread), setViewing,
+    send, retry, start, skipEmail, solved, stillNeedHelp, askSomethingElse, newChat, openChat, deleteChat, clearHistory,
     rate, teamSolved,
-    appeal, appealDrafts: appealDrafts.current, startAppeal, cancelAppeal, sendAppeal, askAboutAppeal,
+    appeal: lastCard(items), appealDrafts: appealDrafts.current, startAppeal, cancelAppeal, sendAppeal, askAboutAppeal,
   };
 }

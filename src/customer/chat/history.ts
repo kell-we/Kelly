@@ -1,3 +1,4 @@
+import { isDecided, smallTalk } from "./appeal";
 import type { Item, Step } from "./engine";
 
 /**
@@ -26,15 +27,15 @@ export const CHAT_STATUS: Record<ChatStatus, string> = { looking: "Looking into 
  * or from the team (same voice). Solved = ended. null = nothing to say yet (still answering, or the message wasn't sent).
  */
 export function chatStatus(c: SavedChat): ChatStatus | null {
+  // The appeal card decides: while it says "In review", the history can never say "Solved" (Hung, 2026-12-25).
+  // Ours until the team asks something back.
+  const card = [...c.items].reverse().find((it) => it.kind === "appeal");
+  const appeal = card?.kind === "appeal" ? card.appeal : null;
+  if (appeal && !isDecided(appeal)) return lastPerson(c) === "team" ? "replied" : "looking";
   if (c.step === "solved") return "solved";
   if (c.step === "handed" || c.step === "email" || c.step === "checking") return "looking";
   if (c.step === "thinking" || c.step === "appealForm") return null;
-  if (c.step === "appealDecided") {
-    const a = [...c.items].reverse().find((it) => it.kind === "appeal");
-    return a?.kind === "appeal" && a.appeal.status === "unblocked" ? "solved" : "replied"; // "Solved" would read wrong on a kept block
-  }
-  // In review: ours until the team asks something back.
-  if (c.step === "appealSent") return lastPerson(c) === "team" ? "replied" : "looking";
+  if (c.step === "appealDecided") return appeal?.status === "unblocked" ? "solved" : "replied"; // "Solved" would read wrong on a kept block
   const last = [...c.items].reverse().find((it) => it.kind === "msg");
   const customerLast = last?.kind === "msg" && last.from === "customer";
   if (c.step === "teamReplied") return customerLast ? "looking" : "replied";
@@ -53,8 +54,11 @@ function lastPerson(c: SavedChat) {
 
 const KEY = "hidy.chats";
 const MAX = 30; // oldest chats drop off after this
+/** Used when the browser doesn't let us save (private mode): the list then lasts for this visit. */
+let unsaved: SavedChat[] | null = null;
 
 export function loadChats(): SavedChat[] {
+  if (unsaved) return unsaved;
   try {
     const list = JSON.parse(localStorage.getItem(KEY) ?? "[]");
     if (!Array.isArray(list)) return [];
@@ -66,13 +70,13 @@ export function loadChats(): SavedChat[] {
   }
 }
 
-/** Saves the list, newest first. Quietly does nothing if storage is full or blocked (private mode). */
+/** Saves the list, newest first. If storage is full or blocked, it's kept for this visit only. */
 export function storeChats(list: SavedChat[]): void {
   try {
-    // JSON drops functions (a failed message's "Try again"), so only plain data is stored.
     localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+    unsaved = null;
   } catch {
-    /* storage unavailable: history just isn't kept */
+    unsaved = list.slice(0, MAX);
   }
 }
 
@@ -119,7 +123,8 @@ export function chatTitle(text: string): string {
 export function titleOf(items: Item[]): string | null {
   const appeal = [...items].reverse().find((it) => it.kind === "appeal");
   if (appeal?.kind === "appeal") return `Appeal for ${appeal.appeal.accountId}`;
-  const first = items.find((it) => it.kind === "msg" && it.from === "customer");
+  const said = items.filter((it) => it.kind === "msg" && it.from === "customer");
+  const first = said.find((it) => it.kind === "msg" && !smallTalk(it.text) && !it.text.startsWith("I read “")) ?? said[0]; // "hi" or the article they read isn't the question
   return first?.kind === "msg" ? chatTitle(first.text) : null;
 }
 

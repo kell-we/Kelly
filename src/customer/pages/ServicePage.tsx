@@ -109,7 +109,7 @@ export function ServicePage({ all = false }: { all?: boolean }) {
           <BotAvatar size={40} />
           <div>
             <h2 id="cant-find" className={s.askTitle}>Can't find it?</h2>
-            <p className={s.askSub}>{ASSISTANT_NAME} answers in seconds. If we need to check something, we reply right there.</p>
+            <p className={s.askSub}>{ASSISTANT_NAME} answers in seconds. If we need to check something, we reply in the same chat.</p>
           </div>
         </div>
         <button type="button" className={s.askButton} onClick={askAbout}>Ask {ASSISTANT_NAME}</button>
