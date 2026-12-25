@@ -131,10 +131,11 @@ export function AppealCard({ appeal }: { appeal: SentAppeal }) {
         <div>
           <p className={s.cardTitle}>{!done ? "In review" : unblocked ? "Account unblocked" : "Account stays blocked"}</p>
           <p className={s.cardSub}>
-            {done ? `Decided ${dayLong(appeal.decidedAt ?? appeal.sentAt)}`
+            {done ? `Final decision · ${dayLong(appeal.decidedAt ?? appeal.sentAt)}`
               : due.getTime() < Date.now() ? "This is taking longer than planned. We're still reviewing it."
               : `Decision by ${dayLong(due)}`}
           </p>
+          {appeal.status === "kept_blocked" && appeal.decisionReason && <p className={s.cardReason}>Reason: {appeal.decisionReason}</p>}
         </div>
       </div>
       <div className={s.sent}>

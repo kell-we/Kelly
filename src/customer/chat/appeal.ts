@@ -37,14 +37,29 @@ export const dayShort = (d: string | Date) => new Date(d).toLocaleDateString("en
 
 /** "my account is ac-10820" → "AC-10820" */
 export function findAccountId(text: string): string | null {
-  const m = /\bAC[-\s]?(\d{4,6})\b/i.exec(text);
+  const m = /\bAC[-–—\s]*(\d{4,6})\b/i.exec(text);
   return m ? `AC-${m[1]}` : null;
 }
-export const aboutBlock = (text: string) => /\b(appeal|unblock|block(ed)?|suspend(ed)?)/i.test(text);
+/** Only an account ID, however they write it: "10820", "ac 10820", "AC10820" → "AC-10820" */
+export function toAccountId(text: string): string | null {
+  const m = /^\s*(?:AC)?[-–—\s]*(\d{4,6})\s*$/i.exec(text);
+  return m ? `AC-${m[1]}` : findAccountId(text);
+}
+export const aboutBlock = (text: string) => /\b(appeal|unblock|block(ed)?|suspend(ed)?|account\b.*\b(banned|disabled|restricted))/i.test(text);
 export const wantsAppeal = (text: string) => /\b(appeal(s|ing)?|unblock(ed|ing)?)\b/i.test(text);
+/** While an appeal is in review: "when will I hear back?" */
+export const asksWhen = (text: string) => /\b(status|updates?|when|how long|decision|decided|result)\b/i.test(text);
 /** "what's the status of my appeal", "when will my appeal be decided" */
 export const asksAppealStatus = (text: string) =>
   /\bappeal/i.test(text) && /\b(status|update|when|how long|decision|decided|result)\b/i.test(text);
+
+/** "hi" and "thanks" get a short reply; they aren't a question for the team. */
+export function smallTalk(text: string): string | null {
+  const t = text.trim().replace(/[\s!.,?]+$/, "");
+  if (/^(hi|hello|hey|good (morning|afternoon|evening))( there| team| hidy)?$/i.test(t)) return "Hi! What can we help with?";
+  if (/^((ok(ay)?|great|perfect)[,\s]+)?(thanks|thank you|thank u|thx|cheers)( so much| very much| a lot| again)?$/i.test(t)) return "You're welcome. Is there anything else we can help with?";
+  return null;
+}
 
 // ---------- Files ----------
 // TO CONFIRM (build team): which files and sizes the real backend takes.

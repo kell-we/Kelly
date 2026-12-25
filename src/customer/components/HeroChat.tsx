@@ -106,7 +106,9 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
         welcome={!started}
         examples={EXAMPLES}
         status={
-          !started
+          // Offline: the bar above says so; "Online" (our team) next to it would contradict it.
+          !online ? undefined
+            : !started
             ? <><span className={s.online}><span className={s.dot} aria-hidden="true" /><span>Online<span className={s.onlineMore}> · replies within ~4 hrs</span></span></span></>
             : engine.appeal && !isDecided(engine.appeal)
               ? <span className={s.statusText}><span className={s.dotAmber} aria-hidden="true" /> Decision by {dayLong(decideBy(engine.appeal.sentAt))}</span>

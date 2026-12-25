@@ -85,10 +85,16 @@ function addMessage(c: Conversation, m: Omit<Message, "id" | "conversationId" | 
 // ---------- Search ----------
 
 const STOP = new Set(["the", "and", "for", "how", "can", "does", "what", "why", "was", "are", "you", "your", "my", "is", "do", "an", "a", "i", "to", "of", "in", "it", "on"]);
+/** Customers say "suspended" or "banned"; our articles say "blocked". "Banned" alone can be about products, so only with "account". */
+const sayBlocked = (q: string) => {
+  const t = q.toLowerCase();
+  const said = /\bsuspen(d|ded|sion)\b/.test(t) || (/\baccounts?\b/.test(t) && /\b(banned|disabled|restricted|locked)\b/.test(t));
+  return said ? `${t.replace(/\b(suspended|suspend|suspension|banned|disabled|restricted|locked)\b/g, "")} blocked` : q;
+};
 const words = (t: string) => t.toLowerCase().match(/[a-z0-9-]+/g)?.filter((w) => w.length > 1 && !STOP.has(w)) ?? [];
 
 function searchLocal(query: string, serviceId?: ID): Article[] {
-  const q = words(query);
+  const q = words(sayBlocked(query));
   if (q.length === 0) return [];
   return db.articles
     .filter((a) => !serviceId || a.serviceId === serviceId)
@@ -197,6 +203,15 @@ export const api = {
       addMessage(c, attachments?.length ? { from: "customer", text, attachments } : { from: "customer", text });
       // A customer reply puts it back in the team's queue (unless the bot is still handling it).
       if (c.status !== "bot_answering") c.status = "waiting_for_team";
+      emit(c);
+      return c;
+    }),
+
+  /** The customer gave their email after the conversation started, so the team can reply by email too. */
+  setConversationCustomer: (conversationId: ID, customer: Customer) =>
+    respond<Conversation>(() => {
+      const c = mustFind(db.conversations, conversationId, "Conversation");
+      c.customer = customer;
       emit(c);
       return c;
     }),

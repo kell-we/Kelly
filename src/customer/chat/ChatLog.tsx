@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import { AlertIcon, ArrowUpIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, FileTextIcon } from "../components/Icons";
 import { REPLY_TIME, type ChatEngine, type Item, type RatingStars } from "./engine";
@@ -78,7 +78,7 @@ export function MessageLog({ engine, onArticle, wide }: { engine: ChatEngine; on
             )}
             {it.failed && (
               <span className={s.failed} role="alert">
-                ⚠ Not sent. <button type="button" onClick={it.failed}>Try again</button>
+                ⚠ Not sent. <button type="button" onClick={() => engine.retry(it.id)}>Try again</button>
               </span>
             )}
             {it === lastMsg && !typing && !endsWithRating && !waitsForWords(it, step) && <QuickReplies engine={engine} step={step} />}
@@ -261,17 +261,24 @@ function useTypedExamples(examples: string[] | undefined, active: boolean): stri
 export function Composer({ engine, inputRef, variant, status, welcome, examples }: ComposerProps) {
   const uid = useId();
   const [draft, setDraft] = useState("");
+  // What's typed stays with its chat: switching chat never carries it along (null = the welcome screen).
+  const drafts = useRef(new Map<string | null, string>());
+  const sentFirst = useRef(false);
+  const [forChat, setForChat] = useState(engine.chatId);
   // Hero: the first message is sent inside the open-chat animation, so the box keeps the typed text until
   // that animation has taken its "before" picture (otherwise the text vanished first, then a pause, then the
   // morph: a visible jerk). It's cleared here, in the same render that switches the box to the chat.
-  const [wasWelcome, setWasWelcome] = useState(welcome);
-  if (wasWelcome !== welcome) { setWasWelcome(welcome); if (!welcome) setDraft(""); }
+  if (forChat !== engine.chatId) {
+    drafts.current.set(forChat, sentFirst.current ? "" : draft);
+    setForChat(engine.chatId);
+    setDraft(drafts.current.get(engine.chatId) ?? "");
+  }
   const typed = useTypedExamples(examples, !!welcome && draft === "");
   const [emailError, setEmailError] = useState(false);
   const [files, setFiles] = useState<PickedFile[]>([]);
   const { step } = engine;
   const canAttach = step === "appealSent"; // more proof for an appeal in review
-  useEffect(() => { if (!canAttach) setFiles([]); }, [canAttach, engine.chatId]);
+  useEffect(() => { setFiles([]); setEmailError(false); }, [canAttach, engine.chatId]);
   const isEmail = step === "email" || step === "checking";
   const placeholder = isEmail
     ? "Your email (optional)"
@@ -283,6 +290,7 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
     e?.preventDefault();
     if (!draft.trim() && files.length === 0) return;
     if (files.some((f) => f.error)) return; // the message is already under the file
+    if (welcome) sentFirst.current = true;
     const r = engine.send(draft, files);
     if (r === "invalid-email") { setEmailError(true); return; }
     if (r === "ok") { setDraft(""); setFiles([]); setEmailError(false); }
@@ -306,7 +314,7 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
       enterKeyHint="send"
       aria-invalid={emailError || undefined}
       aria-describedby={emailError ? `${uid}-err` : undefined}
-      onChange={(e) => { setDraft(e.target.value); if (emailError) setEmailError(false); }}
+      onChange={(e) => { sentFirst.current = false; setDraft(e.target.value); if (emailError) setEmailError(false); }}
       onKeyDown={onKeyDown}
     />
   );
