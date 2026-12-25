@@ -100,7 +100,7 @@
 }
 /* Focus: same as the main search bar: border unchanged, a tight soft shadow all round. */
 .askField:focus-within { box-shadow: 0 0 0 1.5px rgb(31 41 55 / 0.07); } /* crisp ring, no blur */
-.askInvalid { border: 2px solid var(--color-primary); padding: 0 3px 0 15px; }
+.askInvalid { border: 2px solid var(--color-red); padding: 0 3px 0 15px; }
 .askInput {
   flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none;
   font: 400 var(--text-small) / 1 var(--font-body); color: var(--color-text);
@@ -111,7 +111,7 @@
   border: 0; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); cursor: pointer;
 }
 .askSend:hover { background: var(--color-primary-hover); }
-.askError { margin: calc(var(--space-4) * -1) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); }
+.askError { margin: calc(var(--space-4) * -1) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-red); }
 
 /* ---------- Hover: the topic panels (links) lift slightly and their background shifts.
    Not the ask tile: it isn't a link, only its question box and send button are interactive. ---------- */

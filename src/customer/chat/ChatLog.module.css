@@ -2,7 +2,7 @@
    ChatPanel.module.css, so both chats look the same). */
 .wideLog { gap: var(--space-4); }
 .wideLog > li { max-width: 80%; }
-.wideLog > li.fullRow { max-width: none; align-self: stretch; } /* "Chat solved" line and the rating use the whole width */
+.wideLog > li.fullRow { max-width: none; align-self: stretch; } /* "Chat solved" line, the waiting box and the rating use the whole width */
 .wideLog > li > div:first-child { font-size: var(--text-body); } /* the bubble */
 
 /* Two rows: the text (full width), then status (left) + send (right), like the v1 Ask panel. */
@@ -13,7 +13,7 @@
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
   border-radius: 14px; background: var(--color-bg);
 }
-.boxError { outline: 2px solid var(--color-text); outline-offset: -2px; }
+.boxError { outline: 2px solid var(--color-red); outline-offset: 0; }
 .grow { grid-row: 1; grid-column: 1 / -1; display: grid; }
 .grow::after { content: attr(data-value); visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 .input, .grow::after {
@@ -42,7 +42,7 @@
 .send:active:not(:disabled) { transform: scale(0.94); }
 .send:disabled { background: var(--color-disabled-bg); color: var(--color-text-secondary); cursor: default; }
 .send:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.error { margin: var(--space-2) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text); text-align: left; }
+.error { display: flex; align-items: center; gap: 5px; margin: var(--space-2) 0 0; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-red); text-align: left; }
 
 @media (max-width: 767px) {
   .box { padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
@@ -57,6 +57,7 @@
 .tray {
   display: inline-flex; gap: var(--space-1); padding: 6px 8px; border-radius: 999px;
   background: var(--color-bg); border: 1px solid var(--color-border); box-shadow: 0 6px 18px -10px rgb(47 43 198 / 0.35);
+  transition: background-color 200ms ease-out, border-color 200ms ease-out;
 }
 .star {
   width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%;
@@ -68,7 +69,7 @@
 .star:active:not(:disabled) { transform: scale(0.92); }
 .star:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 .star:disabled { cursor: default; }
-.ratingDone .tray { box-shadow: none; }
+.ratingDone .tray { box-shadow: none; background: var(--color-primary-light); border-color: var(--color-primary-light); }
 .word {
   display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--color-primary-light);
   font: 600 var(--text-caption) / 1.3 var(--font-body); color: var(--color-primary);
@@ -82,4 +83,4 @@
 .ratingText::placeholder { color: var(--color-text-secondary); }
 .ratingText:focus { outline: 2px solid var(--color-primary); outline-offset: -1px; border-color: transparent; }
 .ratingBtns { display: flex; justify-content: flex-end; gap: var(--space-2); }
-@media (prefers-reduced-motion: reduce) { .star, .star svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tray, .star, .star svg { transition: none; } }

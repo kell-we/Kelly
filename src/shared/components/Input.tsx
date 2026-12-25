@@ -10,7 +10,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 /**
- * WF/Input. States: default, focus (2px dark border), error (2px border + ⚠ message).
+ * WF/Input. States: default, focus (2px dark border), error (red border + red message with an icon).
  * Forward the ref so a form can move focus to the first field with an error.
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
@@ -35,7 +35,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       />
       {message && (
         <p id={msgId} className={error ? s.error : s.hint} role={error ? "alert" : undefined}>
-          {error ? `⚠ ${error}` : hint}
+          {error && (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16h.01" />
+            </svg>
+          )}
+          {error ?? hint}
         </p>
       )}
     </div>

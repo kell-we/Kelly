@@ -43,6 +43,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const engine = useChatEngine();
   const inline = useRef<InlineChat | null>(null);
   const [inlineVisible, setInlineVisible] = useState(false);
+  // Tell the conversation whether it's really on screen, so replies that arrive meanwhile get the unread dot.
+  const { setViewing } = engine;
+  useEffect(() => {
+    const update = () => setViewing(inlineVisible && !document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [inlineVisible, setViewing]);
   const navigate = useNavigate();
   const location = useLocation();
   const pendingFocus = useRef(false); // a page asked to open the chat: focus the big chat once it's on the page

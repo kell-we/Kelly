@@ -1,7 +1,10 @@
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, FileTextIcon } from "../components/Icons";
+import { AlertIcon, ArrowUpIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, FileTextIcon } from "../components/Icons";
 import { REPLY_TIME, type ChatEngine, type Item, type RatingStars } from "./engine";
+import { AppealCard, AppealForm, FileList, FilePicker } from "./AppealParts";
+import type { PickedFile } from "./appeal";
+import a from "./AppealParts.module.css";
 import s from "./ChatPanel.module.css";
 import h from "./ChatLog.module.css";
 import { ASSISTANT_NAME } from "../brand";
@@ -27,24 +30,31 @@ export function MessageLog({ engine, onArticle, wide }: { engine: ChatEngine; on
           return (
             <li key={it.id} className={`${h.ratingRow} ${h.fullRow}`}>
               <RatingTray item={it} engine={engine} />
-              {it === lastItem && it.done && !typing && <QuickReplies engine={engine} step={step} />}
+              {/* An unblocked appeal ends at the rating: no "Ask a question" (user, 2026-12-24). The message box still works. */}
+              {it === lastItem && it.done && !typing && step !== "appealDecided" && <QuickReplies engine={engine} step={step} />}
             </li>
           );
         }
         if (it.kind === "waiting") {
-          // Amber = a real status (waiting for the team).
+          // Same look as the status in the chat history: amber icon, quiet words. Full-width box (user, 2026-12-24).
+          // No "saved on this device" here: the email question just above already says it.
           return (
-            <li key={it.id} className={s.waiting}>
-              <span className={s.waitingIcon} aria-hidden="true"><ClockIcon size={18} /></span>
+            <li key={it.id} className={`${s.waiting} ${h.fullRow}`}>
+              <span className={s.waitingIcon} aria-hidden="true"><ClockIcon size={16} /></span>
               <span>
                 <strong>Looking into it</strong>
                 <span>
-                  I usually reply in {REPLY_TIME}, right here.{" "}
-                  {it.email ? `I'll email ${it.email} too.` : "This chat is saved on this device, so you can come back to it."}
+                  I usually reply in {REPLY_TIME}.{it.email && ` I'll email ${it.email} too.`}
                 </span>
               </span>
             </li>
           );
+        }
+        if (it.kind === "appealForm") {
+          return <li key={it.id} className={h.fullRow}><AppealForm engine={engine} itemId={it.id} accountId={it.accountId} /></li>;
+        }
+        if (it.kind === "appeal") {
+          return <li key={it.id} className={h.fullRow}><AppealCard appeal={it.appeal} /></li>;
         }
         const prev = items[i - 1];
         // Team replies look the same as automatic ones (one voice for the customer).
@@ -52,14 +62,14 @@ export function MessageLog({ engine, onArticle, wide }: { engine: ChatEngine; on
         const prevSide = prev && prev.kind === "msg" ? (prev.from === "customer" ? "customer" : "bot") : null;
         return (
           <li key={it.id} className={[s.msg, s[side], prevSide !== side && s.runStart].filter(Boolean).join(" ")}>
-            <div className={s.bubble}>{it.text}</div>
+            <div className={s.bubble}>{it.text}{it.files && <SentFiles names={it.files} />}</div>
             {it.articles && it.articles.length > 0 && (
               <ul className={s.articles} aria-label="Help articles">
-                {it.articles.map((a) => (
-                  <li key={a.id}>
-                    <Link to={`/help/articles/${a.slug}`} className={s.article} onClick={onArticle}>
+                {it.articles.map((art) => (
+                  <li key={art.id}>
+                    <Link to={`/help/articles/${art.slug}`} className={s.article} onClick={onArticle}>
                       <FileTextIcon size={16} />
-                      <span>{a.title}</span>
+                      <span>{art.title}</span>
                       <ChevronRightIcon size={16} />
                     </Link>
                   </li>
@@ -71,7 +81,7 @@ export function MessageLog({ engine, onArticle, wide }: { engine: ChatEngine; on
                 ⚠ Not sent. <button type="button" onClick={it.failed}>Try again</button>
               </span>
             )}
-            {it === lastMsg && !typing && !endsWithRating && <QuickReplies engine={engine} step={step} />}
+            {it === lastMsg && !typing && !endsWithRating && !waitsForWords(it, step) && <QuickReplies engine={engine} step={step} />}
           </li>
         );
       })}
@@ -84,13 +94,27 @@ export function MessageLog({ engine, onArticle, wide }: { engine: ChatEngine; on
   );
 }
 
+function SentFiles({ names }: { names: string[] }) {
+  if (names.length === 0) return null;
+  return <ul className={a.sentFiles}>{names.map((n, i) => <li key={i}><FileTextIcon size={14} />{n}</li>)}</ul>;
+}
+
+/**
+ * "That fixed it / I still need help" (and "Ask a question") only go under an answer (Hung, 2026-12-24): not under the
+ * customer's own message, and not when we've just asked them something.
+ */
+function waitsForWords(it: Extract<Item, { kind: "msg" }>, step: ChatEngine["step"]): boolean {
+  if (step !== "answered" && step !== "teamReplied" && step !== "appealDecided") return false;
+  return it.from === "customer" || (!it.articles?.length && it.text.trim().endsWith("?"));
+}
+
 const WORDS = ["Poor", "Fair", "Okay", "Great", "Excellent"] as const;
 
 /**
  * End-of-chat rating, option D4 (user, 2026-12-16): "How helpful was this chat?", five stars in a rounded tray,
  * a word tag that follows the pointer (Poor · Fair · Okay · Great · Excellent). 4–5 stars: thanks straight away.
  * 1–3 stars: an optional "What could we do better?" box with Skip / Send (stars can still change). Once rated,
- * the tray stays as a read-only summary. Keyboard: the stars are a radio group (arrow keys move, Enter/Space picks).
+ * the tray stays as a read-only summary: light blue, without the word (user, 2026-12-24). Keyboard: the stars are a radio group (arrow keys move, Enter/Space picks).
  */
 function RatingTray({ item, engine }: { item: Extract<Item, { kind: "rating" }>; engine: ChatEngine }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -126,9 +150,11 @@ function RatingTray({ item, engine }: { item: Extract<Item, { kind: "rating" }>;
           </button>
         ))}
       </div>
-      <span className={[h.word, shown === 0 && h.wordEmpty].filter(Boolean).join(" ")} aria-live="polite">
-        {shown > 0 ? WORDS[shown - 1] : "Tap a star"}
-      </span>
+      {!item.done && (
+        <span className={[h.word, shown === 0 && h.wordEmpty].filter(Boolean).join(" ")} aria-live="polite">
+          {shown > 0 ? WORDS[shown - 1] : "Tap a star"}
+        </span>
+      )}
       {asking && (
         <div className={h.ratingMore}>
           <label htmlFor={`${uid}-c`} className="sr-only">What could we do better? (optional)</label>
@@ -153,6 +179,21 @@ function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine["
       <div className={s.replies}>
         <button type="button" className={s.replySecondary} onClick={engine.solved}>That fixed it</button>
         <button type="button" className={s.replyPrimary} onClick={engine.stillNeedHelp}>I still need help</button>
+      </div>
+    );
+  }
+  if (step === "appealOffer") {
+    return (
+      <div className={s.replies}>
+        <button type="button" className={s.replyPrimary} onClick={engine.startAppeal}>Start appeal</button>
+        <Link to="/help/articles/how-to-appeal-a-block" className={`${s.replySecondary} ${s.replyLink}`}>Read how it works</Link>
+      </div>
+    );
+  }
+  if (step === "appealDecided") {
+    return (
+      <div className={s.replies}>
+        <button type="button" className={s.replySecondary} onClick={engine.askAboutAppeal}>Ask a question</button>
       </div>
     );
   }
@@ -227,20 +268,24 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
   if (wasWelcome !== welcome) { setWasWelcome(welcome); if (!welcome) setDraft(""); }
   const typed = useTypedExamples(examples, !!welcome && draft === "");
   const [emailError, setEmailError] = useState(false);
+  const [files, setFiles] = useState<PickedFile[]>([]);
   const { step } = engine;
+  const canAttach = step === "appealSent"; // more proof for an appeal in review
+  useEffect(() => { if (!canAttach) setFiles([]); }, [canAttach, engine.chatId]);
   const isEmail = step === "email" || step === "checking";
   const placeholder = isEmail
     ? "Your email (optional)"
-    : step === "handed" || step === "teamReplied"
+    : step === "handed" || step === "teamReplied" || step === "appealSent" || step === "appealDecided"
       ? "Reply to us…"
       : welcome ? (typed ?? "Ask anything, in your own words…") : "Type your message…";
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
-    if (!draft.trim()) return;
-    const r = engine.send(draft);
+    if (!draft.trim() && files.length === 0) return;
+    if (files.some((f) => f.error)) return; // the message is already under the file
+    const r = engine.send(draft, files);
     if (r === "invalid-email") { setEmailError(true); return; }
-    if (r === "ok") { setDraft(""); setEmailError(false); }
+    if (r === "ok") { setDraft(""); setFiles([]); setEmailError(false); }
   }
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); }
@@ -273,7 +318,7 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
   );
   const error = emailError && (
     <p id={`${uid}-err`} className={hero ? h.error : s.error} role="alert">
-      ⚠ Enter an email like name@company.com, or choose Skip.
+      <AlertIcon size={14} />Enter an email like name@company.com, or choose Skip.
     </p>
   );
   const label = <label htmlFor={`${uid}-input`} className="sr-only">{isEmail ? "Your email (optional)" : "Your message"}</label>;
@@ -282,10 +327,13 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
     return (
       <form className={h.form} onSubmit={submit} noValidate>
         {label}
+        {files.length > 0 && <div className={a.attachBar}><FileList files={files} onRemove={(id) => setFiles((l) => l.filter((f) => f.id !== id))} /></div>}
         <div className={[h.box, emailError && h.boxError].filter(Boolean).join(" ")}>
           {/* Grows with the text: a hidden copy (::after, from data-value) sizes the grid cell. */}
           <div className={h.grow} data-value={`${draft} `}>{field}</div>
-          {status && <span className={h.status}>{status}</span>}
+          {(status || canAttach) && (
+            <span className={h.status}>{canAttach && <FilePicker onPick={(f) => setFiles((l) => [...l, ...f])} />}{status}</span>
+          )}
           {sendButton}
         </div>
         {error}

@@ -2,10 +2,12 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Reac
 import { createPortal, flushSync } from "react-dom";
 import { useChat } from "../chat/ChatContext";
 import { Composer, MessageLog } from "../chat/ChatLog";
+import { dayLong, decideBy, isDecided } from "../chat/appeal";
+import { CHAT_STATUS, chatStatus } from "../chat/history";
 import type { IntroPhase } from "../lib/intro";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { sweepBorder, useFlowBorder } from "../lib/useFlowBorder";
-import { LockIcon, HistoryIcon, SquarePenIcon, WifiOffIcon, XIcon } from "./Icons";
+import { ChatIcon, CheckCircleIcon, ClockIcon, LockIcon, HistoryIcon, SquarePenIcon, WifiOffIcon, XIcon } from "./Icons";
 import s from "./HeroChat.module.css";
 import { ASSISTANT_NAME } from "../brand";
 
@@ -67,6 +69,9 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
   // Newest message in view (inside the chat only: the page itself never jumps).
   useLayoutEffect(() => {
     const el = scroller.current;
+    // The appeal form is tall: start at its top, not its Send button.
+    const form = step === "appealForm" && el?.querySelector<HTMLElement>("[data-appeal-form]");
+    if (el && form) { el.scrollTo({ top: el.scrollTop + form.getBoundingClientRect().top - el.getBoundingClientRect().top - 16, behavior: "smooth" }); return; }
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: items.length > 1 ? "smooth" : "auto" });
   }, [items, typing, step]);
 
@@ -103,6 +108,8 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
         status={
           !started
             ? <><span className={s.online}><span className={s.dot} aria-hidden="true" /><span>Online<span className={s.onlineMore}> · replies within ~4 hrs</span></span></span></>
+            : engine.appeal && !isDecided(engine.appeal)
+              ? <span className={s.statusText}><span className={s.dotAmber} aria-hidden="true" /> Decision by {dayLong(decideBy(engine.appeal.sentAt))}</span>
             : step === "handed"
               ? <span className={s.statusText}><span className={s.dotAmber} aria-hidden="true" /> Looking into it</span>
               : <span className={s.statusText}><span className={s.dot} aria-hidden="true" /> Online · replies within ~4 hrs</span>
@@ -174,7 +181,8 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
           </h1>
         </div>
       )}
-      <div className={s.dock}>{composer}</div>
+      {/* While the appeal form is open it is the only thing to fill in; Cancel brings the box back. */}
+      <div className={s.dock} hidden={started && step === "appealForm"}>{composer}</div>
       {!started && below && <div className={s.below}>{below}</div>}
     </div>
     </>
@@ -193,8 +201,8 @@ function isToday(ms: number) {
 /**
  * "Your chats" (mockups 1–3, user 2026-12-16; the floating card, mockup 4, was rejected): a white panel down the
  * left edge under the header, like the chat lists in ChatGPT / Claude. Burger to open and close (same spot both ways). New chat, the chats
- * grouped Today / Earlier (unread team reply = bold + red "New"; the chat you're in = light blue; hover shows ×
- * to delete), then "Saved on this device only" and Clear all. Narrow screens: opens over the page; Esc or a
+ * grouped Today / Earlier, each with its status (Looking into it / Replied / Solved; unread reply = bold + red dot; the chat you're in = light blue; hover shows ×
+ * to delete), then the "this device only" note and Clear all. Narrow screens: opens over the page; Esc or a
  * click outside closes it.
  */
 function ChatSidebar({ open, overlay, onToggle, onPick, onNew, onDelete, onClear }: {
@@ -222,6 +230,13 @@ function ChatSidebar({ open, overlay, onToggle, onPick, onNew, onDelete, onClear
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open, overlay, onToggle]);
 
+  // Dot on the history icon while there's any chat (user, 2026-12-24): the most recent chat's status colour,
+  // or red while a reply hasn't been seen yet (Hung).
+  const latest = history[0];
+  const latestStatus = latest ? chatStatus(latest) : null;
+  const dot = unread.length > 0 ? "unread" : latestStatus ?? "none";
+  const dotLabel = unread.length > 0 ? `, ${unread.length} new` : latestStatus ? `, latest chat: ${CHAT_STATUS[latestStatus]}` : "";
+
   const groups = [
     { label: "Today", list: history.filter((c) => isToday(c.updatedAt)) },
     { label: "Earlier", list: history.filter((c) => !isToday(c.updatedAt)) },
@@ -230,7 +245,7 @@ function ChatSidebar({ open, overlay, onToggle, onPick, onNew, onDelete, onClear
   return (
     <>
       {/* The burger lives in the site header, left of the logo (user, 2026-12-16): icon only, opens and closes
-          the list (red dot = an unread team reply). The header gives it a slot (#nav-menu-slot, SiteLayout). */}
+          the list (dot = the most recent chat's status, red = an unread reply). The header gives it a slot (#nav-menu-slot, SiteLayout). */}
       {slot && createPortal(
         <button ref={toggle} type="button" className={s.sbToggle} onClick={() => {
           // Opening while the hero is scrolled away: bring it back into view, the list lives there.
@@ -238,9 +253,9 @@ function ChatSidebar({ open, overlay, onToggle, onPick, onNew, onDelete, onClear
           if (!open && !overlay && band && band.getBoundingClientRect().bottom < 200) window.scrollTo({ top: 0, behavior: "smooth" });
           onToggle(!open);
         }}
-          aria-expanded={open} aria-controls={id} aria-label={open ? "Close chat history" : unread.length > 0 ? `Chat history, ${unread.length} new` : "Chat history"}
+          aria-expanded={open} aria-controls={id} aria-label={open ? "Close chat history" : `Chat history${dotLabel}`}
           title={open ? "Close chat history" : "Open chat history"}>
-          <HistoryIcon size={20} />{unread.length > 0 && <span className={s.sbDot} aria-hidden="true" />}
+          <HistoryIcon size={20} />{latest && <span className={s.sbDot} data-status={dot} aria-hidden="true" />}
         </button>,
         slot,
       )}
@@ -269,13 +284,25 @@ function ChatSidebar({ open, overlay, onToggle, onPick, onNew, onDelete, onClear
               <ul className={s.sbList}>
                 {g.list.map((c) => {
                   const current = started && c.id === chatId;
+                  const status = chatStatus(c);
+                  const StatusIcon = status === "solved" ? CheckCircleIcon : status === "looking" ? ClockIcon : ChatIcon;
                   return (
                     <li key={c.id} className={s.sbRow} data-current={current || undefined} data-new={c.unread || undefined}>
                       <button type="button" className={s.sbItem} onClick={() => onPick(c.id)} title={c.title} aria-current={current || undefined}>
-                        <span className={s.sbItemTitle}>{c.title}</span>
-                        {c.unread
-                          ? <span className={s.sbNewTag}>New reply</span>
-                          : c.step === "handed" && <span className={s.sbWait} title="Waiting for our reply">Waiting</span>}
+                        {/* Icon column first, so the statuses line up and can be scanned; empty while there's no status yet. */}
+                        <span className={s.sbIcon} data-status={status ?? undefined} aria-hidden="true">{status && <StatusIcon size={16} />}</span>
+                        <span className={s.sbItemText}>
+                          <span className={s.sbItemTop}>
+                            <span className={s.sbItemTitle}>{c.title}</span>
+                            {c.unread && <span className={s.sbNewDot} aria-hidden="true" />}
+                          </span>
+                          {status && (
+                            <span className={s.sbStatus}>
+                              {CHAT_STATUS[status]}
+                              {c.unread && <span className="sr-only">, new reply</span>}
+                            </span>
+                          )}
+                        </span>
                       </button>
                       <button type="button" className={s.sbDelete} onClick={() => onDelete(c.id)}
                         aria-label={`Delete chat “${c.title}”`} title="Delete chat">
@@ -290,7 +317,7 @@ function ChatSidebar({ open, overlay, onToggle, onPick, onNew, onDelete, onClear
           </div>
         </div>
         <div className={s.sbFoot}>
-          <span><LockIcon size={12} /> Saved on this device</span>
+          <p><LockIcon size={12} /><span>Saved on this device only. You won't see these chats in another browser.</span></p>
           {history.length > 0 && <button type="button" className={s.sbClear} onClick={onClear}>Clear all</button>}
         </div>
         </div>
