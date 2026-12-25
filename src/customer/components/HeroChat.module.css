@@ -245,7 +245,12 @@
 }
 .sbBurgerBtn { cursor: pointer; }
 .sbBurgerBtn:hover { color: var(--color-primary); background: rgb(47 43 198 / 0.06); }
-.sbDot { position: absolute; top: 2px; right: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand-red); border: 2px solid var(--color-bg); }
+.sbDot { position: absolute; top: 2px; right: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-secondary); border: 2px solid var(--color-bg); }
+/* Same colours as the status icons in the list; red = a reply not seen yet; grey for the moment we're still answering. */
+.sbDot[data-status="looking"] { background: var(--color-amber); }
+.sbDot[data-status="replied"] { background: var(--color-primary); }
+.sbDot[data-status="solved"] { background: var(--color-green); }
+.sbDot[data-status="unread"] { background: var(--color-brand-red); }
 .sbHead { display: flex; align-items: center; gap: var(--space-2); height: 32px; margin-bottom: 22px; padding-left: 10px; }
 .sidebarOverlay .sbHead { padding-left: 0; }
 .sbTitle { flex: 1; font: 600 15px / 1 var(--font-heading); color: var(--color-text); }
@@ -267,17 +272,24 @@
 .sbList { list-style: none; margin: 0; padding: 0; }
 .sbRow { position: relative; }
 .sbItem {
-  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-width: 0; box-sizing: border-box;
-  padding: 7px 8px 7px 10px; border: 0; background: none; cursor: pointer; text-align: left;
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; box-sizing: border-box;
+  padding: 8px 8px 7px 10px; border: 0; background: none; cursor: pointer; text-align: left;
   font: 400 var(--text-small) / 1.4 var(--font-body); color: var(--color-text-secondary);
   transition: color 160ms ease-out;
 }
-.sbItemTitle { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbItemTitle { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbItem:hover { color: var(--color-text); }
 .sbRow[data-new] .sbItem { color: var(--color-text); font-weight: 600; }
 .sbRow[data-current] .sbItem { color: var(--color-primary); font-weight: 600; }
-.sbNewTag { flex: none; font: 600 11px / 1.3 var(--font-body); color: var(--color-brand-red); }
-.sbWait { flex: none; font: 500 11px / 1.3 var(--font-body); color: var(--color-amber); }
+/* Status of each chat (Hung, 2026-12-24; style C picked by the user): coloured icon before the title, grey words under it.
+   Red dot after the title = a reply not seen yet. */
+.sbIcon { flex: none; display: grid; place-items: center; width: 16px; height: 20px; color: var(--color-primary); }
+.sbIcon[data-status="looking"] { color: var(--color-amber); }
+.sbIcon[data-status="solved"] { color: var(--color-green); }
+.sbItemText { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.sbItemTop { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
+.sbStatus { font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); }
+.sbNewDot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-brand-red); }
 /* × to delete: on hover / keyboard focus (always on touch screens, which can't hover). */
 .sbDelete {
   position: absolute; top: 50%; right: 0; width: 24px; height: 24px; margin-top: -12px; display: grid; place-items: center;
@@ -291,11 +303,12 @@
 .sbDelete:hover { background: rgb(47 43 198 / 0.06); color: var(--color-primary); }
 .sbEmpty { margin: 0; padding: 0 0 0 10px; font: 400 var(--text-small) / 1.5 var(--font-body); color: var(--color-text-secondary); }
 .sbFoot {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); flex: none;
   margin-top: var(--space-3); padding: var(--space-3) 0 0 10px; /* lock icon centred under the line */
   font: 400 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary);
 }
-.sbFoot > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.sbFoot > p { display: flex; align-items: flex-start; gap: 6px; margin: 0; line-height: 1.45; }
+.sbFoot svg { flex: none; margin-top: 3px; }
 .sbClear { white-space: nowrap; flex: none; }
 .sbClear { padding: 0; border: 0; background: none; cursor: pointer; font: 500 var(--text-caption) / 1.3 var(--font-body); color: var(--color-text-secondary); text-decoration: underline; }
 .sbClear:hover { color: var(--color-text); }

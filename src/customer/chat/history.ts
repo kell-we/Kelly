@@ -13,8 +13,42 @@ export interface SavedChat {
   items: Item[];
   step: Step;
   conversationId: string | null;
-  /** A team reply arrived while the customer was in another chat or away, and they haven't opened it yet. */
+  /** A team reply arrived while this chat wasn't on screen, and the customer hasn't seen it yet. */
   unread?: boolean;
+}
+
+/** Status shown on each chat in the history (Hung, 2026-12-24). */
+export type ChatStatus = "looking" | "replied" | "solved";
+export const CHAT_STATUS: Record<ChatStatus, string> = { looking: "Looking into it", replied: "Replied", solved: "Solved" };
+
+/**
+ * Looking into it = our team has it (also after the customer writes back). Replied = the last word is ours, automatic
+ * or from the team (same voice). Solved = ended. null = nothing to say yet (still answering, or the message wasn't sent).
+ */
+export function chatStatus(c: SavedChat): ChatStatus | null {
+  if (c.step === "solved") return "solved";
+  if (c.step === "handed" || c.step === "email" || c.step === "checking") return "looking";
+  if (c.step === "thinking" || c.step === "appealForm") return null;
+  if (c.step === "appealDecided") {
+    const a = [...c.items].reverse().find((it) => it.kind === "appeal");
+    return a?.kind === "appeal" && a.appeal.status === "unblocked" ? "solved" : "replied"; // "Solved" would read wrong on a kept block
+  }
+  // In review: ours until the team asks something back.
+  if (c.step === "appealSent") return lastPerson(c) === "team" ? "replied" : "looking";
+  const last = [...c.items].reverse().find((it) => it.kind === "msg");
+  const customerLast = last?.kind === "msg" && last.from === "customer";
+  if (c.step === "teamReplied") return customerLast ? "looking" : "replied";
+  if (customerLast) return null;
+  // "Ask something else" after a solved chat: still solved until they ask it.
+  const ended = c.items.map((it) => it.kind === "event").lastIndexOf(true);
+  const asked = c.items.map((it) => it.kind === "msg" && it.from === "customer").lastIndexOf(true);
+  return ended > asked ? "solved" : "replied";
+}
+
+/** Who wrote last, leaving out automatic messages. */
+function lastPerson(c: SavedChat) {
+  const m = [...c.items].reverse().find((it) => it.kind === "appeal" || (it.kind === "msg" && it.from !== "bot"));
+  return m?.kind === "msg" ? m.from : "customer";
 }
 
 const KEY = "hidy.chats";
@@ -26,10 +60,7 @@ export function loadChats(): SavedChat[] {
     if (!Array.isArray(list)) return [];
     // Titles are made fresh from the first question each time, so chats saved before chatTitle existed
     // (or before its rules change) show the rephrased title too.
-    return (list as SavedChat[]).map((c) => {
-      const first = c.items?.find((it) => it.kind === "msg" && it.from === "customer");
-      return first && first.kind === "msg" ? { ...c, title: chatTitle(first.text) } : c;
-    });
+    return (list as SavedChat[]).map((c) => ({ ...c, title: titleOf(c.items ?? []) ?? c.title }));
   } catch {
     return [];
   }
@@ -82,6 +113,14 @@ export function chatTitle(text: string): string {
     .replace(/^(hi|hello|hey|dear [^,]*)[,!.\s]+/i, "").replace(/\b(please|pls|plz)\b[,\s]*/gi, "")
     .replace(/[?!.\s]+$/, "").replace(/\btop ?up\b/gi, "top-up");
   return titleFrom(tidy || text);
+}
+
+/** Title of a whole chat: the account for an appeal (so two appeals can be told apart), otherwise their first question. */
+export function titleOf(items: Item[]): string | null {
+  const appeal = [...items].reverse().find((it) => it.kind === "appeal");
+  if (appeal?.kind === "appeal") return `Appeal for ${appeal.appeal.accountId}`;
+  const first = items.find((it) => it.kind === "msg" && it.from === "customer");
+  return first?.kind === "msg" ? chatTitle(first.text) : null;
 }
 
 /** The customer's first message as a title: one line, first letter capital, at most 60 characters. */

@@ -125,7 +125,7 @@ function AskTile({ onAsk }: { onAsk: (q: string) => void }) {
           <ArrowUpIcon size={18} />
         </button>
       </div>
-      {error && <p id={`${id}-err`} className={s.askError} role="alert">⚠ Type your question first</p>}
+      {error && <p id={`${id}-err`} className={s.askError} role="alert">Type your question first</p>}
     </form>
   );
 }

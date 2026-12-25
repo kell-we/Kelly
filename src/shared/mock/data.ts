@@ -311,19 +311,21 @@ export const articles: Article[] = [
   {
     id: "art-11", slug: "how-to-appeal-a-block", serviceId: "s-block",
     title: "How do I appeal a block?",
-    summary: "Start an appeal from the block notice, explain what happened and attach proof. We tell you the decision in the chat, and by email.",
+    summary: "Start an appeal in our chat: give your ad account ID, explain what happened and add proof. You get the decision in the same chat.",
     body: md(
       "An appeal asks for a block to be looked at again. If you believe your account was blocked by mistake, or you've fixed the problem, an appeal is how you get it reviewed. Helping with appeals is part of Ecomdy's agency ad account service: our team and your Account Manager handle it with you.",
       "## Before you appeal",
       "1. **Read the reason** in the block notice. Your appeal should answer that reason directly.\n2. **Fix what you can.** If an ad broke a rule, change or remove it first, so your appeal can show the fix.\n3. **Gather your proof** (see below).",
       "## Send an appeal",
-      "1. Open the block notice on your account.\n2. Click **Appeal**, or chat with us and say you want to appeal.\n3. Explain what happened, in your own words. Short and factual is best: what the ad or product was, and why you believe the block is wrong or what you've changed.\n4. Attach your proof.\n5. Send it.",
+      "1. Click **Appeal a block** on this page, or tell us in the chat that you want to appeal.\n2. Enter your **ad account ID**.\n3. Explain what happened, in your own words. Short and factual is best: what the ad or product was, and why you believe the block is wrong or what you've changed.\n4. Add your proof: pictures or PDF files.\n5. Add your email if you want the decision there too. It's optional.\n6. Click **Send appeal**.",
+      "You can appeal each block **once**, so add all your proof before you send it.",
       "## Good proof",
       "- Screenshots of the ad **before and after** you fixed it\n- Proof you're **allowed to sell** the product or use the brand: a licence, an authorisation letter or a trademark registration\n- **Invoices** from your supplier showing the products are genuine\n- **Receipts** that match your payments, if the block is about payments",
       "Clear, readable files help: make sure names, dates and amounts can be read.",
       "## What happens next",
-      "![Three steps: 1, you send your appeal, answering the block reason with proof. 2, our team checks it and asks in the chat if more is needed. 3, you get the answer in the same chat, and by email if you have left.](figure:appeal-steps \"From appeal to answer.\")",
-      "Our team checks your appeal and replies **in the same chat**. If you've left the chat, you also get the answer **by email**. If we need more information, we'll ask you there.",
+      "![Three steps: 1, you send your appeal, answering the block reason with proof. 2, the team that placed the block checks it and asks in the chat if more is needed. 3, you get the decision in the same chat, and by email if you gave one.](figure:appeal-steps \"From appeal to answer.\")",
+      "The team that placed the block reviews your appeal. Open the chat to see its status and the date you'll get a decision by. The decision comes **in the same chat**, and **by email** if you gave one. If we need more information, we'll ask you in the chat.",
+      "Your chats are saved on this device only, so come back in the same browser to see the decision.",
       "## While you wait",
       "Don't open new ad accounts to run the same ads: if the block was for the ads, they'll be stopped again. If you need help with a campaign in the meantime, ask your Account Manager.",
     ),
@@ -1197,29 +1199,42 @@ export const conversations: Conversation[] = [
 
 export const blocks: AccountBlock[] = [
   {
-    id: "b-1", productId: "p-ads", partnerId: "pt-bright", customerEmail: "chi.le@example.com",
+    id: "b-1", productId: "p-ads", partnerId: "pt-bright", customerEmail: "chi.le@example.com", accountId: "AC-10357",
     reason: "Payment method did not match the account owner.",
     blockedBy: "ecomdy", blockedAt: "2026-12-05T10:00:00Z",
     appealDeadline: null, // TO CONFIRM
   },
   {
-    id: "b-2", productId: "p-wl", partnerId: "pt-nova", customerEmail: "hai.do@example.com",
+    id: "b-2", productId: "p-wl", partnerId: "pt-nova", customerEmail: "hai.do@example.com", accountId: "AC-10473",
     reason: "Invoice overdue by more than 14 days.",
     blockedBy: "partner", blockedAt: "2026-12-04T10:00:00Z",
     appealDeadline: "2026-12-18T10:00:00Z",
   },
   {
-    id: "b-3", productId: "p-ads", partnerId: "pt-bright", customerEmail: "phuong.ly@example.com",
+    id: "b-3", productId: "p-ads", partnerId: "pt-bright", customerEmail: "phuong.ly@example.com", accountId: "AC-10549",
     reason: "Ad spend didn't match the top-ups on the account (possible card fraud).",
     blockedBy: "partner", blockedByAgentId: "a-mai", blockedAt: "2026-12-02T02:00:00Z",
     appealDeadline: "2026-12-16T02:00:00Z",
   },
   // Ecomdy's own customer, blocked by Ecomdy (c-22 appeals it).
   {
-    id: "b-4", productId: "p-ads-manager", partnerId: null, customerEmail: "hung.pham@example.com",
+    id: "b-4", productId: "p-ads-manager", partnerId: null, customerEmail: "hung.pham@example.com", accountId: "AC-20188",
     reason: "Ads broke the rules on misleading health claims.",
     blockedBy: "ecomdy", blockedByAgentId: "a-minh", blockedAt: "2026-12-02T03:00:00Z",
     appealDeadline: "2026-12-16T03:00:00Z",
+  },
+  // Not appealed yet: try the customer appeal form with these IDs (chat/engine.ts DEMO: b-5 gets unblocked, b-6 stays blocked).
+  {
+    id: "b-5", productId: "p-ads-manager", partnerId: null, customerEmail: "linh.cao@example.com", accountId: "AC-10820",
+    reason: "A payment didn't match the account owner.",
+    blockedBy: "ecomdy", blockedByAgentId: "a-minh", blockedAt: "2026-12-21T03:00:00Z",
+    appealDeadline: null, // TO CONFIRM
+  },
+  {
+    id: "b-6", productId: "p-ads-manager", partnerId: null, customerEmail: "dat.ngo@example.com", accountId: "AC-10835",
+    reason: "Ads showed a product that isn't allowed.",
+    blockedBy: "ecomdy", blockedByAgentId: "a-minh", blockedAt: "2026-12-22T03:00:00Z",
+    appealDeadline: null, // TO CONFIRM
   },
 ];
 

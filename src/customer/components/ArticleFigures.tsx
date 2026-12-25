@@ -216,7 +216,7 @@ function AppealChat() {
           </span>
         </div>
         <div className={s.them}>
-          Thanks, we've got your appeal and our team is checking it. We'll reply right here, and by email if you've left.
+          Your appeal is sent. The team that placed the block will review it, and I'll reply in this chat.
         </div>
         <div className={s.typing}><i /><i /><i /></div>
       </div>
