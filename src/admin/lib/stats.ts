@@ -14,7 +14,7 @@ import { chatEvents } from "./chatEvents";
 import { byReplyDue, replyDueText, type InboxRow } from "./requests";
 import { me } from "./me";
 import { isQuestion } from "./store";
-import { businessHoursBetween, endOfToday, startOfWeek } from "./time";
+import { businessHoursBetween, clockText, endOfToday, startOfWeek } from "./time";
 
 export type StatId = "late" | "today" | "mine" | "solved" | "urgent" | "waiting";
 
@@ -83,12 +83,16 @@ export function nextDueNote(rows: InboxRow[], now: Date): string | undefined {
   return r ? `Next in ${replyDueText(r, now).replace(/^Due in /, "")}` : undefined;
 }
 
-/** "Last week: 4": solved from last Monday to this Monday (same solved time as "Solved this week"). */
+/**
+ * "Last week: 0 · All solved: 1" under "Solved this week". Last week = last Monday to this Monday (same solved time).
+ * All solved = every solved row, whenever: the number on Escalated's "All solved" tab. So the card (this week only)
+ * and the tab (any time) can differ, and the note says why.
+ */
 export function lastWeekNote(rows: InboxRow[], solved: Map<ID, Date | null>, now: Date): string {
   const end = startOfWeek(now);
   const start = new Date(end.getTime() - 7 * 86400_000);
   const n = rows.filter((r) => { const at = solved.get(r.id); return r.done && at && at >= start && at < end; }).length;
-  return `Last week: ${n}`;
+  return `Last week: ${n} · All solved: ${rows.filter((r) => r.done).length}`;
 }
 
 /** "Target 4h", or "Target 1–24h" when this side's urgency rules have different reply times. */
@@ -100,12 +104,12 @@ export function targetNote(hours: number[]): string | undefined {
 
 const TZ = "Asia/Ho_Chi_Minh"; // the working clock (UTC+7)
 
-/** "Since 09:05" (today) or "Since 8 Dec": when the oldest of these arrived. */
+/** "Since 9:05 AM" (today) or "Since 8 Dec": when the oldest of these arrived (admin clock, lib/time). */
 export function sinceNote(times: string[], now: Date): string | undefined {
   if (!times.length) return undefined;
   const oldest = new Date(times.reduce((a, b) => (a < b ? a : b)));
   const day = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: TZ });
   return day(oldest) === day(now)
-    ? `Since ${oldest.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ })}`
+    ? `Since ${clockText(oldest)}`
     : `Since ${oldest.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: TZ })}`;
 }

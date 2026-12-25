@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState, type CSSProperties } from "rea
 import { Button } from "@shared/components";
 import { api } from "@shared/api";
 import type { Agent } from "@shared/types";
+import { LockIcon } from "../components/ListCells";
 import { InviteModal } from "../components/InviteModal";
 import { RemoveTeammateModal } from "../components/RemoveTeammateModal";
 import { me } from "../lib/me";
@@ -12,7 +13,8 @@ import { DEFAULT_URGENCY_HOURS, replyHoursOf, scopeOfViewer, setReplyHours, urge
 import { useSession } from "../lib/session";
 import { openRequestsOf, settingsSaved, team as teamActions, useRequestsVersion } from "../lib/store";
 import { leaderOf, sideOfViewer } from "../lib/owners";
-import { useEntrance, usePresent } from "../lib/motion";
+import { useEntrance } from "../lib/motion";
+import { useToast } from "../components/Toasts";
 import s from "./Settings.module.css";
 
 /**
@@ -99,7 +101,7 @@ function SettingsForm() {
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const toast = usePresent(notice); // fades out for 150ms after it's cleared
+  useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removing, setRemoving] = useState<{ agent: Agent; openCount: number | null } | null>(null);
   const [, setTeamTick] = useState(0); // re-render after a local invite
@@ -216,13 +218,6 @@ function SettingsForm() {
         </div>
       </header>
 
-      {toast.item && (
-        <p key={toast.item.text}
-          className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
-          role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
-          {toast.item.kind === "error" && "⚠ "}{toast.item.text}
-        </p>
-      )}
 
       {state.kind === "error" && (
         <div className={s.error} role="alert">
@@ -244,7 +239,8 @@ function SettingsForm() {
               </div>
               <Button variant="secondary" className={s.small} onClick={() => { setNotice(null); setInviteOpen(true); }}>Invite teammate</Button>
             </div>
-            <table className={s.table}>
+            <div className="admin-table-card">
+            <table className={`admin-table ${s.table}`}>
               <caption className="sr-only">Team members</caption>
               <colgroup><col style={{ width: "20%" }} /><col style={{ width: "38%" }} /><col style={{ width: "14%" }} /><col style={{ width: "14%" }} /><col style={{ width: "14%" }} /></colgroup>
               <thead>
@@ -266,6 +262,7 @@ function SettingsForm() {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
 
           {/* 1b. Auto-assign (read-only for now): how every request gets its owner, and who can reassign. */}
@@ -275,7 +272,8 @@ function SettingsForm() {
                 <h2 id="auto-title">Auto-assign</h2>
                 <p className={s.cardNote}>Every new request gets an owner straight away. Nobody has to pick requests.</p>
               </div>
-              <span className={s.tagActive}>On</span>
+              {/* Can't be turned off: a lock and "Always on", not a switch or a pill, so it doesn't look clickable. */}
+              <span className={s.alwaysOn}><LockIcon />Always on</span>
             </div>
             <dl className={s.autoList}>
               <div><dt>Rule</dt><dd>Urgent first, to the least busy person. People who are Away get no new requests.</dd></div>

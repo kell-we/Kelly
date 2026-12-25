@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import type { AccountBlock, Appeal, ID } from "@shared/types";
 import s from "./AppealCard.module.css";
+import { dueDateText } from "../lib/time";
 
 interface AppealCardProps {
   appeal: Appeal;
@@ -12,9 +14,12 @@ interface AppealCardProps {
   nameOf: (agentId: ID | null) => string;
   /** A7e: "Decide by" inside the card (partner A4 keeps it in the top bar). Not shown once decided. */
   decideBy?: { text: string; late: boolean; full: string } | null;
+  /** The decide row, shown right under the proof (Request detail passes it while the appeal is still to decide). */
+  decide?: ReactNode;
 }
 
-const date = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** "2 Dec, 3:00 AM": the admin clock (UTC+7, lib/time), like every other time in the admin. */
+const date = (iso: string) => dueDateText(iso);
 
 function decisionText(a: Appeal, nameOf: (id: ID | null) => string): string | null {
   if (a.status === "unblocked") return `Unblocked by ${nameOf(a.decidedBy)}${a.decidedAt ? ` · ${date(a.decidedAt)}` : ""}`;
@@ -26,7 +31,7 @@ function decisionText(a: Appeal, nameOf: (id: ID | null) => string): string | nu
  * A4 · Appeal section (top of Request detail): the block, the customer's appeal + proof,
  * the decision once made, and earlier appeals on the same block.
  */
-export function AppealCard({ appeal, block, blockedByName, history, nameOf, decideBy }: AppealCardProps) {
+export function AppealCard({ appeal, block, blockedByName, history, nameOf, decideBy, decide }: AppealCardProps) {
   const decision = decisionText(appeal, nameOf);
   return (
     <section className={s.card} aria-labelledby="appeal-title">
@@ -62,6 +67,9 @@ export function AppealCard({ appeal, block, blockedByName, history, nameOf, deci
           </div>
         )}
       </dl>
+
+      {/* "Decide this appeal" (Ask for more info · Keep block · Unblock), right under the proof: read, then decide. */}
+      {decide}
 
       <div className={s.history}>
         <h3 className={s.label}>Appeal history</h3>

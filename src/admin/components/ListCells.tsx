@@ -27,8 +27,9 @@ export function RequestCell({ to, from, title, meta, dot }: {
   );
 }
 
-/** Email, then a small check when it's verified, or the "⚠ not found" tag. */
+/** Email, then a small check when it's verified, or the "⚠ not found" tag. Email is optional: "No email" when none was given. */
 export function EmailCell({ email, verified }: { email: string; verified: boolean }) {
+  if (!email.trim()) return <td><span className={s.tagNone}>No email</span></td>;
   return (
     <td>
       <span className={s.emailLine}>
@@ -57,8 +58,8 @@ export function LockIcon() {
 }
 
 // ---------- Chatbot dot (Inbox) ----------
-export const KNOWLEDGE_YES = "The chatbot can answer this";
-export const KNOWLEDGE_NO = "The chatbot can't answer this";
+export const KNOWLEDGE_YES = "Chatbot can answer this";
+export const KNOWLEDGE_NO = "Chatbot can't answer this";
 
 /**
  * Small dot before a request title (lib/requestInfo chatbotCanAnswer): filled green = the chatbot can answer,

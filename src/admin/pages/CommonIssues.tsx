@@ -4,12 +4,14 @@ import { Button } from "@shared/components";
 import type { IssueType } from "@shared/types";
 import { AnswerModal } from "../components/AnswerModal";
 import { Dropdown } from "../components/Dropdown";
+import { LockIcon } from "../components/ListCells";
 import { StatCards, StatCardsLoading, statIcons } from "../components/StatCards";
 import { isPeriod, loadCommonIssues, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
 import { library } from "../lib/library";
 import { basePath, me } from "../lib/me";
 import { useRequestsVersion } from "../lib/store";
-import { useEntrance, usePresent, useSwapFade } from "../lib/motion";
+import { useEntrance, useSwapFade } from "../lib/motion";
+import { useToast } from "../components/Toasts";
 import s from "./Inbox.module.css";
 import c from "./CommonIssues.module.css";
 
@@ -30,8 +32,13 @@ type State = { kind: "loading" } | { kind: "error"; message: string; period: Per
 /** What the modal is answering: a topic in the table. */
 interface Writing { question: string; issueType: IssueType | null }
 
-/** Under this share the chatbot needs an answer: "Add to Chatbot knowledge". At 50% or more: "Covered". */
-const COVERED_FROM = 0.5;
+/**
+ * One rule for every row: the chatbot answered 70% or more = "Covered"; under 70% = "Add to Chatbot knowledge".
+ * Judged on the same whole % the row shows, so a row that reads "70%" is always Covered.
+ */
+const COVERED_FROM_PCT = 70;
+const pctOf = (rate: number) => Math.round(rate * 100);
+const isCovered = (rate: number) => pctOf(rate) >= COVERED_FROM_PCT;
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 
@@ -42,7 +49,8 @@ export function CommonIssues() {
   const [writing, setWriting] = useState<Writing | null>(null);
   /** The toast after adding: "Added to Chatbot knowledge · View" (View opens the new answer). */
   const [notice, setNotice] = useState<{ answerId: string } | null>(null);
-  const toast = usePresent(notice); // fades out for 150ms after it's cleared
+  // components/Toasts: 4s, pause on hover, × to close; "View" opens the new answer in Chatbot knowledge.
+  useToast(notice, (n) => ({ kind: "ok", content: <>Added to Chatbot knowledge · <Link to={`${basePath()}/library?highlight=${n.answerId}`}>View</Link></> }));
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -120,11 +128,6 @@ export function CommonIssues() {
       )}
 
       <section className={s.panel} aria-label="Common issues">
-        {toast.item && (
-          <p key={toast.item.answerId} className={`${s.noticeOk} ${toast.leaving ? "motion-leave" : "motion-toast"}`} role={toast.leaving ? undefined : "status"}>
-            Added to Chatbot knowledge · <Link to={`${basePath()}/library?highlight=${toast.item.answerId}`} className={c.toastLink}>View</Link>
-          </p>
-        )}
 
         {shown.kind === "error" && (
           <div className={s.error} role="alert">
@@ -143,25 +146,25 @@ export function CommonIssues() {
         )}
 
         {data && rows.length > 0 && (
-          <div className={s.card}>
-            <table className={`${s.table} ${c.table}`}>
+          <div className={`admin-table-card ${s.card}`}>
+            <table className={`admin-table ${s.table} ${c.table}`}>
               <caption className="sr-only">Common issues {periodLabel}, across all partners and Ecomdy's own customers. Most requests first.</caption>
               <Head />
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
-                  <tr key={r.id} className={c.hoverRow}>
+                  <tr key={r.id} className={`admin-table-hover ${c.hoverRow}`}>
                     <TopicCell topic={r.topic} product={r.product} />
                     <td className={c.num}>{r.requests}</td>
                     <td>{askedBy(r.partnersAsking)}</td>
                     <td><BotShare rate={r.botRate} /></td>
                     <td className={c.action}>
-                      {r.botRate < COVERED_FROM ? (
-                        <Button variant="secondary" className={s.small} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
+                      {!isCovered(r.botRate) ? (
+                        <Button variant="link" className={c.addLink} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
                           onClick={() => { setNotice(null); setWriting({ question: r.question, issueType: r.issueType }); }}>
                           Add to Chatbot knowledge
                         </Button>
                       ) : (
-                        <span className={c.covered} title="The chatbot already answers most of these.">Covered</span>
+                        <span className={c.covered} title={`The chatbot answers ${COVERED_FROM_PCT}% or more of these.`}>Covered</span>
                       )}
                     </td>
                   </tr>
@@ -171,7 +174,9 @@ export function CommonIssues() {
           </div>
         )}
 
-        <p className={c.privacy}>Requests from partners and Ecomdy's own customers. Topics and counts only.</p>
+        <p className="admin-table-note">
+          Covered = the chatbot answers {COVERED_FROM_PCT}% or more. <LockIcon />Topics and counts only, from partners and Ecomdy's own customers.
+        </p>
       </section>
 
       <AnswerModal
@@ -220,7 +225,7 @@ const askedBy = (n: number) => (n === 0 ? "Ecomdy customers" : `${n} ${n === 1 ?
 
 /** "62%" + a small bar in the main colour. One colour for every value: no good/bad traffic lights. */
 function BotShare({ rate }: { rate: number }) {
-  const pct = Math.round(rate * 100);
+  const pct = pctOf(rate);
   return (
     <span className={c.share}>
       <span className={c.shareValue}>{pct}%</span>
@@ -231,8 +236,8 @@ function BotShare({ rate }: { rate: number }) {
 
 function LoadingTable() {
   return (
-    <div className={s.card}>
-      <table className={`${s.table} ${c.table}`} aria-busy="true">
+    <div className={`admin-table-card ${s.card}`}>
+      <table className={`admin-table ${s.table} ${c.table}`} aria-busy="true">
         <caption className="sr-only">Loading common issues…</caption>
         <Head />
         <tbody aria-hidden="true">

@@ -9,7 +9,7 @@
   --ov-lighter: color-mix(in srgb, var(--color-main) 82%, #ffffff);      /* ≈ #4F4BD6 */
 }
 
-/* ---------- Welcome banner: ~180px, soft indigo gradient, 2 flat circles behind the card (no blur) ---------- */
+/* ---------- Welcome banner: ~180px, soft indigo gradient, a faint pattern of UI shapes on the right (no blur) ---------- */
 .banner {
   position: relative;
   overflow: hidden;
@@ -19,88 +19,105 @@
   column-gap: var(--space-6);
   min-height: 180px;
   box-sizing: border-box;
-  padding: 24px 48px 24px 40px;
+  padding: var(--space-6) var(--space-8);
   border-radius: 16px;
   background: linear-gradient(120deg, var(--color-main) 0%, var(--ov-lighter) 100%);
   color: #ffffff;
   container-type: inline-size;
 }
-.circle { position: absolute; border-radius: 50%; pointer-events: none; }
-.circleLight { top: -70px; right: 40px; width: 240px; height: 240px; background: color-mix(in srgb, var(--color-main) 60%, #ffffff); opacity: 0.45; }
-.circleDark { right: 230px; bottom: -110px; width: 200px; height: 200px; background: color-mix(in srgb, var(--color-main) 75%, #000000); opacity: 0.35; }
+
+/* Right side, behind the card: flat UI shapes in white at 6–12% (BannerPattern). Pinned to the right edge, centred. */
+.pattern { position: absolute; top: 50%; right: 0; width: 560px; height: 180px; transform: translateY(-50%); pointer-events: none; }
 
 /* Left: date (small) · greeting · the urgent line. */
-.bannerText { position: relative; display: grid; gap: 6px; min-width: 0; }
+.bannerText { position: relative; display: grid; gap: var(--space-2); min-width: 0; }
 .date { margin: 0; color: color-mix(in srgb, var(--color-main) 20%, #ffffff); font: 500 12px / 1.4 var(--font-body); }
 .welcome { margin: 0; color: #ffffff; font: 700 32px / 1.15 var(--font-heading); }
 .sub { margin: 0; color: #ffffff; font: 400 15px / 1.4 var(--font-body); }
+/* Under the urgent line: a white pill link (40px, the button height) to your urgent requests. */
+.urgentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  min-height: 40px;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-round);
+  background: #ffffff;
+  color: var(--color-main);
+  font: 600 var(--admin-body) / 1 var(--font-body);
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.urgentLink:hover { background: var(--color-main-light); }
+.urgentLink:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .subLoading { display: block; width: 280px; max-width: 100%; height: 14px; margin-top: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.25); animation: shimmer 1.2s ease-in-out infinite; }
-@media (max-width: 899px) { .banner { padding: 24px; } .welcome { font-size: 26px; } }
+/* Narrow screens: no decoration, so nothing sits behind the text or the button. */
+@media (max-width: 1099px) { .pattern { display: none; } }
+@media (max-width: 899px) { .banner { padding: var(--space-6); } .welcome { font-size: 26px; } }
 
-/* ---------- Your rating: one flip card (front = this month, back = last month) ---------- */
-.rateCard { position: relative; width: 300px; }
-/* The tilt lives on this wrapper, the flip on .flipper inside, so they don't fight. Hover / flipped: straight. */
-.tilt { position: relative; transform: rotate(-3deg); perspective: 1000px; border-radius: 16px; transition: transform 200ms ease; }
-.flipped .tilt { transform: rotate(0deg); }
-@media (hover: hover) { .rateCard:hover .tilt { transform: rotate(0deg); } }
+/* ---------- Your rating: one flip card (front = this month, back = last month), straight at rest ---------- */
+.rateCard { position: relative; z-index: 1; width: 300px; }
+/* Wrapper for the focus ring and the 3D perspective; the flip lives on .flipper inside. No rotation at rest. */
+.tilt { position: relative; perspective: 1000px; border-radius: var(--radius-card); }
+/* Both faces share one grid cell, so the card is as tall as its content. Flip: 0.5s, as before. */
 .flipper {
   position: relative;
-  display: block;
-  height: 128px;
-  border-radius: 16px;
+  display: grid;
+  border-radius: var(--radius-card);
   cursor: pointer;
   transform-style: preserve-3d;
   transition: transform 0.5s ease;
   outline: none;
 }
 .flipped .flipper { transform: rotateY(180deg); }
-.tilt:has(.flipper:focus-visible) { outline: 2px solid #ffffff; outline-offset: 3px; }
-/* Both faces: opaque, same size, a light shadow; the hidden side never shows (backface hidden). */
+.tilt:has(.flipper:focus-visible) { outline: 2px solid #ffffff; outline-offset: 4px; }
+/* Both faces: opaque, same size, a soft shadow; the hidden side never shows (backface hidden). */
 .face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
   box-sizing: border-box;
-  border-radius: 16px;
-  box-shadow: 0 6px 16px rgb(17 24 39 / 0.14);
-  color: #1f2937;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px rgb(17 24 39 / 0.12), 0 2px 6px rgb(17 24 39 / 0.06);
+  color: var(--color-text);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
-.faceFront { display: grid; align-content: center; gap: 10px; padding: 16px 18px; background: #ffffff; }
-.faceBack { display: grid; align-content: center; gap: 6px; padding: 16px 20px; background: #eeeefc; transform: rotateY(180deg); }
+.faceFront { display: grid; align-content: center; gap: var(--space-3); background: var(--color-card); }
+/* Pre-turned 180deg: when the card flips, it turns back to face you, so its text is never mirrored. */
+.faceBack { display: grid; align-content: center; gap: var(--space-2); background: var(--color-main-light); transform: rotateY(180deg); }
 
 /* Front: star dot · "4.6 / 5  +0.2" over the label; a thin divider; "You helped 38 customers". */
 .frontTop { display: flex; align-items: center; gap: var(--space-3); }
-.starDot { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #2f2bc6; color: #ffffff; }
-.frontText { display: grid; gap: 4px; min-width: 0; }
-.ratingLine { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.bigRating { color: #1f2937; font: 700 28px / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
-.outOf { color: #6b7280; font: 600 14px / 1 var(--font-body); }
-.rateLabel { color: #6b7280; font: 400 12px / 1.3 var(--font-body); }
-.change { margin-left: 4px; font: 700 14px / 1 var(--font-body); font-variant-numeric: tabular-nums; }
-.changeUp { color: #15803d; }
-.changeDown { color: #b91c1c; }
-.changeSame { color: #6b7280; }
-.helped { padding-top: 10px; border-top: 1px solid #e5e7eb; color: #1f2937; font: 500 13px / 1.3 var(--font-body); }
+.starDot { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--color-main); color: #ffffff; }
+.frontText { display: grid; gap: var(--space-1); min-width: 0; }
+.ratingLine { display: flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; }
+.bigRating { color: var(--color-text); font: 700 28px / 1 var(--font-heading); font-variant-numeric: tabular-nums; }
+.outOf { color: var(--color-text-secondary-white); font: 600 14px / 1 var(--font-body); }
+.rateLabel { color: var(--color-text-secondary-white); font: 500 12px / 1.3 var(--font-body); }
+.change { margin-left: var(--space-1); font: 700 14px / 1 var(--font-body); font-variant-numeric: tabular-nums; }
+.changeUp { color: var(--status-solved-text); }
+.changeDown { color: var(--late-text); }
+.changeSame { color: var(--color-text-secondary-white); }
+.helped { padding-top: var(--space-3); border-top: 1px solid #e5e7eb; color: var(--color-text); font: 500 14px / 1.3 var(--font-body); }
 
 /* Back: "Last month" over "4.4 · helped 41 customers". */
-.backTitle { color: #2f2bc6; font: 600 12px / 1.3 var(--font-body); text-transform: uppercase; letter-spacing: 0.04em; }
-.backValue { color: #1f2937; font: 600 16px / 1.4 var(--font-body); font-variant-numeric: tabular-nums; }
+.backTitle { color: var(--color-main); font: 600 12px / 1.3 var(--font-body); text-transform: uppercase; letter-spacing: 0.04em; }
+.backValue { color: var(--color-text); font: 600 16px / 1.4 var(--font-body); font-variant-numeric: tabular-nums; }
 
-/* Reduced motion: no tilt, no flip. The faces just swap (theme.css turns transitions off). */
+/* Reduced motion: no flip. The faces just swap (theme.css turns transitions off). */
 @media (prefers-reduced-motion: reduce) {
-  .tilt, .flipped .tilt, .rateCard:hover .tilt { transform: none; }
   .flipper, .flipped .flipper { transform: none; }
   .faceBack { transform: none; visibility: hidden; }
   .flipped .faceBack { visibility: visible; }
   .flipped .faceFront { visibility: hidden; }
 }
 
-/* Narrow banner (small screen, or the sidebar open on a laptop): the card goes under the text, no tilt. */
+/* Narrow banner (small screen, or the sidebar open on a laptop): the card goes under the text. */
 @container (max-width: 760px) {
   .bannerText, .rateCard { grid-column: 1 / -1; }
   .rateCard { margin-top: var(--space-4); }
-  .tilt { transform: none; }
 }
 @container (max-width: 360px) { .rateCard { width: 100%; } }
 
@@ -160,7 +177,7 @@
 /* Axis labels are plain text: not selectable. */
 .chart { display: block; user-select: none; pointer-events: none; }
 .grid { stroke: #f3f4f6; }
-.axis { fill: #6b7280; }
+.axis { fill: #4b5563; }
 .dayToday { fill: #1f2937; }
 .dayHighlight { fill: #f9fafb; }
 .barNew { fill: var(--color-main); }
@@ -214,6 +231,8 @@
 .attTitle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .attId { overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; }
 .attMuted { color: var(--color-text-secondary); }
+/* Reply due, right-aligned (the Inbox's column): grey "Due in …" / "Paused", red bold "Late by …". */
+.attentionTable td.attDue { padding-left: var(--space-4); color: #6b7280; text-align: right; }
 
 /* ---------- Loading / error ---------- */
 .greyRow { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 20px; margin: 10px 0; border-radius: 4px; background: var(--color-border); }
@@ -235,4 +254,4 @@
 
 /* "This week" chart: the date range next to the title, in grey; days after today in light grey. */
 .chartRange { margin-left: var(--space-2); color: #6b7280; font: 400 var(--admin-body) / 1 var(--font-body); }
-.dayFuture { fill: #b6bcc6; }
+.dayFuture { fill: #6b7280; }

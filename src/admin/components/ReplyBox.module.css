@@ -3,18 +3,20 @@
 .box {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   --color-text-secondary: var(--color-text-secondary-white);
 }
-.noteMode { background: var(--color-note); border-color: var(--color-note-border); --color-text-secondary: var(--color-text-secondary-tint); }
+
+/* Top row: the Reply / Internal note toggle, then where it goes ("Sends to…" / "🔒 Internal note…"). */
+.topRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 
 /* Reply / Internal note toggle (segmented). */
 .toggle {
   display: inline-flex;
-  justify-self: start;
+  flex: none;
   padding: 2px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-round);
@@ -33,6 +35,8 @@
 }
 .toggleButton[aria-pressed="true"] { background: var(--color-card); color: var(--color-main); font-weight: 600; box-shadow: 0 1px 2px rgb(17 24 39 / 0.08); --color-text-secondary: var(--color-text-secondary-white); }
 .toggleButton:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Selected "Internal note": the note's yellow-brown, not the main colour, so it never looks like Reply. */
+.noteToggle[aria-pressed="true"] { color: var(--color-note-label); box-shadow: inset 0 0 0 1px var(--color-note-border), 0 1px 2px rgb(17 24 39 / 0.08); }
 
 .reason { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-body); }
 
@@ -40,7 +44,8 @@
 .textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 88px;
+  min-height: 64px; /* 2 lines: keeps the chat above it tall enough on a 900px-high screen */
+  max-height: 40vh; /* it can be dragged taller, but never past this */
   padding: var(--space-3);
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
@@ -53,6 +58,9 @@
 .textarea::placeholder { color: var(--color-text-secondary); }
 .textarea:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
 .textarea[aria-invalid="true"] { border-color: var(--color-text); }
+/* Note mode: a 3px yellow left edge on the box (the padding drops 2px, so the text doesn't move). */
+.noteText { border-left: 3px solid var(--color-note-edge); padding-left: calc(var(--space-3) - 2px); }
+.noteText:focus { border-left-color: var(--color-note-edge); }
 
 /* "/" saved replies: opens ABOVE the box (it sits at the bottom of the page). */
 .menu {
@@ -96,7 +104,8 @@
 }
 .menuEmpty { margin: 0; padding: var(--space-2) 12px; color: var(--color-text-secondary); }
 
-.error { margin: 0; color: var(--color-text); font-size: var(--admin-body); font-weight: 600; }
+/* In the footer, next to the buttons: same line, so the box keeps its height. */
+.error { margin: 0; color: var(--color-text); font-size: var(--admin-small); font-weight: 600; min-width: 0; flex: 1 1 200px; }
 
 .footer {
   display: flex;
@@ -105,5 +114,9 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
-.hint { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
+/* The line above the box: where it goes. Same height in both modes (one 18px line). */
+.hint, .noteLabel, .footerNote { margin: 0; font: 400 var(--admin-small) / 18px var(--font-body); }
+.footerNote { flex: 1 1 200px; min-width: 0; color: var(--color-text-secondary); }
+.hint { color: var(--color-text-secondary); }
+.noteLabel { color: var(--color-note-label); font-weight: 600; }
 .buttons { display: flex; gap: var(--space-2); }

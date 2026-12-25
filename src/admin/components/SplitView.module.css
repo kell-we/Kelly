@@ -139,8 +139,9 @@
 .meta { overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; white-space: nowrap; }
 /* Inbox: the chatbot knowledge dot before the title. */
 .titleLine { display: flex; align-items: center; gap: 8px; min-width: 0; }
-/* #id · product, then the urgency pill. */
+/* #id · product, then the urgency (dot + word). */
 .metaLine { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.metaAfter { display: inline-flex; flex: none; }
 
 /* Right column: pill over reply due, 6px apart, right-aligned, centred on the 2 text lines (12px from them: .option gap). */
 /* Ecomdy Escalated: the reason in place of the repeated Escalated pill. Pill height, so rows don't change. */
@@ -180,7 +181,8 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.tileValue .latePill { padding: 2px var(--space-3); font-size: 16px; line-height: 1.4; }
+/* Wraps inside the white pill rather than running out of it onto the main colour ("Late by 13 working days"). */
+.tileValue .latePill { max-width: 100%; box-sizing: border-box; padding: 2px var(--space-3); border-radius: 12px; font-size: 16px; line-height: 1.4; white-space: normal; }
 .tileValue .latePill .warn { width: 16px; height: 16px; }
 
 /* ---------- Right preview (the bold panel) ---------- */

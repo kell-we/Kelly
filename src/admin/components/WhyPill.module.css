@@ -8,5 +8,6 @@
 }
 .partner { background: var(--status-escalated-bg); color: var(--status-escalated-text); }
 /* Plain text version (Escalated list). */
-.text { color: #6b7280; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
+/* Wraps between words in a narrow column rather than spilling into the next one. */
+.text { color: #6b7280; font: 400 var(--admin-small) / 18px var(--font-body); }
 .auto { background: var(--status-open-bg); color: var(--status-open-text); --color-text-secondary: var(--color-text-secondary-tint); }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@shared/components";
 import type { AdminViewer } from "@shared/types";
 import { Dropdown } from "./Dropdown";
@@ -7,6 +7,7 @@ import {
   BOT_DISPLAY_NAME, QUESTION_LIMIT_MAX, QUESTION_LIMIT_MIN, chatbotSettingsErrors, getChatbotSettings, handOverLabels,
   saveChatbotSettings, type AskEmailWhen, type ChatbotSettings, type ChatbotTone,
 } from "../lib/settings";
+import { useToast } from "./Toasts";
 import s from "./ChatbotSettings.module.css";
 
 /**
@@ -28,12 +29,8 @@ export function useChatbotSettingsForm(viewer: AdminViewer) {
   const [showErrors, setShowErrors] = useState(false);
   const [savedToast, setSavedToast] = useState(0); // 0 = hidden; else a key, so a second save restarts it
 
-  // Hide "Saved" after 2 seconds.
-  useEffect(() => {
-    if (!savedToast) return;
-    const t = window.setTimeout(() => setSavedToast(0), 2000);
-    return () => window.clearTimeout(t);
-  }, [savedToast]);
+  // "Saved" shows in the shared toast stack (components/Toasts): 4s, pause on hover, × to close.
+  useToast(savedToast || null, () => ({ kind: "ok", content: "Saved" }));
 
   const current: ChatbotSettings = { ...draft, questionLimit: /^\d+$/.test(limitText.trim()) ? Number(limitText) : NaN };
   const errors = chatbotSettingsErrors(current);
@@ -175,9 +172,6 @@ export function ChatbotSettingsCards({ form, canEdit }: { form: ChatbotSettingsF
             <Button onClick={form.save}>Save changes</Button>
           </div>
         </div>
-      )}
-      {form.savedToast > 0 && !form.changed && (
-        <p key={form.savedToast} className={`${s.savedToast} motion-toast`} role="status">✓ Saved</p>
       )}
     </div>
   );

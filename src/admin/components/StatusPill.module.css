@@ -1,4 +1,5 @@
 /* Status pills: fully round, colours from ../theme.css. */
+/* Always one line: tables and lists use the short labels (StatusPill.tsx), so the pill fits its column. */
 .pill {
   display: inline-block;
   padding: 0 var(--space-3);

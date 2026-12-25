@@ -21,6 +21,7 @@
   --sidebar-w: 72px;
   transition-delay: 120ms; /* closing: after the labels have faded */
 }
+.collapsed .topbar { transition-delay: 120ms; }
 
 /* ---------- Sidebar ---------- */
 .sidebar {
@@ -230,11 +231,29 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   transform: translate(0, -50%);
   transition-delay: 0s;
 }
+/* Hidden after a scroll or once the mouse leaves the sidebar, until the next hover or Tab (Shell tipsOff). */
+.tipsOff .tip, .tipsOff .collapseTip { visibility: hidden !important; opacity: 0 !important; transition: none; }
 
 /* ---------- Header bar ---------- */
-.main { display: flex; flex-direction: column; min-width: 0; }
+/* The header is fixed (below), so the page column starts 64px down to leave room for it. */
+.main { display: flex; flex-direction: column; min-width: 0; padding-top: 64px; }
 
+/*
+ * Fixed at the top on every admin page, partner and Ecomdy: the page scrolls under it. Fixed, not sticky, so no
+ * parent (overflow, height, scroll container) can ever make it scroll away. It starts at the sidebar's edge and
+ * follows the sidebar's width change (same 250ms; after the labels when closing, like .shell).
+ * Solid white, a hairline + a soft shadow so nothing shows through. Above the page (the request composer is z 10),
+ * below the sidebar (20, its tooltips) and dialogs (top layer).
+ */
 .topbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: var(--sidebar-w);
+  z-index: 15;
+  box-sizing: border-box;
+  transition: left 250ms ease-in-out 0ms;
+  box-shadow: 0 1px 3px rgb(17 24 39 / 0.06);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -250,31 +269,50 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   position: relative;
   flex: 0 1 400px;
 }
-/* Pill like the filter chips (36px, fully round, white). The edge stays #858C97 (3:1): it's a text field. */
+/* Grey fill, no border at rest; white with a main-colour edge and a soft glow when focused. Same on both sides. */
 .searchIcon {
   position: absolute;
-  left: var(--space-4);
+  left: var(--space-3);
   top: 50%;
   transform: translateY(-50%);
-  color: #4b5563;
+  color: #6b7280;
   pointer-events: none;
 }
 .searchInput {
   box-sizing: border-box;
   width: 100%;
-  height: 36px;
-  padding: 0 var(--space-4) 0 calc(var(--space-4) + 16px + var(--space-2)); /* 16px · icon 16px · 8px gap */
-  border: 1px solid var(--color-control-border);
-  border-radius: 999px;
-  background: var(--color-card);
+  height: 40px;
+  /* 12px · icon 16px · 8px gap … text … room for the "Ctrl K" chip */
+  padding: 0 calc(var(--space-3) + 48px) 0 calc(var(--space-3) + 16px + var(--space-2));
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f3f4f6;
   color: #1f2937;
   font: 400 var(--admin-body) / 20px var(--font-body);
-  transition: border-color var(--motion-fast) var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
-.searchInput::placeholder { color: #6b7280; opacity: 1; }
-.searchInput:hover { border-color: #6b7280; }
-/* 2px main-colour edge = the 1px border + a 1px inset ring, so nothing moves. */
-.searchInput:focus { outline: none; border-color: var(--color-main); box-shadow: inset 0 0 0 1px var(--color-main); }
+.searchInput::placeholder { color: #9ca3af; opacity: 1; }
+.searchInput:hover { background: #e5e7eb; }
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none;
+  background: var(--color-card);
+  border-color: var(--color-main);
+  box-shadow: 0 0 0 3px var(--color-main-light);
+}
+.searchKbd {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-card);
+  color: #6b7280;
+  font: 500 12px / 18px var(--font-body);
+  pointer-events: none;
+}
 
 .page {
   padding: var(--space-8);
@@ -290,4 +328,4 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 .signInFade .sidebar, .signInFade .topbar { animation: shell-fade-in var(--motion-slow, 250ms) var(--ease-out) backwards; }
 
 /* Top bar, right side: the notifications bell, then the user menu. */
-.topRight { display: flex; align-items: center; gap: var(--space-2); }
+.topRight { display: flex; flex: none; align-items: center; gap: var(--space-2); }

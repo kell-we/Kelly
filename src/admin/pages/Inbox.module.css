@@ -65,68 +65,36 @@
 
 .panel { display: grid; gap: var(--space-3); }
 
-/* ---------- Table card ---------- */
-.card {
-  overflow: hidden;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  --color-text-secondary: var(--color-text-secondary-white);
-}
+/* ---------- Table card: the shared .admin-table-card (../table.css) ---------- */
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: var(--admin-body);
-}
-/* Escalated and Appeals: Request, Customer email, Product, Status, Owner, Reply due. */
+/* Look: the shared admin table (../table.css: .admin-table-card / .admin-table / .admin-table-row / .admin-table-footer).
+   This file only sets the list pages' column widths and cell content. */
+/*
+ * Request, Customer email, Product, Status, Owner, Reply due. The last column (Reply due / Decide by) has a fixed
+ * width so "Replied 10:59 AM" (115px) always fits on one line; a long "Late by 13 working days" wraps once, between
+ * words. The cell's 16px padding each side comes on top. The other columns are percentages: they share what's left.
+ */
+/* 168px from about 1300px wide (the longest "Late by 13 working days" fits on one line), down to 120px at 1024. */
+.table { --due-col: clamp(152px, 13vw, 176px); --urgency-col: 96px; }
 .table th:nth-child(1) { width: 28%; }
 .table th:nth-child(2) { width: 22%; }
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
 .table th:nth-child(5) { width: 12%; }
-.table th:nth-child(6) { width: 12%; }
 /* Inbox: Urgency first, then the same six. */
-.withUrgency th:nth-child(1) { width: 8%; }
+.withUrgency th:nth-child(1) { width: var(--urgency-col); }
 .withUrgency th:nth-child(2) { width: 24%; }
-.withUrgency th:nth-child(3) { width: 20%; }
-.withUrgency th:nth-child(4) { width: 12%; }
-.withUrgency th:nth-child(5) { width: 15%; }
+.withUrgency th:nth-child(3) { width: 15%; }
+.withUrgency th:nth-child(4) { width: 11%; }
+.withUrgency th:nth-child(5) { width: 18%; }
 .withUrgency th:nth-child(6) { width: 11%; }
-.withUrgency th:nth-child(7) { width: 10%; }
+.withUrgency th:nth-child(7) { width: var(--due-col); }
 .urgencyCell { white-space: nowrap; }
 
-.table th {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-page);
-  color: var(--color-text-secondary);
-  font: 500 var(--admin-small) / 1.3 var(--font-body);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  text-align: left;
-  --color-text-secondary: var(--color-text-secondary-tint);
-}
-.table td {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.table tbody tr:last-child td { border-bottom: 0; }
-
-.row { cursor: pointer; }
-.row td { transition: background-color var(--motion-fast) var(--ease-out); }
-.row td:first-child { border-left: 4px solid transparent; }
-.row:hover td { background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
-
-/* Late: light red row, red left border, bold red late text. Red is only for late. */
-.late td,
-.late:hover td { background: var(--late-bg); --color-text-secondary: var(--color-text-secondary-tint); }
-.late td:first-child { border-left-color: var(--late-border); }
+/* Late: red bold "Late by" text only (and the "Very late" badge). Rows are never tinted. */
 .lateText { color: var(--late-text); font-weight: 700; }
 
-.solvedRow td { color: var(--color-text-secondary); }
+.solvedRow td { color: #6b7280; }
 
 .requestCell { overflow: hidden; }
 .requestTitle {
@@ -157,6 +125,16 @@
 }
 .tagVerified { background: var(--tag-verified-bg); color: var(--tag-verified-text); }
 .tagMissing { background: var(--tag-missing-bg); color: var(--tag-missing-text); --color-text-secondary: var(--color-text-secondary-tint); }
+/* Email is optional: the customer gave none. Outline only, so it doesn't read like "not found". */
+.tagNone {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-round);
+  color: var(--tag-missing-text);
+  font: 500 var(--admin-small) / 18px var(--font-body);
+  white-space: nowrap;
+}
 
 /* Status pills: see components/StatusPill. */
 
@@ -172,20 +150,13 @@
 
 /* "Due in 3h" stays grey; only late is red. */
 /* Wraps at a space when the column is narrow (1024 wide), instead of spilling out of the row. */
-.due { color: var(--color-text-secondary); overflow-wrap: break-word; }
+/* Wraps only between words (never mid-word); the column fits "Replied 10:59 AM" on one line. */
+.due { color: var(--color-text-secondary); overflow-wrap: normal; }
+.listPage .table td.due { overflow-wrap: normal; }
+/* "Very late" badge above the due text (Inbox, Escalated, Appeals). */
+.dueStack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 
-/* ---------- Footer ---------- */
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: var(--admin-small);
-}
+/* ---------- Footer: the shared .admin-table-footer (../table.css) ---------- */
 .pager { display: flex; align-items: center; gap: var(--space-2); }
 
 /* ---------- States ---------- */
@@ -211,14 +182,6 @@
 .empty { border: 1px dashed var(--color-border); color: var(--color-text-secondary); }
 .error { border: 1px solid var(--color-border); color: var(--color-text); }
 
-.noticeOk, .noticeError {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  font-size: var(--admin-body);
-}
-.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
-.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
 
 /* =====================================================================
  * List pages, dashboard style (Inbox, Ecomdy Inbox, Escalated, Appeals).
@@ -234,23 +197,15 @@
 .titleBlock { display: grid; gap: var(--space-1); min-width: 0; }
 .listPage .header h1 { font: 700 32px / 1.2 var(--font-heading); color: var(--color-text); }
 .subtitle { margin: 0; color: var(--color-text-secondary-tint); font-size: 15px; line-height: 1.4; }
-.privacyLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--color-text-secondary-tint);
-  font-size: var(--admin-body);
-}
 .lockIcon { flex: none; }
-.privacyLink { color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 4px; }
+.privacyLink { margin-left: 6px; color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 4px; }
 .privacyLink:hover { text-decoration: underline; }
 .privacyLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Chips sit level with the title (38px line vs 36px chip). */
 /* If the chips don't fit next to the title (a long product name), they wrap onto a new row; nothing spills. */
-.listPage .titleBlock { flex: 0 1 auto; min-width: 220px; }
-.listPage .filters { flex: 0 1 auto; min-width: 0; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
+.listPage .titleBlock { flex: 1 1 auto; min-width: 220px; }
+/* Filters stay on one row (from 1280px up next to the title, which wraps its own lines instead). */
+.listPage .filters { flex: none; flex-wrap: nowrap; min-width: 0; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
 @media (max-width: 1099px) {
   .listPage .header { flex-direction: column; }
   .listPage .filters { justify-content: flex-start; margin-top: 0; }
@@ -259,46 +214,11 @@
 /* ---------- Tabs: the base .tabs / .tab / .count above (same look as Chatbot knowledge). Only a keyboard ring added. ---------- */
 .listPage .tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* ---------- Table: no box; each row a white rounded strip ---------- */
-.listPage .card {
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  --color-text-secondary: var(--color-text-secondary-tint);
-}
-.listPage .table {
-  border-collapse: separate;
-  border-spacing: 0 8px;
-  margin-top: -8px; /* the spacing above the header row */
-}
-/* Header: small, normal case, on the page background. #4B5563 (not #6B7280): the page is tinted (theme contrast rule). */
-.listPage .table th {
-  padding: 0 var(--space-4);
-  border: 0;
-  background: none;
-  color: var(--color-text-secondary-tint);
-  font: 500 var(--admin-small) / 1.3 var(--font-body);
-  text-transform: none;
-  letter-spacing: 0;
-}
-.listPage .table td {
-  overflow-wrap: break-word; /* a long name breaks inside its cell rather than spilling into the next one */
-  height: 64px;
-  box-sizing: border-box;
-  padding: 0 var(--space-4);
-  border: 0;
-  background: var(--color-card);
-  transition: background-color var(--motion-fast) var(--ease-out);
-  --color-text-secondary: var(--color-text-secondary-white);
-}
-.listPage .table td:first-child { border-radius: 12px 0 0 12px; }
-.listPage .table td:last-child { border-radius: 0 12px 12px 0; }
-.listPage .row td:first-child { border-left: 0; }
-.listPage .row:hover td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
-/* Late: soft red row, no side bar. "Late by 3h" stays red with the icon. */
-.listPage .late td,
-.listPage .late:hover td { background: var(--late-bg); --color-text-secondary: var(--color-text-secondary-tint); }
+/* ---------- Table: the shared admin table (../table.css). Cells may break long words rather than spill. ---------- */
+/* Short text may use 2 lines, which still fits the 56px row (2 × 20px), so every row stays the same height.
+   Emails and titles end in "…" on their own line. Urgency and Reply due never wrap. */
+.listPage .table td { overflow: hidden; overflow-wrap: normal; }
+.listPage .table td.urgencyCell { white-space: nowrap; }
 
 /* Request cell: title + #id (no letter tile). */
 .requestText { display: grid; min-width: 0; }
@@ -309,13 +229,11 @@
 .emailLine .email { min-width: 0; }
 .verified { display: inline-grid; flex: none; place-items: center; color: var(--tag-verified-text); }
 
-/* Footer under the list, on the page background. */
-.listPage .footer { padding: 0 var(--space-1); border: 0; color: var(--color-text-secondary-tint); }
 .footerRight { display: flex; align-items: center; gap: var(--space-2); }
 
 /* Below 720px: the table scrolls inside its own area, not the page. */
 @media (max-width: 719px) {
-  .listPage .card { overflow-x: auto; }
+  .listPage .card.admin-table-card { overflow-x: auto; }
   .listPage .table { min-width: 880px; }
 }
 /* Line lock icon (not the emoji, which brings its own colours). */
@@ -345,7 +263,11 @@
   height: 9px;
   border-radius: 50%;
   outline: none;
+  position: relative;
+  cursor: help;
 }
+/* A 21px hover target around the 9px dot, so the tooltip is easy to reach. */
+.kDot::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
 .kYes { background: #15803d; }
 .kNo { border: 1.5px solid #9ca3af; background: transparent; }
 .kDot:focus-visible { box-shadow: var(--focus-ring); }
@@ -377,3 +299,8 @@
 
 /* #id (Inbox), then the urgency pill (Escalated). */
 .metaLine { display: inline-flex; align-items: center; gap: 6px; }
+
+/* "⚠ not found" under the email: a 20px line of its own (no extra top gap), so the row stays 56px like the rest. */
+.listPage .table .tagMissing { display: block; width: fit-content; max-width: 100%; margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listPage .table .emailLine { white-space: nowrap; }
+.listPage .table .email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

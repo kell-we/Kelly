@@ -1,0 +1,79 @@
+/* Admin toasts (components/Toasts). Colours from ../theme.css: white card, green check, red alert. */
+
+/* Top right, under the 64px header bar, newest on top. Never blocks clicks between toasts. */
+.stack {
+  position: fixed;
+  top: calc(64px + var(--space-4));
+  right: var(--space-8);
+  z-index: 60;
+  display: grid;
+  gap: var(--space-2);
+  width: min(420px, calc(100vw - 2 * var(--space-8)));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgb(17 24 39 / 0.12), 0 2px 6px rgb(17 24 39 / 0.06);
+  color: #1f2937;
+  font: 400 var(--admin-body) / 20px var(--font-body);
+  pointer-events: auto;
+  animation: toast-in 200ms var(--ease-out, ease-out) both;
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.leaving { animation: toast-out 300ms var(--ease-out, ease-out) both; }
+
+.icon { display: grid; flex: none; place-items: center; height: 20px; }
+.ok .icon { color: #15803d; }
+.error .icon { color: #b91c1c; }
+.error { border-left: 3px solid #b91c1c; }
+
+.text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.text a { color: var(--color-main); font-weight: 600; }
+.action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-main);
+  font: 600 var(--admin-body) / 20px var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.action:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus-ring); }
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
+.close:hover { background: #f3f4f6; color: #1f2937; }
+.close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
+
+/* Reduce motion: no slide, just a quick fade. */
+@keyframes toast-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes toast-fade-out { from { opacity: 1; } to { opacity: 0; } }
+/* (theme.css cuts every admin animation to 0.01ms then; this quick fade is kept on purpose.) */
+@media (prefers-reduced-motion: reduce) {
+  .stack .toast { animation: toast-fade-in 120ms linear both !important; }
+  .stack .toast.leaving { animation: toast-fade-out 120ms linear both !important; }
+}

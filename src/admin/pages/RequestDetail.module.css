@@ -27,20 +27,46 @@
 .heading { display: grid; gap: var(--space-2); min-width: 0; }
 .title { margin: 0; }
 
+/*
+ * The details row: status pill, urgency, then "#c-3 · Owner: Linh (you) · Replied 24 Dec, 10:59 AM".
+ * Every label and value is 14px: labels #6B7280, values #1F2937 (late: red bold). Items never break inside
+ * themselves; when the row is too narrow it wraps between items.
+ */
 .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-2) var(--space-4);
   margin: 0;
+  font-size: var(--admin-body);
+  line-height: 24px;
 }
-.meta > div { display: flex; align-items: center; gap: var(--space-2); }
-.meta dt { color: var(--color-text-secondary); font-size: var(--admin-small); }
-.meta dd { margin: 0; font-weight: 500; }
+.metaItem { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.meta dt { color: #6b7280; font-size: var(--admin-body); font-weight: 400; }
+.meta dd { margin: 0; color: #1f2937; font-weight: 400; }
+/* " · " between the grey details (#id, Owner, reply status). */
+.detail + .detail::before { content: "·"; margin-right: var(--space-2); margin-left: calc(-1 * var(--space-2)); color: #6b7280; }
+.urgency { display: inline-flex; align-items: center; gap: var(--space-1); }
+.urgencyWord { display: inline-flex; cursor: help; }
+/* Pencil: a quiet 28px icon button, the full "Change urgency" in its tooltip and accessible name. */
+.pencil {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
+.pencil:hover { background: #f3f4f6; color: #1f2937; }
+.pencil:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Shows early that this team can only look: Ecomdy is handling it. Grey, not red. */
-.meta dd.handledBy { color: var(--color-text-secondary); font-size: var(--admin-small); font-weight: 500; white-space: nowrap; }
-.id { color: var(--color-text-secondary); font-weight: 400; }
-.late { color: var(--late-text); font-weight: 700; }
+.meta dd.handledBy { color: #6b7280; white-space: nowrap; }
+.meta dd.id { color: #6b7280; }
+.late, .meta dd.late { color: var(--late-text); font-weight: 700; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
 .solve { display: grid; justify-items: center; gap: var(--space-1); }
@@ -48,16 +74,7 @@
 .escalatedActions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
 .solveHint { color: var(--color-text-secondary); font-size: var(--admin-small); }
 
-/* ---------- Notices + banners ---------- */
-.noticeOk, .noticeError {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  font-size: var(--admin-body);
-}
-.noticeOk { background: var(--color-main-light); color: var(--color-main); --color-text-secondary: var(--color-text-secondary-tint); }
-.noticeError { background: var(--color-card); border: 1px solid var(--color-border); font-weight: 600; --color-text-secondary: var(--color-text-secondary-white); }
-
+/* ---------- Banners ---------- */
 .banner {
   display: grid;
   gap: var(--space-1);
@@ -69,6 +86,22 @@
   --color-text-secondary: var(--color-text-secondary-white);
 }
 .banner strong { color: var(--status-escalated-text); }
+/* "Sent back to your team": one line. The reason is cut with "…"; "Show more" opens it in full. */
+.bannerLine { display: flex; align-items: baseline; gap: var(--space-2); padding-block: var(--space-2); }
+.bannerLine strong { flex: none; }
+.bannerCut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bannerFull { flex: 1 1 auto; min-width: 0; }
+.bannerMore {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-main);
+  font: 600 var(--admin-body) / 20px var(--font-body);
+  cursor: pointer;
+}
+.bannerMore:hover { text-decoration: underline; }
+.bannerMore:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
 
 /* ---------- Columns ---------- */
 .columns {
@@ -80,7 +113,34 @@
 @media (max-width: 1100px) {
   .columns { grid-template-columns: 1fr; }
 }
-.main, .side { display: grid; gap: var(--space-4); min-width: 0; }
+/* Middle: (Appeal card) → summary → chat card → composer, top to bottom, all in normal flow. */
+.main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.side { display: grid; gap: var(--space-4); min-width: 0; }
+
+/* Composer (+ an appeal's decision bar right above it): directly under the chat card, in normal flow. It never
+   covers a message: the messages scroll inside the chat card instead (.chatScroll). */
+.composer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Appeals: "Decide this appeal" + Ask for more info · Keep block · Unblock, in the Appeal card under the proof. */
+.decisionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.decisionText { display: grid; gap: 2px; min-width: 0; }
+/* In the Appeal card, right under the proof: a row split off by a line, not a card of its own. */
+.decisionInCard { padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: none; }
+.decisionTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
 
 /* ---------- 2. Middle ---------- */
 .summary {
@@ -96,7 +156,7 @@
 
 .chat {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
   background: var(--color-card);
   border: 1px solid var(--color-border);
@@ -104,6 +164,16 @@
   --color-text-secondary: var(--color-text-secondary-white);
 }
 .sectionTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
+/* The chat's messages scroll inside the card. Height set in JS (RequestDetail useChatPanel), so the composer below
+   is on screen at 1440 × 900 and never moves. Scrolling stops at the panel's ends (doesn't carry on to the page). */
+.chatScroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-right: calc(var(--space-6) * -1 + var(--space-2)); /* the scrollbar sits near the card's edge */
+  padding-right: calc(var(--space-6) - var(--space-2));
+  border-radius: var(--radius);
+}
+.chatScroll:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* Customer on the LEFT; chatbot and staff on the RIGHT, with their icon / avatar beside the bubble. */
 .message {
@@ -167,15 +237,18 @@
 }
 .event::before, .event::after { content: ""; flex: 1; border-top: 1px solid var(--color-border); }
 
+/* Internal notes in the chat: quiet. A pale fill and a 3px yellow left edge (no bright block), and the
+   "🔒 Internal note" label in the note's yellow-brown, so it never reads like a reply the customer saw. */
 .note {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
   background: var(--color-note);
-  border: 1px solid var(--color-note-border);
-  border-radius: var(--radius);
+  border-left: 3px solid var(--color-note-edge);
+  border-radius: 0 var(--radius) var(--radius) 0;
   --color-text-secondary: var(--color-text-secondary-tint);
 }
+.note .noteLabel { color: var(--color-note-label); }
 .note p, .partnerNote p { margin: 0; }
 /* A7b: the partner's notes, in their own colour (purple, dashed, "🔒 Partner note") so Ecomdy never mixes them up
    with its own notes (yellow) or with a staff reply (solid main light). */
@@ -216,7 +289,7 @@
 .facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 
 .email { display: block; overflow-wrap: anywhere; } /* a long email wraps inside the card */
-.tagVerified, .tagMissing {
+.tagVerified, .tagMissing, .tagNone {
   display: inline-block;
   margin-top: var(--space-1);
   padding: 0 var(--space-2);
@@ -225,6 +298,8 @@
 }
 .tagVerified { background: var(--tag-verified-bg); color: var(--tag-verified-text); }
 .tagMissing { background: var(--tag-missing-bg); color: var(--tag-missing-text); --color-text-secondary: var(--color-text-secondary-tint); }
+/* Email is optional: the customer gave none (outline, so it doesn't read like "not found"). */
+.tagNone { background: none; color: var(--tag-missing-text); box-shadow: inset 0 0 0 1px var(--color-control-border); }
 
 .muted { margin: 0; color: var(--color-text-secondary); }
 .past { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
@@ -257,7 +332,9 @@
 .modalError { margin: 0; font-weight: 600; }
 .modalHint { margin: calc(var(--space-1) * -1) 0 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
 
-.quote { margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
+/* "Send & solve": the follow-up warning. Neutral with a main-colour edge (red is only for late, amber only for Escalated). */
+.warning { margin: 0; padding: var(--space-3) var(--space-4); border-left: 4px solid var(--color-main); border-radius: var(--radius); background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
+.quote { white-space: pre-wrap; margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* ---------- States ---------- */
 .state { display: grid; justify-items: start; gap: var(--space-3); }
@@ -284,7 +361,6 @@
 .whyTried strong { color: var(--color-text); font-weight: 600; }
 /* Above the reply box: what the customer sees as the sender. */
 /* Same left edge as the chat card's messages (its 24px side padding), so it never looks cut off. */
-.customerSees { margin: 0 0 calc(-1 * var(--space-2)); padding: 0 var(--space-6); color: var(--color-text-secondary); font-size: var(--admin-small); }
 
 /* A7e: the white-label hint above Unblock / Keep block (partner customers). */
 .actionsWrap { display: grid; justify-items: end; gap: var(--space-1); }
@@ -295,7 +371,4 @@
 .dueGrey { color: var(--color-text-secondary); }
 
 /* Urgency under the title: pill · the rule it matched, "Change urgency" (secondary), then who changed it and why. */
-.urgencyLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.urgencyRule { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text); font-size: var(--admin-body); }
 .urgencyChange { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
-.smallBtn { height: 32px; padding: 0 var(--space-3); font-size: var(--admin-small); }

@@ -15,6 +15,7 @@ import { getPersonStats, ratingChange } from "../lib/requestInfo";
 import { statLabel } from "../lib/stats";
 import { useRequestsVersion } from "../lib/store";
 import { todayLabel } from "../lib/time";
+import { DueCell } from "../components/DueCell";
 import s from "./Overview.module.css";
 
 /**
@@ -66,11 +67,14 @@ export function Overview() {
   const isEcomdy = me.side === "ecomdy";
   const base = basePath();
   const inbox = inboxPath();
-  // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter). Ecomdy: Escalated.
-  // Ecomdy's Solved card also counts its own Inbox (like the chart), so it isn't a link.
+  // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter).
+  // Ecomdy: Escalated (every Ecomdy number here comes from its rows; Solved this week opens its Solved tab).
   const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
-    isEcomdy ? (stat === "solved" ? undefined : `${base}/escalated?stat=${stat}`)
+    isEcomdy ? (stat === "solved" ? `${base}/escalated?tab=solved&stat=solved` : `${base}/escalated?stat=${stat}`)
     : stat === "mine" ? `${inbox}?tab=mine` : stat === "waiting" ? `${inbox}?tab=waiting` : `${inbox}?tab=all&stat=${stat}`;
+  // Banner button: your urgent requests. Partner: Mine tab + the Urgent filter. Ecomdy: Escalated has no
+  // "urgent + mine" filter, so it opens "Assigned to you" (urgent rows come first there).
+  const myUrgentLink = isEcomdy ? `${base}/escalated?stat=mine` : `${inbox}?tab=mine&stat=urgent`;
 
   const load = useCallback(async (): Promise<State> => {
     try { return { kind: "ready", data: await loadOverview(me) }; }
@@ -93,14 +97,17 @@ export function Overview() {
       <h1 className="sr-only">Overview</h1>
 
       <section className={`${s.banner} enter-title`} aria-label="Today">
-        <span className={`${s.circle} ${s.circleLight}`} aria-hidden="true" />
-        <span className={`${s.circle} ${s.circleDark}`} aria-hidden="true" />
+        <BannerPattern />
         <div className={s.bannerText}>
           <p className={s.date}>{todayLabel()}</p>
           <p className={s.welcome}>{greeting()}, {session?.firstName ?? ""}</p>
           {/* Same urgent count as the Urgent card and "Needs attention". A grey bar while it loads. */}
           {data ? <p className={s.sub}>{urgentLine(data.urgentCount, data.urgentMine)}</p>
             : <span className={s.subLoading} aria-hidden="true" />}
+          {/* Only when some urgent requests are yours (otherwise the list it opens would be empty). */}
+          {data && data.urgentMine > 0 && (
+            <Link to={myUrgentLink} className={s.urgentLink}>View my urgent requests <span aria-hidden="true">→</span></Link>
+          )}
         </div>
         <YourRating welcome={welcome} />
         <BannerSweep welcome={welcome} />
@@ -151,8 +158,10 @@ export function Overview() {
 /**
  * The signed-in person's own numbers only (lib/requestInfo): the average of the ratings customers gave them, and the
  * requests they solved ("helped"). No company name, no chatbot numbers.
- * Tilted -3deg. Hover (mouse): straightens, then flips to the back after 150ms; mouse out: back to the front.
- * Touch and keyboard: tap / click / Enter / Space flips it. Reduced motion: no tilt or flip, the faces just swap (CSS).
+ * Straight at rest (no tilt), 12px corners, a soft shadow, 4/8/12/16/24 spacing.
+ * Hover (mouse): flips to the back after 150ms; mouse out: back to the front. Both faces hide their backface, and
+ * the back face is pre-turned 180deg, so it never shows mirrored.
+ * Touch and keyboard: tap / click / Enter / Space flips it. Reduced motion: no flip, the faces just swap (CSS).
  * Straight after sign-in: the gold glow, star pop and count-up of components/BannerWelcome (once, ~3s).
  * Hidden for someone with no numbers yet.
  */
@@ -221,9 +230,34 @@ function YourRating({ welcome }: { welcome: BannerWelcome }) {
   );
 }
 
+// ---------- Banner pattern (right side, behind the rating card) ----------
+/**
+ * Flat pieces of our UI (chat bubbles, a typing bubble, a pill, dots) in white at 6–12% opacity. Decoration only.
+ * Drawn in a 560 × 180 box pinned to the banner's right edge; every shape sits fully inside it (nothing cut off).
+ * The rating card covers about x 228–528, so most shapes sit to its left and peek out around it. No blur, no tilt.
+ */
+function BannerPattern() {
+  return (
+    <svg className={s.pattern} viewBox="0 0 560 180" fill="#ffffff" aria-hidden="true" focusable="false">
+      <rect x="40" y="24" width="112" height="36" rx="12" opacity="0.1" />
+      <rect x="96" y="72" width="96" height="32" rx="12" opacity="0.07" />
+      <rect x="24" y="128" width="64" height="20" rx="10" opacity="0.08" />
+      <rect x="120" y="124" width="56" height="28" rx="14" opacity="0.06" />
+      <circle cx="136" cy="138" r="3" opacity="0.06" />
+      <circle cx="148" cy="138" r="3" opacity="0.06" />
+      <circle cx="160" cy="138" r="3" opacity="0.06" />
+      <circle cx="12" cy="84" r="3" opacity="0.1" />
+      <circle cx="188" cy="24" r="4" opacity="0.08" />
+      <circle cx="212" cy="160" r="3" opacity="0.1" />
+      <circle cx="544" cy="24" r="3" opacity="0.08" />
+      <circle cx="544" cy="160" r="4" opacity="0.1" />
+    </svg>
+  );
+}
+
 // ---------- Needs attention ----------
 /**
- * Urgency first (the Inbox's dot + word), then oldest first in each level. No time column: urgency comes from rules,
+ * Urgency first (the Inbox's dot + word), then most late first in each level (lib/overview byAttention). No time column: urgency comes from rules,
  * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request "See all" opens).
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
  * Status column: partners only. Ecomdy's card lists only escalated requests, so every row would say "Escalated":
@@ -231,6 +265,7 @@ function YourRating({ welcome }: { welcome: BannerWelcome }) {
  */
 function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
   const showStatus = !isEcomdy;
+  const now = new Date();
 
   return (
     <section className={s.attention} aria-labelledby="ov-attention">
@@ -241,14 +276,14 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
             {" · "}<span className={data.urgentCount > 0 ? s.urgentCount : undefined}>{data.urgentCount} urgent</span>{" · "}{data.normalCount} normal
           </span>
         </h2>
-        {/* The full list, sorted by urgency like here. */}
+        {/* The full list. */}
         <Link to={isEcomdy ? `${base}/escalated` : `${inboxPath()}?tab=all`} className={s.seeAll}>See all</Link>
       </div>
       {data.attention.length === 0 ? (
         <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
       ) : (
         <table className={`${s.attentionTable} ${isEcomdy ? s.withPartner : ""}`}>
-          <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), oldest first in each group.</caption>
+          <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), most late first in each group.</caption>
           <thead className="sr-only">
             <tr>
               <th scope="col">Urgency</th>
@@ -256,6 +291,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
               {isEcomdy && <th scope="col">Partner</th>}
               {showStatus && <th scope="col">Status</th>}
               <th scope="col">Owner</th>
+              <th scope="col">Reply due (working time)</th>
             </tr>
           </thead>
           <tbody>
@@ -273,6 +309,8 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                   {showStatus && <td><StatusPill status={row.status} /></td>}
                   {/* Every request has an owner from the start (auto-assign); a tag only when it was reassigned. */}
                   <td><OwnerName row={row} /></td>
+                  {/* Same text and colours as the Inbox's Reply due: red bold "Late by …", grey "Due in …" / "Paused". */}
+                  <DueCell row={row} now={now} className={s.attDue} />
                 </tr>
             ))}
           </tbody>
@@ -356,7 +394,7 @@ function Chart({ title, range, days }: { title: string; range: string; days: Ove
               {[0, half, top].map((v) => (
                 <g key={v}>
                   <line className={s.grid} x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(v)} y2={y(v)} strokeWidth="1" />
-                  <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="11">{v}</text>
+                  <text className={s.axis} x={PAD_LEFT - 10} y={y(v) + 4} textAnchor="end" fontSize="12">{v}</text>
                 </g>
               ))}
               {days.map((d, i) => {
@@ -376,7 +414,7 @@ function Chart({ title, range, days }: { title: string; range: string; days: Ove
                         {b.n > 0 && <text className={`${b.text} ${s.valueIn}`} x={b.x + barW / 2} y={y(b.n) - 4} textAnchor="middle" fontSize="12" fontWeight="600">{b.n}</text>}
                       </g>
                     ))}
-                    <text className={labelCls} x={cx} y={H - 18} textAnchor="middle" fontSize="11" fontWeight={d.today ? 700 : 400}>
+                    <text className={labelCls} x={cx} y={H - 18} textAnchor="middle" fontSize="12" fontWeight={d.today ? 700 : 400}>
                       <tspan x={cx}>{d.today ? "Today" : d.label}</tspan>
                       <tspan x={cx} dy="14">{d.date}</tspan>
                     </text>

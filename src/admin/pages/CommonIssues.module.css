@@ -11,15 +11,7 @@ table.table th:nth-child(4) { width: 18%; }
 table.table th:nth-child(5) { width: max(15%, 210px); } /* "Add to Chatbot knowledge" stays on one line; Topic gives up the room */
 
 
-/*
- * Row hover: the same grey as the Inbox rows (#F9FAFB, Inbox.module.css .listPage .row:hover). The td's own
- * 150ms background-color transition (.listPage .table td) and rounded end cells come from there, so the whole
- * strip turns grey, corners included, and nothing moves. :focus-within = the row's "Write answer" has focus
- * (keyboard). The button keeps its own white fill and hover, so it stays readable on the grey.
- * tr.hoverRow:hover > td beats .listPage .table td (the white row).
- */
-tr.hoverRow:hover > td,
-tr.hoverRow:focus-within > td { background: #f9fafb; --color-text-secondary: var(--color-text-secondary-tint); }
+/* Row hover (and focus-within, for the row's button): the shared .admin-table-hover (../table.css). */
 
 /* Topic title: 15px semibold, one line; the product sits under it (Inbox .meta, 13px). */
 .topic {
@@ -48,8 +40,6 @@ th.action, td.action { text-align: right; white-space: nowrap; }
 }
 .fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-main); }
 
-/* One grey line under the topics list. */
-.privacy { margin: 0; padding: 0 var(--space-1); color: var(--color-text-secondary-tint); font-size: var(--admin-small); }
 
 
 /* "Covered": the chatbot already answers 50% or more, so no button. A small grey tag (like "Off" in Chatbot knowledge). */
@@ -62,5 +52,7 @@ th.action, td.action { text-align: right; white-space: nowrap; }
   font: 500 var(--admin-small) / 20px var(--font-body);
 }
 
-/* "View" in the toast: opens the new answer in Chatbot knowledge. */
-.toastLink { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+/* "Add to Chatbot knowledge": a light text action in the main colour (no border), so the column doesn't shout. */
+.addLink { height: auto; min-height: 32px; padding: 0 var(--space-1); border: 0; color: var(--color-main); font: 600 var(--admin-body) / 20px var(--font-body); text-decoration: none; }
+.addLink:hover { text-decoration: underline; text-underline-offset: 3px; }

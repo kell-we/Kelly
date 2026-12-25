@@ -7,7 +7,7 @@
   font: 600 var(--admin-small) / 20px var(--font-body);
   white-space: nowrap;
 }
-.small { padding: 0 6px; font-size: 11px; line-height: 18px; }
+.small { padding: 0 6px; font-size: 12px; line-height: 18px; }
 .urgent { color: #b91c1c; background: #fee2e2; }
 .normal { color: #1d4ed8; background: #dbeafe; }
 .low { color: #6b7280; background: #f3f4f6; }
@@ -23,6 +23,7 @@
   white-space: nowrap;
 }
 .dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.body { font-size: var(--admin-body); }
 .dot_urgent { background: #b91c1c; }
 .dot_normal { background: #1d4ed8; }
 .dot_low { background: #6b7280; }

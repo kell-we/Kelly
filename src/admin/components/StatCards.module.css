@@ -8,17 +8,17 @@
   gap: var(--space-4);
 }
 @media (max-width: 1099px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 719px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+/* Below 1100px: always 2 per row (never 1), however narrow. */
 
+/* Compact: number + icon, then the label, then its hint right under it (about 116px tall, was 150px). */
 .tile {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-4);
+  justify-content: flex-start;
+  gap: var(--space-1);
   min-width: 0;
-  min-height: 150px;
   box-sizing: border-box;
-  padding: 20px;
+  padding: var(--space-4) 20px;
   border: 1px solid #e5e7eb;
   border-radius: 20px;
   background: var(--color-card);
@@ -64,7 +64,7 @@
   .clickable:focus-visible { transform: none; }
 }
 
-.top { display: grid; gap: var(--space-1); min-width: 0; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 .value {
   color: var(--color-text);
   font: 700 28px / 34px var(--font-heading);
@@ -73,14 +73,13 @@
 .red .value { color: #b91c1c; } /* Late now above 0; other numbers #1F2937 */
 .label { color: var(--color-text-secondary-tint); font-size: var(--admin-body); line-height: 20px; }
 
-.bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 .iconBox {
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: var(--icon-bg);
   color: var(--tile-accent);
 }
@@ -90,7 +89,7 @@
   color: var(--tile-accent);
   font-size: 13px;
   font-weight: 500;
-  text-align: right;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

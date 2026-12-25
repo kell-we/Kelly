@@ -32,7 +32,11 @@ export function EcomdyLayout() {
   const session = useSession();
   const { pathname, search } = useLocation();
   if (!session) return <Navigate to={signInPathFor(pathname, search)} replace />;
-  if (session.side === "partner") return <Navigate to={PARTNER_OVERVIEW_PATH} replace />;
+  if (session.side === "partner") {
+    // A request's direct link from Ecomdy's side opens the same request on the partner's (if they may see it).
+    const id = /^\/admin\/ecomdy\/(?:requests|escalated|appeals)\/([^/]+)\/?$/.exec(pathname)?.[1];
+    return <Navigate to={id ? `/admin/requests/${encodeURIComponent(id)}${search}` : PARTNER_OVERVIEW_PATH} replace />;
+  }
   return (
     <Shell
       key={session.agentId}

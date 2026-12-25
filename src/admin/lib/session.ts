@@ -151,7 +151,14 @@ export function afterSignInPath(s: Session, next: string | null): string {
   const path = next.split(/[?#]/)[0];
   if (path === "/admin/login" || path === "/admin/ecomdy-login") return home;
   const ecomdyPage = path === ECOMDY_HOME_PATH || path.startsWith(`${ECOMDY_HOME_PATH}/`);
-  return (s.side === "ecomdy") === ecomdyPage ? next : home;
+  if ((s.side === "ecomdy") === ecomdyPage) return next;
+  // A request's direct link from the other side: open the same request on this side (Request detail then puts
+  // it under the right list, e.g. /admin/ecomdy/escalated/<id>). Anything else: this side's home.
+  const partnerRequest = /^\/admin\/requests\/([^/]+)\/?$/.exec(path)?.[1];
+  const ecomdyRequest = /^\/admin\/ecomdy\/(?:requests|escalated|appeals)\/([^/]+)\/?$/.exec(path)?.[1];
+  if (s.side === "ecomdy" && partnerRequest) return `${ECOMDY_HOME_PATH}/requests/${partnerRequest}`;
+  if (s.side === "partner" && ecomdyRequest) return `/admin/requests/${ecomdyRequest}`;
+  return home;
 }
 
 // ---------- Signing in and out ----------

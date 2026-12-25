@@ -37,15 +37,14 @@ export function StatCards({ cards, active = null, onToggle, className }: { cards
       {cards.map((c) => {
         const body = (
           <>
-            <span className={s.top}>
+            {/* Number with the icon on its right; then the label, and the hint right under it. */}
+            <span className={s.head}>
               {/* key: a changed number (e.g. after a reassign) fades in quickly. */}
               <ChangeFade key={String(c.value)} animate={mounted.current} className={s.value}>{c.value}</ChangeFade>
-              <span className={s.label}>{c.label}</span>
-            </span>
-            <span className={s.bottom}>
               <span className={s.iconBox} aria-hidden="true">{c.id ? icons[c.id] : c.icon ?? icons.reply}</span>
-              {c.note && <span className={s.note} title={c.note}>{c.note}</span>}
             </span>
+            <span className={s.label}>{c.label}</span>
+            {c.note && <span className={s.note} title={c.note}>{c.note}</span>}
           </>
         );
         const cls = `${s.tile} ${toneOf(c)}`;
@@ -78,11 +77,9 @@ export function StatCardsLoading({ labels }: { labels: string[] }) {
     <div className={s.tiles} style={tileCount(labels.length)} aria-hidden="true">
       {labels.map((label) => (
         <div key={label} className={`${s.tile} ${s.loading}`}>
-          <span className={s.top}>
-            <span className={s.bar} />
-            <span className={s.label}>{label}</span>
-          </span>
-          <span className={s.bottom}><span className={s.iconBox} /></span>
+          <span className={s.head}><span className={s.bar} /><span className={s.iconBox} /></span>
+          <span className={s.label}>{label}</span>
+          <span className={s.note}>&nbsp;</span>
         </div>
       ))}
     </div>

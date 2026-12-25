@@ -406,8 +406,11 @@ export const api = {
       return mustFind(db.blocks, ap.blockId, "Block");
     }),
 
-  /** Unblock / Keep block with reason. Only the side that placed the block can decide. */
-  decideAppeal: (viewer: AdminViewer, appealId: ID, decision: { unblock: true } | { unblock: false; reason: string }) =>
+  /**
+   * Unblock / Keep block with reason. Only the side that placed the block can decide.
+   * Unblock can carry an optional note for the customer: sent after "Your account is unblocked." in the same message.
+   */
+  decideAppeal: (viewer: AdminViewer, appealId: ID, decision: { unblock: true; note?: string } | { unblock: false; reason: string }) =>
     respond<Appeal>(() => {
       const ap = mustFind(db.appeals, appealId, "Appeal");
       const c = actable(viewer, ap.conversationId);
@@ -420,7 +423,9 @@ export const api = {
       ap.decidedAt = now();
       addMessage(c, {
         from: "team", agentId: viewer.agentId,
-        text: decision.unblock ? "Your account is unblocked." : `Your account stays blocked: ${decision.reason}`,
+        text: decision.unblock
+          ? `Your account is unblocked.${decision.note?.trim() ? `\n\n${decision.note.trim()}` : ""}`
+          : `Your account stays blocked: ${decision.reason}`,
       });
       c.status = "solved";
       emit(c);

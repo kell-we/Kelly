@@ -8,8 +8,10 @@ import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { basePath, me } from "../lib/me";
 import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
-import { dueDateText, fullDateText, lateByText, todayLabel } from "../lib/time";
+import { dayText, dueDateText, fullDateText, todayLabel } from "../lib/time";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
+import { DueCell } from "../components/DueCell";
+import { UrgencyPill } from "../components/UrgencyPill";
 import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
 
@@ -58,7 +60,7 @@ interface AppealRow extends InboxRow {
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
 const shortDate = dueDateText;
-const dayDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
+const dayDate = (iso: string) => dayText(iso); // admin clock (UTC+7, lib/time)
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
 export function Appeals() {
@@ -214,7 +216,7 @@ export function Appeals() {
         {data && (
           <div className={`${s.filters} enter-filters`}>
             <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
-              options={[{ value: "", label: "All" }, ...partnerOptions]} />
+              options={[{ value: "", label: "All partners" }, ...partnerOptions]} />
             <Dropdown chip label="Product" value={productParam} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...productOptions]} />
           </div>
@@ -261,8 +263,8 @@ export function Appeals() {
         )}
 
         {data && rows.length > 0 && (
-          <div className={s.card}>
-            <table className={`${s.table} ${a.table}`}>
+          <div className={`admin-table-card ${s.card}`}>
+            <table className={`admin-table ${s.table} ${a.table}`}>
               <caption className="sr-only">
                 {tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
               </caption>
@@ -274,15 +276,15 @@ export function Appeals() {
                 ))}
               </tbody>
             </table>
-            <footer className={s.footer}>
+            <footer className={`admin-table-footer ${s.footer}`}>
               <span>{tab === "to_decide" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
               <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
             </footer>
           </div>
         )}
 
-        <p className={a.privacy}>
-          <LockIcon /> Only appeals of blocks Ecomdy placed come here. When a partner placed the block, that partner decides, and you don't see it.
+        <p className="admin-table-note">
+          <LockIcon /> Only appeals of blocks Ecomdy placed come here. A partner decides on its own blocks, and you don't see those.
         </p>
       </section>
     </main>
@@ -293,13 +295,15 @@ function Head({ tab }: { tab: TabId }) {
   return (
     <thead>
       <tr>
+        <th scope="col">Urgency</th>
         <th scope="col">Request</th>
         <th scope="col">Customer email</th>
         <th scope="col">Partner</th>
         <th scope="col">Product</th>
         <th scope="col">Block reason</th>
         <th scope="col">Blocked by</th>
-        <th scope="col">{tab === "to_decide" ? "Decide by" : "Decision"}</th>
+        <th scope="col">{tab === "to_decide" ? <>Decide by <span className="admin-table-unit">(working time)</span></> : "Decision"}</th>
+        <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
       </tr>
     </thead>
   );
@@ -312,7 +316,9 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
   const late = tab === "to_decide" && row.overdue;
   const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
   return (
-    <tr className={[s.row, late && s.late].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={`admin-table-row ${s.row}`} onClick={onOpen}>
+      {/* Urgency first, the same column as the Inbox and Escalated (dot + word). */}
+      <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
       <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title}
         meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
       <EmailCell email={row.email} verified={row.emailVerified} />
@@ -322,11 +328,12 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
       <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
         // Same look as the Inbox's Reply due: red "Late by 1 day" when late, grey date otherwise. Wraps, never spills.
-        <td className={`${s.due} ${a.decideBy}`} title={row.dueAt ? `Decide by ${fullDateText(row.dueAt)}` : undefined}>
-          {!row.dueAt ? "—" : late
-            ? <strong className={s.lateText}>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {shortDate(row.dueAt)})</span></strong>
-            : shortDate(row.dueAt)}
-        </td>
+        // One line, the same cell as the Inbox: "Late · 2 days" / "Very late · 3 days", or the date. Full text on hover.
+        !row.dueAt
+          ? <DueCell text={row.status === "waiting" ? "Paused" : "—"} full={row.status === "waiting" ? "Waiting for the customer: the decide-by clock is paused." : undefined} />
+          : late
+            ? <DueCell row={row} />
+            : <DueCell text={shortDate(row.dueAt)} full={`Decide by ${fullDateText(row.dueAt)}`} />
       ) : (
         <td>
           <strong className={row.appeal?.status === "unblocked" ? a.unblocked : a.kept}>
@@ -335,20 +342,21 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
           {row.appeal?.decidedAt && <span className={s.meta}>{decider} · {dayDate(row.appeal.decidedAt)}</span>}
         </td>
       )}
+      <td className="admin-table-chevron" aria-hidden="true">›</td>
     </tr>
   );
 }
 
 function LoadingTable() {
   return (
-    <div className={s.card}>
-      <table className={`${s.table} ${a.table}`} aria-busy="true">
+    <div className={`admin-table-card ${s.card}`}>
+      <table className={`admin-table ${s.table} ${a.table}`} aria-busy="true">
         <caption className="sr-only">Loading appeals…</caption>
         <Head tab="to_decide" />
         <tbody aria-hidden="true">
           {Array.from({ length: 3 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 7 }, (_, j) => (
+              {Array.from({ length: 9 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

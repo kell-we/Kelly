@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/adminApi";
@@ -6,6 +6,7 @@ import type { Agent, Conversation } from "@shared/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Modal } from "../components/Modal";
 import { UserMenu } from "../components/UserMenu";
+import { ToastHost } from "../components/Toasts";
 import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { isAway, setAway } from "../lib/presence";
@@ -19,6 +20,7 @@ import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib
 import { chevronsIcon, navIcons, type NavIcon } from "./navIcons";
 import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import "../theme.css";
+import "../table.css";
 import s from "./AdminLayout.module.css";
 
 export interface NavItem {
@@ -88,6 +90,19 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
    * The motion (labels fade, then width; width, then labels) is all CSS: AdminLayout.module.css.
    */
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
+  /*
+   * Sidebar tooltips show on hover only (and on keyboard focus). A link keeps focus after a click, and the sticky
+   * sidebar stays under a still mouse while the page scrolls, so CSS alone could leave a tooltip up. They hide when
+   * the page scrolls or the mouse leaves the sidebar, and come back on the next hover or Tab.
+   */
+  const [tipsOff, setTipsOff] = useState(false);
+  useEffect(() => {
+    const off = () => setTipsOff(true);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Tab") setTipsOff(false); };
+    window.addEventListener("scroll", off, { passive: true });
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("scroll", off); window.removeEventListener("keydown", onKey); };
+  }, []);
   function toggleSidebar() {
     setCollapsed((c) => { saveSidebarCollapsed(!c); return !c; });
   }
@@ -149,6 +164,20 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
   // Search lives in the header but filters the Inbox (?q=…). Typing on another page opens the Inbox.
   const onInbox = isInbox(pathname);
   const query = onInbox ? params.get("q") ?? "" : "";
+  // Ctrl+K (⌘K on a Mac) jumps to the search box from anywhere in the admin.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   function search(value: string) {
     const next = onInbox ? new URLSearchParams(params) : new URLSearchParams();
     if (value) next.set("q", value); else next.delete("q");
@@ -204,7 +233,9 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
   return (
     <div className="admin-theme">
       <div className={[s.shell, collapsed && s.collapsed, fadeIn && s.signInFade].filter(Boolean).join(" ")}>
-        <aside className={s.sidebar}>
+        <aside className={[s.sidebar, tipsOff && s.tipsOff].filter(Boolean).join(" ")}
+          onMouseOver={(e) => { if ((e.target as HTMLElement).closest("li, [data-tip]")) setTipsOff(false); }}
+          onMouseLeave={() => setTipsOff(true)}>
           {/*
             Logo row: the logo, and the collapse button on its right (same height). Collapsed: only the logo's mark,
             with the button under it (Ecomdy: the mark; partner: the box with its first letter).
@@ -228,7 +259,7 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
             ? <img className={s.logo} src={logo.url} alt={logo.alt} />
             : <div role="img" aria-label={logo.alt}><LogoBox label={logo.label} /></div>}
             {/* The only collapse button. Chevrons point left when open, right when collapsed. Tooltip on hover / focus. */}
-            <div className={s.collapseWrap}>
+            <div className={s.collapseWrap} data-tip>
               <button
                 type="button"
                 className={s.collapseBtn}
@@ -293,13 +324,20 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
                 <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
               </svg>
               <input
+                ref={searchRef}
                 id="admin-search"
                 type="search"
                 className={s.searchInput}
-                placeholder="Search requests by email, #id or words"
+                // Short at rest; once focused, what you can search by.
+                placeholder={searchFocused ? "Search by email, #id or words" : "Search requests…"}
+                aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
                 value={query}
                 onChange={(e) => search(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
               />
+              {/* Keyboard hint. Hidden while there's text in the box. */}
+              {!query && <kbd className={s.searchKbd} data-kbd-hint aria-hidden="true">{isMac ? "⌘ K" : "Ctrl K"}</kbd>}
             </form>
             <div className={s.topRight}>
             <NotificationBell
@@ -328,6 +366,8 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
             />
             </div>
           </header>
+          {/* Every admin toast (components/Toasts): top right, newest on top, max 3. */}
+          <ToastHost />
           <div className={s.page}>
             {/* A new route: each page plays its own entrance (lib/motion useEntrance). The sidebar and top bar stay put. */}
             <div key={pathname}>

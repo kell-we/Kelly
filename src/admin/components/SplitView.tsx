@@ -8,6 +8,7 @@ import { prefersReducedMotion, useMounted } from "../lib/motion";
 import { firstCustomerMessage, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
 import { OwnerName } from "./OwnerName";
 import { StatusPill } from "./StatusPill";
+import { VeryLateBadge } from "./VeryLateBadge";
 import s from "./SplitView.module.css";
 
 /**
@@ -263,7 +264,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
             )}
             {rows.map((r) => {
               const isSel = r.id === selected?.id;
-              const late = redLate(r); // red only for Urgent (Normal and Low: grey)
+              const late = redLate(r); // every late row: bold red
               return (
                 <li
                   key={r.id}
@@ -284,7 +285,9 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                     )}
                     {metaAfter ? (
                       <span className={s.metaLine}>
-                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>{metaAfter(r)}
+                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                        {/* The urgency keeps its own colour, also on the selected (light) row. */}
+                        <span className={s.metaAfter}>{metaAfter(r)}</span>
                       </span>
                     ) : (
                       <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
@@ -297,6 +300,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                         ? <span className={s.why}><span className="sr-only">Escalated: </span>{whyText(r)}</span>
                         : <StatusPill status={r.status} />
                       : <StatusDot status={r.status} />}
+                    <VeryLateBadge show={r.veryLate} />
                     {!r.done && (
                       <span className={late ? s.dueLate : s.due}>
                         {replyDueText(r, now)}{late && <span className="sr-only"> (late)</span>}
@@ -330,7 +334,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
 }) {
   const c = row.conversation;
   const appeal = c.appealId ? appeals?.get(c.appealId) : undefined;
-  const late = redLate(row); // red only for Urgent (Normal and Low: grey)
+  const late = redLate(row); // every late row: bold red
   const due = row.done ? "Solved" : replyDueText(row, now);
   const first = firstCustomerMessage(c);
   // Handled by the other team (e.g. a partner looking at a request Ecomdy took): nothing to do here but look.
@@ -346,15 +350,18 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
           <p className={s.label}>Request details</p>
           <div className={s.idLine}>
             <h2 className={s.id}>#{row.id}</h2>
-            <span className={s.pillOnMain}><StatusPill status={row.status} note={row.accountNote} /></span>
+            <span className={s.pillOnMain}><StatusPill status={row.status} note={row.accountNote} full /></span>
           </div>
         </div>
         <dl className={s.people}>
           <div>
             <dt className={s.label}>Customer</dt>
             <dd className={s.email}>
-              <span title={row.email}>{row.email}</span>
-              {row.emailVerified ? (
+              {/* Email is optional: "No email" when the customer gave none. */}
+              {row.email && <span title={row.email}>{row.email}</span>}
+              {!row.email ? (
+                <span className={s.notFound}>No email</span>
+              ) : row.emailVerified ? (
                 <span className={s.tick}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m5 12 5 5 9-10" />

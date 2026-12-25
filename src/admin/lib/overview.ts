@@ -10,11 +10,12 @@
 import { api } from "./adminApi";
 import type { ID } from "@shared/types";
 import { me } from "./me";
-import { byUrgency, inInbox, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
+import { inInbox, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
 import { chartExtras } from "./requestInfo";
 import { inStat, lastWeekNote, solvedTimes, type StatId } from "./stats";
 import { appealsFor, runAutoEscalation, withLocal } from "./store";
 import { endOfToday, startOfWeek } from "./time";
+import { urgencyRank } from "./urgencyRules";
 
 /** One row of "Needs attention". */
 export interface AttentionRow { row: InboxRow; partnerName: string | null }
@@ -25,7 +26,7 @@ const ATTENTION_MAX = 8;
 export interface OverviewData {
   /**
    * The stat cards under the banner (the Urgent card uses `urgentCount`). Urgency comes from the rules (message context), never from time,
-   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: escalated rows (Solved: both, like the chart).
+   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: escalated rows only, the Escalated page's (Solved included).
    */
   cards: {
     waiting: number;
@@ -33,12 +34,12 @@ export interface OverviewData {
     /** How many of "Assigned to you" are urgent (the card's footer). */
     mineUrgent: number;
     solved: number;
-    /** "Last week: 4" (same solved time as "Solved this week"). */
+    /** "Last week: 4 · All solved: 9" (lib/stats lastWeekNote: last week, and every solved row whenever). */
     lastWeek: string;
   };
   /**
-   * Open requests by urgency first (Urgent → Normal → Low), then oldest first inside each group (the Inbox's
-   * default sort). At most 8. Ecomdy: open escalated requests.
+   * Open requests by urgency first (Urgent → Normal → Low), then most late first inside each group (byAttention).
+   * At most 8. Ecomdy: open escalated requests.
    */
   attention: AttentionRow[];
   /**
@@ -141,8 +142,9 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   const count = (rows: InboxRow[], stat: StatId) => rows.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)).length;
   // Solved time per row, only for rows that count as solved (same rule as the tile).
   const solvedOn = (rows: InboxRow[]) => rows.flatMap((r) => (inStat(r, "solved", solved.get(r.id) ?? null, now) ? [solved.get(r.id)!.toISOString()] : []));
-  // Needs attention: urgency first, then oldest first in each level (the Inbox's default sort). No time shown.
-  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byUrgency).slice(0, ATTENTION_MAX);
+  // Needs attention: urgency first (so the "N urgent" header matches the top rows), then most late first, then
+  // soonest due, then oldest first. Unlike the Inbox's sort, very late Normal rows don't jump above Urgent ones.
+  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byAttention).slice(0, ATTENTION_MAX);
   const mineUrgent = (rows: InboxRow[]) => rows.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length;
   const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [] };
   const weekRange = weekRangeText(now);
@@ -170,7 +172,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     };
   }
 
-  // Ecomdy: partner requests escalated to it (cards, Needs attention) + its own Inbox (Solved, chart). Never any other partner request.
+  // Ecomdy: partner requests escalated to it, for EVERY number (cards, Needs attention, chart), so they match the
+  // Escalated page and the sidebar count: same rows, same rules. Never any other partner request.
   const escConvs = conversations.filter(isEscalatedToEcomdy);
   const escRows = escConvs.map((c) => toRow(viewer, c, data));
   const partnerName = (id: ID | null) => partners.find((p) => p.id === id)?.name ?? "—";
@@ -179,8 +182,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
       waiting: count(escRows, "waiting"),
       mine: count(escRows, "mine"),
       mineUrgent: mineUrgent(escRows),
-      solved: count(inboxRows, "solved") + count(escRows, "solved"),
-      lastWeek: lastWeekNote([...inboxRows, ...escRows], solved, now),
+      solved: count(escRows, "solved"),
+      lastWeek: lastWeekNote(escRows, solved, now),
     },
     attention: openByUrgency(escRows).map((row) => ({
       row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null),
@@ -188,8 +191,21 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     urgentCount: openWith(escRows, "urgent"),
     urgentMine: mineUrgent(escRows),
     normalCount: openWith(escRows, "normal"),
-    // Own requests count the day they arrive; escalated ones the day they reached Ecomdy.
-    days: thisWeek([...inboxConvs.map((c) => c.createdAt), ...escConvs.map((c) => c.escalation!.at)], [...solvedOn(inboxRows), ...solvedOn(escRows)], extras, now),
+    // New = the day each request reached Ecomdy; Solved = the same solved times as "Solved this week" (Escalated's Solved tab).
+    days: thisWeek(escConvs.map((c) => c.escalation!.at), solvedOn(escRows), extras, now),
     weekRange,
   };
+}
+
+/**
+ * "Needs attention" order: Urgent → Normal → Low; inside each level the most late first (the earliest due time is
+ * the latest, as the working clock only grows), then those still due (soonest first), then no due time (Waiting),
+ * then oldest first.
+ */
+export function byAttention(a: InboxRow, b: InboxRow): number {
+  const rank = (r: InboxRow) => (!r.dueAt ? 2 : r.overdue ? 0 : 1);
+  return urgencyRank[a.urgency] - urgencyRank[b.urgency]
+    || rank(a) - rank(b)
+    || (a.dueAt && b.dueAt ? a.dueAt.getTime() - b.dueAt.getTime() : 0)
+    || a.createdAt.localeCompare(b.createdAt);
 }

@@ -18,7 +18,7 @@ import {
   matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, withExtraAnswers, withSampleAnswer, withSampleQuestion,
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
-import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
+import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
 import { useSession } from "../lib/session";
 import {
   FALLBACK_RULE_ID, hoursLabel, linkedCount, listRules, matchedThisWeek, previewMatch, scopeOfViewer, urgencyLabel, urgencyRules,
@@ -27,6 +27,7 @@ import {
 import { RuleModal } from "../components/RuleModal";
 import { RulesBoard, TestMessage, movedLine } from "../components/RulesBoard";
 import type { Category } from "../lib/library";
+import { useToast } from "../components/Toasts";
 import s from "./Library.module.css";
 
 /**
@@ -142,7 +143,8 @@ export function Library() {
   const [toggling, setToggling] = useState<ID | null>(null);
   // `undo`: the toast shows an "Undo" button (after moving a rule).
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string; undo?: () => void } | null>(null);
-  const toast = usePresent(notice); // fades out for 150ms after it's cleared
+  // components/Toasts: 4s, pause on hover, × to close. A moved rule's toast keeps its Undo button.
+  useToast(notice, (n) => ({ kind: n.kind, content: n.text, action: n.undo ? { label: "Undo", onClick: n.undo } : undefined }));
 
   const tabParam = params.get("tab");
   const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot"; // the Type dropdown
@@ -276,7 +278,7 @@ export function Library() {
   const rulesFor = (want: CategoryTab) => listRules(scope).filter((r) => inCat(r.category, want) && matchesSearch(query, r.text));
   const rules = rulesFor(cat);
   const preview = tested ? previewMatch(scope, tested) : null;
-  // "Anything else" now: requests of a deleted rule use it (its urgency can be moved, so never a fixed "Normal · 4h").
+  // "Other" now: requests of a deleted rule use it (its urgency can be moved, so never a fixed "Normal · 4h").
   const fallback = listRules(scope).find((r) => r.id === FALLBACK_RULE_ID) ?? null;
 
   function moveRule(r: UrgencyRule, to: Urgency) {
@@ -412,14 +414,6 @@ export function Library() {
           </>
         )}
 
-        {toast.item && (
-          <p key={toast.item.text}
-            className={`${toast.item.kind === "ok" ? s.noticeOk : s.noticeError} ${toast.leaving ? "motion-leave" : "motion-toast"}`}
-            role={toast.leaving ? undefined : toast.item.kind === "ok" ? "status" : "alert"}>
-            {toast.item.kind === "error" && "⚠ "}{toast.item.text}
-            {toast.item.undo && <> · <button type="button" className={s.toastAction} onClick={toast.item.undo}>Undo</button></>}
-          </p>
-        )}
 
         {view === "settings" && <ChatbotSettingsCards form={botForm} canEdit={isAdmin} />}
 
@@ -473,7 +467,7 @@ export function Library() {
         )}
 
         {data && view === "answers" && lists[tab].length > 0 && (
-          <div key={params.toString()} className={`${s.card} ${listFade}`}>
+          <div key={params.toString()} className={`admin-table-card ${s.card} ${listFade}`}>
             {tab === "chatbot" && (
               <Table head={["Question", "Answer", "Product", "Used", "Updated", "Live", OPEN_HEAD]} numeric={[3]} widths={WIDTHS_SWITCH} caption="Chatbot answers. Click a row or press Enter to edit it.">
                 {lists.chatbot.map((b) => (
@@ -560,7 +554,7 @@ export function Library() {
             {tab === "most-asked" && (
               <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} numeric={[2]} widths={["38%", "16%", "14%", "16%", "16%"]} caption="Most asked questions this month.">
                 {lists["most-asked"].map((m) => (
-                  <tr key={m.id} className={s.hoverRow}>
+                  <tr key={m.id} className={`admin-table-hover ${s.hoverRow}`}>
                     <td className={s.strong}><span className={s.preview} title={m.question}>{m.question}</span></td>
                     <td className={s.muted}>{productLabel(data.products, m.productId)}</td>
                     <td className={s.num}>{m.timesAsked}×</td>
@@ -684,7 +678,7 @@ function clickRow(e: MouseEvent<HTMLTableRowElement>, open: () => void) {
  */
 function rowProps(open: () => void, highlighted = false) {
   return {
-    className: highlighted ? `${s.row} ${s.highlight}` : s.row,
+    className: highlighted ? `admin-table-row ${s.row} ${s.highlight}` : `admin-table-row ${s.row}`,
     tabIndex: 0,
     onClick: (e: MouseEvent<HTMLTableRowElement>) => clickRow(e, open),
     onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
@@ -732,7 +726,7 @@ function BotStats() {
 }
 
 function Chevron() {
-  return <td className={s.chevron} aria-hidden="true">›</td>;
+  return <td className={`admin-table-chevron ${s.chevron}`} aria-hidden="true">›</td>;
 }
 
 function LockIcon() {
@@ -750,7 +744,7 @@ function Tags({ children }: { children: ReactNode }) {
 /** `numeric`: the columns (0-based) that hold numbers; their header and cells are right-aligned (cells: className s.num). */
 function Table({ head, widths, caption, numeric = [], children }: { head: ReactNode[]; widths: string[]; caption: string; numeric?: number[]; children: ReactNode }) {
   return (
-    <table className={s.table}>
+    <table className={`admin-table ${s.table}`}>
       <caption className="sr-only">{caption}</caption>
       <colgroup>{widths.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
       <thead>
@@ -764,8 +758,8 @@ function Table({ head, widths, caption, numeric = [], children }: { head: ReactN
 
 function LoadingTable() {
   return (
-    <div className={s.card}>
-      <table className={s.table} aria-busy="true">
+    <div className={`admin-table-card ${s.card}`}>
+      <table className={`admin-table ${s.table}`} aria-busy="true">
         <caption className="sr-only">Loading chatbot knowledge…</caption>
         <tbody aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => (
