@@ -1,5 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { doorForPartner, ECOMDY_HOME_PATH, PARTNER_INBOX_PATH, PARTNER_OVERVIEW_PATH, partnerDoors, signInPathFor, useSession } from "../lib/session";
+import { me } from "../lib/me";
+import { inTab } from "../lib/requests";
 import { Shell, type NavItem } from "./Shell";
 
 const isInbox = (p: string) => p === PARTNER_INBOX_PATH || p === `${PARTNER_INBOX_PATH}/`;
@@ -10,10 +12,11 @@ const requestIdIn = (p: string) => /^\/admin\/requests\/([^/]+)\/?$/.exec(p)?.[1
 const nav: NavItem[] = [
   // Overview first: signing in lands here. /admin is the sign-in page, so the Inbox lives at /admin/inbox.
   { to: PARTNER_OVERVIEW_PATH, label: "Overview", icon: "overview", match: (p) => p.startsWith("/admin/overview") },
-  // Inbox stays active on request detail, which belongs to it.
-  { to: PARTNER_INBOX_PATH, label: "Inbox", icon: "inbox", match: (p) => isInbox(p) || p.startsWith("/admin/requests") },
-  { to: "/admin/library", label: "Chatbot knowledge", icon: "library", match: (p) => p.startsWith("/admin/library") },
-  { to: "/admin/settings", label: "Settings", icon: "settings", match: (p) => p.startsWith("/admin/settings"), adminsOnly: true },
+  // Inbox stays active on request detail, which belongs to it. Count: your open ones (= the Mine tab; every request has an owner).
+  { to: PARTNER_INBOX_PATH, label: "Inbox", icon: "inbox", match: (p) => isInbox(p) || p.startsWith("/admin/requests"), group: "Work",
+    count: { of: (r) => inTab(r, "mine", me.agentId), words: "open for you" } },
+  { to: "/admin/library", label: "Chatbot knowledge", icon: "library", match: (p) => p.startsWith("/admin/library"), group: "Improve" },
+  { to: "/admin/settings", label: "Settings", icon: "settings", match: (p) => p.startsWith("/admin/settings"), pinned: true, adminsOnly: true },
 ];
 
 /**

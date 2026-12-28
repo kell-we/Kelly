@@ -1,0 +1,98 @@
+/* Row tools on the request lists. The table itself is the shared .admin-table (../table.css). */
+
+/* Clickable urgency / owner: looks like plain text until hovered, then a light grey box. The text doesn't move. */
+.pick {
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% + 16px);
+  min-height: 28px;
+  margin: 0 -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pick:hover, .pick[aria-expanded="true"] { background: #e5e7eb; }
+.pick:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Hover buttons: over the end of the row (the due text comes back when the mouse leaves). */
+.actionsCell.actionsCell.actionsCell { position: relative; overflow: visible; }
+.actions {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 0 0 6px #f9fafb;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+tr[data-on] .actions { box-shadow: 0 0 0 6px var(--color-main-light); }
+tr:hover > .actionsCell .actions,
+tr:has(:focus-visible) > .actionsCell .actions,
+tr:focus-visible > .actionsCell .actions { opacity: 1; pointer-events: auto; }
+.iconBtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #4b5563;
+  cursor: pointer;
+}
+.iconBtn:hover { background: var(--color-main-light); color: var(--color-main); }
+.iconBtn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.iconBtn[aria-disabled="true"] { background: none; color: #9ca3af; cursor: not-allowed; }
+
+/* Checkbox column: the whole cell height is clickable. */
+.checkCell.checkCell.checkCell { width: 40px; padding: 0; }
+.check { display: grid; place-items: center; width: 40px; height: 40px; margin-left: 4px; cursor: pointer; }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-main); cursor: pointer; }
+.check input:disabled { cursor: default; }
+.check input:focus-visible { outline: 2px solid var(--color-main); outline-offset: 2px; }
+
+/* Bulk bar */
+.bar {
+  position: fixed;
+  bottom: var(--space-6);
+  left: calc(50% + 116px); /* centred on the page, not under the 232px sidebar */
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+  box-shadow: 0 8px 24px rgb(17 24 39 / 0.16), 0 2px 6px rgb(17 24 39 / 0.08);
+  color: var(--color-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: bar-in var(--motion-base) var(--ease-out) backwards;
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+@media (max-width: 1099px) { .bar { left: calc(50% + 36px); } }
+/* The preview panel is open: centre on what's left of it. */
+:global(.admin-theme:has([data-preview-panel])) .bar { left: calc((100% - 480px) / 2 + 36px); }
+.barCount { margin-right: var(--space-2); font-weight: 600; }
+.barNote { color: var(--color-text-secondary); font-size: 12px; }
+.barClear { height: 40px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius); background: none; color: var(--color-main); font: 600 var(--admin-body) / 1 var(--font-body); cursor: pointer; }
+.barClear:hover { background: var(--color-main-light); }
+.barClear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@keyframes bar-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+/* Room to scroll the last rows and Previous / Next clear of the bar. */
+:global(.admin-theme:has([data-bulk-bar])) :global(main) { padding-bottom: 88px; }

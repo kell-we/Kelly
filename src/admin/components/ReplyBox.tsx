@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { Button } from "@shared/components";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedReply } from "@shared/types";
+import { WorkButton } from "./WorkButton";
 import s from "./ReplyBox.module.css";
 
 type Mode = "reply" | "note";
@@ -28,13 +28,10 @@ interface ReplyBoxProps {
    * next to Unblock and Keep block.
    */
   showAsk?: boolean;
-  /**
-   * Every request that can be solved: a second button, "Send & solve". The page asks for confirmation first and resolves
-   * true once it's sent (the box then empties) or false if cancelled (the text stays). While the question is open
-   * nothing says "Sending…": the page calls `sending` with the button that's really sending ("send" for
-   * "Send reply only", "solve" for "Send & solve"), or null if it failed.
-   */
-  onReplyAndSolve?: (text: string, sending: (kind: "send" | "solve" | null) => void) => Promise<boolean>;
+  /** Every request that can be solved: a second button, "Send & solve". */
+  onReplyAndSolve?: (text: string) => Promise<void>;
+  /** Text to put back in the box (an undone reply). A new `n` = put it back again. */
+  draft?: { text: string; n: number } | null;
   /** Small grey line left of the buttons, e.g. "Customer sees: Support team (your name stays hidden)". */
   footerNote?: string;
 }
@@ -52,7 +49,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
  */
 export function ReplyBox({
   canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send reply",
-  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, footerNote,
+  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, draft, footerNote,
 }: ReplyBoxProps) {
   const id = useId();
   const [chosenMode, setMode] = useState<Mode>("reply");
@@ -70,6 +67,14 @@ export function ReplyBox({
   const menuOpen = slash !== null && !menuClosed;
   const menuId = `${id}-saved`;
   const optionId = (i: number) => `${id}-saved-${i}`;
+
+  const restored = useRef(0);
+  useEffect(() => {
+    if (!draft || restored.current === draft.n) return;
+    restored.current = draft.n;
+    setMode("reply");
+    setText((now) => (now.trim() ? `${draft.text}\n\n${now}` : draft.text)); // never drops something typed since
+  }, [draft]);
 
   function change(value: string) {
     setText(value);
@@ -109,13 +114,9 @@ export function ReplyBox({
     }
     setError(null);
     try {
-      if (kind === "solve") {
-        // The page asks first; "Sending…" shows only once a send choice is made. Cancelled: keep the text.
-        if (onReplyAndSolve && (await onReplyAndSolve(value, setBusy))) setText("");
-        return;
-      }
       setBusy(kind);
-      if (kind === "ask") await onAskForInfo(value);
+      if (kind === "solve") await onReplyAndSolve?.(value);
+      else if (kind === "ask") await onAskForInfo(value);
       else if (mode === "reply") await onReply(value);
       else await onNote(value);
       setText("");
@@ -203,18 +204,18 @@ export function ReplyBox({
         {error ? <p id={errorId} className={s.error} role="alert">⚠ {error}</p> : <p className={s.footerNote}>{footerNote}</p>}
         <div className={s.buttons}>
           {mode === "reply" && showAsk && (
-            <Button variant="secondary" loading={busy === "ask"} loadingLabel="Sending…" disabled={busy !== null && busy !== "ask"} onClick={() => run("ask")}>
+            <WorkButton variant="secondary" loading={busy === "ask"} disabled={busy !== null && busy !== "ask"} onClick={() => run("ask")}>
               Ask for more info
-            </Button>
+            </WorkButton>
           )}
           {mode === "reply" && onReplyAndSolve && (
-            <Button variant="secondary" loading={busy === "solve"} loadingLabel="Sending…" disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
+            <WorkButton variant="secondary" loading={busy === "solve"} disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
               Send &amp; solve
-            </Button>
+            </WorkButton>
           )}
-          <Button variant={sendVariant} loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy !== null && busy !== "send"} onClick={() => run("send")}>
+          <WorkButton variant={sendVariant} loading={busy === "send"} disabled={busy !== null && busy !== "send"} onClick={() => run("send")}>
             {mode === "reply" ? sendLabel : "Add note"}
-          </Button>
+          </WorkButton>
         </div>
       </div>
     </section>

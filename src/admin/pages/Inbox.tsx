@@ -7,7 +7,9 @@ import { Dropdown } from "../components/Dropdown";
 import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
 import { StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
-import { OwnerName } from "../components/OwnerName";
+import { BulkBar, CheckCell, CheckHead, OwnerPick, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
+import { PreviewPanel } from "../components/PreviewPanel";
+import { useRequestActions, type RequestActions } from "../components/RequestActions";
 import { StatusPill } from "../components/StatusPill";
 import { basePath, me } from "../lib/me";
 import { getRequestInfo } from "../lib/requestInfo";
@@ -167,9 +169,9 @@ export function Inbox() {
 
   function openRow(e: MouseEvent<HTMLTableRowElement>, id: ID) {
     // Links and buttons inside the row do their own thing.
-    if ((e.target as HTMLElement).closest("a, button")) return;
-    navigate(`${base}/requests/${id}`, { state: { from: backSearch } });
+    if (!inControl(e)) open(id);
   }
+  const open = (id: ID) => navigate(`${base}/requests/${id}`, { state: { from: backSearch } });
 
   // ---------- Derived data (only when loaded) ----------
   const data = state.kind === "ready" ? state.data : null;
@@ -216,6 +218,12 @@ export function Inbox() {
   const sortNote = sorts.find((x) => x.id === sort)!.note;
   // Split view: every row of the tab (no pages; the list scrolls), each with its request for the preview.
   const byId = new Map(conversations.map((c) => [c.id, c]));
+  // Row tools (components/ListTools): pickers, right-click menu, ticks + bulk bar, side preview, keyboard extras.
+  const ra = useRequestActions(data?.team ?? [], { onAssigned: () => bulk.clear(), onSolved: () => bulk.clear() });
+  const bulk = useBulk(view === "table" ? pageRows.map((r) => byId.get(r.id)!) : []);
+  const [previewId, setPreviewId] = useState<ID | null>(null);
+  const previewRow = view === "table" ? allRows.find((r) => r.id === previewId) : undefined;
+  useListKeys({ byId, ra, open, preview: previewRow ? previewId : null, setPreview: setPreviewId, bulk });
   const splitRows: SplitRow[] = view === "split" ? rows.map((r) => ({ ...r, conversation: byId.get(r.id)! })) : [];
   const emptyNode = (
     <>
@@ -295,6 +303,7 @@ export function Inbox() {
             hrefFor={(id) => `${base}/requests/${id}`}
             backSearch={backSearch}
             notify={(text) => setNotice({ kind: "ok", text })}
+            onRowMenu={(c, at) => ra.rowMenu(c, at, { open: () => open(c.id) })}
             empty={emptyNode}
             titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
             metaAfter={(r) => <UrgencyPill urgency={r.urgency} dot />}
@@ -309,13 +318,19 @@ export function Inbox() {
           <div className={`admin-table-card ${s.card} ${listMorphClass}`}>
             <table className={`admin-table ${s.table} ${s.withUrgency}`}>
               <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
-              <Head />
+              <Head bulk={bulk} />
               {/* Rows come in one by one on first load; after that a change of tab / filter / page crossfades. */}
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {pageRows.map((r) => (
                   <Row
                     key={r.id}
                     row={r}
+                    c={byId.get(r.id)!}
+                    ra={ra}
+                    bulk={bulk}
+                    previewed={r.id === previewId}
+                    onPreview={() => setPreviewId(r.id)}
+                    onGo={() => open(r.id)}
                     now={now}
                     backSearch={backSearch}
                     base={base}
@@ -355,14 +370,22 @@ export function Inbox() {
           </p>
         )}
       </section>
+
+      <BulkBar bulk={bulk} ra={ra} />
+      {data && previewRow && (
+        <PreviewPanel c={byId.get(previewRow.id)!} row={previewRow} team={data.team} ra={ra} from={backSearch}
+          href={`${base}/requests/${previewRow.id}`} onClose={() => setPreviewId(null)} />
+      )}
+      {ra.ui}
     </main>
   );
 }
 
-function Head() {
+function Head({ bulk }: { bulk?: Bulk }) {
   return (
     <thead>
       <tr>
+        <CheckHead bulk={bulk} />
         <th scope="col">Urgency</th>
         <th scope="col">Request</th>
         <th scope="col">Customer email</th>
@@ -370,19 +393,22 @@ function Head() {
         <th scope="col">Status</th>
         <th scope="col">Owner</th>
         <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
-        <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
+        <th scope="col" className="admin-table-chevron"><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
   );
 }
 
-function Row({ row, now, backSearch, base, onOpen }: {
-  row: InboxRow; now: Date; backSearch: string; base: string; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, base, onOpen }: {
+  row: InboxRow; c: Conversation; ra: RequestActions; bulk: Bulk; previewed: boolean; onPreview: () => void; onGo: () => void;
+  now: Date; backSearch: string; base: string; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   return (
-    <tr className={["admin-table-row", s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={["admin-table-row", s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}
+      data-on={previewed || bulk.has(c.id) ? "" : undefined} {...rowProps(c, ra, { open: onGo, preview: onPreview })}>
+      <CheckCell c={c} bulk={bulk} />
       {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
-      <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
+      <td className={s.urgencyCell}><UrgencyPick c={c} row={row} ra={ra} /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
       <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} meta={<span className={s.metaLine}>#{row.id}</span>}
         dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
@@ -390,10 +416,10 @@ function Row({ row, now, backSearch, base, onOpen }: {
       <td>{row.productName}</td>
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
       {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
-      <td><OwnerName row={row} /></td>
+      <td><OwnerPick c={c} row={row} ra={ra} /></td>
       {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
       <DueCell row={row} now={now} />
-      <td className="admin-table-chevron" aria-hidden="true">›</td>
+      <RowActions c={c} ra={ra} onPreview={onPreview} />
     </tr>
   );
 }
@@ -407,7 +433,7 @@ function LoadingTable() {
         <tbody aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 8 }, (_, j) => (
+              {Array.from({ length: 9 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>

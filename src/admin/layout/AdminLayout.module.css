@@ -35,9 +35,9 @@
   height: 100vh;
   min-width: 0;
   padding: var(--space-6) var(--sidebar-pad);
-  background: var(--color-card);
-  border-right: 1px solid var(--color-border);
-  --color-text-secondary: var(--color-text-secondary-white);
+  background: #eaecf0; /* a step greyer than the page (#f3f4f6), so the content stands out */
+  border-right: 1px solid #dfe2e8;
+  --color-text-secondary: var(--color-text-secondary-tint);
 }
 
 /* Fades with the labels: visible when open (fades in after the width grows), gone when collapsed (fades first). */
@@ -94,7 +94,14 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 .brandMark { display: block; flex: none; width: 28px; height: 28px; }
 .brandName { font: 700 20px / 1 var(--font-heading); white-space: nowrap; }
 
-.nav { flex: 1; min-width: 0; min-height: 0; }
+/* Groups: Overview · Work · Improve, then Settings pinned at the bottom. Short screens scroll. */
+.nav { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-width: 0; min-height: 0; margin: 0 -4px; padding: 0 4px; overflow: hidden auto; scrollbar-width: thin; }
+.navGroup { flex: none; }
+.pinned { margin-top: auto; }
+.groupLabel { position: relative; margin: 0; padding: 0 14px 6px; color: #6b7280; font: 500 12px / 16px var(--font-body); white-space: nowrap; }
+/* Collapsed: the words fade and a short line keeps the groups apart. */
+.groupLabel::after { content: ""; position: absolute; top: 8px; left: 12px; width: 24px; border-top: 1px solid #cfd4dc; opacity: 0; transition: opacity 120ms var(--ease-in) 0ms; }
+.collapsed .groupLabel::after { opacity: 1; transition: opacity 150ms var(--ease-out) 370ms; }
 .navList {
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* links are as wide as the sidebar, never as wide as their label */
@@ -121,16 +128,15 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   /* Hover and the active background fade in. */
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
-.navLink:hover { background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
+.navLink:hover { background: #dfe2e8; }
 .navLink:focus-visible,
 .collapseBtn:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-main); }
 .active,
 .active:hover {
-  background: var(--color-main);
-  color: #ffffff;
+  background: var(--color-main-light);
+  color: var(--color-main);
   font-weight: 600;
 }
-.active:focus-visible { box-shadow: inset 0 0 0 2px var(--color-main), inset 0 0 0 4px #ffffff; }
 
 .navIcon { position: relative; display: grid; flex: none; place-items: center; width: 20px; height: 20px; }
 .navText {
@@ -144,34 +150,34 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 }
 .navLabel { min-width: 0; }
 
-.navCount {
+/* Needs action: how many. Red (white number) when any of them is late; the tooltip says how many are. */
+.navCount, .iconCount {
   flex: none;
+  box-sizing: border-box;
   min-width: 24px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-round);
-  background: var(--color-main-light);
+  background: #ffffff;
   color: var(--color-main);
   font: 600 var(--admin-small) / 20px var(--font-body);
   text-align: center;
-  --color-text-secondary: var(--color-text-secondary-tint);
 }
-.active .navCount { background: #ffffff; }
-
-/* Collapsed: a count becomes a small dot on the icon's corner. White ring so it reads on the blue active link too. */
-.dot {
+.late.late { background: var(--late-text); color: #ffffff; }
+/* Collapsed: the same count, small, on the icon's corner. */
+.iconCount {
   position: absolute;
-  top: -3px;
-  right: -4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-main);
-  box-shadow: 0 0 0 2px var(--color-card);
+  top: -9px;
+  left: 11px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 16px;
   opacity: 0;
   transition: opacity 120ms var(--ease-in) 0ms;
 }
-.active .dot { background: #ffffff; box-shadow: 0 0 0 2px var(--color-main); }
-.collapsed .dot { opacity: 1; transition: opacity 150ms var(--ease-out) 370ms; }
+.collapsed .iconCount { opacity: 1; transition: opacity 150ms var(--ease-out) 370ms; }
+.collapsed .navLink { overflow: visible; }
+.collapsed .navText { overflow: hidden; }
 
 /* Grey placeholder while the Inbox count loads. */
 .countLoading { flex: none; animation: shimmer 1.2s ease-in-out infinite; width: 24px; height: 20px; border-radius: var(--radius-round); background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }
@@ -198,13 +204,12 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
-.collapseBtn:hover { background: var(--color-main-light); color: var(--color-text); }
+.collapseBtn:hover { background: #dfe2e8; color: var(--color-text); }
 /* « turns into » with the width change (same 250ms; after the labels when closing). */
 .chevron { transition: transform 250ms ease-in-out 0ms; }
 .collapsed .chevron { transform: rotate(180deg); transition-delay: 120ms; }
 
-/* Collapsed only: the name in a small dark tooltip on hover or keyboard focus. Links keep their own text name. */
-.tip,
+/* The collapse button's tooltip. (The links' tooltips: components/Hint.) */
 .collapseTip {
   position: absolute;
   top: 50%;
@@ -222,8 +227,6 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   transform: translate(-4px, -50%);
   transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), visibility 0s linear var(--motion-fast);
 }
-.collapsed .navItem:hover > .tip,
-.collapsed .navItem:has(:focus-visible) > .tip,
 .collapseWrap:hover > .collapseTip,
 .collapseWrap:has(:focus-visible) > .collapseTip {
   visibility: visible;
@@ -232,7 +235,7 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   transition-delay: 0s;
 }
 /* Hidden after a scroll or once the mouse leaves the sidebar, until the next hover or Tab (Shell tipsOff). */
-.tipsOff .tip, .tipsOff .collapseTip { visibility: hidden !important; opacity: 0 !important; transition: none; }
+.tipsOff .collapseTip { visibility: hidden !important; opacity: 0 !important; transition: none; }
 
 /* ---------- Header bar ---------- */
 /* The header is fixed (below), so the page column starts 64px down to leave room for it. */
@@ -263,55 +266,6 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
   background: var(--color-card);
   border-bottom: 1px solid var(--color-border);
   --color-text-secondary: var(--color-text-secondary-white);
-}
-
-.search {
-  position: relative;
-  flex: 0 1 400px;
-}
-/* Grey fill, no border at rest; white with a main-colour edge and a soft glow when focused. Same on both sides. */
-.searchIcon {
-  position: absolute;
-  left: var(--space-3);
-  top: 50%;
-  transform: translateY(-50%);
-  color: #6b7280;
-  pointer-events: none;
-}
-.searchInput {
-  box-sizing: border-box;
-  width: 100%;
-  height: 40px;
-  /* 12px · icon 16px · 8px gap … text … room for the "Ctrl K" chip */
-  padding: 0 calc(var(--space-3) + 48px) 0 calc(var(--space-3) + 16px + var(--space-2));
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: #f3f4f6;
-  color: #1f2937;
-  font: 400 var(--admin-body) / 20px var(--font-body);
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
-}
-.searchInput::placeholder { color: #9ca3af; opacity: 1; }
-.searchInput:hover { background: #e5e7eb; }
-.searchInput:focus,
-.searchInput:focus-visible {
-  outline: none;
-  background: var(--color-card);
-  border-color: var(--color-main);
-  box-shadow: 0 0 0 3px var(--color-main-light);
-}
-.searchKbd {
-  position: absolute;
-  right: var(--space-3);
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 0 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-card);
-  color: #6b7280;
-  font: 500 12px / 18px var(--font-body);
-  pointer-events: none;
 }
 
 .page {

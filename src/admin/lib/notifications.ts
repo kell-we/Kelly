@@ -10,6 +10,7 @@
  * - escalated   "Escalated to you"              a partner request reached Ecomdy (Ecomdy staff only)
  * - sent_back   "Sent back to you"              Ecomdy returned your escalated request (partner only)
  * - appeal      "Appeal received"               a customer appealed a block
+ * - reminder    "Reminder: still waiting"       a "Remind me" you set, once its time has come (lib/reminders)
  * No "late" or "almost late" notifications: urgency comes from rules, not from time.
  *
  * Privacy: each notification goes to one person, about a request their own side handles. Never the other side's.
@@ -17,9 +18,10 @@
  */
 import type { AdminViewer, Agent, Conversation, ID } from "@shared/types";
 import { ownerOf } from "./owners";
-import { requestTitle } from "./requests";
+import { dueReminders } from "./reminders";
+import { requestStatus, requestTitle } from "./requests";
 
-export type NoticeKind = "urgent" | "assigned" | "reassigned" | "replied" | "escalated" | "sent_back" | "appeal";
+export type NoticeKind = "urgent" | "assigned" | "reassigned" | "replied" | "escalated" | "sent_back" | "appeal" | "reminder";
 
 export interface Notice {
   /** Stable id: kind + request. */
@@ -100,6 +102,7 @@ function whenOf(kind: NoticeKind, c: Conversation): string | null {
     case "escalated": return c.escalation?.state === "escalated" ? c.escalation.at : null;
     case "sent_back": return c.escalation?.state === "sent_back" ? c.escalation.at : null;
     case "reassigned": return ownerOf(c).reassign?.at ?? null;
+    case "reminder": return null; // not a seed: see notificationsFor
   }
 }
 
@@ -112,6 +115,7 @@ function titleOf(kind: NoticeKind, c: Conversation, team: Agent[]): string {
     case "escalated": return "Escalated to you";
     case "sent_back": return "Sent back to you";
     case "appeal": return "Appeal received";
+    case "reminder": return "Reminder: still waiting for the customer";
     case "reassigned": {
       const leader = team.find((a) => a.id === ownerOf(c).reassign?.byAgentId)?.firstName ?? "Your team leader";
       return `${leader} reassigned #${c.id} to you`;
@@ -130,6 +134,12 @@ export function notificationsFor(viewer: AdminViewer, conversations: Conversatio
     const at = whenOf(seed.kind, c);
     if (!at || at > now.toISOString()) continue;
     out.push({ key: keyOf(seed), kind: seed.kind, title: titleOf(seed.kind, c, team), requestId: c.id, requestTitle: requestTitle(c), at });
+  }
+  // "Remind me": only while it's still waiting for the customer.
+  for (const [id, at] of dueReminders(viewer.agentId, now)) {
+    const c = conversations.find((x) => x.id === id);
+    if (!c || c.handledBy !== viewer.side || requestStatus(c) !== "waiting") continue;
+    out.push({ key: `reminder:${id}:${at.toISOString()}`, kind: "reminder", title: titleOf("reminder", c, team), requestId: id, requestTitle: requestTitle(c), at: at.toISOString() });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }

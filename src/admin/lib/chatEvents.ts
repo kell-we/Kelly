@@ -26,9 +26,10 @@ export interface ChatEvent {
 
 const logged = new Map<ID, ChatEvent[]>();
 
-/** lib/store calls this when an action happens. */
-export function logEvent(conversationId: ID, event: ChatEvent) {
+/** lib/store calls this when an action happens. Returns a function that takes the event out again (Undo). */
+export function logEvent(conversationId: ID, event: ChatEvent): () => void {
   logged.set(conversationId, [...(logged.get(conversationId) ?? []), event]);
+  return () => { logged.set(conversationId, (logged.get(conversationId) ?? []).filter((e) => e !== event)); };
 }
 
 /** Every event for this request, oldest first. `solved` = the request's status is Solved right now. */

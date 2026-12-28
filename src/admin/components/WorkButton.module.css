@@ -1,0 +1,32 @@
+/* The moving light on a working button's edge (components/WorkButton). A conic gradient, cut down to a 2px ring. */
+@property --work-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+.work { position: relative; }
+.work.work[aria-busy="true"] { opacity: 1; cursor: progress; }
+.work[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  border-radius: calc(var(--radius) + 1px);
+  --work-light: var(--color-main);
+  background: conic-gradient(from var(--work-angle),
+    color-mix(in srgb, var(--work-light) 18%, #ffffff) 0deg 220deg, var(--work-light) 320deg, #ffffff 345deg, color-mix(in srgb, var(--work-light) 18%, #ffffff) 360deg);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: work-light 1.1s linear infinite;
+  pointer-events: none;
+}
+/* Main-colour button: a white light just inside its edge (a main-colour one would vanish against it). */
+.onMain[aria-busy="true"]::after {
+  inset: -1px;
+  border-radius: var(--radius);
+  background: conic-gradient(from var(--work-angle),
+    color-mix(in srgb, var(--color-main) 70%, #ffffff) 0deg 220deg, #ffffff 340deg, color-mix(in srgb, var(--color-main) 70%, #ffffff) 360deg);
+}
+:global(.admin-danger).work[aria-busy="true"]::after { --work-light: var(--color-danger); }
+@keyframes work-light { to { --work-angle: 360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .work[aria-busy="true"]::after { background: var(--work-light); animation: none !important; }
+  .onMain[aria-busy="true"]::after { background: #ffffff; }
+}

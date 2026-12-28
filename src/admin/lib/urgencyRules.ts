@@ -247,14 +247,19 @@ export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue 
   return { dueAt: due.toISOString(), overdue: due.getTime() < now.getTime() };
 }
 
-/** Request detail → Change urgency. A reason is required. */
-export function changeUrgency(c: Conversation, to: Urgency, reason: string, byAgentId: ID): void {
+/** Change urgency (request page, lists). A reason is required. Returns a function that puts the old urgency back (Undo). */
+export function changeUrgency(c: Conversation, to: Urgency, reason: string, byAgentId: ID): () => void {
   const text = reason.trim();
   if (!text) throw new Error("Write why the urgency changes.");
   const rule = ruleFor(c);
-  const from = changes.get(c.id)?.from ?? rule.urgency; // keep what the rule said originally
+  const before = changes.get(c.id);
+  const from = before?.from ?? rule.urgency; // keep what the rule said originally
   changes.set(c.id, { from, to, reason: text, byAgentId, at: new Date().toISOString() });
   changed();
+  return () => {
+    if (before) changes.set(c.id, before); else changes.delete(c.id);
+    changed();
+  };
 }
 
 /** "1h", "4h", "24h" (working hours). */

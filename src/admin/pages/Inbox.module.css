@@ -74,21 +74,30 @@
  * width so "Replied 10:59 AM" (115px) always fits on one line; a long "Late by 13 working days" wraps once, between
  * words. The cell's 16px padding each side comes on top. The other columns are percentages: they share what's left.
  */
-/* 168px from about 1300px wide (the longest "Late by 13 working days" fits on one line), down to 120px at 1024. */
-.table { --due-col: clamp(152px, 13vw, 176px); --urgency-col: 96px; }
+/* From 1440px the longest text ("Very late · 13 days") and the row's hover buttons fit side by side; narrower
+   screens: the buttons cover part of it while you hover. */
+.table { --due-col: clamp(140px, 14vw, 204px); --urgency-col: 96px; --check-col: 44px; }
 .table th:nth-child(1) { width: 28%; }
 .table th:nth-child(2) { width: 22%; }
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
 .table th:nth-child(5) { width: 12%; }
-/* Inbox: Urgency first, then the same six. */
-.withUrgency th:nth-child(1) { width: var(--urgency-col); }
-.withUrgency th:nth-child(2) { width: 24%; }
-.withUrgency th:nth-child(3) { width: 15%; }
-.withUrgency th:nth-child(4) { width: 11%; }
-.withUrgency th:nth-child(5) { width: 18%; }
-.withUrgency th:nth-child(6) { width: 11%; }
-.withUrgency th:nth-child(7) { width: var(--due-col); }
+/* Inbox: tick box, Urgency, then the same six. */
+.withUrgency th:nth-child(1) { width: var(--check-col); }
+.withUrgency th:nth-child(2) { width: var(--urgency-col); }
+.withUrgency th:nth-child(3) { width: 24%; }
+.withUrgency th:nth-child(4) { width: 15%; }
+.withUrgency th:nth-child(5) { width: 10%; }
+.withUrgency th:nth-child(6) { width: 16%; }
+.withUrgency th:nth-child(7) { width: 13%; }
+.withUrgency th:nth-child(8) { width: var(--due-col); }
+/* Under 1400px: tighter cells, so the tick box column doesn't cost the text its room. */
+@media (max-width: 1399px) {
+  .listPage .table { --urgency-col: 84px; --check-col: 40px; }
+  .listPage .table :is(th, td):not(:first-child):not(:last-child) { padding-inline: 8px; }
+}
+/* Ticked, or open in the preview panel: the main colour's light tint. */
+.listPage .table tr[data-on] td { background: var(--color-main-light); }
 .urgencyCell { white-space: nowrap; }
 
 /* Late: red bold "Late by" text only (and the "Very late" badge). Rows are never tinted. */

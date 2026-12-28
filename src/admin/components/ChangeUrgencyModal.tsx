@@ -1,18 +1,21 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "@shared/components";
 import { Modal } from "./Modal";
+import { WorkButton } from "./WorkButton";
 import { hoursFor, hoursLabel, urgencyLabel, urgencyOrder, type RuleScope, type Urgency } from "../lib/urgencyRules";
 import s from "./LibraryForm.module.css";
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
- * Request detail → Change urgency: pick a new urgency and say why (required).
+ * Change urgency (request page and lists): pick a new urgency and say why (required).
+ * `initial`: already picked in the small urgency picker, so only the reason is left.
  * The reply time follows the new urgency (the request's side's Settings → Reply time per urgency, working hours).
  */
-export function ChangeUrgencyModal({ open, current, scope, onClose, onSave }: {
+export function ChangeUrgencyModal({ open, current, initial, scope, onClose, onSave }: {
   open: boolean;
   current: Urgency;
+  initial?: Urgency;
   /** Whose reply times: the request's own side. */
   scope: RuleScope;
   onClose: () => void;
@@ -26,10 +29,10 @@ export function ChangeUrgencyModal({ open, current, scope, onClose, onSave }: {
 
   useEffect(() => {
     if (!open) return;
-    setUrgency(current);
+    setUrgency(initial ?? current);
     setReason("");
     setError(null);
-  }, [open, current]);
+  }, [open, current, initial]);
 
   async function save() {
     if (urgency === current) { setError({ field: "urgency", text: "Pick a different urgency." }); return; }
@@ -53,7 +56,7 @@ export function ChangeUrgencyModal({ open, current, scope, onClose, onSave }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Saving…" onClick={save}>Change urgency</Button>
+          <WorkButton loading={busy} onClick={save}>Change urgency</WorkButton>
         </>
       }
     >
@@ -74,7 +77,7 @@ export function ChangeUrgencyModal({ open, current, scope, onClose, onSave }: {
 
         <div className={s.field}>
           <label htmlFor={`${id}-r`} className="admin-label">Reason (required)</label>
-          <textarea id={`${id}-r`} className={s.text} rows={3} value={reason} placeholder="e.g. The customer's ads are off and they spend daily"
+          <textarea id={`${id}-r`} className={s.text} rows={3} value={reason} data-autofocus={initial ? "" : undefined} placeholder="e.g. The customer's ads are off and they spend daily"
             aria-invalid={error?.field === "reason" ? true : undefined}
             onChange={(e) => { setReason(e.target.value); setError(null); }} />
         </div>

@@ -5,6 +5,8 @@ import s from "./Toasts.module.css";
  * Admin toasts: one stack at the top right, under the header, newest on top, at most 3.
  * - Success: slides + fades in (200ms), stays 4 seconds, fades out (300ms). The timer pauses while the mouse is
  *   over it and starts again (a full 4s) when the mouse leaves.
+ * - With an action (Undo, lib/actions): stays 5 seconds, the same rules. `onGone` runs when it goes without the action
+ *   being used (time up, × or pushed out by newer toasts), so a held reply is sent then.
  * - Error: stays until closed, so staff don't miss it.
  * - Every toast has a × to close it early; success has a green check, error a red alert icon.
  * - Reduced motion: no slide, just a quick fade (CSS).
@@ -13,9 +15,10 @@ import s from "./Toasts.module.css";
  */
 
 export type ToastKind = "ok" | "error";
-interface Toast { id: number; kind: ToastKind; content: ReactNode; action?: { label: string; onClick: () => void } }
+interface Toast { id: number; kind: ToastKind; content: ReactNode; action?: { label: string; onClick: () => void }; onGone?: () => void }
 
 const SHOW_MS = 4000;
+export const UNDO_MS = 5000;
 const EXIT_MS = 300;
 const MAX = 3;
 
@@ -30,9 +33,19 @@ const snapshot = () => toasts;
 export function showToast(t: Omit<Toast, "id">): number {
   const id = nextId++;
   // Newest first; the oldest beyond 3 go.
-  toasts = [{ ...t, id }, ...toasts].slice(0, MAX);
+  const all = [{ ...t, id }, ...toasts];
+  toasts = all.slice(0, MAX);
   emit();
+  all.slice(MAX).forEach(gone);
   return id;
+}
+
+/** Runs a toast's onGone once. */
+const finished = new Set<number>();
+function gone(t: Toast) {
+  if (finished.has(t.id)) return;
+  finished.add(t.id);
+  t.onGone?.();
 }
 
 export function closeToast(id: number) {
@@ -60,6 +73,8 @@ export function useToast<T>(notice: T | null | undefined, render: (n: T) => Omit
 /** The stack. Rendered once, by the admin layout (layout/Shell). */
 export function ToastHost() {
   const list = useSyncExternalStore(subscribe, snapshot, snapshot);
+  // Another person signs in (or out): their toasts, and their Undo buttons, don't carry over.
+  useEffect(() => () => { const old = toasts; toasts = []; old.forEach(gone); }, []);
   return (
     <div className={s.stack}>
       {list.map((t) => <ToastItem key={t.id} toast={t} />)}
@@ -72,8 +87,9 @@ function ToastItem({ toast }: { toast: Toast }) {
   const [hovered, setHovered] = useState(false);
   const leave = useRef(0);
 
-  function close() {
+  function close(used = false) {
     if (leaving) return;
+    if (used) finished.add(toast.id); else gone(toast);
     setLeaving(true);
     leave.current = window.setTimeout(() => closeToast(toast.id), EXIT_MS);
   }
@@ -81,7 +97,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   // Success: 4 seconds, paused while hovered (leaving the toast starts a fresh 4 seconds). Errors stay.
   useEffect(() => {
     if (toast.kind === "error" || hovered || leaving) return;
-    const t = window.setTimeout(close, SHOW_MS);
+    const t = window.setTimeout(() => close(), toast.action ? UNDO_MS : SHOW_MS);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hovered, leaving, toast.kind]);
@@ -110,10 +126,10 @@ function ToastItem({ toast }: { toast: Toast }) {
         {isError && <span className="sr-only">Error: </span>}
         {toast.content}
         {toast.action && (
-          <> · <button type="button" className={s.action} onClick={() => { toast.action!.onClick(); close(); }}>{toast.action.label}</button></>
+          <> · <button type="button" className={s.action} disabled={leaving} onClick={() => { toast.action!.onClick(); close(true); }}>{toast.action.label}</button></>
         )}
       </span>
-      <button type="button" className={s.close} aria-label="Close message" onClick={close}>
+      <button type="button" className={s.close} aria-label="Close message" onClick={() => close()}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>

@@ -1,0 +1,22 @@
+/* Tooltips (components/Hint): the same small dark box as the sidebar's. */
+.tip {
+  position: fixed;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #ffffff;
+  font: 500 12px / 18px var(--font-body);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hint-in 120ms var(--ease-out) backwards;
+}
+.top { transform: translate(-50%, -100%); }
+.bottom { transform: translate(-50%, 0); }
+.right { transform: translate(0, -50%); }
+.key { padding: 0 5px; border-radius: 4px; background: rgb(255 255 255 / 0.18); color: #ffffff; font: 600 11px / 16px var(--font-body); }
+@keyframes hint-in { from { opacity: 0; } }

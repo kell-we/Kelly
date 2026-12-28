@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useState, type CSSProperties } from "react";
 import { Button } from "@shared/components";
+import { WorkButton } from "../components/WorkButton";
 import { api } from "@shared/api";
 import type { Agent } from "@shared/types";
 import { LockIcon } from "../components/ListCells";
@@ -156,6 +157,7 @@ function SettingsForm() {
     setSaving(true);
     setNotice(null);
     try {
+      await new Promise((done) => setTimeout(done, 600)); // sample data saves at once; a real save takes a moment
       if (hoursChanged) setReplyHours(scopeOfViewer(me), { urgent: Number(hours.urgent), normal: Number(hours.normal), low: Number(hours.low) });
       saveRules(draftRules, side);
       setRules(getRules(side));
@@ -381,7 +383,7 @@ function SettingsForm() {
               <p className={s.saveText}>You have unsaved changes</p>
               <div className={s.saveActions}>
                 <Button variant="secondary" onClick={discard} disabled={saving}>Discard</Button>
-                <Button onClick={save} loading={saving} loadingLabel="Saving…">Save changes</Button>
+                <WorkButton onClick={save} loading={saving}>Save changes</WorkButton>
               </div>
             </div>
           )}

@@ -1,0 +1,114 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import s from "./Menu.module.css";
+
+/** Where floating things are drawn: inside the admin theme (its colours, fonts, reduced motion), outside moving parents. */
+export const themeRoot = () => document.querySelector(".admin-theme") ?? document.body;
+
+/** Under (or over) an element, or at the mouse. */
+export type MenuAt = { x: number; y: number } | { rect: DOMRect };
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  /** Drawn instead of the plain label (e.g. the coloured urgency dot + word). */
+  view?: ReactNode;
+  icon?: ReactNode;
+  /** Small grey text on the right ("3 open", a date) */
+  note?: string;
+  /** The shortcut key, shown on the right. */
+  hint?: string;
+  /** Pickers: the current value gets a check. */
+  checked?: boolean;
+  /** Can't be picked: why. */
+  off?: string;
+  line?: boolean;
+  onPick: () => void;
+}
+
+/**
+ * The one small floating menu: pickers (urgency, owner, remind me) and the right-click menu.
+ * Mouse: click to pick, click outside to close. Keyboard: ↑ ↓ Home End, Enter / Space, Esc, first letter.
+ * Focus goes in when it opens and back when it closes. Closes when the page scrolls.
+ */
+export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string; items: MenuItem[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const { offsetWidth: w, offsetHeight: h } = el;
+    const pad = 8;
+    const left = "rect" in at ? at.rect.left : at.x;
+    const below = "rect" in at ? at.rect.bottom + 4 : at.y;
+    const above = "rect" in at ? at.rect.top - 4 - h : at.y - h;
+    setPos({
+      left: Math.max(pad, Math.min(left, Math.min(window.innerWidth, document.body.getBoundingClientRect().right) - w - pad)), // body: without the scrollbar
+      top: below + h <= window.innerHeight - pad ? below : Math.max(pad, above),
+    });
+  }, [at]);
+
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const el = ref.current!;
+    const out = (e: Event) => { if (!el.contains(e.target as Node)) close.current(); };
+    const away = () => close.current();
+    document.addEventListener("pointerdown", out);
+    window.addEventListener("scroll", out, true);
+    window.addEventListener("resize", away);
+    return () => {
+      document.removeEventListener("pointerdown", out);
+      window.removeEventListener("scroll", out, true);
+      window.removeEventListener("resize", away);
+      if (before?.isConnected && (el.contains(document.activeElement) || document.activeElement === document.body)) before.focus({ preventScroll: true });
+    };
+  }, []);
+
+  // Focus goes in once it's placed (a hidden element can't take focus).
+  const placed = pos !== null;
+  useEffect(() => {
+    if (!placed) return;
+    const all = [...ref.current!.querySelectorAll<HTMLElement>("[data-item]")];
+    (all.find((x) => x.getAttribute("aria-checked") === "true") ?? all[0])?.focus({ preventScroll: true });
+  }, [placed]);
+
+  function onKey(e: KeyboardEvent<HTMLDivElement>) {
+    const all = [...ref.current!.querySelectorAll<HTMLElement>("[data-item]")];
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => { e.preventDefault(); all[(n + all.length) % all.length]?.focus(); };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(all.length - 1);
+    else if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); onClose(); }
+    else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.metaKey) {
+      const n = [...all.slice(i + 1), ...all.slice(0, i + 1)].find((x) => x.dataset.item!.toLowerCase().startsWith(e.key.toLowerCase()));
+      if (n) { e.preventDefault(); n.focus(); }
+    }
+  }
+
+  return createPortal(
+    <div ref={ref} role="menu" aria-label={label} className={`${s.menu} motion-pop`} onKeyDown={onKey}
+      onContextMenu={(e) => e.preventDefault()}
+      style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}>
+      <p className={s.title} aria-hidden="true">{label}</p>
+      {items.map((it) => (
+        <button key={it.id} type="button" data-item={it.label} tabIndex={-1}
+          role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
+          aria-disabled={it.off ? true : undefined} title={it.off}
+          className={`${s.item} ${it.line ? s.line : ""}`}
+          onMouseMove={(e) => { if (document.activeElement !== e.currentTarget) e.currentTarget.focus({ preventScroll: true }); }}
+          onClick={() => { if (it.off) return; onClose(); it.onPick(); }}>
+          {it.icon && <span className={s.icon}>{it.icon}</span>}
+          <span className={s.label}>{it.view ?? it.label}</span>
+          {(it.off || it.note) && <span className={s.note}>{it.off ?? it.note}</span>}
+          {it.checked && <span className={s.check} aria-hidden="true">✓</span>}
+          {it.hint && !it.off && <kbd className={s.key}>{it.hint}</kbd>}
+        </button>
+      ))}
+    </div>,
+    themeRoot(),
+  );
+}

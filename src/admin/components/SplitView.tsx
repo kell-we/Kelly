@@ -6,6 +6,7 @@ import type { Agent, Appeal, Conversation, ID } from "@shared/types";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
 import { firstCustomerMessage, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
+import type { MenuAt } from "./Menu";
 import { OwnerName } from "./OwnerName";
 import { StatusPill } from "./StatusPill";
 import { VeryLateBadge } from "./VeryLateBadge";
@@ -143,7 +144,7 @@ export interface SplitRow extends InboxRow {
   partnerName?: string;
 }
 
-export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notify, empty, whyText, titleDot, metaAfter }: {
+export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notify, onRowMenu, empty, whyText, titleDot, metaAfter }: {
   rows: SplitRow[];
   team: Agent[];
   appeals?: Map<ID, Appeal>;
@@ -151,6 +152,8 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
   hrefFor: (id: ID) => string;
   backSearch: string;
   notify: (text: string) => void;
+  /** Right-click on a request. */
+  onRowMenu?: (c: Conversation, at: MenuAt) => void;
   /** Shown in the list when the tab has no requests (e.g. "No requests match these filters." + Clear filters). */
   empty: ReactNode;
   /** Ecomdy Escalated: an Escalated row shows this reason as plain text instead of its (repeated) status pill. */
@@ -275,6 +278,12 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                   className={`${s.option} ${isSel ? `${s.selected} ${s.vtSelected}` : ""}`}
                   onClick={() => (wide ? setPickedId(r.id) : open(r.id))}
                   onDoubleClick={() => open(r.id)}
+                  onContextMenu={(e) => {
+                    if (!onRowMenu) return;
+                    e.preventDefault();
+                    if (wide) setPickedId(r.id);
+                    onRowMenu(r.conversation, { x: e.clientX, y: e.clientY });
+                  }}
                 >
                   <span className={s.tile} aria-hidden="true">{tileLetter(r.productName, r.title)}</span>
                   <span className={s.text}>
