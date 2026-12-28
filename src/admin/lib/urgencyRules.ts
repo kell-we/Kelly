@@ -6,7 +6,7 @@
  *   A request uses the rules of the side it belongs to (its partner, or Ecomdy), also once escalated.
  * - A request is linked to the rule it matched (lib/requestInfo ruleId). Its urgency and reply deadline come
  *   from that rule, so editing a rule changes every request linked to it.
- * - "Change urgency" on Request detail overrides one request (new urgency + a required reason); the reply time
+ * - "Change urgency" on Request detail overrides one request (at once, with Undo); the reply time
  *   then follows the new urgency.
  * - Reply time per urgency (Sơn: urgency, not time, is the one source): each side sets its own hours in
  *   Settings → "Reply time per urgency" (defaults Urgent 1h, Normal 4h, Low 24h). The board, the rule form,
@@ -208,7 +208,7 @@ export const urgencyRules = {
 /** Used when a request's rule and the side's "Other" rule are both deleted. */
 const NO_RULE: UrgencyRule = { id: "none", category: "other", text: "No rule matched", urgency: "normal", replyHours: 4 };
 
-export interface UrgencyChange { from: Urgency; to: Urgency; reason: string; byAgentId: ID; at: string }
+export interface UrgencyChange { from: Urgency; to: Urgency; byAgentId: ID; at: string }
 const changes = new Map<ID, UrgencyChange>();
 
 export interface RequestUrgency {
@@ -247,14 +247,17 @@ export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue 
   return { dueAt: due.toISOString(), overdue: due.getTime() < now.getTime() };
 }
 
-/** Request detail → Change urgency. A reason is required. */
-export function changeUrgency(c: Conversation, to: Urgency, reason: string, byAgentId: ID): void {
-  const text = reason.trim();
-  if (!text) throw new Error("Write why the urgency changes.");
+/** Change urgency (request page, lists). Returns a function that puts the old urgency back (Undo). */
+export function changeUrgency(c: Conversation, to: Urgency, byAgentId: ID): () => void {
   const rule = ruleFor(c);
-  const from = changes.get(c.id)?.from ?? rule.urgency; // keep what the rule said originally
-  changes.set(c.id, { from, to, reason: text, byAgentId, at: new Date().toISOString() });
+  const before = changes.get(c.id);
+  const from = before?.to ?? rule.urgency; // the urgency it had just now, like the history line
+  changes.set(c.id, { from, to, byAgentId, at: new Date().toISOString() });
   changed();
+  return () => {
+    if (before) changes.set(c.id, before); else changes.delete(c.id);
+    changed();
+  };
 }
 
 /** "1h", "4h", "24h" (working hours). */

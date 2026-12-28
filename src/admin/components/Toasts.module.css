@@ -11,6 +11,8 @@
   width: min(420px, calc(100vw - 2 * var(--space-8)));
   pointer-events: none;
 }
+/* The preview panel is open: beside it, so its buttons and the toast's Undo are both free. */
+:global(.admin-theme:has([data-preview-panel])) .stack { right: calc(480px + var(--space-6)); width: min(420px, calc(100vw - 480px - 2 * var(--space-6))); }
 
 .toast {
   display: flex;

@@ -110,9 +110,9 @@
   align-items: start;
   gap: var(--space-6);
 }
-@media (max-width: 1100px) {
-  .columns { grid-template-columns: 1fr; }
-}
+/* Properties stay next to the chat down to 1000px; the right column just gets narrower first. */
+@media (max-width: 1199px) { .columns { grid-template-columns: minmax(0, 1fr) 288px; gap: var(--space-4); } }
+@media (max-width: 999px) { .columns { grid-template-columns: 1fr; } }
 /* Middle: (Appeal card) → summary → chat card → composer, top to bottom, all in normal flow. */
 .main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .side { display: grid; gap: var(--space-4); min-width: 0; }
@@ -279,6 +279,10 @@
 .nextAction h2 { margin: 0; }
 .nextAction p { margin: 0; font-weight: 600; }
 
+/* After Solve: offer to teach the chatbot. */
+.botOffer { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-card); background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
+.botOffer p { margin: 0 0 var(--space-1); }
+
 .card { display: grid; gap: var(--space-3); padding: var(--space-4); }
 .cardTitle { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
 /* "Past requests": same look as the other labels in the panel (Email, Product, Account ID). */
@@ -332,8 +336,6 @@
 .modalError { margin: 0; font-weight: 600; }
 .modalHint { margin: calc(var(--space-1) * -1) 0 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
 
-/* "Send & solve": the follow-up warning. Neutral with a main-colour edge (red is only for late, amber only for Escalated). */
-.warning { margin: 0; padding: var(--space-3) var(--space-4); border-left: 4px solid var(--color-main); border-radius: var(--radius); background: var(--color-main-light); --color-text-secondary: var(--color-text-secondary-tint); }
 .quote { white-space: pre-wrap; margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* ---------- States ---------- */

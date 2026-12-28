@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
 import type { Agent, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
+import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
@@ -16,7 +17,9 @@ import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import { todayLabel } from "../lib/time";
 import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
 import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
-import { OwnerName } from "../components/OwnerName";
+import { BulkBar, CheckCell, CheckHead, OwnerPick, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
+import { PreviewPanel } from "../components/PreviewPanel";
+import { useRequestActions, type RequestActions } from "../components/RequestActions";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { DueCell } from "../components/DueCell";
 import { useToast } from "../components/Toasts";
@@ -223,9 +226,17 @@ export function Escalated() {
   );
 
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
-    if ((ev.target as HTMLElement).closest("a, button")) return;
-    navigate(`${base}/escalated/${id}`, { state: { from: backSearch } });
+    if (!inControl(ev)) open(id);
   }
+  const open = (id: ID) => navigate(`${base}/escalated/${id}`, { state: { from: backSearch } });
+
+  // Row tools (components/ListTools): the same as the Inbox.
+  const byId = new Map(conversations.map((c) => [c.id, c]));
+  const ra = useRequestActions(data?.team ?? [], { onChanged: () => bulk.clear(), onSolved: () => bulk.clear() });
+  const bulk = useBulk(view === "table" ? rows.map((r) => r.conversation) : []);
+  const [previewId, setPreviewId] = useState<ID | null>(null);
+  const previewRow = view === "table" ? allRows.find((r) => r.id === previewId) : undefined;
+  useListKeys({ byId, ra, open, preview: previewRow ? previewId : null, setPreview: setPreviewId, bulk });
 
   return (
     <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
@@ -285,7 +296,7 @@ export function Escalated() {
               onKeyDown={(ev) => onTabKey(ev, i)}
             >
               {t.label}
-              {data && <span className={s.count}>{tabCounts[t.id]}</span>}
+              {data && <CountBadge n={tabCounts[t.id]} className={s.count} />}
             </button>
           ))}
         </div>
@@ -315,6 +326,7 @@ export function Escalated() {
             whyText={(r) => whyLabel[whyEscalated(r.conversation)]}
             metaAfter={(r) => <UrgencyPill urgency={r.urgency} dot />}
             notify={(text) => { setNoticeError(null); setNotice(text); }}
+            onRowMenu={(c, at) => ra.rowMenu(c, at, { open: () => open(c.id) })}
             empty={emptyNode}
           />
           </div>
@@ -325,16 +337,19 @@ export function Escalated() {
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
           <div className={`admin-table-card ${s.card} ${listMorphClass}`}>
-            <table className={`admin-table ${s.table} ${e.table}`}>
+            <div className="admin-table-scroll">
+            <table className={`admin-table ${s.table} ${e.table}`} data-selecting={bulk.picked.length ? "" : undefined}>
               <caption className="sr-only">Escalated partner requests. Sorted by urgency, oldest first in each group.</caption>
-              <Head />
+              <Head bulk={bulk} />
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
-                  <Row key={r.id} row={r} now={now} base={base} backSearch={backSearch}
+                  <Row key={r.id} row={r} ra={ra} bulk={bulk} previewed={r.id === previewId}
+                    onPreview={() => setPreviewId(r.id)} onGo={() => open(r.id)} now={now} base={base} backSearch={backSearch}
                     onOpen={(ev) => openRow(ev, r.id)} />
                 ))}
               </tbody>
             </table>
+            </div>
             <footer className={`admin-table-footer ${s.footer}`}>
               <span>{tab === "solved" ? "Newest solved first" : "Very late first · then by urgency · Oldest first in each group"}</span>
               <span aria-live="polite">Showing {rows.length} of {tabCounts[tab]}</span>
@@ -346,47 +361,59 @@ export function Escalated() {
           <LockIcon /> You only see partner requests that were escalated. Partners' other requests stay private.
         </p>
       </section>
+
+      <BulkBar bulk={bulk} ra={ra} />
+      {data && previewRow && (
+        <PreviewPanel c={previewRow.conversation} row={previewRow} team={data.team} ra={ra} from={backSearch}
+          href={`${base}/escalated/${previewRow.id}`} onClose={() => setPreviewId(null)} />
+      )}
+      {ra.ui}
     </main>
   );
 }
 
-function Head() {
+function Head({ bulk }: { bulk?: Bulk }) {
   return (
     <thead>
       <tr>
+        <CheckHead bulk={bulk} />
         <th scope="col">Urgency</th>
         <th scope="col">Request</th>
-        <th scope="col">Partner</th>
+        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
         <th scope="col">Customer email</th>
-        <th scope="col">Product</th>
         <th scope="col">Why escalated</th>
         <th scope="col">Owner</th>
-        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
-        <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
+        <th scope="col">Partner</th>
+        <th scope="col">Product</th>
+        <th scope="col" className="admin-table-chevron"><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
   );
 }
 
-function Row({ row, now, base, backSearch, onOpen }: {
+function Row({ row, ra, bulk, previewed, onPreview, onGo, now, base, backSearch, onOpen }: {
+  ra: RequestActions; bulk: Bulk; previewed: boolean; onPreview: () => void; onGo: () => void;
   row: EscalatedRow; now: Date; base: string; backSearch: string;
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
+  const c = row.conversation;
   return (
-    <tr className={["admin-table-row", s.row, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr className={["admin-table-row", s.row, row.done && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}
+      data-on={previewed || bulk.has(c.id) ? "" : undefined} {...rowProps(c, ra, { open: onGo, preview: onPreview })}>
+      <CheckCell c={c} bulk={bulk} />
       {/* Urgency first, the same column as the Inbox (dot + word). */}
-      <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
+      <td className={s.urgencyCell}><UrgencyPick c={c} row={row} ra={ra} /></td>
       <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title}
         meta={<span className={s.metaLine}>#{row.id}</span>} />
-      <td>{row.partnerName}</td>
-      <EmailCell email={row.email} verified={row.emailVerified} />
-      <td>{row.productName}</td>
-      <td><WhyText c={row.conversation} /></td>
-      {/* Auto-assigned to Ecomdy staff when it arrives ("Auto"), or reassigned by the team leader. */}
-      <td><OwnerName row={row} /></td>
       {/* One line, the same cell as the Inbox. Solved rows: "Solved". */}
       {row.done ? <DueCell text="Solved" /> : <DueCell row={row} now={now} />}
-      <td className="admin-table-chevron" aria-hidden="true">›</td>
+      <EmailCell email={row.email} verified={row.emailVerified} />
+      <td><WhyText c={row.conversation} /></td>
+      {/* Auto-assigned to Ecomdy staff when it arrives ("Auto"), or reassigned by the team leader. */}
+      <td><OwnerPick c={c} row={row} ra={ra} /></td>
+      <td data-cut>{row.partnerName}</td>
+      <td data-cut>{row.productName}</td>
+      <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );
 }
@@ -394,19 +421,21 @@ function Row({ row, now, base, backSearch, onOpen }: {
 function LoadingTable() {
   return (
     <div className={`admin-table-card ${s.card}`}>
+      <div className="admin-table-scroll">
       <table className={`admin-table ${s.table} ${e.table}`} aria-busy="true">
         <caption className="sr-only">Loading escalated requests…</caption>
         <Head />
         <tbody aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 9 }, (_, j) => (
+              {Array.from({ length: 10 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
       <span className="sr-only" role="status">Loading escalated requests…</span>
     </div>
   );

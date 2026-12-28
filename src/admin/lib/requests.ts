@@ -53,7 +53,7 @@ export const isShownProduct = (p: Product) => !HIDDEN_PRODUCT_NAMES.includes(p.n
 /** Requests started on the website without a product: "Website" in the Product column and filter. */
 export const WEBSITE_PRODUCT: Product = { id: "website", name: "Website" };
 
-export type TabId = "mine" | "waiting" | "escalated" | "appeals" | "all";
+export type TabId = "mine" | "waiting" | "escalated" | "appeals" | "all" | "open" | "solved";
 
 export const tabs: { id: TabId; label: string; empty: string }[] = [
   { id: "mine", label: "Mine", empty: "Nothing is assigned to you right now." },
@@ -61,6 +61,12 @@ export const tabs: { id: TabId; label: string; empty: string }[] = [
   { id: "escalated", label: "Escalated", empty: "No escalated requests." },
   { id: "appeals", label: "Appeals", empty: "No appeals waiting for a decision." },
   { id: "all", label: "All", empty: "No requests yet. When the chatbot can't solve something, it shows up here." },
+];
+
+/** "All requests" (Ecomdy: Inbox + Escalated + Appeals in one list, opened from the Overview): the same two tabs as Escalated. */
+export const combinedTabs: typeof tabs = [
+  { id: "open", label: "Open", empty: "No open requests right now." },
+  { id: "solved", label: "All solved", empty: "No solved requests yet." },
 ];
 
 /** Ecomdy's own customers can't be escalated to Ecomdy, and its appeals have their own page. */
@@ -107,6 +113,8 @@ export interface InboxRow {
    * Shows a strong red "Very late" badge and sorts above everything else, whatever the sort.
    */
   veryLate: boolean;
+  /** This side asked the customer something and waits for the answer. An escalated request keeps its "Escalated" status, so it's not in `status`. */
+  waiting: boolean;
   /** When the team's latest real reply went out, while it waits on the customer ("Replied 14:05"). null otherwise. */
   repliedAt: Date | null;
   /** From the urgency rule it matched (or a hand change on Request detail). */
@@ -254,6 +262,7 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
         dueAt: due.dueAt ? new Date(due.dueAt) : null,
         overdue: due.overdue,
         veryLate: status !== "solved" && due.overdue && !!due.dueAt && businessHoursBetween(new Date(due.dueAt), new Date()) > VERY_LATE_HOURS,
+        waiting: status === "waiting" || (c.handledBy === viewer.side && c.status === "waiting_for_customer"),
         // The reply stopped the clock: show when it went out instead of "Late by".
         repliedAt: !c.appealId && c.status === "team_replied" && lastRealReplyMessage(c) ? new Date(lastRealReplyMessage(c)!.sentAt) : null,
         urgency: urgencyOf(c).urgency,
@@ -262,9 +271,12 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
   };
 }
 
-export function toRows(viewer: AdminViewer, conversations: Conversation[], data: RowData): InboxRow[] {
+/** Ecomdy's Inbox + Escalated + Appeals together: what its Overview counts and "All requests" lists. */
+export const inCombined = (viewer: AdminViewer, c: Conversation) => inInbox(viewer, c) || isEscalatedToEcomdy(c) || isEcomdyAppeal(c);
+
+export function toRows(viewer: AdminViewer, conversations: Conversation[], data: RowData, include = inInbox): InboxRow[] {
   return conversations
-    .filter((c) => inInbox(viewer, c))
+    .filter((c) => include(viewer, c))
     .map((c) => toRow(viewer, c, data));
 }
 
@@ -338,6 +350,8 @@ export function inTab(row: InboxRow, tab: TabId, myId: ID): boolean {
     case "escalated": return row.status === "escalated";
     case "appeals": return row.isAppeal && !row.done; // waiting for a decision
     case "all": return true;
+    case "open": return !row.done;
+    case "solved": return row.done;
   }
 }
 

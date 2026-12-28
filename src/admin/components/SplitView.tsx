@@ -3,12 +3,15 @@ import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import { canAct } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID } from "@shared/types";
+import { useShortcuts } from "../lib/keys";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
 import { firstCustomerMessage, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
+import type { MenuAt } from "./Menu";
 import { OwnerName } from "./OwnerName";
 import { StatusPill } from "./StatusPill";
 import { VeryLateBadge } from "./VeryLateBadge";
+import { useLight } from "./WorkButton";
 import s from "./SplitView.module.css";
 
 /**
@@ -143,7 +146,7 @@ export interface SplitRow extends InboxRow {
   partnerName?: string;
 }
 
-export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notify, empty, whyText, titleDot, metaAfter }: {
+export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notify, onRowMenu, empty, whyText, titleDot, metaAfter }: {
   rows: SplitRow[];
   team: Agent[];
   appeals?: Map<ID, Appeal>;
@@ -151,6 +154,8 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
   hrefFor: (id: ID) => string;
   backSearch: string;
   notify: (text: string) => void;
+  /** Right-click on a request. */
+  onRowMenu?: (c: Conversation, at: MenuAt) => void;
   /** Shown in the list when the tab has no requests (e.g. "No requests match these filters." + Clear filters). */
   empty: ReactNode;
   /** Ecomdy Escalated: an Escalated row shows this reason as plain text instead of its (repeated) status pill. */
@@ -219,6 +224,14 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
     return () => cancelAnimationFrame(t);
   }, [highlight, slide]);
 
+  // J / K, like the table (the other keys: useListKeys).
+  useShortcuts((e) => {
+    const step = /^j$/i.test(e.key) ? 1 : /^k$/i.test(e.key) ? -1 : 0;
+    if (!step || !rows.length) return;
+    e.preventDefault();
+    setPickedId(rows[Math.max(0, Math.min(rows.length - 1, index + step))].id);
+  });
+
   function onKey(e: KeyboardEvent<HTMLUListElement>) {
     if (!rows.length) return;
     let next = index;
@@ -253,6 +266,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
             ref={listRef}
             className={s.list}
             role="listbox"
+            data-keys
             tabIndex={0}
             aria-label={wide ? "Requests. Up and Down to preview, Enter to open." : "Requests. Enter to open."}
             aria-activedescendant={selected ? `split-opt-${selected.id}` : undefined}
@@ -270,27 +284,34 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                   key={r.id}
                   id={`split-opt-${r.id}`}
                   data-id={r.id}
+                  data-row={r.id}
                   role="option"
                   aria-selected={isSel}
                   className={`${s.option} ${isSel ? `${s.selected} ${s.vtSelected}` : ""}`}
                   onClick={() => (wide ? setPickedId(r.id) : open(r.id))}
                   onDoubleClick={() => open(r.id)}
+                  onContextMenu={(e) => {
+                    if (!onRowMenu) return;
+                    e.preventDefault();
+                    if (wide) setPickedId(r.id);
+                    onRowMenu(r.conversation, { x: e.clientX, y: e.clientY });
+                  }}
                 >
                   <span className={s.tile} aria-hidden="true">{tileLetter(r.productName, r.title)}</span>
                   <span className={s.text}>
                     {titleDot ? (
-                      <span className={s.titleLine}>{titleDot(r)}<span className={s.title} title={r.title}>{r.title}</span></span>
+                      <span className={s.titleLine}>{titleDot(r)}<span className={s.title} data-cut>{r.title}</span></span>
                     ) : (
-                      <span className={s.title} title={r.title}>{r.title}</span>
+                      <span className={s.title} data-cut>{r.title}</span>
                     )}
                     {metaAfter ? (
                       <span className={s.metaLine}>
-                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                        <span className={s.meta} data-cut>#{r.id} · {r.productName}</span>
                         {/* The urgency keeps its own colour, also on the selected (light) row. */}
                         <span className={s.metaAfter}>{metaAfter(r)}</span>
                       </span>
                     ) : (
-                      <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                      <span className={s.meta} data-cut>#{r.id} · {r.productName}</span>
                     )}
                   </span>
                   <span className={s.side}>
@@ -340,6 +361,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
   // Handled by the other team (e.g. a partner looking at a request Ecomdy took): nothing to do here but look.
   const viewOnly = row.status === "escalated" && !canAct(me, c);
   // One main button: Open request (outline when view only). Every request already has an owner (auto-assign).
+  const light = useLight<HTMLAnchorElement>(!viewOnly);
   const [fade] = useState(animate); // decided once, so a later re-render never replays it
 
   return (
@@ -358,7 +380,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
             <dt className={s.label}>Customer</dt>
             <dd className={s.email}>
               {/* Email is optional: "No email" when the customer gave none. */}
-              {row.email && <span title={row.email}>{row.email}</span>}
+              {row.email && <span data-cut>{row.email}</span>}
               {!row.email ? (
                 <span className={s.notFound}>No email</span>
               ) : row.emailVerified ? (
@@ -424,7 +446,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
         </div>
         <div className={s.actions}>
           {viewOnly && <span className={s.viewOnly}><span aria-hidden="true">🔒 </span>View only</span>}
-          <Link to={href} state={{ from: backSearch }} className={viewOnly ? s.outlineBtn : s.primaryBtn}>Open request</Link>
+          <Link to={href} state={{ from: backSearch }} className={viewOnly ? s.outlineBtn : `${s.primaryBtn} ${light.className}`} {...light.props}>Open request</Link>
         </div>
       </div>
     </div>

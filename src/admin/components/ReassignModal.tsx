@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@shared/components";
 import type { Agent, ID } from "@shared/types";
 import { Modal } from "./Modal";
+import { WorkButton } from "./WorkButton";
 import { isAway } from "../lib/presence";
 import { openCount } from "../lib/owners";
 import s from "./LibraryForm.module.css";
@@ -9,16 +10,20 @@ import s from "./LibraryForm.module.css";
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
- * Request detail → Reassign (team leader only): pick a teammate and say why (required).
+ * Reassign (team leader only; request page, lists, bulk bar). For exceptions: a wrong match, someone on leave. Pick a teammate and say why (required).
+ * `initialId`: already picked in a small owner picker, so only the reason is left. `count`: how many requests (bulk).
  * Each person shows how many open requests they have, so the leader can see who's least busy.
  * Away people can't be picked (no new requests go to them).
  */
-export function ReassignModal({ open, people, currentId, meId, onClose, onSave }: {
+export function ReassignModal({ open, people, currentId, meId, initialId = "", count = 1, onClose, onSave }: {
   open: boolean;
   /** Joined teammates on this side. */
   people: Agent[];
-  currentId: ID;
+  /** null: several requests with different owners. */
+  currentId: ID | null;
   meId: ID;
+  initialId?: ID;
+  count?: number;
   onClose: () => void;
   onSave: (agentId: ID, reason: string) => Promise<void>;
 }) {
@@ -30,10 +35,10 @@ export function ReassignModal({ open, people, currentId, meId, onClose, onSave }
 
   useEffect(() => {
     if (!open) return;
-    setAgentId("");
+    setAgentId(initialId);
     setReason("");
     setError(null);
-  }, [open]);
+  }, [open, initialId]);
 
   async function save() {
     if (!agentId) { setError({ field: "person", text: "Pick who should own it." }); return; }
@@ -52,12 +57,12 @@ export function ReassignModal({ open, people, currentId, meId, onClose, onSave }
   return (
     <Modal
       open={open}
-      title="Reassign request"
+      title={count > 1 ? `Reassign ${count} requests` : "Reassign request"}
       onClose={onClose}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Saving…" onClick={save}>Reassign</Button>
+          <WorkButton loading={busy} loadingLabel="Reassigning…" onClick={save}>Reassign</WorkButton>
         </>
       }
     >
@@ -84,7 +89,7 @@ export function ReassignModal({ open, people, currentId, meId, onClose, onSave }
 
         <div className={s.field}>
           <label htmlFor={`${id}-r`} className="admin-label">Reason (required)</label>
-          <textarea id={`${id}-r`} className={s.text} rows={3} value={reason} maxLength={140}
+          <textarea id={`${id}-r`} className={s.text} rows={3} value={reason} maxLength={140} data-autofocus={initialId ? "" : undefined}
             placeholder="e.g. Mai knows the balance screens best."
             aria-invalid={error?.field === "reason" ? true : undefined}
             onChange={(e) => { setReason(e.target.value); setError(null); }} />

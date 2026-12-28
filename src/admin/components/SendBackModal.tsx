@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "@shared/components";
 import { Modal } from "./Modal";
+import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
 /**
@@ -46,7 +47,7 @@ export function SendBackModal({ open, partnerName, onClose, onSendBack }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Sending back…" onClick={send}>Send back</Button>
+          <WorkButton loading={busy} loadingLabel="Sending…" onClick={send}>Send back</WorkButton>
         </>
       }
     >

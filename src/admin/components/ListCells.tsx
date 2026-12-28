@@ -17,9 +17,9 @@ export function RequestCell({ to, from, title, meta, dot }: {
     <td className={s.requestCell}>
       <span className={s.requestText}>
         {dot ? (
-          <span className={s.titleLine}>{dot}<Link to={to} state={{ from }} className={s.requestTitle} title={title}>{title}</Link></span>
+          <span className={s.titleLine}>{dot}<Link to={to} state={{ from }} className={s.requestTitle} data-cut>{title}</Link></span>
         ) : (
-          <Link to={to} state={{ from }} className={s.requestTitle} title={title}>{title}</Link>
+          <Link to={to} state={{ from }} className={s.requestTitle} data-cut>{title}</Link>
         )}
         <span className={s.meta}>{meta}</span>
       </span>
@@ -33,7 +33,7 @@ export function EmailCell({ email, verified }: { email: string; verified: boolea
   return (
     <td>
       <span className={s.emailLine}>
-        <span className={s.email} title={email}>{email}</span>
+        <span className={s.email} data-cut>{email}</span>
         {verified && (
           <span className={s.verified}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

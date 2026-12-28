@@ -314,6 +314,7 @@
 .outlineBtn { border: 1px solid var(--on-main); background: none; color: var(--on-main); }
 .outlineBtn:hover:not(:disabled) { background: rgb(var(--on-main-rgb) / 0.12); }
 .outlineBtn:disabled { cursor: default; opacity: 0.75; }
+.primaryBtn.primaryBtn { --light: color-mix(in srgb, var(--color-main) 22%, transparent); }
 .primaryBtn { border: 1px solid #ffffff; background: #ffffff; color: var(--color-main); transition: background-color var(--motion-fast) var(--ease-out); }
 .primaryBtn:hover:not(:disabled) { background: var(--color-main-light); }
 .primaryBtn:disabled { cursor: default; opacity: 0.75; }

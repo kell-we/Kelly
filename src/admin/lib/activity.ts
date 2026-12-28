@@ -90,10 +90,12 @@ export function useActivityVersion(): number {
   return useSyncExternalStore(subscribe, () => version);
 }
 
-export function addActivity(event: NewActivity): void {
+/** Returns a function that takes the event out again (Undo). */
+export function addActivity(event: NewActivity): () => void {
   const stored: StoredActivity = { ...event, id: `ev-${nextId++}`, time: event.time ?? new Date().toISOString() };
   events = [stored, ...events];
   notify();
+  return () => { events = events.filter((e) => e !== stored); notify(); };
 }
 
 /** Ecomdy staff do these to a partner's escalated request in front of the partner (chat + status). Everything else stays internal. */

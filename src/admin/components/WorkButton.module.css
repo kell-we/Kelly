@@ -1,0 +1,42 @@
+/* The admin's working button (components/WorkButton): a light before the click, a spinner + word after it. */
+
+/* Light: one soft band moves across once. It sits on top of the colour, under nothing that needs clicking. */
+.light { position: relative; overflow: hidden; --light: rgb(255 255 255 / 0.3); }
+.light:global(.admin-danger) { --light: rgb(185 28 28 / 0.16); }
+.light[data-light]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 25%, var(--light) 50%, transparent 75%);
+  transform: translateX(-100%);
+  animation: light-across 600ms ease-in-out 1 both;
+  pointer-events: none;
+}
+@keyframes light-across { to { transform: translateX(100%); } }
+
+/* Working: the button keeps its own colour and its size. */
+.work.work[aria-busy="true"] { opacity: 1; cursor: progress; }
+/* The edge light sits outside the button, so nothing may cut it off (.light does, but it's off while working). */
+.work { position: relative; }
+.work.work.work[data-work] { overflow: visible; transition: none; }
+.work.work.work[data-work="done"] { background: #15803d; border-color: #15803d; color: #ffffff; }
+.stack { display: inline-grid; place-items: center; }
+.stack > * { grid-area: 1 / 1; }
+.hidden { visibility: hidden; } /* keeps its width; screen readers skip it */
+.busy { display: inline-flex; align-items: center; gap: 8px; }
+.spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+}
+.busy:not(.hidden) .spinner { animation: work-spin 700ms linear infinite; }
+@keyframes work-spin { to { transform: rotate(360deg); } }
+
+/* Reduced motion: no light. The spinner stands still (../theme.css); the word says it's working. */
+@media (prefers-reduced-motion: reduce) {
+  .light[data-light]::after { display: none; }
+}

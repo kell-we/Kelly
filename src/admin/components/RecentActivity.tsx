@@ -4,6 +4,7 @@ import { Button } from "@shared/components";
 import type { ID } from "@shared/types";
 import { clearPrefetchedActivity, getActivity, peekPrefetchedActivity, useActivityVersion, type ActivityEvent, type ActivityType } from "../lib/activity";
 import { me } from "../lib/me";
+import { Cut } from "./Cut";
 import s from "./RecentActivity.module.css";
 
 /**
@@ -181,14 +182,14 @@ function Row({ e, isNew, now }: { e: ActivityEvent; isNew: boolean; now: Date })
     <li className={`${s.row} ${isNew ? s.isNew : ""}`}>
       <Avatar e={e} />
       <span className={s.body}>
-        <span className={s.line} title={e.requestTitle}>
+        <span className={s.line}>
           {e.type === "auto_escalated" ? (
             // No "System" actor: the request is the subject.
             <>{id}<span className={s.verb}>auto-escalated ·</span></>
           ) : (
             <><span className={s.verb}><span className={s.actor}>{e.isMe ? `${e.actor} (you)` : e.actor}</span> {verb}</span>{id}</>
           )}
-          <span className={s.reqTitle} title={e.requestTitle}>{e.requestTitle}</span>
+          <Cut className={s.reqTitle} tab>{e.requestTitle}</Cut>
         </span>
         <span className={s.meta} title={`${e.partner ? `${e.partner} · ` : ""}${timeAgo(e.time, now)}`}>
           {e.partner && <>{e.partner} · </>}

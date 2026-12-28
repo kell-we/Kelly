@@ -32,6 +32,8 @@ export function Modal({ open, title, onClose, children, actions }: ModalProps) {
       dialog.inert = false;
       if (dialog.open && !dialog.matches(":modal")) dialog.close(); // still fading out from last time
       if (!dialog.open) dialog.showModal();
+      // A field marked data-autofocus gets the cursor (e.g. the reason, when the choice is already made).
+      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
       return;
     }
     if (!dialog.open) return;

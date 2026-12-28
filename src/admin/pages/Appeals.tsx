@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
 import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
+import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { basePath, me } from "../lib/me";
@@ -10,8 +11,10 @@ import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type Inbo
 import { useRequestsVersion, withLocal } from "../lib/store";
 import { dayText, dueDateText, fullDateText, todayLabel } from "../lib/time";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
-import { DueCell } from "../components/DueCell";
-import { UrgencyPill } from "../components/UrgencyPill";
+import { DueCell, DueText } from "../components/DueCell";
+import { RowActions, UrgencyPick, inControl, rowProps, useListKeys } from "../components/ListTools";
+import { PreviewPanel } from "../components/PreviewPanel";
+import { useRequestActions, type RequestActions } from "../components/RequestActions";
 import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
 
@@ -46,6 +49,7 @@ const isTabId = (v: string | null): v is TabId => tabs.some((t) => t.id === v);
 const OWN = "own";
 
 interface AppealRow extends InboxRow {
+  conversation: Conversation;
   appeal: Appeal | null;
   block: AccountBlock | null;
   /** The partner's name, or "Ecomdy customer" for Ecomdy's own. */
@@ -151,6 +155,7 @@ export function Appeals() {
         const earlier = appeal ? [...data.appeals.values()].filter((x) => x.blockId === appeal.blockId && x.sentAt < appeal.sentAt).length : 0;
         return {
           ...toRow(me, c, data),
+          conversation: c,
           appeal,
           block,
           partnerLabel: c.partnerId === null ? "Ecomdy customer" : partner?.name ?? "Partner",
@@ -200,9 +205,16 @@ export function Appeals() {
   const allToDecide = allRows.filter((r) => !decided(r)).length;
 
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
-    if ((ev.target as HTMLElement).closest("a, button")) return;
-    navigate(`${base}/appeals/${id}`, { state: { from: backSearch } });
+    if (!inControl(ev)) open(id);
   }
+  const open = (id: ID) => navigate(`${base}/appeals/${id}`, { state: { from: backSearch } });
+
+  // Row tools (components/ListTools), without ticks and Solve: an appeal ends with Unblock / Keep block on its own page.
+  const byId = new Map(allRows.map((r) => [r.id, r.conversation]));
+  const ra = useRequestActions(data?.team ?? []);
+  const [previewId, setPreviewId] = useState<ID | null>(null);
+  const previewRow = allRows.find((r) => r.id === previewId);
+  useListKeys({ byId, ra, open, preview: previewRow ? previewId : null, setPreview: setPreviewId });
 
   return (
     <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
@@ -239,7 +251,7 @@ export function Appeals() {
             onKeyDown={(e) => onTabKey(e, i)}
           >
             {t.label}
-            {data && <span className={s.count}>{counts[t.id]}</span>}
+            {data && <CountBadge n={counts[t.id]} className={s.count} />}
           </button>
         ))}
       </div>
@@ -264,6 +276,7 @@ export function Appeals() {
 
         {data && rows.length > 0 && (
           <div className={`admin-table-card ${s.card}`}>
+            <div className="admin-table-scroll">
             <table className={`admin-table ${s.table} ${a.table}`}>
               <caption className="sr-only">
                 {tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
@@ -271,11 +284,12 @@ export function Appeals() {
               <Head tab={tab} />
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
-                  <Row key={r.id} row={r} tab={tab} base={base} backSearch={backSearch} team={data.team}
+                  <Row key={r.id} row={r} ra={ra} previewed={r.id === previewId} onPreview={() => setPreviewId(r.id)} onGo={() => open(r.id)} tab={tab} base={base} backSearch={backSearch} team={data.team}
                     onOpen={(ev) => openRow(ev, r.id)} />
                 ))}
               </tbody>
             </table>
+            </div>
             <footer className={`admin-table-footer ${s.footer}`}>
               <span>{tab === "to_decide" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
               <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
@@ -287,6 +301,12 @@ export function Appeals() {
           <LockIcon /> Only appeals of blocks Ecomdy placed come here. A partner decides on its own blocks, and you don't see those.
         </p>
       </section>
+
+      {data && previewRow && (
+        <PreviewPanel c={previewRow.conversation} row={previewRow} team={data.team} ra={ra} from={backSearch} due={decideBy(previewRow)}
+          href={`${base}/appeals/${previewRow.id}`} onClose={() => setPreviewId(null)} />
+      )}
+      {ra.ui}
     </main>
   );
 }
@@ -297,43 +317,39 @@ function Head({ tab }: { tab: TabId }) {
       <tr>
         <th scope="col">Urgency</th>
         <th scope="col">Request</th>
+        <th scope="col">{tab === "to_decide" ? <>Decide by <span className="admin-table-unit">(working time)</span></> : "Decision"}</th>
         <th scope="col">Customer email</th>
-        <th scope="col">Partner</th>
-        <th scope="col">Product</th>
         <th scope="col">Block reason</th>
         <th scope="col">Blocked by</th>
-        <th scope="col">{tab === "to_decide" ? <>Decide by <span className="admin-table-unit">(working time)</span></> : "Decision"}</th>
-        <th scope="col" className="admin-table-chevron"><span className="sr-only">Open</span></th>
+        <th scope="col">Partner</th>
+        <th scope="col">Product</th>
+        <th scope="col" className="admin-table-chevron"><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
   );
 }
 
-function Row({ row, tab, base, backSearch, team, onOpen }: {
+/** Decide by, one line: "Late · 2 days" / "Very late · 3 days", the date, or "Paused". Full text on hover. */
+const decideBy = (row: AppealRow): Parameters<typeof DueText>[0] =>
+  !row.dueAt
+    ? { text: row.status === "waiting" ? "Paused" : "—", full: row.status === "waiting" ? "Waiting for the customer: the decide-by clock is paused." : undefined }
+    : row.overdue && !isDecided(row.appeal) ? { row } : { text: shortDate(row.dueAt), full: `Decide by ${fullDateText(row.dueAt)}` };
+
+function Row({ row, ra, previewed, onPreview, onGo, tab, base, backSearch, team, onOpen }: {
+  ra: RequestActions; previewed: boolean; onPreview: () => void; onGo: () => void;
   row: AppealRow; tab: TabId; base: string; backSearch: string; team: Agent[];
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
-  const late = tab === "to_decide" && row.overdue;
   const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
   return (
-    <tr className={`admin-table-row ${s.row}`} onClick={onOpen}>
+    <tr className={`admin-table-row ${s.row}`} onClick={onOpen}
+      data-on={previewed ? "" : undefined} {...rowProps(row.conversation, ra, { open: onGo, preview: onPreview })}>
       {/* Urgency first, the same column as the Inbox and Escalated (dot + word). */}
-      <td className={s.urgencyCell}><UrgencyPill urgency={row.urgency} dot /></td>
+      <td className={s.urgencyCell}><UrgencyPick c={row.conversation} row={row} ra={ra} /></td>
       <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title}
         meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
-      <EmailCell email={row.email} verified={row.emailVerified} />
-      <td>{row.partnerLabel}</td>
-      <td>{row.productName}</td>
-      <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>
-      <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
-        // Same look as the Inbox's Reply due: red "Late by 1 day" when late, grey date otherwise. Wraps, never spills.
-        // One line, the same cell as the Inbox: "Late · 2 days" / "Very late · 3 days", or the date. Full text on hover.
-        !row.dueAt
-          ? <DueCell text={row.status === "waiting" ? "Paused" : "—"} full={row.status === "waiting" ? "Waiting for the customer: the decide-by clock is paused." : undefined} />
-          : late
-            ? <DueCell row={row} />
-            : <DueCell text={shortDate(row.dueAt)} full={`Decide by ${fullDateText(row.dueAt)}`} />
+        <DueCell {...decideBy(row)} />
       ) : (
         <td>
           <strong className={row.appeal?.status === "unblocked" ? a.unblocked : a.kept}>
@@ -342,7 +358,12 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
           {row.appeal?.decidedAt && <span className={s.meta}>{decider} · {dayDate(row.appeal.decidedAt)}</span>}
         </td>
       )}
-      <td className="admin-table-chevron" aria-hidden="true">›</td>
+      <EmailCell email={row.email} verified={row.emailVerified} />
+      <td><span className={a.reason} data-cut>{row.block?.reason ?? "—"}</span></td>
+      <td data-cut>{row.blockedBy}</td>
+      <td data-cut>{row.partnerLabel}</td>
+      <td data-cut>{row.productName}</td>
+      <RowActions c={row.conversation} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );
 }
@@ -350,6 +371,7 @@ function Row({ row, tab, base, backSearch, team, onOpen }: {
 function LoadingTable() {
   return (
     <div className={`admin-table-card ${s.card}`}>
+      <div className="admin-table-scroll">
       <table className={`admin-table ${s.table} ${a.table}`} aria-busy="true">
         <caption className="sr-only">Loading appeals…</caption>
         <Head tab="to_decide" />
@@ -363,6 +385,7 @@ function LoadingTable() {
           ))}
         </tbody>
       </table>
+      </div>
       <span className="sr-only" role="status">Loading appeals…</span>
     </div>
   );

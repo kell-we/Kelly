@@ -13,7 +13,7 @@ import { api } from "@shared/api";
 import type { Agent, ID } from "@shared/types";
 import { setMe } from "./me";
 import { isRemoved, teamWithLocal } from "./settings";
-import { changed } from "./store";
+import { changed, flushHeld } from "./store";
 import brightwayLogo from "../assets/brightway-logo.svg?raw";
 import brightwayMark from "../assets/brightway-mark.svg?raw";
 import brightwayIllustration from "../assets/brightway-illustration.svg?raw";
@@ -113,6 +113,7 @@ function applyToMe(s: Session | null) {
 }
 
 function set(next: Session | null) {
+  flushHeld(); // replies still in their Undo time go out as the person who wrote them
   session = next;
   try {
     if (next) sessionStorage.setItem(KEY, JSON.stringify(next));

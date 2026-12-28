@@ -12,13 +12,16 @@
  *   (and at most once a minute after), whoever is signed in, so Ecomdy staff see late requests arrive too.
  * - Ecomdy on escalated requests: Reply & solve, Send back to partner (back to the person who escalated it).
  * - Admins don't reopen requests: the customer does, from the chat.
+ * - Undo: solve, reassign and reply return an `undo`. A reply can't be taken back once the customer (or their inbox)
+ *   has it, so it's HELD for the Undo time: every admin screen shows it as sent, the customer gets it when the time
+ *   is up ("Replies on hold" below).
  *
  * Every screen reads requests through withLocal() and re-reads when useRequestsVersion() changes.
  * In memory only, like the fake api: reloading the page resets both.
  */
 import { useSyncExternalStore } from "react";
-import { api, NotAllowedError } from "./adminApi";
-import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote } from "@shared/types";
+import { api, canAct, NotAllowedError } from "./adminApi";
+import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
 import { AUTO_ESCALATION_NOTE } from "./requests";
 import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from "./activity";
 import { logEvent } from "./chatEvents";
@@ -36,7 +39,11 @@ import { isQuestion, markQuestion } from "./questions";
  * updatedAt: if anything happens after it (e.g. the customer reopens it), the api's status wins again.
  */
 const local = new Map<ID, { status: Conversation["status"]; at: string }>();
-
+/** Saved, but the button or row is still playing its animation (lib/work, lib/solving): screens show the request as it was until it ends. */
+const onShow = new Set<ID>();
+export const isOnShow = (id: ID) => onShow.has(id);
+export function holdStatus(ids: ID[]) { ids.forEach((id) => onShow.add(id)); }
+export function releaseStatus(ids: ID[]) { ids.forEach((id) => onShow.delete(id)); changed(); }
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -56,9 +63,88 @@ export function useRequestsVersion(): number {
 
 /** The request as every admin screen should see it (api data + local status changes). */
 export function withLocal(c: Conversation): Conversation {
-  const patch = local.get(c.id);
-  return patch && patch.at === c.updatedAt ? { ...c, status: patch.status } : c;
+  const h = held.get(c.id);
+  if (h) {
+    if (c.messages.some((m) => m.id === h.message.id)) return c; // already applied
+    return { ...c, messages: [...c.messages, h.message], status: !h.solve ? "team_replied" : onShow.has(c.id) ? c.status : "solved", updatedAt: h.message.sentAt };
+  }
+  // A copy read just before a held reply went out: use the newer one, so the reply never blinks away.
+  const sent = lastSent.get(c.id);
+  const now = sent && sent.updatedAt > c.updatedAt ? sent : c;
+  const patch = local.get(now.id);
+  return patch && patch.at === now.updatedAt && !onShow.has(now.id) ? { ...now, status: patch.status } : now;
 }
+
+// ---------- Replies on hold (Undo) ----------
+
+interface Held {
+  message: Message;
+  solve: boolean;
+  /** Who sent it (they may have signed out before it goes). */
+  viewer: AdminViewer;
+  sending: Promise<Conversation> | null;
+  /** Called when it goes out, so the Undo button goes too. */
+  onSending?: () => void;
+}
+const held = new Map<ID, Held>();
+/** The request as the api returned it after a held reply went out. */
+const lastSent = new Map<ID, Conversation>();
+/** Real messages that were already on screen as a held one (so the chat doesn't animate them twice). */
+const alreadyShown = new Set<ID>();
+export const wasOnHold = (messageId: ID) => alreadyShown.has(messageId);
+/** Text of an undone (or failed) reply, to put back in the reply box. */
+const drafts = new Map<ID, string>();
+export function takeDraft(id: ID): string | null {
+  const text = drafts.get(id) ?? null;
+  drafts.delete(id);
+  return text;
+}
+let nextHeld = 1;
+
+/** Sends a held reply to the customer now. Nothing on hold: does nothing. */
+export function sendHeld(id: ID): Promise<Conversation | null> {
+  const h = held.get(id);
+  if (!h) return Promise.resolve(null);
+  h.sending ??= (async () => {
+    h.onSending?.();
+    try {
+      const updated = await api.sendTeamReply(h.viewer, id, h.message.text, h.solve);
+      const real = updated.messages.at(-1);
+      if (real) alreadyShown.add(real.id);
+      if (h.solve) logEvent(id, { kind: "solved", at: updated.updatedAt });
+      try {
+        addActivity(activityFrom(h.viewer, "replied", updated));
+        if (h.solve) addActivity(activityFrom(h.viewer, "solved", updated));
+      } catch { /* activity is a nice-to-have */ }
+      lastSent.set(id, updated);
+      return updated;
+    } catch (e) {
+      drafts.set(id, h.message.text);
+      throw e;
+    } finally {
+      held.delete(id);
+      local.delete(id);
+      changed();
+    }
+  })();
+  return h.sending;
+}
+
+/** Signing out or switching user: everything on hold goes out now, as the person who wrote it. */
+export function flushHeld() {
+  for (const id of [...held.keys()]) sendHeld(id).catch(() => {});
+}
+
+/** Before another action on the same request: its held reply goes out first, so things happen in order. */
+async function settle(c: Conversation): Promise<Conversation> {
+  const sent = await sendHeld(c.id);
+  return sent ? withLocal(sent) : c;
+}
+
+/** An action that can be taken back. */
+export interface Undoable { undo: () => void }
+/** A reply on hold: `undo` takes it back, `send` lets it go. */
+export interface HeldReply extends Undoable { c: Conversation; send: () => Promise<Conversation | null>; onSending: (fn: () => void) => void }
 
 /** The api just changed the status, so its answer is the truth again. */
 function statusFromApi(c: Conversation): Conversation {
@@ -80,8 +166,8 @@ export const hasRealReply = (c: Conversation) => realReplies(c).length > 0;
 export const lastRealReply = (c: Conversation) => realReplies(c).at(-1)?.text ?? "";
 
 /** Adds the signed-in person's action to "Recent activity" (Overview). Never blocks or fails the action. */
-function track(type: ActivityType, c: Conversation, assigneeId?: ID) {
-  try { addActivity(activityFrom(me, type, c, assigneeId)); } catch { /* activity is a nice-to-have */ }
+function track(type: ActivityType, c: Conversation, assigneeId?: ID): () => void {
+  try { return addActivity(activityFrom(me, type, c, assigneeId)); } catch { return () => {}; /* activity is a nice-to-have */ }
 }
 
 /** Logs "Solved" in the chat (lib/chatEvents) and passes the request through. */
@@ -206,7 +292,7 @@ export const requests = {
    * Team leader only: give the request to someone else on the same side, with a short reason.
    * Request detail then shows "Reassigned by Hoa: reason", and the new owner gets a notification.
    */
-  async reassign(c: Conversation, agentId: ID, reason: string): Promise<Conversation> {
+  async reassign(c: Conversation, agentId: ID, reason: string): Promise<Undoable> {
     if (!isTeamLeader(me)) throw new NotAllowedError("Only the team leader can reassign requests.");
     if (c.handledBy !== me.side) throw new NotAllowedError("Only the team handling it can reassign it.");
     if (!reason.trim()) throw new NotAllowedError("Add a short reason.");
@@ -216,21 +302,52 @@ export const requests = {
     if (agentId === ownerOf(c).agentId) throw new NotAllowedError(`${who.firstName} already owns it.`);
     if (agentId !== me.agentId && isAway(agentId)) throw new NotAllowedError(awayMessage(who.firstName));
     const at = new Date().toISOString();
+    const before = ownerOf(c);
     setOwner(c.id, { agentId, assignedBy: "team leader", reassign: { byAgentId: me.agentId, reason: reason.trim(), at } });
-    logEvent(c.id, { kind: "assigned", at, agentId });
-    track("assigned", c, agentId);
+    const unlog = logEvent(c.id, { kind: "assigned", at, agentId, reassign: { byAgentId: me.agentId, reason: reason.trim(), fromAgentId: before.agentId, before } });
+    const untrack = track("assigned", c, agentId);
     changed();
-    return c;
+    return { undo: () => { setOwner(c.id, before); unlog(); untrack(); changed(); } };
   },
 
-  async reply(c: Conversation, text: string): Promise<Conversation> {
-    const updated = await api.sendTeamReply(me, c.id, text);
-    track("replied", updated);
-    return statusFromApi(updated);
+  /**
+   * Send reply / Send & solve (`solve`): the reply goes to the customer's chat (+ email when they gave one); the owner
+   * stays. It's put on hold first (see "Replies on hold"): the caller calls `send` when the Undo time is up.
+   */
+  async reply(c: Conversation, text: string, solve = false): Promise<HeldReply> {
+    await settle(c);
+    const h: Held = {
+      message: { id: `held-${nextHeld++}`, conversationId: c.id, from: "team", agentId: me.agentId, text, sentAt: new Date().toISOString() },
+      solve, viewer: { ...me }, sending: null,
+    };
+    // In the chat straight away, before the check below.
+    held.set(c.id, h);
+    changed();
+    // Checks now that it can still be answered, so a problem shows at once and not after the Undo time.
+    let current: Conversation;
+    try {
+      current = await api.getConversationForAdmin(me, c.id);
+      if (!canAct(me, current)) throw new NotAllowedError("Another team is handling this request now, so you can't reply.");
+    } catch (e) {
+      if (held.get(c.id) === h && !h.sending) { held.delete(c.id); changed(); } // out of the chat again; the reply box puts the text back
+      throw e;
+    }
+    return {
+      c: withLocal(current),
+      send: () => sendHeld(c.id),
+      onSending: (fn) => { if (h.sending) fn(); else h.onSending = fn; }, // already going out: at once
+      undo: () => {
+        if (held.get(c.id) !== h || h.sending) return; // it has already gone
+        held.delete(c.id);
+        drafts.set(c.id, text);
+        changed();
+      },
+    };
   },
 
   /** Sends the question to the customer's chat; status → Waiting for customer. */
   async askForMoreInfo(c: Conversation, question: string): Promise<Conversation> {
+    await settle(c);
     const updated = await api.askForMoreInfo(me, c.id, question);
     const asked = [...updated.messages].reverse().find((m) => m.from === "team");
     if (asked) markQuestion(asked.id);
@@ -240,6 +357,7 @@ export const requests = {
 
   /** Status → Escalated; owner → auto-assigned on Ecomdy's side. The partner can still view it and add notes. */
   async escalate(id: ID, note: string): Promise<Conversation> {
+    await sendHeld(id);
     const c = await api.escalateToEcomdy(me, id, note);
     autoAssign(c);
     if (c.escalation) logEvent(id, { kind: "escalated", at: c.escalation.at });
@@ -248,13 +366,14 @@ export const requests = {
   },
 
   /** Status → Solved. Only after at least one real reply (a question from "Ask for more info" doesn't count). */
-  async solve(c: Conversation): Promise<Conversation> {
+  async solve(request: Conversation): Promise<Undoable> {
+    const c = await settle(request);
     if (!hasRealReply(c)) throw new NotAllowedError("Reply to the customer first.");
     local.set(c.id, { status: "solved", at: c.updatedAt });
-    solvedNow(c);
-    track("solved", c);
+    const unlog = logEvent(c.id, { kind: "solved", at: new Date().toISOString() });
+    const untrack = track("solved", c);
     changed();
-    return withLocal(c);
+    return { undo: () => { local.delete(c.id); unlog(); untrack(); changed(); } };
   },
 
   /**
@@ -263,6 +382,7 @@ export const requests = {
    */
   async unblock(c: Conversation, note?: string): Promise<Conversation> {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
+    await settle(c);
     await api.decideAppeal(me, c.appealId, { unblock: true, note: note?.trim() || undefined });
     solvedNow(c);
     const updated = await api.getConversationForAdmin(me, c.id);
@@ -273,17 +393,10 @@ export const requests = {
   /** Keep block: the customer gets the reason in the chat (+ email when they gave one); it stays Blocked and counts as done. */
   async keepBlock(c: Conversation, reason: string): Promise<Conversation> {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
+    await settle(c);
     await api.decideAppeal(me, c.appealId, { unblock: false, reason });
     const updated = await api.getConversationForAdmin(me, c.id);
     track("kept_blocked", updated);
-    return statusFromApi(updated);
-  },
-
-  /** Ecomdy on an escalated request: the reply goes to the customer's chat (+ email when they gave one), status → Solved. The owner stays. */
-  async replyAndSolve(c: Conversation, text: string): Promise<Conversation> {
-    const updated = solvedNow(await api.sendTeamReply(me, c.id, text, true));
-    track("replied", updated);
-    track("solved", updated);
     return statusFromApi(updated);
   },
 
@@ -294,6 +407,7 @@ export const requests = {
    * Ecomdy can't see it any more afterwards (privacy rule).
    */
   async sendBack(c: Conversation, reason: string): Promise<void> {
+    await settle(c);
     const auto = c.escalation?.note === AUTO_LATE_NOTE;
     const escalatedBy = c.escalation?.agentId;
     const partnerId = c.partnerId;

@@ -8,12 +8,17 @@ import type {
 } from "@shared/types";
 import { AppealCard } from "../components/AppealCard";
 import { SendBackModal } from "../components/SendBackModal";
-import { ChangeUrgencyModal } from "../components/ChangeUrgencyModal";
 import { OwnerName } from "../components/OwnerName";
-import { ReassignModal } from "../components/ReassignModal";
-import { isTeamLeader, ownerOf } from "../lib/owners";
+import { Properties } from "../components/Properties";
+import { icons } from "../components/icons";
+import { under, useRequestActions } from "../components/RequestActions";
+import { WorkButton } from "../components/WorkButton";
+import { can, sendReply } from "../lib/actions";
+import { addRecent } from "../lib/search";
+import { KEYS, usePageCommands, useShortcuts, type Command } from "../lib/keys";
+import { ownerOf } from "../lib/owners";
 import { UrgencyPill } from "../components/UrgencyPill";
-import { changeUrgency, scopeOfRequest, urgencyLabel, urgencyOf } from "../lib/urgencyRules";
+import { urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
 import { ReplyBox } from "../components/ReplyBox";
@@ -21,14 +26,15 @@ import { StatusPill } from "../components/StatusPill";
 import { activityFrom, addActivity } from "../lib/activity";
 import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
-import { getRules, isActiveMember, lateLimitText, mayEscalate } from "../lib/settings";
+import { getRules, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, inboxPath, me } from "../lib/me";
 import {
   ESCALATION_OWNER, accountNote, ecomdySection, emailState, sameCustomer, sendsTo, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
-import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
+import { AUTO_LATE_NOTE, hasRealReply, isOnShow, lastRealReply, requests, runAutoEscalation, takeDraft, useRequestsVersion, wasOnHold, withLocal } from "../lib/store";
 import { prefersReducedMotion, useEntrance } from "../lib/motion";
+import { useWork, type WorkPhase } from "../lib/work";
 import { useToast } from "../components/Toasts";
 import s from "./RequestDetail.module.css";
 
@@ -53,11 +59,12 @@ import s from "./RequestDetail.module.css";
  * Appeals: the decision bar (Ask for more info, Keep block, Unblock) sits right above the composer (not sticky); the
  * Appeal card with its proof stays above, fully visible. Ask for more info is not a decision:
  * it sets Waiting for customer and pauses the decide-by clock.
- * Ecomdy's escalated requests: "Send reply" (stays open) and "Send & solve" (asks first, and warns when the
- * message promises a follow-up).
+ * "Send reply" (stays open) and "Send & solve": no question first, a toast with Undo instead (lib/actions).
+ * Right column: Properties on top (status, urgency, owner, reply due, Remind me while waiting).
  */
 
 interface Loaded {
+  /** As the api returned it; the page shows withLocal(c), so Undo shows at once. */
   c: Conversation;
   notes: InternalNote[];
   team: Agent[];
@@ -125,7 +132,7 @@ async function load(id: ID): Promise<State> {
     const history = appeal
       ? [...pastAppeals.values()].filter((a) => a.blockId === appeal.blockId).sort((x, y) => y.sentAt.localeCompare(x.sentAt))
       : [];
-    return { kind: "ready", data: { c, notes, team, agents, partners, products, targets, past, saved, appeal, block, history, pastAppeals } };
+    return { kind: "ready", data: { c: raw, notes, team, agents, partners, products, targets, past, saved, appeal, block, history, pastAppeals } };
   } catch (e) {
     if (e instanceof NotFoundError) return { kind: "notFound" };
     return { kind: "error", message: errorText(e) };
@@ -142,17 +149,16 @@ function RequestDetail({ id }: { id: ID }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
-  const [busy, setBusy] = useState<"solve" | null>(null);
-  const [reassignOpen, setReassignOpen] = useState(false);
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [decision, setDecision] = useState<"unblock" | "keep" | null>(null);
+  /** After Solve: the "Add this answer to the chatbot?" card (right column), then its dialog. */
+  const [botOffer, setBotOffer] = useState(false);
   const [botOpen, setBotOpen] = useState(false);
   const [sendBackOpen, setSendBackOpen] = useState(false);
-  const [urgencyOpen, setUrgencyOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
-  /** "Send & solve" waiting for the confirmation: the message, and how to tell the reply box (sent or not). */
-  // Send & solve's question. `sending` tells the composer which button to show "Sending…" on, once a choice is made.
-  const [solveConfirm, setSolveConfirm] = useState<{ text: string; done: (sent: boolean) => void; sending: (kind: "send" | "solve" | null) => void } | null>(null);
+  /** An undone reply's text, on its way back to the reply box. */
+  const [draft, setDraft] = useState<{ text: string; n: number } | null>(null);
+  const ra = useRequestActions(state.kind === "ready" ? state.data.team : [], { onSolved: () => setBotOffer(true) });
   // The chat scrolls inside its card; the composer sits right under it, in normal flow (see useChatPanel).
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -164,24 +170,38 @@ function RequestDetail({ id }: { id: ID }) {
   // Chat motion: messages and notes already there on first load don't animate, and the chat opens at the newest.
   // One that arrives later (a reply or note just sent) fades in + 6px up, and the chat (not the page) scrolls to it.
   const seen = useRef<Set<ID> | null>(null);
-  const chatIds = state.kind === "ready" ? [...state.data.c.messages.map((m) => m.id), ...state.data.notes.map((n) => n.id)] : null;
+  const shown = state.kind === "ready" ? withLocal(state.data.c) : null;
+  const chatIds = state.kind === "ready" ? [...shown!.messages.map((m) => m.id), ...state.data.notes.map((n) => n.id)] : null;
   const chatKey = chatIds?.join(",");
+  // A new urgency or reassign line: the chat scrolls to it too (not on first load, not on Undo).
+  const urgencyAt = shown ? [urgencyOf(shown).change?.at ?? "", ownerOf(shown).reassign?.at ?? ""].sort()[1] : null;
+  const lastUrgencyAt = useRef<string | null>(null);
+  useEffect(() => {
+    const before = lastUrgencyAt.current;
+    lastUrgencyAt.current = urgencyAt;
+    const panel = chatScrollRef.current;
+    if (panel && before !== null && urgencyAt !== null && urgencyAt > before) panel.scrollTo({ top: panel.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [urgencyAt]);
   useEffect(() => {
     if (!chatIds) return;
     const panel = chatScrollRef.current;
     if (!seen.current) { seen.current = new Set(chatIds); if (panel) panel.scrollTop = panel.scrollHeight; return; }
-    const fresh = chatIds.filter((x) => !seen.current!.has(x));
+    // A held reply that has just gone out is the same message with its real id: nothing new to show.
+    const fresh = chatIds.filter((x) => !seen.current!.has(x) && !wasOnHold(x));
     fresh.forEach((x) => seen.current!.add(x));
     if (fresh.length && panel) panel.scrollTo({ top: panel.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatKey]);
-  const isNew = (x: ID) => seen.current !== null && !seen.current.has(x);
+  const isNew = (x: ID) => seen.current !== null && !seen.current.has(x) && !wasOnHold(x);
   // Ecomdy opens partner requests from Escalated (A7b) and appeals from Appeals (A7e); everything else belongs to the Inbox.
   const page = location.pathname.includes("/escalated/") ? "escalated" : location.pathname.includes("/appeals/") ? "appeals" : "inbox";
   const listPath = page === "inbox" ? inboxPath() : `${basePath()}/${page}`;
-  const listName = page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
+  const from = (location.state as { from?: string } | null)?.from ?? "";
+  // A whole address: "All requests" (Ecomdy's Inbox + Escalated + Appeals in one list).
+  const fromAll = from.startsWith("/");
+  const listName = fromAll ? "All requests" : page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
   // Back to the list with the same tab and filters the admin came from.
-  const backTo = `${listPath}${(location.state as { from?: string } | null)?.from ?? ""}`;
+  const backTo = fromAll ? from : `${listPath}${from}`;
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });
@@ -196,6 +216,9 @@ function RequestDetail({ id }: { id: ID }) {
       // A failed quiet refresh keeps what's on screen.
       setState((prev) => (next.kind === "error" && prev.kind === "ready" ? prev : next));
     });
+    // Undone (or not sent): the text goes back to the reply box.
+    const text = takeDraft(id);
+    if (text) setDraft((d) => ({ text, n: (d?.n ?? 0) + 1 }));
     return () => { live = false; };
   }, [id, version]);
 
@@ -208,20 +231,23 @@ function RequestDetail({ id }: { id: ID }) {
     });
   }
 
-  async function act(kind: "solve", run: () => Promise<Conversation>, ok: string) {
-    setBusy(kind);
-    setNotice(null);
-    try {
-      show(await run());
-      setNotice({ kind: "ok", text: ok });
-      return true;
-    } catch (e) {
-      setNotice({ kind: "error", text: errorText(e) });
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }
+  // "Recent" in the Ctrl+K search (it leaves out ids this person can't see).
+  useEffect(() => { addRecent(me.agentId, id); }, [id]);
+
+  // Ctrl+K and single keys: the same actions as the buttons (lib/keys). Esc goes back, unless a reply is half written.
+  const rights = shown ? can(shown) : null;
+  const pickAt = (pick: string) => under(document.querySelector(`[data-properties] [data-pick="${pick}"]`) ?? document.body);
+  const commands: Command[] = [];
+  if (shown && rights?.urgency) commands.push({ id: "urgency", label: "Change urgency", key: KEYS.urgency, icon: icons.urgency, run: () => ra.pickUrgency([shown], pickAt("urgency")) });
+  if (shown && rights?.reassign) commands.push({ id: "reassign", label: "Reassign", key: KEYS.reassign, icon: icons.reassign, run: () => ra.pickOwner([shown], pickAt("owner")) });
+  if (shown && rights?.solve) commands.push({ id: "solve", label: "Solve", key: KEYS.solve, icon: icons.solve, off: rights.solveOff, run: () => ra.solve([shown]) });
+  usePageCommands(commands);
+  useShortcuts((e) => {
+    if (e.key !== "Escape") return;
+    if ([...document.querySelectorAll<HTMLTextAreaElement>("main textarea")].some((x) => !x.closest("dialog") && x.value.trim())) return;
+    e.preventDefault();
+    navigate(backTo);
+  });
 
   // Entrance when the request first shows (lib/motion): title, actions, then each column's blocks one by one.
   const entrance = useEntrance(state.kind !== "loading");
@@ -248,7 +274,8 @@ function RequestDetail({ id }: { id: ID }) {
     );
   }
 
-  const { c, notes, team, agents, partners, products, targets, past, saved, appeal, block, history, pastAppeals } = state.data;
+  const c = shown!;
+  const { notes, team, agents, partners, products, targets, past, saved, appeal, block, history, pastAppeals } = state.data;
   // Ecomdy keeps each request on its own list's address: Inbox, Escalated (A7b) or Appeals (A7e).
   if (me.side === "ecomdy" && ecomdySection(c) !== page) return <Navigate to={requestPath(me, c)} replace state={location.state} />;
   // A partner's customer on Ecomdy's screen: an escalated request (A7b) or an appeal of Ecomdy's block (A7e).
@@ -274,7 +301,8 @@ function RequestDetail({ id }: { id: ID }) {
   const canDecide = mine && Boolean(appeal) && !decided && block?.blockedBy === me.side;
   const blockedByName = !block ? "—" : block.blockedBy !== me.side ? "Ecomdy" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? (me.side === "ecomdy" ? "Ecomdy team" : "Your team"); // matches the Appeals list
   const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
-  const staffReplied = hasRealReply(c); // a question from "Ask for more info" doesn't count
+  // While Send & solve still plays, the new reply doesn't unlock Solve in the top bar yet.
+  const staffReplied = hasRealReply(isOnShow(id) && !ra.busy.has(id) ? state.data.c : c); // a question from "Ask for more info" doesn't count
   const dueText = replyDueText(row);
   // Urgency: from the rule the chatbot matched, or changed by hand. A partner's rule text stays on the partner's
   // side: Ecomdy sees the urgency on a partner request, not the partner's internal rule.
@@ -286,10 +314,11 @@ function RequestDetail({ id }: { id: ID }) {
     if (a.team !== me.side) return me.side === "partner" ? ESCALATION_OWNER : `${a.firstName} · ${partnerName}`;
     return a.id === me.agentId ? `${a.firstName} (you)` : a.firstName;
   };
-  const canChangeUrgency = mine && !solved && !decided;
+  /** History line: "Linh", "Hoa · Brightway Ads" (on Ecomdy's side), or "Ecomdy team" (partners never see Ecomdy names). */
+  const actorName = (agentId?: ID) => (agentId ? changedBy(agentId).replace(" (you)", "") : ESCALATION_OWNER);
   // Every request has an owner from the start (auto-assign). Only the team leader can Reassign, with a reason.
   const ownerInfo = mine ? ownerOf(c) : null;
-  const canReassign = mine && isTeamLeader(me) && !solved && !decided;
+  const allowed = can(c);
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && !c.appealId && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
@@ -338,8 +367,8 @@ function RequestDetail({ id }: { id: ID }) {
                   <UrgencyPill urgency={urg.urgency} dot body />
                   <span className="sr-only"> (reason: {ruleText})</span>
                 </span>
-                {canChangeUrgency && (
-                  <button type="button" className={s.pencil} aria-label="Change urgency" title="Change urgency" onClick={() => setUrgencyOpen(true)}>
+                {allowed.urgency && (
+                  <button type="button" className={s.pencil} aria-label="Change urgency" aria-haspopup="menu" data-hint="Change urgency" data-hint-key={KEYS.urgency} onClick={(e) => ra.pickUrgency([c], under(e.currentTarget))}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
                     </svg>
@@ -364,7 +393,7 @@ function RequestDetail({ id }: { id: ID }) {
           </dl>
           {urg.change && (
             <p className={s.urgencyChange}>
-              Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}: {urg.change.reason}
+              Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}
             </p>
           )}
           {ownerInfo?.reassign && (
@@ -377,7 +406,7 @@ function RequestDetail({ id }: { id: ID }) {
         {mine && (
           <div className={`${s.actionsWrap} enter-filters`}>
           <div className={s.actions}>
-            {canReassign && <Button variant="secondary" onClick={() => setReassignOpen(true)}>Reassign</Button>}
+            {allowed.reassign && <Button variant="secondary" aria-haspopup="menu" data-hint="Reassign" data-hint-key={KEYS.reassign} onClick={(e) => ra.pickOwner([c], under(e.currentTarget))}>Reassign</Button>}
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
             {escalatedView && !solved && (
               <div className={s.escalatedActions}>
@@ -386,12 +415,10 @@ function RequestDetail({ id }: { id: ID }) {
             )}
             {canSolve && (
               <SolveButton
+                id={c.id}
                 disabled={!staffReplied}
-                loading={busy === "solve"}
-                onSolve={async () => {
-                  // Ecomdy on a partner's request: no "Add to chatbot answers" (that's the partner's chatbot).
-                  if (await act("solve", () => requests.solve(c), "Request solved.") && !escalatedView) setBotOpen(true);
-                }}
+                phase={ra.busy.has(c.id) ? (ra.busy.get(c.id) === "saving" ? "busy" : "done") : null}
+                onSolve={() => ra.solve([c])}
               />
             )}
           </div>
@@ -446,7 +473,7 @@ function RequestDetail({ id }: { id: ID }) {
                   {/* Not a decision: asks the customer, sets Waiting for customer and pauses the decide-by clock. */}
                   <Button variant="secondary" onClick={() => setAskOpen(true)}>Ask for more info</Button>
                   <Button variant="secondary" className="admin-danger" onClick={() => setDecision("keep")}>Keep block</Button>
-                  <Button onClick={() => setDecision("unblock")}>Unblock</Button>
+                  <WorkButton onClick={() => setDecision("unblock")}>Unblock</WorkButton>
                 </div>
               </section>
               ) : undefined}
@@ -470,11 +497,27 @@ function RequestDetail({ id }: { id: ID }) {
             {/* Messages scroll inside the card (height: useChatPanel), so the composer below never covers one. */}
             <div ref={chatScrollRef} className={s.chatScroll} tabIndex={0} aria-label="Chat messages, scrollable">
             <ChatLog label="Chat with the customer">
-              {timeline(c.messages, notes, chatEvents(c, notes, appeal, solved)).map((item, i, all) => {
+              {timeline(c.messages, notes, chatEvents(c, notes, appeal, solved).filter((e) => e.kind !== "solved" || !ra.busy.has(c.id))).map((item, i, all) => {
                 const when = chatTime(item.at, all[i - 1]?.at);
                 if (item.kind === "event") {
                   const text = eventText(item.event, (id) =>
                     escalatedView ? staffLabelForEcomdy(me, id, agents, partners) : team.some((a) => a.id === id) ? staffName(me, id, team) : null);
+                  if (item.event.kind === "urgency") {
+                    return (
+                      <p key={`e-${i}`} className={s.event} data-event="urgency">
+                        <span><span className="sr-only">Update: </span>{actorName(item.event.agentId)} changed urgency from {urgencyLabel[item.event.from!]} to {urgencyLabel[item.event.to!]}, <time dateTime={item.at}>{dueDateText(item.at)}</time></span>
+                      </p>
+                    );
+                  }
+                  const re = item.event.reassign;
+                  // Who, from whom, to whom, why and when. The reason is the leader's own team's business: never shown to the other side.
+                  if (re && text) {
+                    return (
+                      <p key={`e-${i}`} className={s.event} data-event="reassign">
+                        <span><span className="sr-only">Update: </span>{actorName(re.byAgentId)} reassigned this{re.fromAgentId && ` from ${actorName(re.fromAgentId)}`} to {actorName(item.event.agentId)}{agents.find((a) => a.id === re.byAgentId)?.team === me.side && `: “${re.reason}”`}, <time dateTime={item.at}>{dueDateText(item.at)}</time></span>
+                      </p>
+                    );
+                  }
                   if (!text) return null; // e.g. an Ecomdy teammate on the partner side: never named there
                   return (
                     <p key={`e-${i}`} className={s.event}>
@@ -522,8 +565,9 @@ function RequestDetail({ id }: { id: ID }) {
               footerNote={customerSeesHint && !canDecide ? customerSees() : undefined}
               sendLabel="Send reply"
               replyHint={`Sends to ${to}${canSolve ? ". Send reply keeps the request open." : ""}`}
-              onReply={async (text) => { show(await requests.reply(c, text)); setNotice({ kind: "ok", text: `Reply sent to ${to}.` }); }}
-              onReplyAndSolve={canSolve ? (text, sending) => new Promise<boolean>((done) => setSolveConfirm({ text, done, sending })) : undefined}
+              draft={draft}
+              onReply={(text, saved) => sendReply(c, text, false, to, saved)}
+              onReplyAndSolve={canSolve ? async (text, saved) => { await sendReply(c, text, true, to, saved); setBotOffer(true); } : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
               onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
             />
@@ -532,6 +576,25 @@ function RequestDetail({ id }: { id: ID }) {
 
         {/* ---------- 3. Right panel ---------- */}
         <aside className={`${s.side} enter-rows`}>
+          <Properties c={c} row={row} ra={ra} mine={mine}
+            due={solved || decided ? { text: decided ? "Decided" : "Solved" }
+              : !c.appealId || (row.overdue && row.dueAt) ? { row }
+              : row.dueAt ? { text: dueDateText(row.dueAt), full: `Decide by ${fullDateText(row.dueAt)}` }
+              : { text: status === "waiting" ? "Paused" : "—", full: status === "waiting" ? "Paused while waiting for the customer's answer" : undefined }} />
+
+          {/* After Solve. A card, not a dialog that opens by itself, so the toast's Undo stays in reach.
+              Not when Ecomdy solves a partner's request (that's the partner's chatbot). */}
+          {botOffer && solved && !escalatedView && !c.appealId && (
+            <section className={`${s.botOffer} motion-new`} aria-labelledby="bot-offer-title">
+              <h2 id="bot-offer-title" className={s.cardTitle}>Add this answer to the chatbot?</h2>
+              <p>Next time a customer asks this, the chatbot can answer it straight away.</p>
+              <div className={s.actions}>
+                <WorkButton onClick={() => setBotOpen(true)}>Add to chatbot answers</WorkButton>
+                <Button variant="secondary" onClick={() => setBotOffer(false)}>Not now</Button>
+              </div>
+            </section>
+          )}
+
           <section className={s.nextAction} aria-labelledby="next-title">
             <h2 id="next-title" className="admin-label">Next action</h2>
             <p>{nextAction(me, c, team, appeal)}</p>
@@ -587,33 +650,7 @@ function RequestDetail({ id }: { id: ID }) {
         }}
       />
 
-      {ownerInfo && (
-        <ReassignModal
-          open={reassignOpen}
-          people={team.filter(isActiveMember)}
-          currentId={ownerInfo.agentId}
-          meId={me.agentId}
-          onClose={() => setReassignOpen(false)}
-          onSave={async (agentId, reason) => {
-            await requests.reassign(c, agentId, reason);
-            setReassignOpen(false);
-            const who = team.find((a) => a.id === agentId)?.firstName ?? "them";
-            setNotice({ kind: "ok", text: agentId === me.agentId ? "Reassigned to you." : `Reassigned to ${who}. They get a notification.` });
-          }}
-        />
-      )}
-
-      <ChangeUrgencyModal
-        open={urgencyOpen}
-        current={urg.urgency}
-        scope={scopeOfRequest(c)}
-        onClose={() => setUrgencyOpen(false)}
-        onSave={async (to, reason) => {
-          changeUrgency(c, to, reason, me.agentId);
-          setUrgencyOpen(false);
-          setNotice({ kind: "ok", text: `Urgency changed to ${urgencyLabel[to]}. The reply time follows it.` });
-        }}
-      />
+      {ra.ui}
       <SendBackModal
         open={sendBackOpen}
         partnerName={partnerName}
@@ -661,39 +698,18 @@ function RequestDetail({ id }: { id: ID }) {
         }}
       />
 
-      <SendSolveModal
-        to={to}
-        request={solveConfirm}
-        onCancel={() => { solveConfirm?.done(false); setSolveConfirm(null); }}
-        onReplyOnly={async (text) => {
-          // Only now does the composer's button say "Sending…" (not while the question is open).
-          solveConfirm?.sending("send");
-          try { show(await requests.reply(c, text)); } catch (e) { solveConfirm?.sending(null); throw e; }
-          solveConfirm?.done(true);
-          setSolveConfirm(null);
-          setNotice({ kind: "ok", text: `Reply sent to ${to}. The request stays open.` });
-        }}
-        onSolve={async (text) => {
-          solveConfirm?.sending("solve");
-          try { show(await requests.replyAndSolve(c, text)); } catch (e) { solveConfirm?.sending(null); throw e; }
-          solveConfirm?.done(true);
-          setSolveConfirm(null);
-          setNotice({ kind: "ok", text: `Reply sent to ${to}. Request solved.` });
-          // Same as the Solve button: a partner's own request offers "Add to chatbot answers" (not on Ecomdy's view of a partner's).
-          if (!escalatedView) setBotOpen(true);
-        }}
-      />
-
       <BotAnswerModal
         open={botOpen}
         question={firstCustomerMessage(c) || requestTitle(c)}
         answer={lastStaffReply}
         onClose={() => setBotOpen(false)}
-        onAdd={async ({ question, answer }) => {
+        onAdd={async ({ question, answer }, saved) => {
           // Shows in Chatbot knowledge (type: Chatbot answers) as "From request #c-…".
           await library.createAnswer(me, { question, alsoMatches: [], answer, issueType: c.issueType, productId: c.productId, fromConversationId: c.id });
+          await saved();
           addActivity(activityFrom(me, "added_to_chatbot", c));
           setBotOpen(false);
+          setBotOffer(false);
           setNotice({ kind: "ok", text: "Added to chatbot answers. Find it in Chatbot knowledge." });
         }}
       />
@@ -736,7 +752,7 @@ function UnblockModal({ to, open, onClose, onUnblock }: { to: string; open: bool
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Unblocking…" onClick={go}>Unblock</Button>
+          <WorkButton loading={busy} loadingLabel="Unblocking…" onClick={go}>Unblock</WorkButton>
         </>
       }
     >
@@ -780,7 +796,7 @@ function KeepBlockModal({ to, open, onClose, onKeep }: { to: string; open: boole
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <Button variant="secondary" className="admin-danger" loading={busy} loadingLabel="Saving…" onClick={go}>Keep block</Button>
+          <WorkButton variant="secondary" main className="admin-danger" loading={busy} loadingLabel="Sending…" onClick={go}>Keep block</WorkButton>
         </>
       }
     >
@@ -825,7 +841,7 @@ function AskInfoModal({ to, open, onClose, onAsk }: { to: string; open: boolean;
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Sending…" onClick={go}>Send question</Button>
+          <WorkButton loading={busy} loadingLabel="Sending…" onClick={go}>Send question</WorkButton>
         </>
       }
     >
@@ -843,57 +859,6 @@ function AskInfoModal({ to, open, onClose, onAsk }: { to: string; open: boolean;
       />
       <p id={`${id}-hint`} className={s.modalHint}>The customer will see this message</p>
       {error && <p id={`${id}-error`} className={s.modalError} role="alert">⚠ {error}</p>}
-    </Modal>
-  );
-}
-
-/** Words that promise the customer more to come. Solving after one of these leaves a promise unkept. */
-const FOLLOW_UP = /\b(update you|get back|within|follow[ -]?up)\b/i;
-
-/**
- * "Send & solve" (every request that can be solved): asks first. If the message promises a follow-up ("we'll update you",
- * "get back", "within 24h", "follow up"), it warns, and offers "Send reply only" (keeps the request open) instead.
- */
-function SendSolveModal({ to, request, onCancel, onReplyOnly, onSolve }: {
-  to: string;
-  request: { text: string } | null;
-  onCancel: () => void;
-  onReplyOnly: (text: string) => Promise<void>;
-  onSolve: (text: string) => Promise<void>;
-}) {
-  const [busy, setBusy] = useState<"reply" | "solve" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const text = request?.text ?? "";
-  const promise = FOLLOW_UP.exec(text)?.[0];
-  async function go(kind: "reply" | "solve") {
-    setBusy(kind);
-    setError(null);
-    try { await (kind === "solve" ? onSolve(text) : onReplyOnly(text)); } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
-  }
-  return (
-    <Modal
-      open={request !== null}
-      title={promise ? "This reply promises a follow-up" : "Send and solve?"}
-      onClose={() => { setError(null); onCancel(); }}
-      actions={
-        <>
-          <Button variant="secondary" onClick={() => { setError(null); onCancel(); }}>Cancel</Button>
-          {promise && <Button variant="secondary" loading={busy === "reply"} loadingLabel="Sending…" disabled={busy === "solve"} onClick={() => go("reply")}>Send reply only</Button>}
-          <Button variant={promise ? "secondary" : "primary"} loading={busy === "solve"} loadingLabel="Sending…" disabled={busy === "reply"} onClick={() => go("solve")}>
-            {promise ? "Send & solve anyway" : "Send & solve"}
-          </Button>
-        </>
-      }
-    >
-      {promise ? (
-        <p className={s.warning} role="note">
-          <strong>It says “{promise}”.</strong> If you solve it now, nobody is left to follow up. Send the reply only and keep the request open, or solve it anyway.
-        </p>
-      ) : (
-        <p>The reply goes to {to}, and the request is marked Solved.</p>
-      )}
-      <p className={s.quote}>{text}</p>
-      {error && <p className={s.modalError} role="alert">⚠ {error}</p>}
     </Modal>
   );
 }
@@ -983,14 +948,14 @@ function Banner({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Solve is off until someone has replied to the customer; the hint says why. */
-function SolveButton({ disabled, loading, onSolve }: { disabled: boolean; loading: boolean; onSolve: () => void }) {
+function SolveButton({ id, disabled, phase, onSolve }: { id: ID; disabled: boolean; phase: WorkPhase | null; onSolve: () => void }) {
   const hintId = useId();
   return (
     <span className={s.solve}>
-      <Button variant="secondary" disabled={disabled} loading={loading} loadingLabel="Solving…" onClick={onSolve}
+      <WorkButton variant="secondary" disabled={disabled} phase={phase} loadingLabel="Solving…" doneLabel="Solved" data-solve-button={id} onClick={onSolve} data-hint={disabled ? undefined : "Solve"} data-hint-key={KEYS.solve}
         aria-describedby={disabled ? hintId : undefined}>
         Solve
-      </Button>
+      </WorkButton>
       {disabled && <span id={hintId} className={s.solveHint}>Reply to the customer first</span>}
     </span>
   );
@@ -1028,6 +993,7 @@ function eventText(e: ChatEvent, nameOf: (agentId: ID) => string | null): string
     case "escalated": return "Escalated to Ecomdy";
     case "sent_back": return "Sent back to partner";
     case "solved": return "Solved";
+    case "urgency": return null; // its own line, with the full date (see the chat)
   }
 }
 
@@ -1115,7 +1081,7 @@ function EscalateModal({ open, onClose, onEscalate }: { open: boolean; onClose: 
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Escalating…" onClick={submit}>Escalate</Button>
+          <WorkButton loading={busy} loadingLabel="Escalating…" onClick={submit}>Escalate</WorkButton>
         </>
       }
     >
@@ -1142,11 +1108,11 @@ function EscalateModal({ open, onClose, onEscalate }: { open: boolean; onClose: 
  */
 function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
   open: boolean; question: string; answer: string; onClose: () => void;
-  onAdd: (values: { question: string; answer: string }) => Promise<void>;
+  onAdd: (values: { question: string; answer: string }, saved: () => Promise<void>) => Promise<void>;
 }) {
   const [q, setQ] = useState(question);
   const [a, setA] = useState(answer);
-  const [busy, setBusy] = useState(false);
+  const work = useWork();
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
@@ -1161,9 +1127,8 @@ function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
   async function add() {
     if (!q.trim()) { setError("Add the question customers ask."); return; }
     if (!a.trim()) { setError("Write the answer the chatbot should give."); return; }
-    setBusy(true);
     setError(null);
-    try { await onAdd({ question: q.trim(), answer: a.trim() }); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    try { await work.run((saved) => onAdd({ question: q.trim(), answer: a.trim() }, saved)); } catch (e) { setError(errorText(e)); }
   }
 
   return (
@@ -1174,7 +1139,7 @@ function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Not now</Button>
-          <Button loading={busy} loadingLabel="Adding…" onClick={add}>Add to chatbot answers</Button>
+          <WorkButton phase={work.phase} loadingLabel="Adding…" doneLabel="Added" onClick={add}>Add to chatbot answers</WorkButton>
         </>
       }
     >
