@@ -1,6 +1,6 @@
 /* Row tools on the request lists. The table itself is the shared .admin-table (../table.css). */
 
-/* Clickable urgency / owner: looks like plain text until hovered, then a light grey box. The text doesn't move. */
+/* Clickable urgency: looks like plain text until hovered, then a light grey box. The text doesn't move. */
 .pick {
   display: inline-flex;
   align-items: center;

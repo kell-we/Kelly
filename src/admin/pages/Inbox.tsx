@@ -8,7 +8,8 @@ import { Dropdown } from "../components/Dropdown";
 import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
 import { StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
-import { BulkBar, CheckCell, CheckHead, OwnerPick, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
+import { BulkBar, CheckCell, CheckHead, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
+import { OwnerName } from "../components/OwnerName";
 import { PreviewPanel } from "../components/PreviewPanel";
 import { useRequestActions, type RequestActions } from "../components/RequestActions";
 import { StatusPill } from "../components/StatusPill";
@@ -442,7 +443,7 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, hr
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
       {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
-      <td><OwnerPick c={c} row={row} ra={ra} /></td>
+      <td><OwnerName row={row} /></td>
       <td data-cut>{row.productName}</td>
       <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>

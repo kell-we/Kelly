@@ -1,4 +1,4 @@
-import { clockText, dueDateText, fullDateText, lateByText, sameDay } from "../lib/time";
+import { clockText, dueDateText, fullDateText, sameDay } from "../lib/time";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, ChatLog } from "@shared/components";
@@ -8,7 +8,6 @@ import type {
 } from "@shared/types";
 import { AppealCard } from "../components/AppealCard";
 import { SendBackModal } from "../components/SendBackModal";
-import { OwnerName } from "../components/OwnerName";
 import { Properties } from "../components/Properties";
 import { icons } from "../components/icons";
 import { under, useRequestActions } from "../components/RequestActions";
@@ -17,7 +16,6 @@ import { can, sendReply } from "../lib/actions";
 import { addRecent } from "../lib/search";
 import { KEYS, usePageCommands, useShortcuts, type Command } from "../lib/keys";
 import { ownerOf } from "../lib/owners";
-import { UrgencyPill } from "../components/UrgencyPill";
 import { urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { WhyPill } from "../components/WhyPill";
 import { Modal } from "../components/Modal";
@@ -26,10 +24,11 @@ import { StatusPill } from "../components/StatusPill";
 import { activityFrom, addActivity } from "../lib/activity";
 import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
+import { solvedAt } from "../lib/stats";
 import { getRules, lateLimitText, mayEscalate } from "../lib/settings";
 import { basePath, inboxPath, me } from "../lib/me";
 import {
-  ESCALATION_OWNER, accountNote, ecomdySection, emailState, sameCustomer, sendsTo, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
+  ESCALATION_OWNER, accountNote, ecomdySection, emailState, sameCustomer, sendsTo, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, isOnShow, lastRealReply, requests, runAutoEscalation, takeDraft, useRequestsVersion, wasOnHold, withLocal } from "../lib/store";
@@ -40,13 +39,13 @@ import s from "./RequestDetail.module.css";
 
 /**
  * A3 · Request detail (partner admin). Where the admin solves the request without leaving the page.
- * Top bar (title, status, owner, reply due, actions) · chat + reply box · right panel (next action, customer).
+ * Top bar (title, status, number, actions) · chat + reply box · right panel (next action, customer).
  * Every status change goes through lib/store, so the Inbox and the sidebar count show the same thing.
  *
  * A7b · Escalated request (Ecomdy, /admin/ecomdy/escalated/:id): the same page for a partner request escalated to
  * Ecomdy. Adds "Why it came up" + "What the partner tried", the FULL history (partner staff as "Hoa · Brightway Ads",
  * partner notes in their own colour), Reply & solve and Send back to partner.
- * Owner: every request has one from the start (auto-assign, lib/owners). Only the team leader sees Reassign.
+ * Owner: every request has one from the start (auto-assign, lib/owners). Only the team leader sees Reassign (in Properties).
  * Ecomdy's own internal notes never show on the partner side.
  *
  * A7e · Ecomdy appeal (/admin/ecomdy/appeals/:id): the A4 appeal page for a block Ecomdy placed, on its own customer
@@ -60,7 +59,7 @@ import s from "./RequestDetail.module.css";
  * Appeal card with its proof stays above, fully visible. Ask for more info is not a decision:
  * it sets Waiting for customer and pauses the decide-by clock.
  * "Send reply" (stays open) and "Send & solve": no question first, a toast with Undo instead (lib/actions).
- * Right column: Properties on top (status, urgency, owner, reply due, Remind me while waiting).
+ * Right column: Properties on top (urgency, owner, reply due or solved on, Remind me while waiting).
  */
 
 interface Loaded {
@@ -236,10 +235,9 @@ function RequestDetail({ id }: { id: ID }) {
 
   // Ctrl+K and single keys: the same actions as the buttons (lib/keys). Esc goes back, unless a reply is half written.
   const rights = shown ? can(shown) : null;
-  const pickAt = (pick: string) => under(document.querySelector(`[data-properties] [data-pick="${pick}"]`) ?? document.body);
+  const urgencyValue = () => under(document.querySelector('[data-properties] [data-pick="urgency"]') ?? document.body);
   const commands: Command[] = [];
-  if (shown && rights?.urgency) commands.push({ id: "urgency", label: "Change urgency", key: KEYS.urgency, icon: icons.urgency, run: () => ra.pickUrgency([shown], pickAt("urgency")) });
-  if (shown && rights?.reassign) commands.push({ id: "reassign", label: "Reassign", key: KEYS.reassign, icon: icons.reassign, run: () => ra.pickOwner([shown], pickAt("owner")) });
+  if (shown && rights?.urgency) commands.push({ id: "urgency", label: "Change urgency", key: KEYS.urgency, icon: icons.urgency, run: () => ra.pickUrgency([shown], urgencyValue()) });
   if (shown && rights?.solve) commands.push({ id: "solve", label: "Solve", key: KEYS.solve, icon: icons.solve, off: rights.solveOff, run: () => ra.solve([shown]) });
   usePageCommands(commands);
   useShortcuts((e) => {
@@ -285,8 +283,6 @@ function RequestDetail({ id }: { id: ID }) {
   // Email is optional: replies go to the customer's chat, + email only when they gave one.
   const email = emailState(c);
   const to = sendsTo(c);
-  // A7e: an appeal of Ecomdy's block, on Ecomdy's screen. Decide by sits in the Appeal card.
-  const ecomdyAppeal = me.side === "ecomdy" && Boolean(c.appealId);
   const partnerName = partners.find((p) => p.id === c.partnerId)?.name ?? "Partner";
   const row = toRow(me, c, { team, products, targets, appeals: appeal ? new Map([[appeal.id, appeal]]) : undefined });
   const status = requestStatus(c);
@@ -303,11 +299,6 @@ function RequestDetail({ id }: { id: ID }) {
   const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
   // While Send & solve still plays, the new reply doesn't unlock Solve in the top bar yet.
   const staffReplied = hasRealReply(isOnShow(id) && !ra.busy.has(id) ? state.data.c : c); // a question from "Ask for more info" doesn't count
-  const dueText = replyDueText(row);
-  // Urgency: from the rule the chatbot matched, or changed by hand. A partner's rule text stays on the partner's
-  // side: Ecomdy sees the urgency on a partner request, not the partner's internal rule.
-  const urg = urgencyOf(c);
-  const ruleText = partnerCustomer ? "Set by the partner's urgency rules" : urg.rule.text;
   const changedBy = (agentId: ID) => {
     const a = agents.find((x) => x.id === agentId);
     if (!a) return ESCALATION_OWNER;
@@ -316,9 +307,6 @@ function RequestDetail({ id }: { id: ID }) {
   };
   /** History line: "Linh", "Hoa · Brightway Ads" (on Ecomdy's side), or "Ecomdy team" (partners never see Ecomdy names). */
   const actorName = (agentId?: ID) => (agentId ? changedBy(agentId).replace(" (you)", "") : ESCALATION_OWNER);
-  // Every request has an owner from the start (auto-assign). Only the team leader can Reassign, with a reason.
-  const ownerInfo = mine ? ownerOf(c) : null;
-  const allowed = can(c);
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && !c.appealId && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
@@ -348,65 +336,19 @@ function RequestDetail({ id }: { id: ID }) {
         <div className={`${s.heading} enter-title`}>
           <BackLink to={backTo} label={listName} />
           <h1 className={s.title}>{row.title}</h1>
-          {/*
-            One row: status pill · urgency (dot + word, like the tables; its reason on hover; a pencil to change it) ·
-            then grey details: #id · Owner: name · reply status. Each item stays whole: a narrow screen wraps between items.
-          */}
+          {/* Status and number only: urgency, owner and reply due are in Properties (right column). */}
           <dl className={s.meta}>
             <div className={s.metaItem}>
               <dt className="sr-only">Status</dt>
               <dd><StatusPill status={status} note={accountNote(appeal)} full /></dd>
-              {row.ownerLabel === ESCALATION_OWNER && (
-                <dd className={s.handledBy}><span aria-hidden="true">🔒 </span>Handled by Ecomdy · view only</dd>
-              )}
             </div>
-            <div className={s.metaItem}>
-              <dt className="sr-only">Urgency</dt>
-              <dd className={s.urgency}>
-                <span className={s.urgencyWord} data-urgency title={`Reason: ${ruleText}`}>
-                  <UrgencyPill urgency={urg.urgency} dot body />
-                  <span className="sr-only"> (reason: {ruleText})</span>
-                </span>
-                {allowed.urgency && (
-                  <button type="button" className={s.pencil} aria-label="Change urgency" aria-haspopup="menu" data-hint="Change urgency" data-hint-key={KEYS.urgency} onClick={(e) => ra.pickUrgency([c], under(e.currentTarget))}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-                    </svg>
-                  </button>
-                )}
-              </dd>
-            </div>
-            <div className={`${s.metaItem} ${s.detail}`}><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
-            <div className={`${s.metaItem} ${s.detail}`}><dt>Owner:</dt><dd><OwnerName row={row} /></dd></div>
-            {!solved && !decided && !ecomdyAppeal && (
-              <div className={`${s.metaItem} ${s.detail}`}>
-                {/* Appeals keep their "Decide by" label (a bare date would mean nothing). Requests show only the status. */}
-                {c.appealId ? <dt>Decide by</dt> : <dt className="sr-only">Reply</dt>}
-                {/* Same as the lists: bold red "Late by …" when late, else the value colour; the full date on hover. */}
-                <dd className={(c.appealId ? row.overdue : redLate(row)) ? s.late : undefined} title={row.dueAt ? `${c.appealId ? "Decide by" : "Due"} ${fullDateText(row.dueAt)}` : undefined}>
-                  {c.appealId && row.dueAt ? (
-                    row.overdue ? <>{lateByText(row.dueAt)}<span className="sr-only"> (decide by {dueDateText(row.dueAt)})</span></> : dueDateText(row.dueAt)
-                  ) : dueText}
-                </dd>
-              </div>
-            )}
+            <div className={s.metaItem}><dt className="sr-only">Request</dt><dd className={s.id}>#{c.id}</dd></div>
           </dl>
-          {urg.change && (
-            <p className={s.urgencyChange}>
-              Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}
-            </p>
-          )}
-          {ownerInfo?.reassign && (
-            <p className={s.urgencyChange}>
-              Reassigned by {changedBy(ownerInfo.reassign.byAgentId)}: {ownerInfo.reassign.reason}
-            </p>
-          )}
         </div>
 
         {mine && (
           <div className={`${s.actionsWrap} enter-filters`}>
           <div className={s.actions}>
-            {allowed.reassign && <Button variant="secondary" aria-haspopup="menu" data-hint="Reassign" data-hint-key={KEYS.reassign} onClick={(e) => ra.pickOwner([c], under(e.currentTarget))}>Reassign</Button>}
             {canEscalate && <Button variant="secondary" onClick={() => setEscalateOpen(true)}>Escalate to Ecomdy</Button>}
             {escalatedView && !solved && (
               <div className={s.escalatedActions}>
@@ -476,11 +418,7 @@ function RequestDetail({ id }: { id: ID }) {
                   <WorkButton onClick={() => setDecision("unblock")}>Unblock</WorkButton>
                 </div>
               </section>
-              ) : undefined}
-              decideBy={!ecomdyAppeal ? null
-                : row.dueAt ? { text: row.overdue ? lateByText(row.dueAt) : dueDateText(row.dueAt), late: row.overdue, full: fullDateText(row.dueAt) }
-                : status === "waiting" ? { text: "Paused", late: false, full: "Paused while waiting for the customer's answer" }
-                : null} />
+              ) : undefined} />
           )}
 
           <section className={s.summary} aria-labelledby="summary-title">
@@ -577,8 +515,8 @@ function RequestDetail({ id }: { id: ID }) {
         {/* ---------- 3. Right panel ---------- */}
         <aside className={`${s.side} enter-rows`}>
           <Properties c={c} row={row} ra={ra} mine={mine}
-            due={solved || decided ? { text: decided ? "Decided" : "Solved" }
-              : !c.appealId || (row.overdue && row.dueAt) ? { row }
+            solvedAt={solvedAt(c, appeal)}
+            due={!c.appealId || (row.overdue && row.dueAt) ? { row }
               : row.dueAt ? { text: dueDateText(row.dueAt), full: `Decide by ${fullDateText(row.dueAt)}` }
               : { text: status === "waiting" ? "Paused" : "—", full: status === "waiting" ? "Paused while waiting for the customer's answer" : undefined }} />
 

@@ -17,7 +17,8 @@ import { runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import { todayLabel } from "../lib/time";
 import { inStat, isStatId, lastWeekNote, nextDueNote, oldestLateNote, sinceNote, solvedTimes, statLabel, type StatId } from "../lib/stats";
 import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
-import { BulkBar, CheckCell, CheckHead, OwnerPick, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
+import { BulkBar, CheckCell, CheckHead, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
+import { OwnerName } from "../components/OwnerName";
 import { PreviewPanel } from "../components/PreviewPanel";
 import { useRequestActions, type RequestActions } from "../components/RequestActions";
 import { UrgencyPill } from "../components/UrgencyPill";
@@ -410,7 +411,7 @@ function Row({ row, ra, bulk, previewed, onPreview, onGo, now, base, backSearch,
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td><WhyText c={row.conversation} /></td>
       {/* Auto-assigned to Ecomdy staff when it arrives ("Auto"), or reassigned by the team leader. */}
-      <td><OwnerPick c={c} row={row} ra={ra} /></td>
+      <td><OwnerName row={row} /></td>
       <td data-cut>{row.partnerName}</td>
       <td data-cut>{row.productName}</td>
       <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />

@@ -12,8 +12,6 @@ interface AppealCardProps {
   history: Appeal[];
   /** Name of the person who decided an appeal. */
   nameOf: (agentId: ID | null) => string;
-  /** A7e: "Decide by" inside the card (partner A4 keeps it in the top bar). Not shown once decided. */
-  decideBy?: { text: string; late: boolean; full: string } | null;
   /** The decide row, shown right under the proof (Request detail passes it while the appeal is still to decide). */
   decide?: ReactNode;
 }
@@ -31,7 +29,7 @@ function decisionText(a: Appeal, nameOf: (id: ID | null) => string): string | nu
  * A4 · Appeal section (top of Request detail): the block, the customer's appeal + proof,
  * the decision once made, and earlier appeals on the same block.
  */
-export function AppealCard({ appeal, block, blockedByName, history, nameOf, decideBy, decide }: AppealCardProps) {
+export function AppealCard({ appeal, block, blockedByName, history, nameOf, decide }: AppealCardProps) {
   const decision = decisionText(appeal, nameOf);
   return (
     <section className={s.card} aria-labelledby="appeal-title">
@@ -41,15 +39,6 @@ export function AppealCard({ appeal, block, blockedByName, history, nameOf, deci
         {block && <div className={s.wide}><dt>Block reason</dt><dd>{block.reason}</dd></div>}
         <div><dt>Blocked by</dt><dd>{blockedByName}</dd></div>
         {block && <div><dt>Blocked on</dt><dd>{date(block.blockedAt)}</dd></div>}
-        {decideBy && !decision && (
-          <div>
-            <dt>Decide by</dt>
-            {/* Same as the Appeals list: red "Late by 1 day" or a grey date; the full date on hover. */}
-            <dd className={decideBy.late ? s.late : s.dueGrey} title={`Decide by ${decideBy.full}`}>
-              {decideBy.text}{decideBy.late && <span className="sr-only"> (decide by {decideBy.full})</span>}
-            </dd>
-          </div>
-        )}
         <div className={s.wide}><dt>Customer's appeal</dt><dd>{appeal.explanation}</dd></div>
         {appeal.proof.length > 0 && (
           <div className={s.wide}>
