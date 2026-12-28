@@ -27,7 +27,7 @@ export function AdminRoutes() {
       <Route path="ecomdy" element={<EcomdyLayout />}>
         <Route index element={<Inbox key="inbox" />} />
         <Route path="overview" element={<Overview />} />
-        {/* Inbox + Escalated in one list: what the Overview's numbers open. */}
+        {/* Inbox + Escalated + Appeals in one list: what the Overview's numbers open. */}
         <Route path="requests" element={<Inbox key="all" combined />} />
         <Route path="requests/:id" element={<RequestDetailRoute />} />
         <Route path="escalated" element={<Escalated />} />

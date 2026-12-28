@@ -63,7 +63,7 @@ export const tabs: { id: TabId; label: string; empty: string }[] = [
   { id: "all", label: "All", empty: "No requests yet. When the chatbot can't solve something, it shows up here." },
 ];
 
-/** "All requests" (Ecomdy: Inbox + Escalated in one list, opened from the Overview): the same two tabs as Escalated. */
+/** "All requests" (Ecomdy: Inbox + Escalated + Appeals in one list, opened from the Overview): the same two tabs as Escalated. */
 export const combinedTabs: typeof tabs = [
   { id: "open", label: "Open", empty: "No open requests right now." },
   { id: "solved", label: "All solved", empty: "No solved requests yet." },
@@ -271,8 +271,8 @@ export function toRow(viewer: AdminViewer, c: Conversation, data: RowData): Inbo
   };
 }
 
-/** Ecomdy's Inbox + Escalated together: what its Overview counts and "All requests" lists. Appeals have their own page. */
-export const inCombined = (viewer: AdminViewer, c: Conversation) => inInbox(viewer, c) || isEscalatedToEcomdy(c);
+/** Ecomdy's Inbox + Escalated + Appeals together: what its Overview counts and "All requests" lists. */
+export const inCombined = (viewer: AdminViewer, c: Conversation) => inInbox(viewer, c) || isEscalatedToEcomdy(c) || isEcomdyAppeal(c);
 
 export function toRows(viewer: AdminViewer, conversations: Conversation[], data: RowData, include = inInbox): InboxRow[] {
   return conversations

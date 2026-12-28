@@ -20,7 +20,7 @@ import { isTeamLeader } from "./owners";
 import { requestStatus } from "./requests";
 import { prefersReducedMotion } from "./motion";
 import { isSolving, setSolvePhase, SOLVE_MS } from "./solving";
-import { hasRealReply, holdStatus, releaseStatus, requests, type HeldReply, type Undoable } from "./store";
+import { hasRealReply, holdStatus, releaseStatus, requests, type Undoable } from "./store";
 import { greenMoment, lap, wait } from "./work";
 import { changeUrgency, urgencyLabel, urgencyOf, type Urgency } from "./urgencyRules";
 
@@ -162,23 +162,27 @@ export function setUrgency(cs: Conversation[], to: Urgency): void {
 /** Words that promise the customer more to come. Solving after one of these leaves a promise unkept, so the toast says so. */
 const FOLLOW_UP = /\b(update you|get back|within|follow[ -]?up)\b/i;
 
-/** Send reply / Send & solve. The customer gets it when the Undo time is up (lib/store "Replies on hold"). `saved`: lib/work. */
+/**
+ * Send reply / Send & solve. The reply is in the chat at once; the toast with Undo shows as soon as it's saved. The customer
+ * gets it when the Undo time is up (lib/store "Replies on hold"). Send & solve: the request turns Solved only after the
+ * button's green moment (`saved`: lib/work), so the page stays as it is until then.
+ */
 export async function sendReply(c: Conversation, text: string, solve: boolean, to: string, saved: () => Promise<void>): Promise<void> {
-  // The page keeps its old look until the button has said "Sent" (lib/work): only then the reply, the status and the toast show.
-  holdStatus([c.id]);
-  let held: HeldReply;
+  if (solve) holdStatus([c.id]);
   try {
-    held = await requests.reply(c, text, solve);
-    await saved();
+    const held = await requests.reply(c, text, solve);
+    let stop = () => {};
+    const undone = new Promise<void>((r) => { stop = r; }); // Undo while the button still plays: it stops there
+    const promise = solve ? FOLLOW_UP.exec(text)?.[0] : undefined;
+    let timeUp = false; // then the toast fades out by itself
+    const send = () => { timeUp = true; held.send().catch((e) => showToast({ kind: "error", content: `The reply on #${c.id} wasn't sent. ${errorText(e)} Your text is back in the reply box.` })); };
+    const toast = undoToast("reply", [c.id],
+      solve ? `Reply sent to ${to}. Request solved.${promise ? ` It says “${promise}”: undo if you still need to follow up.` : ""}` : `Reply sent to ${to}.`,
+      "Reply not sent. Your text is back in the reply box.", () => { held.undo(); stop(); }, send);
+    // Another action on this request sends the reply early: Undo goes at once.
+    held.onSending(() => { if (!timeUp) closeToast(toast); });
+    await Promise.race([saved(), undone]);
   } finally {
-    releaseStatus([c.id]);
+    if (solve) releaseStatus([c.id]);
   }
-  const promise = solve ? FOLLOW_UP.exec(text)?.[0] : undefined;
-  let timeUp = false; // then the toast fades out by itself
-  const send = () => { timeUp = true; held.send().catch((e) => showToast({ kind: "error", content: `The reply on #${c.id} wasn't sent. ${errorText(e)} Your text is back in the reply box.` })); };
-  const toast = undoToast("reply", [c.id],
-    solve ? `Reply sent to ${to}. Request solved.${promise ? ` It says “${promise}”: undo if you still need to follow up.` : ""}` : `Reply sent to ${to}.`,
-    "Reply not sent. Your text is back in the reply box.", held.undo, send);
-  // Another action on this request sends the reply early: Undo goes at once.
-  held.onSending(() => { if (!timeUp) closeToast(toast); });
 }

@@ -72,8 +72,8 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
 const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
 
 /**
- * `combined` (Ecomdy only, /admin/ecomdy/requests): "All requests", the Inbox and Escalated in one list, opened from the
- * Overview, whose numbers count both. Each row says which list it's in and opens there.
+ * `combined` (Ecomdy only, /admin/ecomdy/requests): "All requests", the Inbox, Escalated and Appeals in one list, opened from the
+ * Overview, whose numbers count all three. Each row says which list it's in and opens there.
  */
 export function Inbox({ combined = false }: { combined?: boolean }) {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -197,7 +197,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
       return partner ? { ...p, name: `${p.name} · ${partner.name}` } : p;
     });
   const productId = shownProducts.some((p) => p.id === productParam) ? productParam : "";
-  const statuses = combined ? statusOrder.filter((st) => st === "escalated" || statusesFor(me).includes(st)) : statusesFor(me);
+  const statuses = combined ? statusOrder.filter((st) => st === "escalated" || st === "blocked" || statusesFor(me).includes(st)) : statusesFor(me);
   const status = statuses.some((st) => st === statusParam) ? statusParam : "";
   // Invited (not joined yet) and removed teammates can't own requests, so they aren't owner choices.
   const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
@@ -403,7 +403,8 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
 }
 
 /** All requests: which list the row is in. */
-const ListTag = ({ c }: { c: Conversation }) => <span className={s.listTag} data-list-tag>{ecomdySection(c) === "escalated" ? "Escalated" : "Inbox"}</span>;
+const LIST_NAME = { inbox: "Inbox", escalated: "Escalated", appeals: "Appeal" };
+const ListTag = ({ c }: { c: Conversation }) => <span className={s.listTag} data-list-tag>{LIST_NAME[ecomdySection(c)]}</span>;
 
 function Head({ bulk }: { bulk?: Bulk }) {
   return (

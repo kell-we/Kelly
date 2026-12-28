@@ -5,7 +5,8 @@
  *   busy   the save starts on the click; a light runs around the button's edge for at least one lap
  *   done   green, a white tick and "Sent" / "Solved"
  *
- * Only then may the page change, so whoever saves waits for `saved()` before showing the result.
+ * Only then may the page change, so whoever saves waits for `saved()` before showing the result. (A sent reply shows in the
+ * chat at once: that doesn't touch the button.)
  */
 import { useRef, useState } from "react";
 import { prefersReducedMotion } from "./motion";
@@ -33,9 +34,11 @@ export function useWork() {
     running.current = true;
     setPhase("busy");
     const oneLap = lap();
+    let over = false; // the job ended early (Undo): no green any more
     try {
-      await job(async () => { await oneLap; setPhase("done"); await greenMoment(); });
+      await job(async () => { await oneLap; if (over) return; setPhase("done"); await greenMoment(); });
     } finally {
+      over = true;
       running.current = false;
       setPhase(null);
     }

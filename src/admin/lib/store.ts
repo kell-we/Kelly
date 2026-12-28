@@ -41,6 +41,7 @@ import { isQuestion, markQuestion } from "./questions";
 const local = new Map<ID, { status: Conversation["status"]; at: string }>();
 /** Saved, but the button or row is still playing its animation (lib/work, lib/solving): screens show the request as it was until it ends. */
 const onShow = new Set<ID>();
+export const isOnShow = (id: ID) => onShow.has(id);
 export function holdStatus(ids: ID[]) { ids.forEach((id) => onShow.add(id)); }
 export function releaseStatus(ids: ID[]) { ids.forEach((id) => onShow.delete(id)); changed(); }
 
@@ -63,9 +64,9 @@ export function useRequestsVersion(): number {
 /** The request as every admin screen should see it (api data + local status changes). */
 export function withLocal(c: Conversation): Conversation {
   const h = held.get(c.id);
-  if (h && !onShow.has(c.id)) {
+  if (h) {
     if (c.messages.some((m) => m.id === h.message.id)) return c; // already applied
-    return { ...c, messages: [...c.messages, h.message], status: h.solve ? "solved" : "team_replied", updatedAt: h.message.sentAt };
+    return { ...c, messages: [...c.messages, h.message], status: !h.solve ? "team_replied" : onShow.has(c.id) ? c.status : "solved", updatedAt: h.message.sentAt };
   }
   // A copy read just before a held reply went out: use the newer one, so the reply never blinks away.
   const sent = lastSent.get(c.id);
@@ -315,15 +316,22 @@ export const requests = {
    */
   async reply(c: Conversation, text: string, solve = false): Promise<HeldReply> {
     await settle(c);
-    // Checks now that it can still be answered, so a problem shows at once and not after the Undo time.
-    const current = await api.getConversationForAdmin(me, c.id);
-    if (!canAct(me, current)) throw new NotAllowedError("Another team is handling this request now, so you can't reply.");
     const h: Held = {
       message: { id: `held-${nextHeld++}`, conversationId: c.id, from: "team", agentId: me.agentId, text, sentAt: new Date().toISOString() },
       solve, viewer: { ...me }, sending: null,
     };
+    // In the chat straight away, before the check below.
     held.set(c.id, h);
     changed();
+    // Checks now that it can still be answered, so a problem shows at once and not after the Undo time.
+    let current: Conversation;
+    try {
+      current = await api.getConversationForAdmin(me, c.id);
+      if (!canAct(me, current)) throw new NotAllowedError("Another team is handling this request now, so you can't reply.");
+    } catch (e) {
+      if (held.get(c.id) === h && !h.sending) { held.delete(c.id); changed(); } // out of the chat again; the reply box puts the text back
+      throw e;
+    }
     return {
       c: withLocal(current),
       send: () => sendHeld(c.id),

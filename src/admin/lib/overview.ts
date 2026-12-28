@@ -2,7 +2,7 @@
  * Overview dashboard numbers. Every number comes from the same rows and rules as the lists it links to
  * (lib/requests + lib/stats), so the Overview always agrees with them.
  *
- * Privacy (Ecomdy): only Ecomdy's own Inbox requests and partner requests escalated to Ecomdy. Nothing else.
+ * Privacy (Ecomdy): only Ecomdy's own Inbox requests, partner requests escalated to Ecomdy, and appeals of blocks Ecomdy placed. Nothing else.
  * Chart = this week, Monday to Sunday, on the working clock (UTC+7): the real requests in the list, plus
  * lib/requestInfo chartExtras (new requests that aren't in the sample list). Days after today stay empty.
  * Solved counts only the list, so the week's Solved total is the "Solved this week" card.
@@ -10,7 +10,7 @@
 import { api } from "./adminApi";
 import type { ID } from "@shared/types";
 import { me } from "./me";
-import { inCombined, inInbox, requestPath, toRow, type InboxRow } from "./requests";
+import { inCombined, inInbox, isEscalatedToEcomdy, requestPath, toRow, type InboxRow } from "./requests";
 import { chartExtras } from "./requestInfo";
 import { inStat, lastWeekNote, solvedTimes, type StatId } from "./stats";
 import { appealsFor, runAutoEscalation, withLocal } from "./store";
@@ -26,7 +26,7 @@ const ATTENTION_MAX = 8;
 export interface OverviewData {
   /**
    * The stat cards under the banner (the Urgent card uses `urgentCount`). Urgency comes from the rules (message context), never from time,
-   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: Inbox + Escalated together (Solved included).
+   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: Inbox + Escalated + Appeals together (Solved included).
    */
   cards: {
     waiting: number;
@@ -39,7 +39,7 @@ export interface OverviewData {
   };
   /**
    * Open requests by urgency first (Urgent → Normal → Low), then most late first inside each group (byAttention).
-   * At most 8. Ecomdy: Inbox + Escalated.
+   * At most 8. Ecomdy: Inbox + Escalated + Appeals.
    */
   attention: AttentionRow[];
   /**
@@ -150,7 +150,7 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   const weekRange = weekRangeText(now);
   const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && r.urgency === u).length;
 
-  // The same requests for EVERY number (cards, Needs attention, chart). Partner: its Inbox. Ecomdy: its Inbox + Escalated,
+  // The same requests for EVERY number (cards, Needs attention, chart). Partner: its Inbox (appeals included). Ecomdy: its Inbox + Escalated + Appeals,
   // the "All requests" list. Never any other partner request.
   const convs = conversations.filter((c) => (viewer.side === "ecomdy" ? inCombined(viewer, c) : inInbox(viewer, c)));
   const rows = convs.map((c) => toRow(viewer, c, data));
@@ -171,7 +171,7 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     urgentMine: mineUrgent(rows),
     normalCount: openWith(rows, "normal"),
     // Solved = the same solved times as "Solved this week".
-    days: thisWeek(convs.map((c) => (ecomdy && c.partnerId !== null ? c.escalation!.at : c.createdAt)), solvedOn(rows), extras, now),
+    days: thisWeek(convs.map((c) => (ecomdy && isEscalatedToEcomdy(c) ? c.escalation!.at : c.createdAt)), solvedOn(rows), extras, now),
     weekRange,
   };
 

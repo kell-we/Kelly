@@ -12,7 +12,7 @@ interface ReplyBoxProps {
   /** Why replying is off, shown above the box. */
   noReplyReason?: string;
   savedReplies: SavedReply[];
-  /** `saved` (lib/work): await it between saving and showing the result, so the button can say "Sent" first. */
+  /** `saved` (lib/work): resolves when the button has finished ("Sent" / "Solved"). */
   onReply: (text: string, saved: () => Promise<void>) => Promise<void>;
   onAskForInfo: (text: string) => Promise<void>;
   onNote: (text: string) => Promise<void>;
@@ -117,14 +117,18 @@ export function ReplyBox({
       return;
     }
     setError(null);
+    // A reply is in the chat at once, so it leaves the box at once. It comes back if sending fails.
+    const reply = kind === "solve" || (kind === "send" && mode === "reply");
+    if (reply) setText("");
     try {
       setBusy(kind);
       if (kind === "solve") await work.run((saved) => onReplyAndSolve!(value, saved));
       else if (kind === "ask") await onAskForInfo(value);
       else if (mode === "reply") await work.run((saved) => onReply(value, saved));
       else await onNote(value);
-      setText("");
+      if (!reply) setText("");
     } catch (e) {
+      if (reply) setText((now) => (now.trim() ? `${value}\n\n${now}` : value)); // never drops something typed since
       setError(errorText(e));
     } finally {
       setBusy(null);
@@ -213,7 +217,7 @@ export function ReplyBox({
             </WorkButton>
           )}
           {mode === "reply" && onReplyAndSolve && (
-            <WorkButton variant="secondary" phase={busy === "solve" ? work.phase : null} loadingLabel="Sending…" doneLabel="Sent" disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
+            <WorkButton variant="secondary" phase={busy === "solve" ? work.phase : null} loadingLabel="Sending…" doneLabel="Solved" disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
               Send &amp; solve
             </WorkButton>
           )}

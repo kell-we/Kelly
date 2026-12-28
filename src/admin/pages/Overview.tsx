@@ -68,7 +68,7 @@ export function Overview() {
   const base = basePath();
   const inbox = inboxPath();
   // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter).
-  // Ecomdy: "All requests", its Inbox + Escalated in one list (every number here counts both).
+  // Ecomdy: "All requests", its Inbox + Escalated + Appeals in one list (every number here counts all three).
   const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
     isEcomdy ? `${base}/requests?stat=${stat}`
     : stat === "mine" ? `${inbox}?tab=mine` : stat === "waiting" ? `${inbox}?tab=waiting` : `${inbox}?tab=all&stat=${stat}`;

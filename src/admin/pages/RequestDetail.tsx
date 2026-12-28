@@ -32,7 +32,7 @@ import {
   ESCALATION_OWNER, accountNote, ecomdySection, emailState, sameCustomer, sendsTo, firstCustomerMessage, isDecided, isShownTo, nextAction, partnerTried, redLate, replyDueText, requestPath, requestStatus,
   requestTitle, staffLabelForEcomdy, staffName, toRow, whyEscalated,
 } from "../lib/requests";
-import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, takeDraft, useRequestsVersion, wasOnHold, withLocal } from "../lib/store";
+import { AUTO_LATE_NOTE, hasRealReply, isOnShow, lastRealReply, requests, runAutoEscalation, takeDraft, useRequestsVersion, wasOnHold, withLocal } from "../lib/store";
 import { prefersReducedMotion, useEntrance } from "../lib/motion";
 import { useWork, type WorkPhase } from "../lib/work";
 import { useToast } from "../components/Toasts";
@@ -197,7 +197,7 @@ function RequestDetail({ id }: { id: ID }) {
   const page = location.pathname.includes("/escalated/") ? "escalated" : location.pathname.includes("/appeals/") ? "appeals" : "inbox";
   const listPath = page === "inbox" ? inboxPath() : `${basePath()}/${page}`;
   const from = (location.state as { from?: string } | null)?.from ?? "";
-  // A whole address: "All requests" (Ecomdy's Inbox + Escalated in one list).
+  // A whole address: "All requests" (Ecomdy's Inbox + Escalated + Appeals in one list).
   const fromAll = from.startsWith("/");
   const listName = fromAll ? "All requests" : page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
   // Back to the list with the same tab and filters the admin came from.
@@ -301,7 +301,8 @@ function RequestDetail({ id }: { id: ID }) {
   const canDecide = mine && Boolean(appeal) && !decided && block?.blockedBy === me.side;
   const blockedByName = !block ? "—" : block.blockedBy !== me.side ? "Ecomdy" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? (me.side === "ecomdy" ? "Ecomdy team" : "Your team"); // matches the Appeals list
   const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
-  const staffReplied = hasRealReply(c); // a question from "Ask for more info" doesn't count
+  // While Send & solve still plays, the new reply doesn't unlock Solve in the top bar yet.
+  const staffReplied = hasRealReply(isOnShow(id) && !ra.busy.has(id) ? state.data.c : c); // a question from "Ask for more info" doesn't count
   const dueText = replyDueText(row);
   // Urgency: from the rule the chatbot matched, or changed by hand. A partner's rule text stays on the partner's
   // side: Ecomdy sees the urgency on a partner request, not the partner's internal rule.
