@@ -204,16 +204,16 @@ export function ReplyBox({
         {error ? <p id={errorId} className={s.error} role="alert">⚠ {error}</p> : <p className={s.footerNote}>{footerNote}</p>}
         <div className={s.buttons}>
           {mode === "reply" && showAsk && (
-            <WorkButton variant="secondary" loading={busy === "ask"} disabled={busy !== null && busy !== "ask"} onClick={() => run("ask")}>
+            <WorkButton variant="secondary" loading={busy === "ask"} loadingLabel="Sending…" disabled={busy !== null && busy !== "ask"} onClick={() => run("ask")}>
               Ask for more info
             </WorkButton>
           )}
           {mode === "reply" && onReplyAndSolve && (
-            <WorkButton variant="secondary" loading={busy === "solve"} disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
+            <WorkButton variant="secondary" loading={busy === "solve"} loadingLabel="Sending…" disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
               Send &amp; solve
             </WorkButton>
           )}
-          <WorkButton variant={sendVariant} loading={busy === "send"} disabled={busy !== null && busy !== "send"} onClick={() => run("send")}>
+          <WorkButton variant={sendVariant} loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy !== null && busy !== "send"} onClick={() => run("send")}>
             {mode === "reply" ? sendLabel : "Add note"}
           </WorkButton>
         </div>

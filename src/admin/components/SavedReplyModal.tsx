@@ -4,6 +4,7 @@ import type { IssueType, SavedReply } from "@shared/types";
 import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
 import { issueLabel } from "../lib/library";
+import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
@@ -52,7 +53,7 @@ export function SavedReplyModal({ open, reply, onClose, onSave }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Saving…" onClick={save}>{reply ? "Save changes" : "Add saved reply"}</Button>
+          <WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>{reply ? "Save changes" : "Add saved reply"}</WorkButton>
         </>
       }
     >

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { Button } from "@shared/components";
 import type { Agent, Conversation, ID, Message, Partner } from "@shared/types";
 import { can } from "../lib/actions";
 import { api } from "../lib/adminApi";
@@ -14,7 +13,7 @@ import { OwnerPick, UrgencyPick } from "./ListTools";
 import { themeRoot } from "./Menu";
 import type { RequestActions } from "./RequestActions";
 import { StatusPill } from "./StatusPill";
-import { WorkButton } from "./WorkButton";
+import { WorkButton, useLight } from "./WorkButton";
 import s from "./PreviewPanel.module.css";
 
 const LAST = 4;
@@ -48,6 +47,7 @@ export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [c.id]);
 
   const allowed = can(c);
+  const light = useLight<HTMLAnchorElement>();
   const sender = (m: Message) =>
     m.from === "customer" ? "Customer" : m.from === "bot" ? "Chatbot"
     : partnerCustomer ? staffLabelForEcomdy(me, m.agentId as ID, who?.agents ?? team, who?.partners ?? []) : staffName(me, m.agentId, team);
@@ -88,12 +88,11 @@ export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
         </ul>
       </div>
       <footer className={s.foot}>
-        {allowed.assignMe && <Button variant="secondary" onClick={() => ra.assignMe([c])}>Assign to me</Button>}
         {allowed.solve && (
-          <WorkButton variant="secondary" loading={ra.busy.has(c.id)} disabled={Boolean(allowed.solveOff)} title={allowed.solveOff} onClick={() => ra.solve([c])}>Solve</WorkButton>
+          <WorkButton variant="secondary" loading={ra.busy.has(c.id)} loadingLabel="Solving…" disabled={Boolean(allowed.solveOff)} title={allowed.solveOff} onClick={() => ra.solve([c])}>Solve</WorkButton>
         )}
         <span className={s.space} />
-        <Link to={href} state={{ from }} className={s.openBtn}>{c.appealId && !row.done ? "Open to decide" : "Open request"}</Link>
+        <Link to={href} state={{ from }} className={`${s.openBtn} ${light.className}`} {...light.props}>{c.appealId && !row.done ? "Open to decide" : "Open request"}</Link>
         {allowed.solveOff && <p className={s.off}>Solve unlocks after you reply to the customer.</p>}
       </footer>
     </aside>,

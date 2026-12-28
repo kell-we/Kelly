@@ -204,6 +204,8 @@
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .yes { color: var(--status-solved-text); font-weight: 700; }
 .no { color: var(--color-text-secondary); font-weight: 700; } /* not red: red is only for late */
+/* Most asked: a long question takes 2 lines before it's cut, so "Write an answer" always has its full width. */
+.twoLines { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; color: var(--color-text-secondary); }
 .actionCell { text-align: right; }
 /* The Chatbot / Partners switch sits under its header (left, like the header text). */
 .switchCell { text-align: left; }

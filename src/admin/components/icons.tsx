@@ -8,7 +8,7 @@ const svg = (d: ReactNode, size = 16) => (
 export const icons = {
   open: svg(<><path d="M5 12h14M13 6l6 6-6 6" /></>),
   preview: svg(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>),
-  assignMe: svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 12 0v1M19 8v6M16 11h6" /></>),
+  more: svg(<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></g>),
   reassign: svg(<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />),
   solve: svg(<><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.5 2.5L16 9.5" /></>),
   urgency: svg(<path d="M5 20v-5M12 20V10M19 20V4" />),

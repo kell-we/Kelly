@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@shared/components";
 import type { Agent } from "@shared/types";
 import { Modal } from "./Modal";
+import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
 /** Confirm before removing a teammate (A6). Their open requests are auto-assigned to the least busy teammate left. */
@@ -40,9 +41,9 @@ export function RemoveTeammateModal({ agent, openCount, onClose, onRemove }: {
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           {/* Danger style from the style guide (red border + text), like Keep block. */}
-          <Button variant="secondary" className="admin-danger" loading={busy} loadingLabel="Removing…" disabled={openCount === null} onClick={remove}>
+          <WorkButton variant="secondary" main className="admin-danger" loading={busy} loadingLabel={invited ? "Cancelling…" : "Removing…"} disabled={openCount === null} onClick={remove}>
             {invited ? "Cancel invite" : "Remove"}
-          </Button>
+          </WorkButton>
         </>
       }
     >

@@ -14,6 +14,7 @@ import { icons } from "../components/icons";
 import { under, useRequestActions } from "../components/RequestActions";
 import { WorkButton } from "../components/WorkButton";
 import { can, sendReply } from "../lib/actions";
+import { addRecent } from "../lib/search";
 import { KEYS, usePageCommands, useShortcuts, type Command } from "../lib/keys";
 import { ownerOf } from "../lib/owners";
 import { UrgencyPill } from "../components/UrgencyPill";
@@ -217,12 +218,14 @@ function RequestDetail({ id }: { id: ID }) {
     });
   }
 
+  // "Recent" in the Ctrl+K search (it leaves out ids this person can't see).
+  useEffect(() => { addRecent(me.agentId, id); }, [id]);
+
   // Ctrl+K and single keys: the same actions as the buttons (lib/keys). Esc goes back, unless a reply is half written.
   const rights = shown ? can(shown) : null;
   const pickAt = (pick: string) => under(document.querySelector(`[data-properties] [data-pick="${pick}"]`) ?? document.body);
   const commands: Command[] = [];
-  if (shown && rights?.assignMe) commands.push({ id: "me", label: "Assign to me", key: KEYS.assignMe, icon: icons.assignMe, run: () => ra.assignMe([shown]) });
-  if (shown && rights?.urgency) commands.push({ id: "urgency", label: "Change urgency", key: KEYS.urgency, icon: icons.urgency, run: () => ra.pickUrgency(shown, pickAt("urgency")) });
+  if (shown && rights?.urgency) commands.push({ id: "urgency", label: "Change urgency", key: KEYS.urgency, icon: icons.urgency, run: () => ra.pickUrgency([shown], pickAt("urgency")) });
   if (shown && rights?.reassign) commands.push({ id: "reassign", label: "Reassign", key: KEYS.reassign, icon: icons.reassign, run: () => ra.pickOwner([shown], pickAt("owner")) });
   if (shown && rights?.solve) commands.push({ id: "solve", label: "Solve", key: KEYS.solve, icon: icons.solve, off: rights.solveOff, run: () => ra.solve([shown]) });
   usePageCommands(commands);
@@ -349,7 +352,7 @@ function RequestDetail({ id }: { id: ID }) {
                   <span className="sr-only"> (reason: {ruleText})</span>
                 </span>
                 {allowed.urgency && (
-                  <button type="button" className={s.pencil} aria-label="Change urgency" aria-haspopup="menu" data-hint="Change urgency" data-hint-key={KEYS.urgency} onClick={(e) => ra.pickUrgency(c, under(e.currentTarget))}>
+                  <button type="button" className={s.pencil} aria-label="Change urgency" aria-haspopup="menu" data-hint="Change urgency" data-hint-key={KEYS.urgency} onClick={(e) => ra.pickUrgency([c], under(e.currentTarget))}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
                     </svg>
@@ -374,7 +377,7 @@ function RequestDetail({ id }: { id: ID }) {
           </dl>
           {urg.change && (
             <p className={s.urgencyChange}>
-              Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}: {urg.change.reason}
+              Changed by {changedBy(urg.change.byAgentId)} from {urgencyLabel[urg.change.from]}
             </p>
           )}
           {ownerInfo?.reassign && (
@@ -453,7 +456,7 @@ function RequestDetail({ id }: { id: ID }) {
                   {/* Not a decision: asks the customer, sets Waiting for customer and pauses the decide-by clock. */}
                   <Button variant="secondary" onClick={() => setAskOpen(true)}>Ask for more info</Button>
                   <Button variant="secondary" className="admin-danger" onClick={() => setDecision("keep")}>Keep block</Button>
-                  <Button onClick={() => setDecision("unblock")}>Unblock</Button>
+                  <WorkButton onClick={() => setDecision("unblock")}>Unblock</WorkButton>
                 </div>
               </section>
               ) : undefined}
@@ -553,7 +556,7 @@ function RequestDetail({ id }: { id: ID }) {
               <h2 id="bot-offer-title" className={s.cardTitle}>Add this answer to the chatbot?</h2>
               <p>Next time a customer asks this, the chatbot can answer it straight away.</p>
               <div className={s.actions}>
-                <Button onClick={() => setBotOpen(true)}>Add to chatbot answers</Button>
+                <WorkButton onClick={() => setBotOpen(true)}>Add to chatbot answers</WorkButton>
                 <Button variant="secondary" onClick={() => setBotOffer(false)}>Not now</Button>
               </div>
             </section>
@@ -715,7 +718,7 @@ function UnblockModal({ to, open, onClose, onUnblock }: { to: string; open: bool
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <WorkButton loading={busy} onClick={go}>Unblock</WorkButton>
+          <WorkButton loading={busy} loadingLabel="Unblocking…" onClick={go}>Unblock</WorkButton>
         </>
       }
     >
@@ -759,7 +762,7 @@ function KeepBlockModal({ to, open, onClose, onKeep }: { to: string; open: boole
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <WorkButton variant="secondary" className="admin-danger" loading={busy} onClick={go}>Keep block</WorkButton>
+          <WorkButton variant="secondary" main className="admin-danger" loading={busy} loadingLabel="Sending…" onClick={go}>Keep block</WorkButton>
         </>
       }
     >
@@ -804,7 +807,7 @@ function AskInfoModal({ to, open, onClose, onAsk }: { to: string; open: boolean;
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <WorkButton loading={busy} onClick={go}>Send question</WorkButton>
+          <WorkButton loading={busy} loadingLabel="Sending…" onClick={go}>Send question</WorkButton>
         </>
       }
     >
@@ -915,7 +918,7 @@ function SolveButton({ disabled, loading, onSolve }: { disabled: boolean; loadin
   const hintId = useId();
   return (
     <span className={s.solve}>
-      <WorkButton variant="secondary" disabled={disabled} loading={loading} onClick={onSolve} data-hint={disabled ? undefined : "Solve"} data-hint-key={KEYS.solve}
+      <WorkButton variant="secondary" disabled={disabled} loading={loading} loadingLabel="Solving…" onClick={onSolve} data-hint={disabled ? undefined : "Solve"} data-hint-key={KEYS.solve}
         aria-describedby={disabled ? hintId : undefined}>
         Solve
       </WorkButton>
@@ -1043,7 +1046,7 @@ function EscalateModal({ open, onClose, onEscalate }: { open: boolean; onClose: 
       actions={
         <>
           <Button variant="secondary" onClick={() => { setError(null); onClose(); }}>Cancel</Button>
-          <WorkButton loading={busy} onClick={submit}>Escalate</WorkButton>
+          <WorkButton loading={busy} loadingLabel="Escalating…" onClick={submit}>Escalate</WorkButton>
         </>
       }
     >
@@ -1102,7 +1105,7 @@ function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Not now</Button>
-          <WorkButton loading={busy} onClick={add}>Add to chatbot answers</WorkButton>
+          <WorkButton loading={busy} loadingLabel="Adding…" onClick={add}>Add to chatbot answers</WorkButton>
         </>
       }
     >

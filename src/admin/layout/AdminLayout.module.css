@@ -150,19 +150,18 @@ span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pu
 }
 .navLabel { min-width: 0; }
 
-/* Needs action: how many. Red (white number) when any of them is late; the tooltip says how many are. */
+/* Needs action: how many. Always red with a white number, late or not; the tooltip says how many are late. */
 .navCount, .iconCount {
   flex: none;
   box-sizing: border-box;
   min-width: 24px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-round);
-  background: #ffffff;
-  color: var(--color-main);
+  background: var(--late-text);
+  color: #ffffff;
   font: 600 var(--admin-small) / 20px var(--font-body);
   text-align: center;
 }
-.late.late { background: var(--late-text); color: #ffffff; }
 /* Collapsed: the same count, small, on the icon's corner. */
 .iconCount {
   position: absolute;

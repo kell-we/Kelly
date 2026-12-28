@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "@shared/components";
 import { Modal } from "./Modal";
+import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -49,7 +50,7 @@ export function InviteModal({ open, takenEmails, onClose, onInvite }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Inviting…" onClick={invite}>Send invite</Button>
+          <WorkButton loading={busy} loadingLabel="Sending…" onClick={invite}>Send invite</WorkButton>
         </>
       }
     >

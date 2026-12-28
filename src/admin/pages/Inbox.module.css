@@ -74,9 +74,9 @@
  * width so "Replied 10:59 AM" (115px) always fits on one line; a long "Late by 13 working days" wraps once, between
  * words. The cell's 16px padding each side comes on top. The other columns are percentages: they share what's left.
  */
-/* From 1440px the longest text ("Very late · 13 days") and the row's hover buttons fit side by side; narrower
-   screens: the buttons cover part of it while you hover. */
-.table { --due-col: clamp(140px, 14vw, 204px); --urgency-col: 96px; --check-col: 44px; }
+/* The last column holds the row buttons (Solve, Preview, ⋯; components/ListTools) next to Reply due, never over it. */
+.table { --due-col: 164px; --actions-col: 100px; --urgency-col: 96px; --check-col: 44px; }
+.listPage .table :is(th, td):last-child { width: var(--actions-col); }
 .table th:nth-child(1) { width: 28%; }
 .table th:nth-child(2) { width: 22%; }
 .table th:nth-child(3) { width: 12%; }
@@ -91,13 +91,30 @@
 .withUrgency th:nth-child(6) { width: 16%; }
 .withUrgency th:nth-child(7) { width: 13%; }
 .withUrgency th:nth-child(8) { width: var(--due-col); }
+/* Narrower than this, headings would touch: the table scrolls inside its card instead (table.css .admin-table-scroll). */
+.listPage .withUrgency { min-width: 838px; }
+@media (max-width: 1279px) {
+  .withUrgency th:nth-child(3) { width: 22%; }
+  .withUrgency th:nth-child(4) { width: 16%; }
+  .withUrgency th:nth-child(5) { width: 13%; }
+  .withUrgency th:nth-child(7) { width: 14%; }
+}
 /* Under 1400px: tighter cells, so the tick box column doesn't cost the text its room. */
 @media (max-width: 1399px) {
-  .listPage .table { --urgency-col: 84px; --check-col: 40px; }
+  .listPage .table { --due-col: 156px; --actions-col: 96px; --urgency-col: 84px; --check-col: 40px; }
   .listPage .table :is(th, td):not(:first-child):not(:last-child) { padding-inline: 8px; }
 }
+/* Narrow: Reply due drops its "(working time)" (still read out), so the row buttons' room doesn't cost the text columns. */
+@media (max-width: 1279px) {
+  .listPage .table { --due-col: 140px; --actions-col: 88px; --urgency-col: 76px; }
+  .listPage .table :global(.admin-table-unit) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Touch only: the last column is just ⋯. */
+@media (hover: none) { .listPage .table.table { --actions-col: 48px; } }
 /* Ticked, or open in the preview panel: the main colour's light tint. */
 .listPage .table tr[data-on] td { background: var(--color-main-light); }
+/* Its menu is open: keeps the hover grey. */
+.listPage .table tr[data-menu]:not([data-on]) td { background: #f9fafb; }
 .urgencyCell { white-space: nowrap; }
 
 /* Late: red bold "Late by" text only (and the "Very late" badge). Rows are never tinted. */
@@ -240,11 +257,6 @@
 
 .footerRight { display: flex; align-items: center; gap: var(--space-2); }
 
-/* Below 720px: the table scrolls inside its own area, not the page. */
-@media (max-width: 719px) {
-  .listPage .card.admin-table-card { overflow-x: auto; }
-  .listPage .table { min-width: 880px; }
-}
 /* Line lock icon (not the emoji, which brings its own colours). */
 .listPage .lock .lockIcon,
 .listPage .lockIcon { vertical-align: -2px; color: var(--color-text-secondary-tint); }

@@ -1,4 +1,4 @@
-/* Floating menu (pickers, right-click menu): the same look as the Dropdown's menu. */
+/* Floating menu (pickers, row menu): the same look as the Dropdown's menu. */
 .menu {
   position: fixed;
   z-index: 70;

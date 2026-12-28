@@ -28,6 +28,7 @@ import { RuleModal } from "../components/RuleModal";
 import { RulesBoard, TestMessage, movedLine } from "../components/RulesBoard";
 import type { Category } from "../lib/library";
 import { useToast } from "../components/Toasts";
+import { WorkButton } from "../components/WorkButton";
 import s from "./Library.module.css";
 
 /**
@@ -313,9 +314,9 @@ export function Library() {
         {/* One primary button: New answer, or Add rule on the rules (admins only: Agents can't change rules).
             On Chatbot settings it's Save changes, at the right of the tabs row (admins only). */}
         {view === "settings" ? null : view === "answers" ? (
-          <Button className="enter-filters" onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</Button>
+          <WorkButton className="enter-filters" onClick={() => { setNotice(null); setAnswerForm({ mode: "new" }); }} disabled={!data}>New answer</WorkButton>
         ) : isAdmin ? (
-          <Button className="enter-filters" onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>Add rule</Button>
+          <WorkButton className="enter-filters" onClick={() => { setNotice(null); setRuleForm({ rule: null }); }}>Add rule</WorkButton>
         ) : null}
       </header>
 
@@ -552,10 +553,10 @@ export function Library() {
             )}
 
             {tab === "most-asked" && (
-              <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} numeric={[2]} widths={["38%", "16%", "14%", "16%", "16%"]} caption="Most asked questions this month.">
+              <Table head={["Question", "Product", "Asked this month", "Chatbot answers", ""]} numeric={[2]} widths={["auto", "16%", "132px", "136px", "152px"]} caption="Most asked questions this month.">
                 {lists["most-asked"].map((m) => (
                   <tr key={m.id} className={`admin-table-hover ${s.hoverRow}`}>
-                    <td className={s.strong}><span className={s.preview} title={m.question}>{m.question}</span></td>
+                    <td className={s.strong}><span className={s.twoLines} title={m.question}>{m.question}</span></td>
                     <td className={s.muted}>{productLabel(data.products, m.productId)}</td>
                     <td className={s.num}>{m.timesAsked}×</td>
                     <td>
@@ -607,12 +608,12 @@ export function Library() {
             actions={
               <>
                 <Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>
-                <Button variant="secondary" className="admin-danger" onClick={() => {
+                <WorkButton variant="secondary" main className="admin-danger" onClick={() => {
                   if (!deleting) return;
                   urgencyRules.remove(scope, deleting.id);
                   setNotice({ kind: "ok", text: `Rule deleted: “${deleting.text}”.` });
                   setDeleting(null);
-                }}>Delete rule</Button>
+                }}>Delete rule</WorkButton>
               </>
             }
           >
@@ -656,7 +657,7 @@ export function Library() {
         actions={
           <>
             <Button variant="secondary" onClick={() => { const v = pendingView!; setPendingView(null); botForm.discard(); showView(v); }}>Discard</Button>
-            <Button onClick={() => setPendingView(null)}>Keep editing</Button>
+            <WorkButton onClick={() => setPendingView(null)}>Keep editing</WorkButton>
           </>
         }
       >

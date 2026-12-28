@@ -33,7 +33,7 @@ type State = { kind: "loading" } | { kind: "error"; message: string; period: Per
 interface Writing { question: string; issueType: IssueType | null }
 
 /**
- * One rule for every row: the chatbot answered 70% or more = "Covered"; under 70% = "Add to Chatbot knowledge".
+ * One rule for every row: the chatbot answered 70% or more = "Covered"; under 70% = "Add to chatbot".
  * Judged on the same whole % the row shows, so a row that reads "70%" is always Covered.
  */
 const COVERED_FROM_PCT = 70;
@@ -147,6 +147,7 @@ export function CommonIssues() {
 
         {data && rows.length > 0 && (
           <div className={`admin-table-card ${s.card}`}>
+            <div className="admin-table-scroll">
             <table className={`admin-table ${s.table} ${c.table}`}>
               <caption className="sr-only">Common issues {periodLabel}, across all partners and Ecomdy's own customers. Most requests first.</caption>
               <Head />
@@ -157,11 +158,11 @@ export function CommonIssues() {
                     <td className={c.num}>{r.requests}</td>
                     <td>{askedBy(r.partnersAsking)}</td>
                     <td><BotShare rate={r.botRate} /></td>
-                    <td className={c.action}>
+                    <td>
                       {!isCovered(r.botRate) ? (
-                        <Button variant="link" className={c.addLink} aria-label={`Add to Chatbot knowledge: ${r.topic}`}
+                        <Button variant="secondary" className={c.addBtn} aria-label={`Add to chatbot: ${r.topic}`}
                           onClick={() => { setNotice(null); setWriting({ question: r.question, issueType: r.issueType }); }}>
-                          Add to Chatbot knowledge
+                          Add to chatbot
                         </Button>
                       ) : (
                         <span className={c.covered} title={`The chatbot answers ${COVERED_FROM_PCT}% or more of these.`}>Covered</span>
@@ -171,6 +172,7 @@ export function CommonIssues() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
 
@@ -204,7 +206,7 @@ function Head() {
         <th scope="col">Requests</th>
         <th scope="col">Asked by</th>
         <th scope="col">Chatbot answered</th>
-        <th scope="col" className={c.action}>Action</th>
+        <th scope="col">Action</th>
       </tr>
     </thead>
   );
@@ -237,6 +239,7 @@ function BotShare({ rate }: { rate: number }) {
 function LoadingTable() {
   return (
     <div className={`admin-table-card ${s.card}`}>
+      <div className="admin-table-scroll">
       <table className={`admin-table ${s.table} ${c.table}`} aria-busy="true">
         <caption className="sr-only">Loading common issues…</caption>
         <Head />
@@ -250,6 +253,7 @@ function LoadingTable() {
           ))}
         </tbody>
       </table>
+      </div>
       <span className="sr-only" role="status">Loading common issues…</span>
     </div>
   );

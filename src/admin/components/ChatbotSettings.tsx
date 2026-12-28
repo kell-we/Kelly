@@ -8,6 +8,7 @@ import {
   saveChatbotSettings, type AskEmailWhen, type ChatbotSettings, type ChatbotTone,
 } from "../lib/settings";
 import { useToast } from "./Toasts";
+import { WorkButton } from "./WorkButton";
 import s from "./ChatbotSettings.module.css";
 
 /**
@@ -169,7 +170,7 @@ export function ChatbotSettingsCards({ form, canEdit }: { form: ChatbotSettingsF
           <p className={s.saveText}><span className={s.dot} aria-hidden="true" />You have unsaved changes</p>
           <div className={s.saveActions}>
             <Button variant="secondary" onClick={form.discard}>Discard</Button>
-            <Button onClick={form.save}>Save changes</Button>
+            <WorkButton onClick={form.save}>Save changes</WorkButton>
           </div>
         </div>
       )}

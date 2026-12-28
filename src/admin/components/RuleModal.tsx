@@ -7,6 +7,7 @@ import {
   hoursFor, hoursLabel, scopeOfViewer, urgencyLabel, urgencyOrder, type RuleInput, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
 import { me } from "../lib/me";
+import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
@@ -62,7 +63,7 @@ export function RuleModal({ open, rule, startCategory, startUrgency = "normal", 
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Saving…" onClick={save}>{rule ? "Save changes" : "Add rule"}</Button>
+          <WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>{rule ? "Save changes" : "Add rule"}</WorkButton>
         </>
       }
     >

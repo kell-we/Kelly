@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import { canAct } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID } from "@shared/types";
+import { useShortcuts } from "../lib/keys";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
 import { firstCustomerMessage, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
@@ -10,6 +11,7 @@ import type { MenuAt } from "./Menu";
 import { OwnerName } from "./OwnerName";
 import { StatusPill } from "./StatusPill";
 import { VeryLateBadge } from "./VeryLateBadge";
+import { useLight } from "./WorkButton";
 import s from "./SplitView.module.css";
 
 /**
@@ -222,6 +224,14 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
     return () => cancelAnimationFrame(t);
   }, [highlight, slide]);
 
+  // J / K, like the table (the other keys: useListKeys).
+  useShortcuts((e) => {
+    const step = /^j$/i.test(e.key) ? 1 : /^k$/i.test(e.key) ? -1 : 0;
+    if (!step || !rows.length) return;
+    e.preventDefault();
+    setPickedId(rows[Math.max(0, Math.min(rows.length - 1, index + step))].id);
+  });
+
   function onKey(e: KeyboardEvent<HTMLUListElement>) {
     if (!rows.length) return;
     let next = index;
@@ -256,6 +266,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
             ref={listRef}
             className={s.list}
             role="listbox"
+            data-keys
             tabIndex={0}
             aria-label={wide ? "Requests. Up and Down to preview, Enter to open." : "Requests. Enter to open."}
             aria-activedescendant={selected ? `split-opt-${selected.id}` : undefined}
@@ -273,6 +284,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                   key={r.id}
                   id={`split-opt-${r.id}`}
                   data-id={r.id}
+                  data-row={r.id}
                   role="option"
                   aria-selected={isSel}
                   className={`${s.option} ${isSel ? `${s.selected} ${s.vtSelected}` : ""}`}
@@ -349,6 +361,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
   // Handled by the other team (e.g. a partner looking at a request Ecomdy took): nothing to do here but look.
   const viewOnly = row.status === "escalated" && !canAct(me, c);
   // One main button: Open request (outline when view only). Every request already has an owner (auto-assign).
+  const light = useLight<HTMLAnchorElement>(!viewOnly);
   const [fade] = useState(animate); // decided once, so a later re-render never replays it
 
   return (
@@ -433,7 +446,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
         </div>
         <div className={s.actions}>
           {viewOnly && <span className={s.viewOnly}><span aria-hidden="true">🔒 </span>View only</span>}
-          <Link to={href} state={{ from: backSearch }} className={viewOnly ? s.outlineBtn : s.primaryBtn}>Open request</Link>
+          <Link to={href} state={{ from: backSearch }} className={viewOnly ? s.outlineBtn : `${s.primaryBtn} ${light.className}`} {...light.props}>Open request</Link>
         </div>
       </div>
     </div>

@@ -19,29 +19,13 @@
 .pick:hover, .pick[aria-expanded="true"] { background: #e5e7eb; }
 .pick:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* Hover buttons: over the end of the row (the due text comes back when the mouse leaves). */
-.actionsCell.actionsCell.actionsCell { position: relative; overflow: visible; }
-.actions {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  z-index: 1;
-  display: flex;
-  gap: 0;
-  padding: 2px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 0 0 6px #f9fafb;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-50%);
-  transition: opacity var(--motion-fast) var(--ease-out);
-}
-tr[data-on] .actions { box-shadow: 0 0 0 6px var(--color-main-light); }
-tr:hover > .actionsCell .actions,
-tr:has(:focus-visible) > .actionsCell .actions,
-tr:focus-visible > .actionsCell .actions { opacity: 1; pointer-events: auto; }
+/*
+ * Row buttons (Solve, Preview, ⋯): they take the chevron's place in a column that's always wide enough for them
+ * (--actions-col: Inbox / Appeals.module.css), so the columns never move and Reply due is never covered.
+ */
+.actionsCell.actionsCell.actionsCell { position: sticky; right: 0; } /* sticky: table.css .admin-table-scroll */
+.chevron { position: absolute; top: 50%; right: 18px; line-height: 1; transform: translateY(-55%); transition: opacity 100ms linear; }
+.actions { position: absolute; top: 50%; right: 8px; display: flex; gap: 2px; transform: translateY(-50%); }
 .iconBtn {
   display: grid;
   place-items: center;
@@ -54,16 +38,77 @@ tr:focus-visible > .actionsCell .actions { opacity: 1; pointer-events: auto; }
   color: #4b5563;
   cursor: pointer;
 }
-.iconBtn:hover { background: var(--color-main-light); color: var(--color-main); }
+.actions.actions .iconBtn {
+  opacity: 0;
+  transition: opacity 100ms linear, background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.iconBtn:hover, .iconBtn[aria-expanded="true"] { background: rgb(17 24 39 / 0.08); color: var(--color-main); }
 .iconBtn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .iconBtn[aria-disabled="true"] { background: none; color: #9ca3af; cursor: not-allowed; }
+/* Shown: mouse on the row, keyboard focus on the row or in it, or its menu is open. */
+tr:is(:hover, :focus-visible, :has(:focus-visible), [data-menu]) > .actionsCell .actions .iconBtn { opacity: 1; }
+tr:is(:hover, :focus-visible, :has(:focus-visible), [data-menu]) > .actionsCell .chevron { opacity: 0; }
 
-/* Checkbox column: the whole cell height is clickable. */
-.checkCell.checkCell.checkCell { width: 40px; padding: 0; }
-.check { display: grid; place-items: center; width: 40px; height: 40px; margin-left: 4px; cursor: pointer; }
-.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-main); cursor: pointer; }
-.check input:disabled { cursor: default; }
+/*
+ * Solving (tr[data-solve], steps and times: lib/solving). The tick button stays visible, also when the mouse leaves:
+ * a ring draws around it, it turns green with a white tick, then the row fades and closes.
+ */
+.solveBtn { position: relative; }
+tr[data-solve] > .actionsCell .actions .solveBtn { display: grid; opacity: 1; background: none; color: #15803d; cursor: default; }
+tr[data-solve] > .actionsCell .chevron { opacity: 0; }
+.tick { position: absolute; inset: 0; width: 28px; height: 28px; }
+.ring { animation: solve-spin 800ms linear 400ms infinite; }
+.ring circle {
+  stroke: #15803d;
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: solve-draw 400ms ease-in-out backwards, solve-gap 200ms ease-out 400ms forwards;
+}
+.solveBtn:has(.solved) > :first-child { opacity: 0; } /* the grey tick, under the green one */
+.solved circle { fill: #15803d; stroke: #15803d; stroke-width: 2; transform-origin: center; animation: solve-fill 200ms var(--ease-out) backwards; }
+.solved path { stroke: #ffffff; stroke-width: 2.5; stroke-dasharray: 1; animation: solve-draw 200ms ease-out backwards; }
+@keyframes solve-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes solve-gap { to { stroke-dashoffset: 0.3; } }
+@keyframes solve-spin { to { transform: rotate(360deg); } }
+@keyframes solve-fill { from { opacity: 0; transform: scale(0.8); } }
+tr[data-solve="fading"] > td { animation: solve-fade 140ms var(--ease-out) forwards; }
+/* The content is see-through by now, so it can go, and the empty row closes (--row-h: its height, set by lib/actions). */
+tr[data-solve="closing"] > td { animation: solve-close 220ms var(--ease-out) both; }
+tr[data-solve="closing"] > td > * { display: none; }
+@keyframes solve-fade { to { opacity: 0; } }
+@keyframes solve-close {
+  from { height: var(--row-h, 56px); padding-block: 0; border-width: 0; font-size: 0; line-height: 0; opacity: 0; }
+  to { height: 0; padding-block: 0; border-width: 0; font-size: 0; line-height: 0; opacity: 0; }
+}
+
+@media (max-width: 1099px) { .actions { right: 4px; gap: 0; } .chevron { right: 14px; } }
+
+/* Checkbox column: always the same width; the whole cell is the click area. */
+.checkCell.checkCell.checkCell { position: relative; padding: 0; cursor: default; }
+.check { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; }
+.check:has(:disabled) { cursor: default; }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-main); cursor: inherit; opacity: 0; transition: opacity 100ms linear; }
 .check input:focus-visible { outline: 2px solid var(--color-main); outline-offset: 2px; }
+tr:hover > .checkCell .check input,
+table[data-selecting] .check input,
+.check input:is(:checked, :indeterminate, :focus-visible) { opacity: 1; }
+
+/* A touch screen (nothing to hover with): the tick boxes and ⋯ always show. */
+@media (any-pointer: coarse) {
+  .check input, .actions.actions .more { opacity: 1; }
+  .chevron { opacity: 0; }
+}
+/* Touch only: just ⋯ (Solve and Preview are in its menu), big enough for a finger. */
+@media (hover: none) {
+  .check input, .actions.actions .more { opacity: 1; }
+  .chevron { display: none; }
+  .actions .iconBtn:not(.more) { display: none; }
+  tr[data-solve] > .actionsCell .actions .solveBtn { align-self: center; }
+  .actions { right: 0; }
+  .more { width: 44px; height: 44px; }
+}
 
 /* Bulk bar */
 .bar {

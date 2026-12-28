@@ -49,15 +49,37 @@
   pointer-events: none;
 }
 
+.input::-webkit-search-cancel-button { display: none; } /* our own × instead */
+.clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #6b7280;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.clear svg { width: 14px; height: 14px; }
+.clear:hover { background: rgb(17 24 39 / 0.08); color: #1f2937; }
+.clear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
 .panel {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   z-index: 40;
   box-sizing: border-box;
-  width: 100%;
-  min-width: 340px;
+  width: 560px;
+  max-width: calc(100vw - 48px);
   max-height: min(560px, calc(100vh - 80px));
+  overscroll-behavior: contain;
   padding: 6px;
   overflow-y: auto;
   border: 1px solid var(--color-border);
@@ -71,6 +93,18 @@
 .option[aria-disabled="true"] { color: #6b7280; cursor: not-allowed; }
 .optIcon { display: grid; flex: none; place-items: center; width: 18px; color: #6b7280; }
 .optIcon svg { width: 16px; height: 16px; }
-.optLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.optText { display: grid; flex: 1; min-width: 0; }
+.optLabel, .second { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note { color: #6b7280; font-size: 12px; white-space: nowrap; }
 .key { padding: 0 6px; border: 1px solid #e5e7eb; border-radius: 4px; background: #f9fafb; color: #6b7280; font: 500 11px / 16px var(--font-body); }
+/* A request or appeal: title, then type · number · email (or the piece of the chat). Always the same height. */
+.two { min-height: 52px; }
+.second { color: #6b7280; font-size: 12px; line-height: 16px; }
+.option b { color: #1f2937; font-weight: 700; }
+.option[aria-selected="true"] .second { color: var(--color-text-secondary-tint); }
+.goTo { color: #6b7280; }
+.all { justify-content: center; color: var(--color-main); font-weight: 600; }
+.all .optText { flex: none; }
+.none { padding: 12px 10px; color: #1f2937; font: 600 var(--admin-body) / 20px var(--font-body); overflow-wrap: anywhere; }
+.none p { margin: 0; }
+.none .tip { margin-top: 2px; color: #6b7280; font-weight: 400; }

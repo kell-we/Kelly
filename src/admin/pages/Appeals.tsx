@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
 import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
+import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { basePath, me } from "../lib/me";
@@ -250,7 +251,7 @@ export function Appeals() {
             onKeyDown={(e) => onTabKey(e, i)}
           >
             {t.label}
-            {data && <span className={s.count}>{counts[t.id]}</span>}
+            {data && <CountBadge n={counts[t.id]} className={s.count} />}
           </button>
         ))}
       </div>
@@ -275,6 +276,7 @@ export function Appeals() {
 
         {data && rows.length > 0 && (
           <div className={`admin-table-card ${s.card}`}>
+            <div className="admin-table-scroll">
             <table className={`admin-table ${s.table} ${a.table}`}>
               <caption className="sr-only">
                 {tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
@@ -287,6 +289,7 @@ export function Appeals() {
                 ))}
               </tbody>
             </table>
+            </div>
             <footer className={`admin-table-footer ${s.footer}`}>
               <span>{tab === "to_decide" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
               <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
@@ -360,7 +363,7 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, base, backSearch, team,
           {row.appeal?.decidedAt && <span className={s.meta}>{decider} · {dayDate(row.appeal.decidedAt)}</span>}
         </td>
       )}
-      <RowActions c={row.conversation} ra={ra} onPreview={onPreview} />
+      <RowActions c={row.conversation} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );
 }
@@ -368,6 +371,7 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, base, backSearch, team,
 function LoadingTable() {
   return (
     <div className={`admin-table-card ${s.card}`}>
+      <div className="admin-table-scroll">
       <table className={`admin-table ${s.table} ${a.table}`} aria-busy="true">
         <caption className="sr-only">Loading appeals…</caption>
         <Head tab="to_decide" />
@@ -381,6 +385,7 @@ function LoadingTable() {
           ))}
         </tbody>
       </table>
+      </div>
       <span className="sr-only" role="status">Loading appeals…</span>
     </div>
   );

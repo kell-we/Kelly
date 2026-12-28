@@ -4,6 +4,7 @@ import type { BotAnswer, ID, IssueType, Product } from "@shared/types";
 import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
 import type { AnswerInput } from "../lib/library";
+import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
@@ -80,7 +81,7 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} loadingLabel="Saving…" onClick={save}>{editing ? "Save changes" : technical && !common ? "Add technical answer" : "Add answer"}</Button>
+          <WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>{editing ? "Save changes" : technical && !common ? "Add technical answer" : "Add answer"}</WorkButton>
         </>
       }
     >

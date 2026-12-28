@@ -10,7 +10,7 @@ import s from "./LibraryForm.module.css";
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
- * Reassign (team leader only; request page, lists, bulk bar): pick a teammate and say why (required).
+ * Reassign (team leader only; request page, lists, bulk bar). For exceptions: a wrong match, someone on leave. Pick a teammate and say why (required).
  * `initialId`: already picked in a small owner picker, so only the reason is left. `count`: how many requests (bulk).
  * Each person shows how many open requests they have, so the leader can see who's least busy.
  * Away people can't be picked (no new requests go to them).
@@ -57,12 +57,12 @@ export function ReassignModal({ open, people, currentId, meId, initialId = "", c
   return (
     <Modal
       open={open}
-      title={count > 1 ? `Assign ${count} requests` : initialId === meId ? "Assign to me" : "Reassign request"}
+      title={count > 1 ? `Reassign ${count} requests` : "Reassign request"}
       onClose={onClose}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <WorkButton loading={busy} onClick={save}>{count > 1 || initialId === meId ? "Assign" : "Reassign"}</WorkButton>
+          <WorkButton loading={busy} loadingLabel="Reassigning…" onClick={save}>Reassign</WorkButton>
         </>
       }
     >

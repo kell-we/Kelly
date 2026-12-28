@@ -1,9 +1,10 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@shared/components";
-import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/adminApi";
-import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
+import type { Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
+import { CountBadge } from "../components/CountBadge";
 import { Modal } from "../components/Modal";
 import { UserMenu } from "../components/UserMenu";
 import { ToastHost, showToast } from "../components/Toasts";
@@ -16,7 +17,8 @@ import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { isAway, setAway } from "../lib/presence";
 import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal, unsavedPage } from "../lib/settings";
-import { requestPath, toRow, type InboxRow } from "../lib/requests";
+import { isShownTo, requestPath, toRow, type InboxRow } from "../lib/requests";
+import { addRecent } from "../lib/search";
 import { isRead, markRead, notificationsFor } from "../lib/notifications";
 import { NotificationBell } from "../components/NotificationBell";
 import { signOut, switchUser, type Session } from "../lib/session";
@@ -24,6 +26,7 @@ import { clearJustSignedIn, isJustSignedIn } from "../lib/welcome";
 import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib/sidebar";
 import { chevronsIcon, navIcons, type NavIcon } from "./navIcons";
 import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
+import { WorkButton } from "../components/WorkButton";
 import "../theme.css";
 import "../table.css";
 import s from "./AdminLayout.module.css";
@@ -63,7 +66,7 @@ interface ShellProps {
 }
 
 /** What the counts are worked out from (the same rows as the lists, so the numbers always agree). */
-interface CountData { conversations: Conversation[]; team: Agent[]; products: Product[]; targets: ReplyTimeTarget[]; appeals: Map<ID, Appeal> }
+interface CountData { conversations: Conversation[]; team: Agent[]; products: Product[]; partners: Partner[]; targets: ReplyTimeTarget[]; appeals: Map<ID, Appeal> }
 
 /** Sign-out and Switch user go through the same "Leave without saving?" check as links. */
 const SIGN_OUT = "sign-out";
@@ -75,7 +78,6 @@ const SWITCH = "switch:"; // + the person's id
  */
 export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps) {
   const { pathname } = useLocation();
-  const [params] = useSearchParams();
   const navigate = useNavigate();
   /** null = still loading (grey placeholders), "failed" = no counts. */
   const [countData, setCountData] = useState<CountData | null | "failed">(null);
@@ -131,19 +133,18 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
 
   // Name and role come with the sign-in, so they show straight away.
   const isAdmin = session.role === "admin";
-  const isInbox = (p: string) => p === inbox || p === `${inbox}/`;
 
   // Re-count whenever a request changes (Solve, a decision, auto-escalation…), so the number always matches the Inbox.
   const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
     runAutoEscalation()
-      .then(() => Promise.all([api.listConversations(me), api.listTeam(me), api.listProducts(), api.listReplyTimeTargets(me)]))
-      .then(async ([raw, people, products, targets]) => {
+      .then(() => Promise.all([api.listConversations(me), api.listTeam(me), api.listProducts(), api.listReplyTimeTargets(me), api.listPartners()]))
+      .then(async ([raw, people, products, targets, partners]) => {
         const appeals = await appealsFor(raw);
         if (!live) return;
         setConversations(raw);
-        setCountData({ conversations: raw, team: people, products, targets, appeals });
+        setCountData({ conversations: raw, team: people, products, partners, targets, appeals });
       })
       // The counts are an extra: if they fail, they're hidden (a quiet re-count keeps the last ones).
       .catch(() => { if (live) setCountData((d) => d ?? "failed"); });
@@ -172,7 +173,7 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
     if (!item.count || !counted) return null;
     const mine = all.filter(({ c, row }) => !row.done && item.count!.of(row, c));
     const late = mine.filter(({ row }) => row.overdue).length;
-    return { n: mine.length, late, text: `${mine.length} ${item.count.words}${late ? ` · ${late} late` : ""}` };
+    return { n: mine.length, text: `${mine.length} ${item.count.words}${late ? ` · ${late} late` : ""}` };
   };
   const roleWord = session.role === "admin" ? "Admin" : "Agent";
   const notices = notificationsFor(me, conversations.map(withLocal), team);
@@ -181,18 +182,9 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
     .filter((a) => a.id !== session.agentId && isActiveMember(a))
     .map((a) => ({ id: a.id, firstName: a.firstName, roleLabel: a.role === "admin" ? "Admin" : "Agent", away: isAway(a.id) }));
 
-  // Search lives in the header but filters the Inbox (?q=…). From another page, Enter opens the Inbox with it.
-  const onInbox = isInbox(pathname);
-  const query = onInbox ? params.get("q") ?? "" : "";
-  function search(value: string) {
-    const next = onInbox ? new URLSearchParams(params) : new URLSearchParams();
-    if (value) next.set("q", value); else next.delete("q");
-    next.delete("page");
-    const qs = next.toString();
-    const to = `${inbox}${qs ? `?${qs}` : ""}`;
-    if (!onInbox && hasUnsaved()) { setPendingNav(to); return; }
-    navigate(to, { replace: onInbox });
-  }
+  // Ctrl+K searches the same live rows as the tables: only what this side may see (never another partner's).
+  const searchable = countData === "failed" ? "failed" : counted && all.filter(({ c }) => isShownTo(me, c))
+    .map(({ c, row }) => ({ c, row, partner: counted.partners.find((p) => p.id === c.partnerId)?.name ?? "" }));
 
   /** Ctrl+K "Go to": asks first like the sidebar. */
   function goTo(to: string) {
@@ -317,15 +309,15 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
                             <span className={s.navIcon}>
                               {navIcons[item.icon]}
                               {/* Collapsed: the count sits on the icon (screen readers get the one in the label). */}
-                              {badge && <span className={[s.iconCount, badge.late > 0 && s.late].filter(Boolean).join(" ")} aria-hidden="true">{badge.n}</span>}
+                              {badge && <CountBadge n={badge.n} className={s.iconCount} aria-hidden="true" />}
                             </span>
                             {/* Label + count: fade out before the sidebar narrows, clipped (never squashed) while it moves. */}
                             <span className={`${s.navText} ${s.fade}`} data-sidebar-clip>
                               <span className={s.navLabel}>{item.label}</span>{" "}
                               {badge && (
-                                <span className={[s.navCount, badge.late > 0 && s.late].filter(Boolean).join(" ")} data-hint={collapsed ? undefined : badge.text} data-hint-side="right" data-badge>
+                                <CountBadge n={badge.n} className={s.navCount} data-hint={collapsed ? undefined : badge.text} data-hint-side="right" data-badge>
                                   <span aria-hidden="true">{badge.n}</span><span className="sr-only">{badge.text}</span>
-                                </span>
+                                </CountBadge>
                               )}
                               {item.count && countData === null && <span className={s.countLoading} aria-hidden="true" />}
                             </span>
@@ -341,7 +333,7 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
 
         <div className={s.main}>
           <header className={s.topbar}>
-            <SearchBar onInbox={onInbox} query={query} onQuery={search} onHelp={() => setHelpOpen(true)}
+            <SearchBar entries={searchable} onOpen={(e) => { addRecent(me.agentId, e.row.id); goTo(requestPath(me, e.c)); }} onHelp={() => setHelpOpen(true)}
               pages={nav.filter((item) => isAdmin || !item.adminsOnly).map((item) => ({ label: item.label, icon: navIcons[item.icon], go: () => goTo(item.to) }))} />
             <div className={s.topRight}>
             <NotificationBell
@@ -386,7 +378,7 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
             actions={
               <>
                 <Button variant="secondary" onClick={leave}>{chatbotUnsaved ? "Discard" : "Leave without saving"}</Button>
-                <Button onClick={() => setPendingNav(null)}>{chatbotUnsaved ? "Keep editing" : "Stay"}</Button>
+                <WorkButton onClick={() => setPendingNav(null)}>{chatbotUnsaved ? "Keep editing" : "Stay"}</WorkButton>
               </>
             }
           >

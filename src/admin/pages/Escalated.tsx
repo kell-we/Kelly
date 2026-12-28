@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
 import type { Agent, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
+import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
@@ -231,7 +232,7 @@ export function Escalated() {
 
   // Row tools (components/ListTools): the same as the Inbox.
   const byId = new Map(conversations.map((c) => [c.id, c]));
-  const ra = useRequestActions(data?.team ?? [], { onAssigned: () => bulk.clear(), onSolved: () => bulk.clear() });
+  const ra = useRequestActions(data?.team ?? [], { onChanged: () => bulk.clear(), onSolved: () => bulk.clear() });
   const bulk = useBulk(view === "table" ? rows.map((r) => r.conversation) : []);
   const [previewId, setPreviewId] = useState<ID | null>(null);
   const previewRow = view === "table" ? allRows.find((r) => r.id === previewId) : undefined;
@@ -295,7 +296,7 @@ export function Escalated() {
               onKeyDown={(ev) => onTabKey(ev, i)}
             >
               {t.label}
-              {data && <span className={s.count}>{tabCounts[t.id]}</span>}
+              {data && <CountBadge n={tabCounts[t.id]} className={s.count} />}
             </button>
           ))}
         </div>
@@ -336,7 +337,8 @@ export function Escalated() {
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
           <div className={`admin-table-card ${s.card} ${listMorphClass}`}>
-            <table className={`admin-table ${s.table} ${e.table}`}>
+            <div className="admin-table-scroll">
+            <table className={`admin-table ${s.table} ${e.table}`} data-selecting={bulk.picked.length ? "" : undefined}>
               <caption className="sr-only">Escalated partner requests. Sorted by urgency, oldest first in each group.</caption>
               <Head bulk={bulk} />
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
@@ -347,6 +349,7 @@ export function Escalated() {
                 ))}
               </tbody>
             </table>
+            </div>
             <footer className={`admin-table-footer ${s.footer}`}>
               <span>{tab === "solved" ? "Newest solved first" : "Very late first · then by urgency · Oldest first in each group"}</span>
               <span aria-live="polite">Showing {rows.length} of {tabCounts[tab]}</span>
@@ -410,7 +413,7 @@ function Row({ row, ra, bulk, previewed, onPreview, onGo, now, base, backSearch,
       <td><OwnerPick c={c} row={row} ra={ra} /></td>
       {/* One line, the same cell as the Inbox. Solved rows: "Solved". */}
       {row.done ? <DueCell text="Solved" /> : <DueCell row={row} now={now} />}
-      <RowActions c={c} ra={ra} onPreview={onPreview} />
+      <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );
 }
@@ -418,6 +421,7 @@ function Row({ row, ra, bulk, previewed, onPreview, onGo, now, base, backSearch,
 function LoadingTable() {
   return (
     <div className={`admin-table-card ${s.card}`}>
+      <div className="admin-table-scroll">
       <table className={`admin-table ${s.table} ${e.table}`} aria-busy="true">
         <caption className="sr-only">Loading escalated requests…</caption>
         <Head />
@@ -431,6 +435,7 @@ function LoadingTable() {
           ))}
         </tbody>
       </table>
+      </div>
       <span className="sr-only" role="status">Loading escalated requests…</span>
     </div>
   );

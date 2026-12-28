@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "@shared/components";
 import { Modal } from "./Modal";
+import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
 const MIN = 8;
@@ -14,7 +15,6 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<{ field: "current" | "next" | "confirm"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const id = useId();
 
@@ -24,14 +24,11 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
     setCurrent(""); setNext(""); setConfirm(""); setError(null); setDone(false);
   }, [open]);
 
-  async function save() {
+  function save() {
     if (!current) { setError({ field: "current", text: "Type your current password." }); return; }
     if (next.length < MIN) { setError({ field: "next", text: `Use at least ${MIN} characters for the new password.` }); return; }
     if (next === current) { setError({ field: "next", text: "The new password must be different from the current one." }); return; }
     if (confirm !== next) { setError({ field: "confirm", text: "The two new passwords don't match." }); return; }
-    setBusy(true);
-    await new Promise((r) => setTimeout(r, 400)); // feels like a save; nothing is stored
-    setBusy(false);
     setDone(true);
   }
 
@@ -59,11 +56,11 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
       title={done ? "Password changed" : "Change password"}
       onClose={onClose}
       actions={done
-        ? <Button onClick={onClose}>Done</Button>
+        ? <WorkButton onClick={onClose}>Done</WorkButton>
         : (
           <>
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button loading={busy} loadingLabel="Saving…" onClick={save}>Change password</Button>
+            <WorkButton onClick={save}>Change password</WorkButton>
           </>
         )}
     >

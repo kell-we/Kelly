@@ -5,13 +5,13 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
-export const KEYS = { assignMe: "A", urgency: "U", reassign: "R", solve: "S", preview: "P" } as const;
+export const KEYS = { urgency: "U", reassign: "R", solve: "S", preview: "P" } as const;
 
 /** Typing somewhere, a dialog or menu is open, or Ctrl / ⌘ / Alt is held: shortcuts stay quiet. */
 export function shortcutsOff(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat && !/^[jk]$/i.test(e.key)) return true;
   const t = e.target as HTMLElement | null;
-  if (t?.closest?.("textarea, select, [contenteditable], input:not([type=checkbox]):not([type=radio]), [role=menu], [role=listbox]")) return true;
+  if (t?.closest?.("textarea, select, [contenteditable], input:not([type=checkbox]):not([type=radio]), [role=menu], [role=listbox]:not([data-keys])")) return true;
   return document.querySelector("dialog[open], [role=menu]") !== null;
 }
 
@@ -25,6 +25,22 @@ export function useShortcuts(handler: (e: KeyboardEvent) => void) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 }
+
+/**
+ * Was the mouse used after the last J / K / arrow / Tab? Then keys act on the row under it; else on the row the keyboard
+ * is on, so a mouse left lying on the list never steals a key from it.
+ */
+let mouseLast = true;
+let at = "";
+if (typeof window !== "undefined") {
+  window.addEventListener("pointermove", (e) => {
+    const now = `${e.screenX},${e.screenY}`; // browsers also send a "move" when the page scrolls under a still mouse
+    if (now !== at) mouseLast = true;
+    at = now;
+  }, { passive: true, capture: true });
+  window.addEventListener("keydown", (e) => { if (/^(j|k|Tab|Arrow(Up|Down))$/i.test(e.key)) mouseLast = false; }, true);
+}
+export const mouseIsLatest = () => mouseLast;
 
 // ---------- Actions for the open request (Ctrl+K and single keys) ----------
 

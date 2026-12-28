@@ -3,6 +3,7 @@
  * Appeals, Common issues, Chatbot knowledge and Settings → Team. Pages only add column widths and cell content.
  *
  *   <div class="admin-table-card">                one white box: 1px #E5E7EB border, 12px corners, no gaps
+ *     <div class="admin-table-scroll">            around wide tables: too narrow a screen scrolls it sideways, last column stays
  *     <table class="admin-table">                 header 40px on #F9FAFB; rows about 56px with #F3F4F6 dividers
  *       <tr class="admin-table-row">              clickable row: pointer + grey hover, ends in a chevron cell
  *         <td class="admin-table-chevron">›</td>
@@ -59,6 +60,26 @@
   --color-text-secondary: #6b7280;
 }
 .admin-table tbody tr:last-child td { border-bottom: 0; }
+
+/*
+ * Too narrow for every column (each page sets its table's min-width): the table scrolls sideways inside its card, and
+ * the last column (the row's action) stays in view, with a thin line while there's more behind it.
+ */
+.admin-table-scroll { overflow-x: auto; }
+.admin-table-scroll > .admin-table tr > :last-child { position: sticky; right: 0; z-index: 1; }
+@supports (animation-timeline: scroll(x)) {
+  .admin-table-scroll > .admin-table tr > :last-child::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 1px;
+    background: #e5e7eb;
+    opacity: 0;
+    animation: table-more linear;
+    animation-timeline: scroll(x);
+  }
+}
+@keyframes table-more { 0%, 98% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Secondary text in any cell: 12px #6B7280. */
 .admin-table-secondary { color: #6b7280; font-size: 12px; line-height: 16px; }

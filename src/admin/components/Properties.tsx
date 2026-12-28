@@ -13,6 +13,7 @@ import { Modal } from "./Modal";
 import { under, type RequestActions } from "./RequestActions";
 import { StatusPill } from "./StatusPill";
 import { showToast } from "./Toasts";
+import { WorkButton } from "./WorkButton";
 import s from "./Properties.module.css";
 
 /**
@@ -95,7 +96,7 @@ function CustomDate({ open, min, onClose, onSave }: { open: boolean; min: string
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => (day && day >= min ? onSave(day) : setError(true))}>Set reminder</Button>
+          <WorkButton onClick={() => (day && day >= min ? onSave(day) : setError(true))}>Set reminder</WorkButton>
         </>
       }>
       <label htmlFor={id} className="admin-label">Day</label>

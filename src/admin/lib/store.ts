@@ -39,7 +39,10 @@ import { isQuestion, markQuestion } from "./questions";
  * updatedAt: if anything happens after it (e.g. the customer reopens it), the api's status wins again.
  */
 const local = new Map<ID, { status: Conversation["status"]; at: string }>();
-
+/** Solved and saved, but the row is still playing its solve animation (lib/solving): screens show the old status until it ends. */
+const onShow = new Set<ID>();
+export function holdStatus(ids: ID[]) { ids.forEach((id) => onShow.add(id)); }
+export function releaseStatus(ids: ID[]) { ids.forEach((id) => onShow.delete(id)); changed(); }
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -68,7 +71,7 @@ export function withLocal(c: Conversation): Conversation {
   const sent = lastSent.get(c.id);
   const now = sent && sent.updatedAt > c.updatedAt ? sent : c;
   const patch = local.get(now.id);
-  return patch && patch.at === now.updatedAt ? { ...now, status: patch.status } : now;
+  return patch && patch.at === now.updatedAt && !onShow.has(now.id) ? { ...now, status: patch.status } : now;
 }
 
 // ---------- Replies on hold (Undo) ----------

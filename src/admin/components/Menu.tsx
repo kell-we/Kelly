@@ -5,8 +5,11 @@ import s from "./Menu.module.css";
 /** Where floating things are drawn: inside the admin theme (its colours, fonts, reduced motion), outside moving parents. */
 export const themeRoot = () => document.querySelector(".admin-theme") ?? document.body;
 
-/** Under (or over) an element, or at the mouse. */
-export type MenuAt = { x: number; y: number } | { rect: DOMRect };
+/**
+ * Under (or over) an element, or at the mouse. `button`: the button that opened it; the menu then lines up with its
+ * right edge, the button's own click closes it again, and focus goes back to it.
+ */
+export type MenuAt = { x: number; y: number } | { rect: DOMRect; button?: HTMLElement };
 
 export interface MenuItem {
   id: string;
@@ -27,8 +30,8 @@ export interface MenuItem {
 }
 
 /**
- * The one small floating menu: pickers (urgency, owner, remind me) and the right-click menu.
- * Mouse: click to pick, click outside to close. Keyboard: ↑ ↓ Home End, Enter / Space, Esc, first letter.
+ * The one small floating menu: pickers (urgency, owner, remind me) and the row menu (right-click or ⋯).
+ * Mouse: click to pick, click outside to close. Keyboard: ↑ ↓ Home End, Enter / Space, Esc, an item's own key (U, S…), first letter.
  * Focus goes in when it opens and back when it closes. Closes when the page scrolls.
  */
 export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string; items: MenuItem[]; onClose: () => void }) {
@@ -41,7 +44,7 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
     const el = ref.current!;
     const { offsetWidth: w, offsetHeight: h } = el;
     const pad = 8;
-    const left = "rect" in at ? at.rect.left : at.x;
+    const left = !("rect" in at) ? at.x : at.button ? at.rect.right - w : at.rect.left;
     const below = "rect" in at ? at.rect.bottom + 4 : at.y;
     const above = "rect" in at ? at.rect.top - 4 - h : at.y - h;
     setPos({
@@ -51,9 +54,13 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
   }, [at]);
 
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
+    const button = "rect" in at ? at.button : undefined;
+    const before = button ?? (document.activeElement as HTMLElement | null); // Safari doesn't focus a clicked button
     const el = ref.current!;
-    const out = (e: Event) => { if (!el.contains(e.target as Node)) close.current(); };
+    const out = (e: Event) => {
+      const to = e.target as Node;
+      if (!el.contains(to) && !(e.type === "pointerdown" && button?.contains(to))) close.current();
+    };
     const away = () => close.current();
     document.addEventListener("pointerdown", out);
     window.addEventListener("scroll", out, true);
@@ -64,6 +71,7 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
       window.removeEventListener("resize", away);
       if (before?.isConnected && (el.contains(document.activeElement) || document.activeElement === document.body)) before.focus({ preventScroll: true });
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
   }, []);
 
   // Focus goes in once it's placed (a hidden element can't take focus).
@@ -84,6 +92,9 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
     else if (e.key === "End") go(all.length - 1);
     else if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); onClose(); }
     else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.metaKey) {
+      // The key shown next to an item runs it, like outside the menu. Never while held down (it may have opened this menu).
+      const own = items.findIndex((it) => it.hint?.toLowerCase() === e.key.toLowerCase());
+      if (own >= 0) { e.preventDefault(); all[own].focus(); if (!e.repeat && !e.altKey && !e.shiftKey) all[own].click(); return; }
       const n = [...all.slice(i + 1), ...all.slice(0, i + 1)].find((x) => x.dataset.item!.toLowerCase().startsWith(e.key.toLowerCase()));
       if (n) { e.preventDefault(); n.focus(); }
     }

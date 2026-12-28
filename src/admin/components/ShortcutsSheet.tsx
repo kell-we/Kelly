@@ -9,7 +9,7 @@ export function ShortcutsSheet({ open, leader, onClose }: { open: boolean; leade
   const groups: { title: string; keys: [string[], string][] }[] = [
     { title: "In a list", keys: [[["J", "K"], "Next / previous request"], [["Enter"], "Open it"], [[KEYS.preview], "Preview"], [["Esc"], "Close the preview, clear the selection"]] },
     { title: "On a request", keys: [
-      ...(leader ? [[[KEYS.assignMe], "Assign to me"], [[KEYS.reassign], "Reassign"]] as [string[], string][] : []),
+      ...(leader ? [[[KEYS.reassign], "Reassign"]] as [string[], string][] : []),
       [[KEYS.urgency], "Change urgency"], [[KEYS.solve], "Solve"], [["Esc"], "Back to the list"],
     ] },
     { title: "Anywhere", keys: [[["Ctrl", "K"], "Search, go to a page, run an action"], [["?"], "This list"]] },

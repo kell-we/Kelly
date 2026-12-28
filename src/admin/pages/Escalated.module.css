@@ -3,6 +3,7 @@
 /* table.table beats the Inbox's 6-column widths. */
 /* Reply due (last) has the fixed width from Inbox.module.css; these percentages share what's left. */
 
+table.table { min-width: 888px; } /* narrower: it scrolls inside its card (table.css) */
 table.table th:nth-child(1) { width: var(--check-col); }
 table.table th:nth-child(2) { width: var(--urgency-col); }
 table.table th:nth-child(3) { width: 19%; }
@@ -12,3 +13,19 @@ table.table th:nth-child(6) { width: 10%; }
 table.table th:nth-child(7) { width: 13%; }
 table.table th:nth-child(8) { width: 12%; }
 table.table th:nth-child(9) { width: var(--due-col); }
+/* Narrow: "Customer email" and "Why escalated" take 2 lines, so all 9 columns fit 1440 at 125% zoom with the menu open. */
+@media (max-width: 1279px) {
+  table.table { min-width: 840px; }
+  table.table th:nth-child(3) { width: 20%; }
+  table.table th:nth-child(4) { width: 16.5%; }
+  table.table th:nth-child(5) { width: 18%; }
+  table.table th:nth-child(6) { width: 14%; }
+  table.table th:nth-child(7) { width: 15%; }
+  table.table th:nth-child(8) { width: 16.5%; }
+  table.table th:is(:nth-child(5), :nth-child(7)) { white-space: normal; }
+}
+/* One column more than the Inbox, so the Inbox's narrow sizes (Inbox.module.css) start sooner here. */
+@media (max-width: 1279px) {
+  table.table.table { --due-col: 140px; --actions-col: 88px; --urgency-col: 76px; }
+  table.table :global(.admin-table-unit) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

@@ -17,6 +17,7 @@ import { RECENT_ACTIVITY_SHORT } from "../components/RecentActivity";
 import logoMark from "../assets/ecomdy-logo.png";
 import illustration from "../assets/login-illustration.svg?raw";
 import larkIcon from "../assets/lark-icon.png";
+import { WorkButton } from "../components/WorkButton";
 import s from "./Login.module.css";
 
 /**
@@ -179,7 +180,7 @@ export function SignIn() {
               onChange={(e) => { setEmail(e.target.value); clearMessages(); }}
             />
             {formError && <p className={s.formError} role="alert">⚠ {formError}</p>}
-            <Button type="submit" fullWidth loading={checking} loadingLabel="Checking…">Continue</Button>
+            <WorkButton type="submit" fullWidth loading={checking} loadingLabel="Checking…">Continue</WorkButton>
           </form>
         ) : (
           <form className={s.form} onSubmit={onSignIn} noValidate>
@@ -202,14 +203,14 @@ export function SignIn() {
             />
             <Button variant="link" type="button" className={s.forgot} onClick={() => setForgotOpen(true)}>Forgot password?</Button>
             {formError && <p className={s.formError} role="alert">⚠ {formError}</p>}
-            <Button type="submit" fullWidth loading={busy === "partner"} loadingLabel="Signing in…">Sign in</Button>
+            <WorkButton type="submit" fullWidth loading={busy === "partner"} loadingLabel="Signing in…">Sign in</WorkButton>
           </form>
         )}
 
         {step === "email" && (
           <>
             <div className={s.divider} role="separator"><span>or</span></div>
-            <Button
+            <WorkButton
               variant="secondary"
               fullWidth
               className={larkHint ? s.larkHighlight : undefined}
@@ -218,7 +219,7 @@ export function SignIn() {
               onClick={onLark}
             >
               <span className={s.withIcon}><img className={s.larkIcon} src={larkIcon} alt="" width={20} height={20} />Continue with Lark</span>
-            </Button>
+            </WorkButton>
           </>
         )}
       </div>

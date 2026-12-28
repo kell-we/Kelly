@@ -47,7 +47,7 @@ export function SendBackModal({ open, partnerName, onClose, onSendBack }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <WorkButton loading={busy} onClick={send}>Send back</WorkButton>
+          <WorkButton loading={busy} loadingLabel="Sending…" onClick={send}>Send back</WorkButton>
         </>
       }
     >

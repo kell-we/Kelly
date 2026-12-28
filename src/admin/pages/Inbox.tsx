@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
 import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
+import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
 import { StatChip } from "../components/StatCards";
@@ -35,13 +36,13 @@ import s from "./Inbox.module.css";
  * Every request the chatbot couldn't solve lands here.
  * Ecomdy sees only its own customers here (never a partner's request, not even in counts);
  * partner requests it handles go to Escalated and Appeals.
- * Tabs are the work queues: Mine (the default), Waiting, Escalated, Appeals, All. No Unassigned tab and no
- * "Assign to me": every request gets an owner from the start (auto-assign, lib/owners).
+ * Tabs are the work queues: Mine (the default), Waiting, Escalated, Appeals, All. No Unassigned tab:
+ * every request gets an owner from the start (auto-assign, lib/owners).
  * No stat cards: the Overview has them (and links here); the tab counts show the numbers on this page.
  * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group, Solved at the bottom; anything
  * more than 1 working day late ("Very late" badge) sorts above all of them. No row tint; only Urgent requests show a red "Late by".
- * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2&q=…),
- * so Back from a request keeps it. The search box is in the header bar (AdminLayout) and sets ?q=.
+ * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2),
+ * so Back from a request keeps it.
  */
 
 const PAGE_SIZE = 10;
@@ -66,12 +67,6 @@ const INBOX_STATS: StatId[] = ["urgent", "waiting", "mine", "solved"];
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
-function matchesSearch(row: InboxRow, q: string): boolean {
-  const words = q.toLowerCase().replace(/#/g, "").split(/\s+/).filter(Boolean);
-  const hay = `${row.id} ${row.title} ${row.email} ${row.productName}`.toLowerCase();
-  return words.every((w) => hay.includes(w));
-}
-
 /** The chatbot knowledge dot: true when the chatbot has an answer (lib/requestInfo). Unknown (e.g. a new request) = no. */
 const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
 
@@ -94,7 +89,6 @@ export function Inbox() {
   const statusParam = params.get("status") ?? "";
   const ownerParam = params.get("owner") ?? "";
   const productParam = params.get("product") ?? "";
-  const query = params.get("q") ?? "";
   const statParam = params.get("stat");
   const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
@@ -153,7 +147,7 @@ export function Inbox() {
 
   function clearFilters() {
     const next = new URLSearchParams(params);
-    ["product", "status", "owner", "q", "page", "stat"].forEach((k) => next.delete(k));
+    ["product", "status", "owner", "page", "stat"].forEach((k) => next.delete(k));
     setParams(next, { replace: true });
   }
 
@@ -190,7 +184,7 @@ export function Inbox() {
     ...(isEcomdy ? [] : [{ value: "escalation", label: ESCALATION_OWNER }]),
   ];
   const owner = ownerOptions.some((o) => o.value === ownerParam) ? ownerParam : "";
-  const filtersOn = Boolean(productId || status || owner || query || stat);
+  const filtersOn = Boolean(productId || status || owner || stat);
 
   const conversations = data ? data.conversations.map(withLocal) : [];
   const allRows = data ? toRows(me, conversations, data) : [];
@@ -202,8 +196,7 @@ export function Inbox() {
   const dropdownFiltered = allRows.filter((r) =>
     (!productId || r.productKey === productId) &&
     (!status || r.status === status) &&
-    (!owner || r.ownerKey === owner) &&
-    (!query || matchesSearch(r, query)),
+    (!owner || r.ownerKey === owner),
   );
   // A filter from the Overview's cards (?stat=…, shown as the "Showing: …" chip) narrows the table and tab counts too.
   const filtered = stat ? dropdownFiltered.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)) : dropdownFiltered;
@@ -219,7 +212,7 @@ export function Inbox() {
   // Split view: every row of the tab (no pages; the list scrolls), each with its request for the preview.
   const byId = new Map(conversations.map((c) => [c.id, c]));
   // Row tools (components/ListTools): pickers, right-click menu, ticks + bulk bar, side preview, keyboard extras.
-  const ra = useRequestActions(data?.team ?? [], { onAssigned: () => bulk.clear(), onSolved: () => bulk.clear() });
+  const ra = useRequestActions(data?.team ?? [], { onChanged: () => bulk.clear(), onSolved: () => bulk.clear() });
   const bulk = useBulk(view === "table" ? pageRows.map((r) => byId.get(r.id)!) : []);
   const [previewId, setPreviewId] = useState<ID | null>(null);
   const previewRow = view === "table" ? allRows.find((r) => r.id === previewId) : undefined;
@@ -273,7 +266,7 @@ export function Inbox() {
             onKeyDown={(e) => onTabKey(e, i)}
           >
             {t.label}
-            {data && <span className={s.count}>{counts[t.id]}</span>}
+            {data && <CountBadge n={counts[t.id]} className={s.count} />}
           </button>
         ))}
       </div>
@@ -316,7 +309,8 @@ export function Inbox() {
         {data && view === "table" && rows.length > 0 && (
           // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
           <div className={`admin-table-card ${s.card} ${listMorphClass}`}>
-            <table className={`admin-table ${s.table} ${s.withUrgency}`}>
+            <div className="admin-table-scroll">
+            <table className={`admin-table ${s.table} ${s.withUrgency}`} data-selecting={bulk.picked.length ? "" : undefined}>
               <caption className="sr-only">{currentTab.label} requests. {sortNote}.</caption>
               <Head bulk={bulk} />
               {/* Rows come in one by one on first load; after that a change of tab / filter / page crossfades. */}
@@ -339,6 +333,7 @@ export function Inbox() {
                 ))}
               </tbody>
             </table>
+            </div>
             <footer className={`admin-table-footer ${s.footer}`}>
               <span>{sortNote}</span>
               <div className={s.footerRight}>
@@ -419,7 +414,7 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, ba
       <td><OwnerPick c={c} row={row} ra={ra} /></td>
       {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
       <DueCell row={row} now={now} />
-      <RowActions c={c} ra={ra} onPreview={onPreview} />
+      <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );
 }
@@ -427,6 +422,7 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, ba
 function LoadingTable() {
   return (
     <div className={`admin-table-card ${s.card}`}>
+      <div className="admin-table-scroll">
       <table className={`admin-table ${s.table} ${s.withUrgency}`} aria-busy="true">
         <caption className="sr-only">Loading requests…</caption>
         <Head />
@@ -440,6 +436,7 @@ function LoadingTable() {
           ))}
         </tbody>
       </table>
+      </div>
       <span className="sr-only" role="status">Loading requests…</span>
     </div>
   );
