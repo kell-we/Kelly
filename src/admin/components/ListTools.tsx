@@ -7,15 +7,14 @@ import { requestStatus, type InboxRow } from "../lib/requests";
 import { EdgeLight } from "./EdgeLight";
 import { icons } from "./icons";
 import { themeRoot } from "./Menu";
-import { OwnerName } from "./OwnerName";
 import { under, underRight, type RequestActions } from "./RequestActions";
 import { UrgencyPill } from "./UrgencyPill";
 import { WorkButton } from "./WorkButton";
 import s from "./ListTools.module.css";
 
 /**
- * What the request lists (Inbox, Escalated, Appeals) share on top of the table: hover buttons, clickable urgency and
- * owner, checkboxes + the bulk bar, the row menu (right-click or ⋯) and the keyboard extras. The rules are in lib/actions.
+ * What the request lists (Inbox, Escalated, Appeals) share on top of the table: hover buttons, clickable
+ * urgency, checkboxes + the bulk bar, the row menu (right-click or ⋯) and the keyboard extras. The rules are in lib/actions.
  */
 
 // ---------- Cells ----------
@@ -28,17 +27,6 @@ export function UrgencyPick({ c, row, ra }: { c: Conversation; row: Pick<InboxRo
     <button type="button" className={s.pick} data-pick="urgency" aria-haspopup="menu" data-hint="Change urgency" data-hint-key={KEYS.urgency}
       onClick={(e) => ra.pickUrgency([c], under(e.currentTarget))}>
       {word}<span className="sr-only">. Change urgency</span>
-    </button>
-  );
-}
-
-/** Owner. Clickable for the team leader only; everyone else sees the name. */
-export function OwnerPick({ c, row, ra }: { c: Conversation; row: InboxRow; ra: RequestActions }) {
-  if (!can(c).reassign) return <OwnerName row={row} />;
-  return (
-    <button type="button" className={s.pick} data-pick="owner" aria-haspopup="menu" data-hint="Reassign" data-hint-key={KEYS.reassign}
-      onClick={(e) => ra.pickOwner([c], under(e.currentTarget))}>
-      <OwnerName row={row} /><span className="sr-only">. Reassign</span>
     </button>
   );
 }
@@ -84,7 +72,7 @@ function SolveTick() {
 // ---------- Checkboxes + bulk bar ----------
 
 /** Can it be picked for a bulk action? Never appeals, solved requests, or ones the other side handles. */
-export const canBulk = (c: Conversation) => { const a = can(c); return !c.appealId && (a.reassign || a.solve); };
+export const canBulk = (c: Conversation) => { const a = can(c); return !c.appealId && a.solve; };
 
 /** Why a row can't be picked. */
 const whyNot = (c: Conversation) =>
@@ -138,18 +126,14 @@ export function CheckCell({ c, bulk }: { c: Conversation; bulk: Bulk }) {
   );
 }
 
-/** "3 selected · Reassign… · Solve · Clear", at the bottom of the screen while something is ticked. */
+/** "3 selected · Solve · Clear", at the bottom of the screen while something is ticked. */
 export function BulkBar({ bulk, ra }: { bulk: Bulk; ra: RequestActions }) {
   const n = bulk.picked.length;
   if (!n) return null;
-  const assignable = bulk.picked.filter((c) => can(c).reassign);
   const solvable = bulk.picked.filter((c) => can(c).solve && !can(c).solveOff);
   return createPortal(
     <div className={s.bar} role="region" aria-label="Selected requests" data-bulk-bar>
       <span className={s.barCount} role="status">{n} selected</span>
-      {assignable.length > 0 && (
-        <WorkButton variant="secondary" aria-haspopup="menu" onClick={(e) => ra.pickOwner(assignable, under(e.currentTarget))}>Reassign…</WorkButton>
-      )}
       <WorkButton variant="secondary" loading={bulk.picked.some((c) => ra.busy.has(c.id))} loadingLabel="Solving…" disabled={!solvable.length} onClick={() => ra.solve(solvable, n - solvable.length)}
         data-hint={solvable.length ? undefined : "Reply to the customer first"}>
         {solvable.length && solvable.length < n ? `Solve ${solvable.length} of ${n}` : "Solve"}
@@ -177,14 +161,15 @@ export function rowProps(c: Conversation, ra: RequestActions, go: { open: () => 
       e.preventDefault();
       // From the keyboard (Menu key / Shift+F10) there's no mouse position: open it under the row's start.
       const r = e.currentTarget.getBoundingClientRect();
-      ra.rowMenu(c, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: r.left + 48, y: r.bottom - 8 }, go);
+      const row = e.currentTarget;
+      ra.rowMenu(c, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY, row } : { x: r.left + 48, y: r.bottom - 8, row }, go);
     },
   };
 }
 
 /**
- * Keyboard extras on a list: J / K move, Enter opens, P previews, U / R / S act on the request, Esc closes the preview
- * or clears the ticks. U / R / S: every ticked row if there are any. Else one row: the one under the mouse, or the one
+ * Keyboard extras on a list: J / K move, Enter opens, P previews, U / S act on the request, Esc closes the preview
+ * or clears the ticks. U / S: every ticked row if there are any. Else one row: the one under the mouse, or the one
  * with keyboard focus, or the one in the preview. Split view: the same, with its selected request (J / K: SplitView).
  */
 export function useListKeys({ byId, ra, open, preview, setPreview, bulk }: {
@@ -225,11 +210,10 @@ export function useListKeys({ byId, ra, open, preview, setPreview, bulk }: {
     const picked = bulk?.picked ?? [];
     const cs = picked.length ? picked : c ? [c] : [];
     if (!cs.length) return;
-    const at = (pick: string) => under(row?.querySelector(`[data-pick="${pick}"]`) ?? row ?? document.querySelector("[data-bulk-bar]") ?? document.body);
+    const at = () => under(row?.querySelector('[data-pick="urgency"]') ?? row ?? document.querySelector("[data-bulk-bar]") ?? document.body);
     const run: Record<string, () => void> = {
       [KEYS.preview]: () => { if (c && !split) setPreview(preview === c.id ? null : c.id); },
-      [KEYS.urgency]: () => ra.pickUrgency(cs, at("urgency")),
-      [KEYS.reassign]: () => ra.pickOwner(cs, at("owner")),
+      [KEYS.urgency]: () => ra.pickUrgency(cs, at()),
       [KEYS.solve]: () => {
         const ready = cs.filter((x) => can(x).solve && !can(x).solveOff);
         if (ready.length) ra.solve(ready, cs.length - ready.length); else if (cs.some((x) => can(x).solve)) ra.solve(cs);

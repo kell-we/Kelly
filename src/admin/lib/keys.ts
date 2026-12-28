@@ -5,7 +5,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
-export const KEYS = { urgency: "U", reassign: "R", solve: "S", preview: "P" } as const;
+export const KEYS = { urgency: "U", solve: "S", preview: "P" } as const;
 
 /** Typing somewhere, a dialog or menu is open, or Ctrl / ⌘ / Alt is held: shortcuts stay quiet. */
 export function shortcutsOff(e: KeyboardEvent): boolean {

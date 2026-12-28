@@ -28,9 +28,7 @@
 .title { margin: 0; }
 
 /*
- * The details row: status pill, urgency, then "#c-3 · Owner: Linh (you) · Replied 24 Dec, 10:59 AM".
- * Every label and value is 14px: labels #6B7280, values #1F2937 (late: red bold). Items never break inside
- * themselves; when the row is too narrow it wraps between items.
+ * The details row: status pill, then "#c-3". When it is too narrow it wraps between items.
  */
 .meta {
   display: flex;
@@ -44,29 +42,7 @@
 .metaItem { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .meta dt { color: #6b7280; font-size: var(--admin-body); font-weight: 400; }
 .meta dd { margin: 0; color: #1f2937; font-weight: 400; }
-/* " · " between the grey details (#id, Owner, reply status). */
-.detail + .detail::before { content: "·"; margin-right: var(--space-2); margin-left: calc(-1 * var(--space-2)); color: #6b7280; }
-.urgency { display: inline-flex; align-items: center; gap: var(--space-1); }
-.urgencyWord { display: inline-flex; cursor: help; }
-/* Pencil: a quiet 28px icon button, the full "Change urgency" in its tooltip and accessible name. */
-.pencil {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: #6b7280;
-  cursor: pointer;
-}
-.pencil:hover { background: #f3f4f6; color: #1f2937; }
-.pencil:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-/* Shows early that this team can only look: Ecomdy is handling it. Grey, not red. */
-.meta dd.handledBy { color: #6b7280; white-space: nowrap; }
 .meta dd.id { color: #6b7280; }
-.late, .meta dd.late { color: var(--late-text); font-weight: 700; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
 .solve { display: grid; justify-items: center; gap: var(--space-1); }
@@ -371,6 +347,3 @@
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
 @keyframes shimmer { 50% { opacity: 0.55; } }
 .dueGrey { color: var(--color-text-secondary); }
-
-/* Urgency under the title: pill · the rule it matched, "Change urgency" (secondary), then who changed it and why. */
-.urgencyChange { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }

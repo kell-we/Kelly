@@ -56,7 +56,3 @@
   --color-text-secondary: var(--color-text-secondary-tint);
 }
 .itemText { overflow-wrap: anywhere; }
-
-/* A7e: a late "Decide by" is red, like late rows. */
-.late { color: var(--late-text); font-weight: 700; }
-.dueGrey { color: var(--color-text-secondary); }

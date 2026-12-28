@@ -9,8 +9,9 @@ import { firstCustomerMessage, requestTitle, staffLabelForEcomdy, staffName, typ
 import { dueDateText } from "../lib/time";
 import { DueText } from "./DueCell";
 import { icons } from "./icons";
-import { OwnerPick, UrgencyPick } from "./ListTools";
+import { UrgencyPick } from "./ListTools";
 import { themeRoot } from "./Menu";
+import { OwnerName } from "./OwnerName";
 import type { RequestActions } from "./RequestActions";
 import { StatusPill } from "./StatusPill";
 import { WorkButton, useLight } from "./WorkButton";
@@ -66,7 +67,7 @@ export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
         <h2 className={s.title}><Link to={href} state={{ from }}>{row.title}</Link></h2>
         <dl className={s.facts}>
           <div><dt>Urgency</dt><dd><UrgencyPick c={c} row={row} ra={ra} /></dd></div>
-          <div><dt>Owner</dt><dd><OwnerPick c={c} row={row} ra={ra} /></dd></div>
+          <div><dt>Owner</dt><dd><OwnerName row={row} /></dd></div>
           <div><dt>{c.appealId ? "Decide by" : "Reply due"}</dt><dd>{row.done ? "Solved" : <DueText {...(due ?? { row })} />}</dd></div>
         </dl>
       </header>

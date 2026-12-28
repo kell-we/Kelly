@@ -5,25 +5,31 @@ import { can } from "../lib/actions";
 import { me } from "../lib/me";
 import { dayKey, morningOf, quickPicks, reminderOf, reminderText, setReminder } from "../lib/reminders";
 import type { InboxRow } from "../lib/requests";
+import { dueDateText, fullDateText } from "../lib/time";
 import { DueText } from "./DueCell";
 import { icons } from "./icons";
-import { OwnerPick, UrgencyPick } from "./ListTools";
+import { UrgencyPick } from "./ListTools";
 import { Menu, type MenuAt, type MenuItem } from "./Menu";
 import { Modal } from "./Modal";
+import { OwnerName } from "./OwnerName";
 import { under, type RequestActions } from "./RequestActions";
-import { StatusPill } from "./StatusPill";
 import { showToast } from "./Toasts";
 import { WorkButton } from "./WorkButton";
 import s from "./Properties.module.css";
 
 /**
- * Request page, top of the right column: Status, Urgency, Owner, Reply due (Decide by on appeals), each with an icon.
- * Urgency and Owner open the same pickers as the lists; the due date is worked out from the urgency, so it's read-only.
- * The team leader also gets a Reassign link next to the owner (new owner + reason, straight away).
+ * Request page, top of the right column: Urgency (and why), Owner, Reply due (Decide by on appeals; Solved on
+ * once solved), each with an icon. The status is in the top card only.
+ * Urgency opens the same picker as the lists; the due date is worked out from the urgency, so it's read-only.
+ * Reassign (new owner + reason) lives here and nowhere else: a link next to the owner, for the team leader only.
  * While the request is Waiting for customer and this side handles it: Remind me (lib/reminders), a personal nudge only.
  */
-export function Properties({ c, row, ra, due, mine }: {
-  c: Conversation; row: InboxRow; ra: RequestActions; due: Parameters<typeof DueText>[0]; mine: boolean;
+export function Properties({ c, row, ra, due, urgencyReason, solvedAt, mine }: {
+  c: Conversation; row: InboxRow; ra: RequestActions; due: Parameters<typeof DueText>[0];
+  /** Why it has this urgency: "Account blocked or suspended", or "Changed by Linh". */
+  urgencyReason: string;
+  /** When it was solved; null while it's open. */
+  solvedAt: Date | null; mine: boolean;
 }) {
   const allowed = can(c);
   return (
@@ -31,19 +37,23 @@ export function Properties({ c, row, ra, due, mine }: {
       <div className={s.box}>
         <h2 id="props-title" className={s.title}>Properties</h2>
         <dl className={s.list}>
-          <Prop icon={icons.status} label="Status"><StatusPill status={row.status} note={row.accountNote} full /></Prop>
-          <Prop icon={icons.urgency} label="Urgency"><UrgencyPick c={c} row={row} ra={ra} /></Prop>
+          <Prop icon={icons.urgency} label="Urgency">
+            <UrgencyPick c={c} row={row} ra={ra} />
+            <span className={s.reason}>{urgencyReason}</span>
+          </Prop>
           <Prop icon={icons.owner} label="Owner">
             <span className={s.owner}>
-              {allowed.urgency && !allowed.reassign
-                ? <span data-hint="Only the team leader can reassign"><OwnerPick c={c} row={row} ra={ra} /></span>
-                : <OwnerPick c={c} row={row} ra={ra} />}
+              <OwnerName row={row} />
               {allowed.reassign && <button type="button" className={s.reassign} aria-haspopup="dialog" data-reassign onClick={() => ra.reassign(c)}>Reassign</button>}
             </span>
           </Prop>
-          <Prop icon={icons.due} label={c.appealId ? "Decide by" : "Reply due"}>
-            <span data-hint="Set by the urgency. Read-only."><DueText {...due} /></span>
-          </Prop>
+          {solvedAt ? (
+            <Prop icon={icons.solve} label="Solved on"><DueText text={dueDateText(solvedAt)} full={fullDateText(solvedAt)} /></Prop>
+          ) : (
+            <Prop icon={icons.due} label={c.appealId ? "Decide by" : "Reply due"}>
+              <span data-hint="Set by the urgency. Read-only."><DueText {...due} /></span>
+            </Prop>
+          )}
           {mine && row.status === "waiting" && <RemindMe c={c} />}
         </dl>
       </div>

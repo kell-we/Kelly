@@ -12,7 +12,6 @@ import { HintHost } from "../components/Hint";
 import { SearchBar } from "../components/SearchBar";
 import { ShortcutsSheet } from "../components/ShortcutsSheet";
 import { useCommands, useShortcuts } from "../lib/keys";
-import { isTeamLeader } from "../lib/owners";
 import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
 import { pageName, usePageTitle } from "../lib/title";
@@ -386,7 +385,7 @@ export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps
           >
             <p>You changed some {chatbotUnsaved ? "chatbot " : ""}settings but didn't save them. If you {pendingNav === SIGN_OUT ? "sign out" : pendingNav?.startsWith(SWITCH) ? "switch user" : "leave"} now, those changes are lost.</p>
           </Modal>
-          <ShortcutsSheet open={helpOpen} leader={isTeamLeader(me)} onClose={() => setHelpOpen(false)} />
+          <ShortcutsSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
           <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
         </div>
       </div>
