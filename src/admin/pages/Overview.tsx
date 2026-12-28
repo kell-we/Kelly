@@ -301,8 +301,8 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                   <td className={s.attRequest}>
                     {/* Title (cut with "…") over "#id · product" (the Inbox's request cell pattern). */}
                     <span className={s.attTitleCell}>
-                      <Link to={`${base}/${isEcomdy ? "escalated" : "requests"}/${row.id}`} className={s.attTitle} title={row.title}>{row.title}</Link>
-                      <span className={s.attId} title={`#${row.id} · ${row.productName}`}>#{row.id} · {row.productName}</span>
+                      <Link to={`${base}/${isEcomdy ? "escalated" : "requests"}/${row.id}`} className={s.attTitle} data-cut>{row.title}</Link>
+                      <span className={s.attId} data-cut>#{row.id} · {row.productName}</span>
                     </span>
                   </td>
                   {isEcomdy && <td className={s.attMuted}>{partnerName}</td>}

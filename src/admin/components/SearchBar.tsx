@@ -165,7 +165,7 @@ export function SearchBar({ entries, onOpen, pages, onHelp }: {
                   onMouseMove={(e) => { const now = `${e.screenX},${e.screenY}`; if (mouse.current !== now) { mouse.current = now; setActive(i); } }}>
                   {o.icon && <span className={s.optIcon} aria-hidden="true">{o.icon}</span>}
                   <span className={s.optText}>
-                    <span className={s.optLabel}>{o.id.startsWith("go-") && <span className={typed ? s.goTo : "sr-only"}>Go to </span>}{o.label}</span>
+                    <span className={s.optLabel} data-cut>{o.id.startsWith("go-") && <span className={typed ? s.goTo : "sr-only"}>Go to </span>}{o.label}</span>
                     {o.second && <span className={s.second}>{o.second}</span>}
                   </span>
                   {o.right}

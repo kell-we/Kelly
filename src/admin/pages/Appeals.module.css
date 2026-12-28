@@ -4,22 +4,24 @@
 table.table.table { --actions-col: 72px; }
 @media (max-width: 1099px) { table.table.table { --actions-col: 60px; } }
 
-/* table.table beats the Inbox's widths. Decide by (last) has the fixed width from Inbox.module.css; these share what's left. */
+/* table.table beats the Inbox's widths. Decide by (always in view) has the fixed width from Inbox.module.css; these share what's left. */
+/* Urgency, Request, Decide by, Customer email, Block reason, Blocked by, Partner, Product. */
 table.table th:nth-child(1) { width: var(--urgency-col); }
 table.table th:nth-child(2) { width: 17%; }
-table.table th:nth-child(3) { width: 16%; }
-table.table th:nth-child(4) { width: 11%; }
-table.table th:nth-child(5) { width: 9%; }
-table.table th:nth-child(6) { width: 15%; }
-table.table th:nth-child(7) { width: 9%; }
-table.table th:nth-child(8) { width: var(--due-col); }
+table.table th:nth-child(3) { width: var(--due-col); }
+table.table th:nth-child(4) { width: 16%; }
+table.table th:nth-child(5) { width: 15%; }
+table.table th:nth-child(6) { width: 9%; }
+table.table th:nth-child(7) { width: 11%; }
+table.table th:nth-child(8) { width: 9%; }
 table.table { min-width: 838px; } /* narrower: it scrolls inside its card (table.css) */
 @media (max-width: 1279px) {
-  table.table th:nth-child(3) { width: 14.5%; }
-  table.table th:nth-child(6) { width: 14%; }
-  table.table th:nth-child(7) { width: 11.5%; }
+  table.table th:nth-child(4) { width: 14.5%; }
+  table.table th:nth-child(5) { width: 14%; }
+  table.table th:nth-child(6) { width: 11.5%; }
 }
-
+/* 1280 at 125% zoom, menu open: Request to Blocked by fit; Partner and Product are the ones to scroll to. */
+@media (max-width: 1099px) { table.table { min-width: 864px; } }
 
 /* Block reason: one line (every row the same height), full text on hover. */
 .reason { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

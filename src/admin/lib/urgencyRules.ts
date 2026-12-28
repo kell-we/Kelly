@@ -251,7 +251,7 @@ export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue 
 export function changeUrgency(c: Conversation, to: Urgency, byAgentId: ID): () => void {
   const rule = ruleFor(c);
   const before = changes.get(c.id);
-  const from = before?.from ?? rule.urgency; // keep what the rule said originally
+  const from = before?.to ?? rule.urgency; // the urgency it had just now, like the history line
   changes.set(c.id, { from, to, byAgentId, at: new Date().toISOString() });
   changed();
   return () => {

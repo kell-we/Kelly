@@ -300,18 +300,18 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                   <span className={s.tile} aria-hidden="true">{tileLetter(r.productName, r.title)}</span>
                   <span className={s.text}>
                     {titleDot ? (
-                      <span className={s.titleLine}>{titleDot(r)}<span className={s.title} title={r.title}>{r.title}</span></span>
+                      <span className={s.titleLine}>{titleDot(r)}<span className={s.title} data-cut>{r.title}</span></span>
                     ) : (
-                      <span className={s.title} title={r.title}>{r.title}</span>
+                      <span className={s.title} data-cut>{r.title}</span>
                     )}
                     {metaAfter ? (
                       <span className={s.metaLine}>
-                        <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                        <span className={s.meta} data-cut>#{r.id} · {r.productName}</span>
                         {/* The urgency keeps its own colour, also on the selected (light) row. */}
                         <span className={s.metaAfter}>{metaAfter(r)}</span>
                       </span>
                     ) : (
-                      <span className={s.meta} title={`#${r.id} · ${r.productName}`}>#{r.id} · {r.productName}</span>
+                      <span className={s.meta} data-cut>#{r.id} · {r.productName}</span>
                     )}
                   </span>
                   <span className={s.side}>
@@ -380,7 +380,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
             <dt className={s.label}>Customer</dt>
             <dd className={s.email}>
               {/* Email is optional: "No email" when the customer gave none. */}
-              {row.email && <span title={row.email}>{row.email}</span>}
+              {row.email && <span data-cut>{row.email}</span>}
               {!row.email ? (
                 <span className={s.notFound}>No email</span>
               ) : row.emailVerified ? (

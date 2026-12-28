@@ -18,5 +18,9 @@
 .top { transform: translate(-50%, -100%); }
 .bottom { transform: translate(-50%, 0); }
 .right { transform: translate(0, -50%); }
+/* Full text of something cut: starts at the text, wraps, one line per cut text. */
+.full { display: block; max-width: 360px; box-sizing: border-box; white-space: pre-line; overflow-wrap: anywhere; }
+.full.top { transform: translate(0, -100%); }
+.full.bottom { transform: none; }
 .key { padding: 0 5px; border-radius: 4px; background: rgb(255 255 255 / 0.18); color: #ffffff; font: 600 11px / 16px var(--font-body); }
 @keyframes hint-in { from { opacity: 0; } }

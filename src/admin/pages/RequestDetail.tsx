@@ -172,6 +172,15 @@ function RequestDetail({ id }: { id: ID }) {
   const shown = state.kind === "ready" ? withLocal(state.data.c) : null;
   const chatIds = state.kind === "ready" ? [...shown!.messages.map((m) => m.id), ...state.data.notes.map((n) => n.id)] : null;
   const chatKey = chatIds?.join(",");
+  // A new urgency line: the chat scrolls to it too (not on first load, not on Undo).
+  const urgencyAt = shown ? urgencyOf(shown).change?.at ?? "" : null;
+  const lastUrgencyAt = useRef<string | null>(null);
+  useEffect(() => {
+    const before = lastUrgencyAt.current;
+    lastUrgencyAt.current = urgencyAt;
+    const panel = chatScrollRef.current;
+    if (panel && before !== null && urgencyAt !== null && urgencyAt > before) panel.scrollTo({ top: panel.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [urgencyAt]);
   useEffect(() => {
     if (!chatIds) return;
     const panel = chatScrollRef.current;
@@ -300,6 +309,8 @@ function RequestDetail({ id }: { id: ID }) {
     if (a.team !== me.side) return me.side === "partner" ? ESCALATION_OWNER : `${a.firstName} · ${partnerName}`;
     return a.id === me.agentId ? `${a.firstName} (you)` : a.firstName;
   };
+  /** History line: "Linh", "Hoa · Brightway Ads" (on Ecomdy's side), or "Ecomdy team" (partners never see Ecomdy names). */
+  const urgencyActor = (agentId?: ID) => (agentId ? changedBy(agentId).replace(" (you)", "") : ESCALATION_OWNER);
   // Every request has an owner from the start (auto-assign). Only the team leader can Reassign, with a reason.
   const ownerInfo = mine ? ownerOf(c) : null;
   const allowed = can(c);
@@ -485,6 +496,13 @@ function RequestDetail({ id }: { id: ID }) {
                 if (item.kind === "event") {
                   const text = eventText(item.event, (id) =>
                     escalatedView ? staffLabelForEcomdy(me, id, agents, partners) : team.some((a) => a.id === id) ? staffName(me, id, team) : null);
+                  if (item.event.kind === "urgency") {
+                    return (
+                      <p key={`e-${i}`} className={s.event} data-event="urgency">
+                        <span><span className="sr-only">Update: </span>{urgencyActor(item.event.agentId)} changed urgency from {urgencyLabel[item.event.from!]} to {urgencyLabel[item.event.to!]}, <time dateTime={item.at}>{dueDateText(item.at)}</time></span>
+                      </p>
+                    );
+                  }
                   if (!text) return null; // e.g. an Ecomdy teammate on the partner side: never named there
                   return (
                     <p key={`e-${i}`} className={s.event}>
@@ -959,6 +977,7 @@ function eventText(e: ChatEvent, nameOf: (agentId: ID) => string | null): string
     case "escalated": return "Escalated to Ecomdy";
     case "sent_back": return "Sent back to partner";
     case "solved": return "Solved";
+    case "urgency": return null; // its own line, with the full date (see the chat)
   }
 }
 

@@ -317,12 +317,12 @@ function Head({ tab }: { tab: TabId }) {
       <tr>
         <th scope="col">Urgency</th>
         <th scope="col">Request</th>
+        <th scope="col">{tab === "to_decide" ? <>Decide by <span className="admin-table-unit">(working time)</span></> : "Decision"}</th>
         <th scope="col">Customer email</th>
-        <th scope="col">Partner</th>
-        <th scope="col">Product</th>
         <th scope="col">Block reason</th>
         <th scope="col">Blocked by</th>
-        <th scope="col">{tab === "to_decide" ? <>Decide by <span className="admin-table-unit">(working time)</span></> : "Decision"}</th>
+        <th scope="col">Partner</th>
+        <th scope="col">Product</th>
         <th scope="col" className="admin-table-chevron"><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
@@ -348,11 +348,6 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, base, backSearch, team,
       <td className={s.urgencyCell}><UrgencyPick c={row.conversation} row={row} ra={ra} /></td>
       <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title}
         meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
-      <EmailCell email={row.email} verified={row.emailVerified} />
-      <td>{row.partnerLabel}</td>
-      <td>{row.productName}</td>
-      <td><span className={a.reason} title={row.block?.reason}>{row.block?.reason ?? "—"}</span></td>
-      <td>{row.blockedBy}</td>
       {tab === "to_decide" ? (
         <DueCell {...decideBy(row)} />
       ) : (
@@ -363,6 +358,11 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, base, backSearch, team,
           {row.appeal?.decidedAt && <span className={s.meta}>{decider} · {dayDate(row.appeal.decidedAt)}</span>}
         </td>
       )}
+      <EmailCell email={row.email} verified={row.emailVerified} />
+      <td><span className={a.reason} data-cut>{row.block?.reason ?? "—"}</span></td>
+      <td data-cut>{row.blockedBy}</td>
+      <td data-cut>{row.partnerLabel}</td>
+      <td data-cut>{row.productName}</td>
       <RowActions c={row.conversation} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );

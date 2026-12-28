@@ -379,12 +379,12 @@ function Head({ bulk }: { bulk?: Bulk }) {
         <CheckHead bulk={bulk} />
         <th scope="col">Urgency</th>
         <th scope="col">Request</th>
-        <th scope="col">Partner</th>
+        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
         <th scope="col">Customer email</th>
-        <th scope="col">Product</th>
         <th scope="col">Why escalated</th>
         <th scope="col">Owner</th>
-        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
+        <th scope="col">Partner</th>
+        <th scope="col">Product</th>
         <th scope="col" className="admin-table-chevron"><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
@@ -405,14 +405,14 @@ function Row({ row, ra, bulk, previewed, onPreview, onGo, now, base, backSearch,
       <td className={s.urgencyCell}><UrgencyPick c={c} row={row} ra={ra} /></td>
       <RequestCell to={`${base}/escalated/${row.id}`} from={backSearch} title={row.title}
         meta={<span className={s.metaLine}>#{row.id}</span>} />
-      <td>{row.partnerName}</td>
+      {/* One line, the same cell as the Inbox. Solved rows: "Solved". */}
+      {row.done ? <DueCell text="Solved" /> : <DueCell row={row} now={now} />}
       <EmailCell email={row.email} verified={row.emailVerified} />
-      <td>{row.productName}</td>
       <td><WhyText c={row.conversation} /></td>
       {/* Auto-assigned to Ecomdy staff when it arrives ("Auto"), or reassigned by the team leader. */}
       <td><OwnerPick c={c} row={row} ra={ra} /></td>
-      {/* One line, the same cell as the Inbox. Solved rows: "Solved". */}
-      {row.done ? <DueCell text="Solved" /> : <DueCell row={row} now={now} />}
+      <td data-cut>{row.partnerName}</td>
+      <td data-cut>{row.productName}</td>
       <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );

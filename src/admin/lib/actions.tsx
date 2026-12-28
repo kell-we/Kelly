@@ -14,13 +14,14 @@
 import type { Conversation, ID } from "@shared/types";
 import { canAct } from "./adminApi";
 import { closeToast, showToast } from "../components/Toasts";
+import { logEvent } from "./chatEvents";
 import { me } from "./me";
 import { isTeamLeader } from "./owners";
 import { requestStatus } from "./requests";
 import { prefersReducedMotion } from "./motion";
 import { isSolving, setSolvePhase, SOLVE_MS } from "./solving";
 import { hasRealReply, holdStatus, releaseStatus, requests, type Undoable } from "./store";
-import { changeUrgency, urgencyLabel, type Urgency } from "./urgencyRules";
+import { changeUrgency, urgencyLabel, urgencyOf, type Urgency } from "./urgencyRules";
 
 export interface Can {
   urgency: boolean;
@@ -146,7 +147,12 @@ export async function assignRequests(cs: Conversation[], agentId: ID, firstName:
 }
 
 export function setUrgency(cs: Conversation[], to: Urgency): void {
-  const undo = cs.map((c) => ({ undo: changeUrgency(c, to, me.agentId) }));
+  // Each change is a line in the request's chat timeline (admins only). Undo takes the line out again.
+  const undo = cs.map((c) => {
+    const unlog = logEvent(c.id, { kind: "urgency", at: new Date().toISOString(), agentId: me.agentId, from: urgencyOf(c).urgency, to });
+    const back = changeUrgency(c, to, me.agentId);
+    return { undo: () => { unlog(); back(); } };
+  });
   const one = cs.length === 1;
   undoToast("urgency", cs.map((c) => c.id), `${nameOf(cs)} ${one ? "is" : "are"} now ${urgencyLabel[to]}. The reply time follows it.`,
     `Undone. ${nameOf(cs)} ${one ? "has its" : "have their"} old urgency back.`, undoAll(undo));

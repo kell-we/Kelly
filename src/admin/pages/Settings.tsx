@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState, type CSSProperties } from "react";
+import { Cut } from "../components/Cut";
 import { Button } from "@shared/components";
 import { WorkButton } from "../components/WorkButton";
 import { api } from "@shared/api";
@@ -251,7 +252,7 @@ function SettingsForm() {
                 {team.map((a) => (
                   <tr key={a.id}>
                     <td className={s.strong}>{a.firstName}{a.id === me.agentId && <span className={s.muted}> (you)</span>}{a.id === leaderId && <span className={s.muted}> · Team leader</span>}</td>
-                    <td className={s.email} title={a.email ?? undefined}>{a.email ?? "—"}</td>
+                    <td><Cut className={s.email} tab>{a.email ?? "—"}</Cut></td>
                     <td>{a.role === "admin" ? "Admin" : "Agent"}</td>
                     <td><span className={a.status === "invited" ? s.tagInvited : s.tagActive}>{a.status === "invited" ? "Invited" : "Active"}</span></td>
                     <td className={s.actionCell}>

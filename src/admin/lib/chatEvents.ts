@@ -1,6 +1,7 @@
 /**
  * Events shown as centred dividers in the Request detail chat: "Passed to the team", "Appeal sent",
- * "Assigned to Hoa", "Escalated to Ecomdy", "Sent back to partner", "Solved".
+ * "Assigned to Hoa", "Escalated to Ecomdy", "Sent back to partner", "Solved", and every urgency change
+ * ("Linh changed urgency from Normal to Urgent, 28 Dec, 11:50 AM"). Admin only: the customer's chat never reads these.
  *
  * The api keeps no event history, so:
  * - Actions taken in this session are logged here by lib/store, at the moment they happen.
@@ -12,16 +13,20 @@
 import type { Appeal, Conversation, ID, InternalNote } from "@shared/types";
 import { handoverAt } from "./adminApi";
 import { ownerOf } from "./owners";
+import type { Urgency } from "./urgencyRules";
 
-export type ChatEventKind = "passed" | "appeal_sent" | "assigned" | "escalated" | "sent_back" | "solved";
+export type ChatEventKind = "passed" | "appeal_sent" | "assigned" | "escalated" | "sent_back" | "solved" | "urgency";
 
 export interface ChatEvent {
   kind: ChatEventKind;
   at: string;
-  /** Only for "assigned": who owns it now. */
+  /** "assigned": who owns it now. "urgency": who changed it. */
   agentId?: ID;
   /** Only for "assigned": picked by the auto-assign rule ("Auto-assigned to Hoa"). */
   auto?: boolean;
+  /** Only for "urgency". */
+  from?: Urgency;
+  to?: Urgency;
 }
 
 const logged = new Map<ID, ChatEvent[]>();

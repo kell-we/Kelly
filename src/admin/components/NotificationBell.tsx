@@ -76,7 +76,7 @@ export function NotificationBell({ notices, isRead, onOpen, onMarkAllRead }: {
                       <span className={`${s.icon} ${s[kindTone[n.kind]]}`} aria-hidden="true">{kindIcon[n.kind]}</span>
                       <span className={s.text}>
                         <span className={s.line}>{n.title}{fresh && <span className="sr-only"> (unread)</span>}</span>
-                        <span className={s.req} title={`${n.requestTitle} · #${n.requestId}`}>{n.requestTitle} · #{n.requestId}</span>
+                        <span className={s.req} data-cut>{n.requestTitle} · #{n.requestId}</span>
                         <time className={s.time} dateTime={n.at}>{timeAgo(n.at, now)}</time>
                       </span>
                       <span className={s.dot} aria-hidden="true" />

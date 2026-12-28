@@ -34,7 +34,7 @@
 .cardNote { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
 
 /* ---------- Team table: the shared admin table (../table.css) ---------- */
-.email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.email { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actionCell { text-align: right; }
 .strong { font-weight: 600; }
 .muted { color: var(--color-text-secondary); font-weight: 400; }

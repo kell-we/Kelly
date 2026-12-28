@@ -6,24 +6,27 @@
 table.table { min-width: 888px; } /* narrower: it scrolls inside its card (table.css) */
 table.table th:nth-child(1) { width: var(--check-col); }
 table.table th:nth-child(2) { width: var(--urgency-col); }
+/* Request, Reply due (always in view), Customer email, Why escalated, Owner, Partner, Product. */
 table.table th:nth-child(3) { width: 19%; }
-table.table th:nth-child(4) { width: 11%; }
+table.table th:nth-child(4) { width: var(--due-col); }
 table.table th:nth-child(5) { width: 14%; }
-table.table th:nth-child(6) { width: 10%; }
-table.table th:nth-child(7) { width: 13%; }
-table.table th:nth-child(8) { width: 12%; }
-table.table th:nth-child(9) { width: var(--due-col); }
+table.table th:nth-child(6) { width: 13%; }
+table.table th:nth-child(7) { width: 12%; }
+table.table th:nth-child(8) { width: 11%; }
+table.table th:nth-child(9) { width: 10%; }
 /* Narrow: "Customer email" and "Why escalated" take 2 lines, so all 9 columns fit 1440 at 125% zoom with the menu open. */
 @media (max-width: 1279px) {
   table.table { min-width: 840px; }
   table.table th:nth-child(3) { width: 20%; }
-  table.table th:nth-child(4) { width: 16.5%; }
   table.table th:nth-child(5) { width: 18%; }
-  table.table th:nth-child(6) { width: 14%; }
-  table.table th:nth-child(7) { width: 15%; }
+  table.table th:nth-child(6) { width: 15%; }
+  table.table th:nth-child(7) { width: 16.5%; }
   table.table th:nth-child(8) { width: 16.5%; }
-  table.table th:is(:nth-child(5), :nth-child(7)) { white-space: normal; }
+  table.table th:nth-child(9) { width: 14%; }
+  table.table th:is(:nth-child(5), :nth-child(6)) { white-space: normal; }
 }
+/* 1280 at 125% zoom, menu open: Request to Owner fit; Partner and Product are the ones to scroll to. */
+@media (max-width: 1099px) { table.table { min-width: 872px; } }
 /* One column more than the Inbox, so the Inbox's narrow sizes (Inbox.module.css) start sooner here. */
 @media (max-width: 1279px) {
   table.table.table { --due-col: 140px; --actions-col: 88px; --urgency-col: 76px; }

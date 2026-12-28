@@ -383,11 +383,11 @@ function Head({ bulk }: { bulk?: Bulk }) {
         <CheckHead bulk={bulk} />
         <th scope="col">Urgency</th>
         <th scope="col">Request</th>
+        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
         <th scope="col">Customer email</th>
-        <th scope="col">Product</th>
         <th scope="col">Status</th>
         <th scope="col">Owner</th>
-        <th scope="col">Reply due <span className="admin-table-unit">(working time)</span></th>
+        <th scope="col">Product</th>
         <th scope="col" className="admin-table-chevron"><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
@@ -407,13 +407,13 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, ba
       {/* Short title (falls back to the customer's first message), cut to one line. */}
       <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} meta={<span className={s.metaLine}>#{row.id}</span>}
         dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
+      {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
+      <DueCell row={row} now={now} />
       <EmailCell email={row.email} verified={row.emailVerified} />
-      <td>{row.productName}</td>
       <td><StatusPill status={row.status} note={row.accountNote} /></td>
       {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
       <td><OwnerPick c={c} row={row} ra={ra} /></td>
-      {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
-      <DueCell row={row} now={now} />
+      <td data-cut>{row.productName}</td>
       <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
   );

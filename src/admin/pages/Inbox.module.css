@@ -82,22 +82,33 @@
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
 .table th:nth-child(5) { width: 12%; }
-/* Inbox: tick box, Urgency, then the same six. */
+/* Inbox: tick box, Urgency, Request, Reply due (always in view), Customer email, Status, Owner, Product. */
 .withUrgency th:nth-child(1) { width: var(--check-col); }
 .withUrgency th:nth-child(2) { width: var(--urgency-col); }
 .withUrgency th:nth-child(3) { width: 24%; }
-.withUrgency th:nth-child(4) { width: 15%; }
-.withUrgency th:nth-child(5) { width: 10%; }
+.withUrgency th:nth-child(4) { width: var(--due-col); }
+.withUrgency th:nth-child(5) { width: 15%; }
 .withUrgency th:nth-child(6) { width: 16%; }
 .withUrgency th:nth-child(7) { width: 13%; }
-.withUrgency th:nth-child(8) { width: var(--due-col); }
+.withUrgency th:nth-child(8) { width: 10%; }
 /* Narrower than this, headings would touch: the table scrolls inside its card instead (table.css .admin-table-scroll). */
-.listPage .withUrgency { min-width: 838px; }
+.listPage .withUrgency { min-width: 796px; }
 @media (max-width: 1279px) {
-  .withUrgency th:nth-child(3) { width: 22%; }
-  .withUrgency th:nth-child(4) { width: 16%; }
-  .withUrgency th:nth-child(5) { width: 13%; }
-  .withUrgency th:nth-child(7) { width: 14%; }
+  .withUrgency th:nth-child(3) { width: 20%; }
+  .withUrgency th:nth-child(5) { width: 17.5%; }
+  .withUrgency th:nth-child(6) { width: 17%; }
+  .withUrgency th:nth-child(7) { width: 15%; }
+  .withUrgency th:nth-child(8) { width: 14%; }
+  .listPage .withUrgency th:nth-child(5) { white-space: normal; } /* "Customer email" on 2 lines */
+}
+/* 1280 at 125% zoom, menu open: Request to Owner fit whole ("In progress", "Reassigned"); Product is the one to scroll to. */
+@media (max-width: 1099px) {
+  .withUrgency th:nth-child(3) { width: 21%; }
+  .withUrgency th:nth-child(5) { width: 20.3%; }
+  .withUrgency th:nth-child(6) { width: 21.8%; }
+  .withUrgency th:nth-child(7) { width: 18.4%; }
+  .withUrgency th:nth-child(8) { width: 18.5%; }
+  .listPage .table .tagMissing { padding-inline: 4px; }
 }
 /* Under 1400px: tighter cells, so the tick box column doesn't cost the text its room. */
 @media (max-width: 1399px) {
@@ -220,6 +231,8 @@
 
 /* ---------- Header: title + subtitle on the left, filter chips on the right ---------- */
 .listPage .header { align-items: flex-start; flex-wrap: nowrap; }
+/* The title gives up its room first; only then do the chips wrap onto a second line. They never stick out of the page. */
+@media (min-width: 1100px) { .listPage .header { display: grid; grid-template-columns: minmax(220px, 1fr) auto; } }
 .titleBlock { display: grid; gap: var(--space-1); min-width: 0; }
 .listPage .header h1 { font: 700 32px / 1.2 var(--font-heading); color: var(--color-text); }
 .subtitle { margin: 0; color: var(--color-text-secondary-tint); font-size: 15px; line-height: 1.4; }
@@ -230,8 +243,7 @@
 /* Chips sit level with the title (38px line vs 36px chip). */
 /* If the chips don't fit next to the title (a long product name), they wrap onto a new row; nothing spills. */
 .listPage .titleBlock { flex: 1 1 auto; min-width: 220px; }
-/* Filters stay on one row (from 1280px up next to the title, which wraps its own lines instead). */
-.listPage .filters { flex: none; flex-wrap: nowrap; min-width: 0; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
+.listPage .filters { flex: none; max-width: 100%; flex-wrap: wrap; min-width: 0; justify-content: flex-end; gap: var(--space-2); margin-top: 1px; }
 @media (max-width: 1099px) {
   .listPage .header { flex-direction: column; }
   .listPage .filters { justify-content: flex-start; margin-top: 0; }

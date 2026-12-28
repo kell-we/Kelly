@@ -216,7 +216,7 @@ function Head() {
 function TopicCell({ topic, product }: { topic: string; product: string }) {
   return (
     <td className={s.requestCell}>
-      <span className={c.topic} title={topic}>{topic}</span>
+      <span className={c.topic}>{topic}</span>
       <span className={s.meta}>{product}</span>
     </td>
   );
