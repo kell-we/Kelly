@@ -21,6 +21,8 @@
 }
 .remind:hover { background: var(--color-main-light); }
 .remind:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Why it has this urgency: always there, under the value. */
+.reason { display: block; color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 18px; overflow-wrap: anywhere; }
 .owner { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); }
 .reassign { padding: 2px 0; border: 0; border-radius: 4px; background: none; color: var(--color-main); font: 600 var(--admin-small) / 18px var(--font-body); cursor: pointer; }
 .reassign:hover { text-decoration: underline; }

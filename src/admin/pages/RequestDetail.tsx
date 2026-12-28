@@ -307,6 +307,10 @@ function RequestDetail({ id }: { id: ID }) {
   };
   /** History line: "Linh", "Hoa · Brightway Ads" (on Ecomdy's side), or "Ecomdy team" (partners never see Ecomdy names). */
   const actorName = (agentId?: ID) => (agentId ? changedBy(agentId).replace(" (you)", "") : ESCALATION_OWNER);
+  // Why it has this urgency: changed by a person, or the rule the chatbot matched. A partner's rule text stays on the
+  // partner's side: Ecomdy only sees that the partner's rules set it.
+  const urg = urgencyOf(c);
+  const urgencyReason = urg.change ? `Changed by ${actorName(urg.change.byAgentId)}` : partnerCustomer ? "Set by the partner's urgency rules" : urg.rule.text;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && !c.appealId && mayEscalate(team.find((a) => a.id === me.agentId)?.role);
@@ -515,7 +519,7 @@ function RequestDetail({ id }: { id: ID }) {
         {/* ---------- 3. Right panel ---------- */}
         <aside className={`${s.side} enter-rows`}>
           <Properties c={c} row={row} ra={ra} mine={mine}
-            solvedAt={solvedAt(c, appeal)}
+            urgencyReason={urgencyReason} solvedAt={solvedAt(c, appeal)}
             due={!c.appealId || (row.overdue && row.dueAt) ? { row }
               : row.dueAt ? { text: dueDateText(row.dueAt), full: `Decide by ${fullDateText(row.dueAt)}` }
               : { text: status === "waiting" ? "Paused" : "—", full: status === "waiting" ? "Paused while waiting for the customer's answer" : undefined }} />

@@ -161,7 +161,8 @@ export function rowProps(c: Conversation, ra: RequestActions, go: { open: () => 
       e.preventDefault();
       // From the keyboard (Menu key / Shift+F10) there's no mouse position: open it under the row's start.
       const r = e.currentTarget.getBoundingClientRect();
-      ra.rowMenu(c, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: r.left + 48, y: r.bottom - 8 }, go);
+      const row = e.currentTarget;
+      ra.rowMenu(c, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY, row } : { x: r.left + 48, y: r.bottom - 8, row }, go);
     },
   };
 }

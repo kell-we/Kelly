@@ -18,14 +18,16 @@ import { WorkButton } from "./WorkButton";
 import s from "./Properties.module.css";
 
 /**
- * Request page, top of the right column: Urgency, Owner, Reply due (Decide by on appeals; Solved on
+ * Request page, top of the right column: Urgency (and why), Owner, Reply due (Decide by on appeals; Solved on
  * once solved), each with an icon. The status is in the top card only.
  * Urgency opens the same picker as the lists; the due date is worked out from the urgency, so it's read-only.
  * Reassign (new owner + reason) lives here and nowhere else: a link next to the owner, for the team leader only.
  * While the request is Waiting for customer and this side handles it: Remind me (lib/reminders), a personal nudge only.
  */
-export function Properties({ c, row, ra, due, solvedAt, mine }: {
+export function Properties({ c, row, ra, due, urgencyReason, solvedAt, mine }: {
   c: Conversation; row: InboxRow; ra: RequestActions; due: Parameters<typeof DueText>[0];
+  /** Why it has this urgency: "Account blocked or suspended", or "Changed by Linh". */
+  urgencyReason: string;
   /** When it was solved; null while it's open. */
   solvedAt: Date | null; mine: boolean;
 }) {
@@ -35,7 +37,10 @@ export function Properties({ c, row, ra, due, solvedAt, mine }: {
       <div className={s.box}>
         <h2 id="props-title" className={s.title}>Properties</h2>
         <dl className={s.list}>
-          <Prop icon={icons.urgency} label="Urgency"><UrgencyPick c={c} row={row} ra={ra} /></Prop>
+          <Prop icon={icons.urgency} label="Urgency">
+            <UrgencyPick c={c} row={row} ra={ra} />
+            <span className={s.reason}>{urgencyReason}</span>
+          </Prop>
           <Prop icon={icons.owner} label="Owner">
             <span className={s.owner}>
               <OwnerName row={row} />

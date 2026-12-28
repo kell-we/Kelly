@@ -9,7 +9,7 @@ export const themeRoot = () => document.querySelector(".admin-theme") ?? documen
  * Under (or over) an element, or at the mouse. `button`: the button that opened it; the menu then lines up with its
  * right edge, the button's own click closes it again, and focus goes back to it.
  */
-export type MenuAt = { x: number; y: number } | { rect: DOMRect; button?: HTMLElement };
+export type MenuAt = { x: number; y: number; /** Right-clicked row: focus goes back to it. */ row?: HTMLElement } | { rect: DOMRect; button?: HTMLElement };
 
 export interface MenuItem {
   id: string;
@@ -55,7 +55,7 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
 
   useEffect(() => {
     const button = "rect" in at ? at.button : undefined;
-    const before = button ?? (document.activeElement as HTMLElement | null); // Safari doesn't focus a clicked button
+    const before = button ?? ("rect" in at ? undefined : at.row) ?? (document.activeElement as HTMLElement | null); // Safari doesn't focus a clicked button
     const el = ref.current!;
     const out = (e: Event) => {
       const to = e.target as Node;
@@ -74,7 +74,8 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
   }, []);
 
-  // Focus goes in once it's placed (a hidden element can't take focus).
+  // Focus goes in once it's placed. Until then it's see-through, not visibility: hidden: with "reduce motion" on, that
+  // lasts a moment longer (theme.css), the focus was lost and Esc did nothing.
   const placed = pos !== null;
   useEffect(() => {
     if (!placed) return;
@@ -103,7 +104,7 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
   return createPortal(
     <div ref={ref} role="menu" aria-label={label} className={`${s.menu} motion-pop`} onKeyDown={onKey}
       onContextMenu={(e) => e.preventDefault()}
-      style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}>
+      style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, opacity: 0 }}>
       <p className={s.title} aria-hidden="true">{label}</p>
       {items.map((it) => (
         <button key={it.id} type="button" data-item={it.label} tabIndex={-1}
