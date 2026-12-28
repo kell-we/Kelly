@@ -68,13 +68,12 @@ export function Overview() {
   const base = basePath();
   const inbox = inboxPath();
   // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter).
-  // Ecomdy: Escalated (every Ecomdy number here comes from its rows; Solved this week opens its Solved tab).
+  // Ecomdy: "All requests", its Inbox + Escalated in one list (every number here counts both).
   const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
-    isEcomdy ? (stat === "solved" ? `${base}/escalated?tab=solved&stat=solved` : `${base}/escalated?stat=${stat}`)
+    isEcomdy ? `${base}/requests?stat=${stat}`
     : stat === "mine" ? `${inbox}?tab=mine` : stat === "waiting" ? `${inbox}?tab=waiting` : `${inbox}?tab=all&stat=${stat}`;
-  // Banner button: your urgent requests. Partner: Mine tab + the Urgent filter. Ecomdy: Escalated has no
-  // "urgent + mine" filter, so it opens "Assigned to you" (urgent rows come first there).
-  const myUrgentLink = isEcomdy ? `${base}/escalated?stat=mine` : `${inbox}?tab=mine&stat=urgent`;
+  // Banner button: your urgent requests. Partner: Mine tab + the Urgent filter. Ecomdy: urgent + you as the owner.
+  const myUrgentLink = isEcomdy ? `${base}/requests?stat=urgent&owner=${me.agentId}` : `${inbox}?tab=mine&stat=urgent`;
 
   const load = useCallback(async (): Promise<State> => {
     try { return { kind: "ready", data: await loadOverview(me) }; }
@@ -260,8 +259,7 @@ function BannerPattern() {
  * Urgency first (the Inbox's dot + word), then most late first in each level (lib/overview byAttention). No time column: urgency comes from rules,
  * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request "See all" opens).
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
- * Status column: partners only. Ecomdy's card lists only escalated requests, so every row would say "Escalated":
- * the column is dropped there. A partner's card mixes Open, In progress, Waiting, Escalated and Blocked, so it stays.
+ * Status column: partners only. On Ecomdy's card the Partner column says where a request comes from (a partner, or an Ecomdy customer). A partner's card mixes Open, In progress, Waiting, Escalated and Blocked, so it stays.
  */
 function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
   const showStatus = !isEcomdy;
@@ -277,10 +275,10 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
           </span>
         </h2>
         {/* The full list. */}
-        <Link to={isEcomdy ? `${base}/escalated` : `${inboxPath()}?tab=all`} className={s.seeAll}>See all</Link>
+        <Link to={isEcomdy ? `${base}/requests` : `${inboxPath()}?tab=all`} className={s.seeAll}>See all</Link>
       </div>
       {data.attention.length === 0 ? (
-        <p className={s.empty}>{isEcomdy ? "No open escalations right now." : "No open requests right now."}</p>
+        <p className={s.empty}>{"No open requests right now."}</p>
       ) : (
         <table className={`${s.attentionTable} ${isEcomdy ? s.withPartner : ""}`}>
           <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), most late first in each group.</caption>
@@ -295,13 +293,13 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
             </tr>
           </thead>
           <tbody>
-            {data.attention.map(({ row, partnerName }) => (
+            {data.attention.map(({ row, partnerName, href }) => (
                 <tr key={row.id}>
                   <td><UrgencyPill urgency={row.urgency} dot /></td>
                   <td className={s.attRequest}>
                     {/* Title (cut with "…") over "#id · product" (the Inbox's request cell pattern). */}
                     <span className={s.attTitleCell}>
-                      <Link to={`${base}/${isEcomdy ? "escalated" : "requests"}/${row.id}`} className={s.attTitle} data-cut>{row.title}</Link>
+                      <Link to={href} className={s.attTitle} data-cut>{row.title}</Link>
                       <span className={s.attId} data-cut>#{row.id} · {row.productName}</span>
                     </span>
                   </td>

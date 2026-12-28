@@ -172,8 +172,8 @@ function RequestDetail({ id }: { id: ID }) {
   const shown = state.kind === "ready" ? withLocal(state.data.c) : null;
   const chatIds = state.kind === "ready" ? [...shown!.messages.map((m) => m.id), ...state.data.notes.map((n) => n.id)] : null;
   const chatKey = chatIds?.join(",");
-  // A new urgency line: the chat scrolls to it too (not on first load, not on Undo).
-  const urgencyAt = shown ? urgencyOf(shown).change?.at ?? "" : null;
+  // A new urgency or reassign line: the chat scrolls to it too (not on first load, not on Undo).
+  const urgencyAt = shown ? [urgencyOf(shown).change?.at ?? "", ownerOf(shown).reassign?.at ?? ""].sort()[1] : null;
   const lastUrgencyAt = useRef<string | null>(null);
   useEffect(() => {
     const before = lastUrgencyAt.current;
@@ -195,9 +195,12 @@ function RequestDetail({ id }: { id: ID }) {
   // Ecomdy opens partner requests from Escalated (A7b) and appeals from Appeals (A7e); everything else belongs to the Inbox.
   const page = location.pathname.includes("/escalated/") ? "escalated" : location.pathname.includes("/appeals/") ? "appeals" : "inbox";
   const listPath = page === "inbox" ? inboxPath() : `${basePath()}/${page}`;
-  const listName = page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
+  const from = (location.state as { from?: string } | null)?.from ?? "";
+  // A whole address: "All requests" (Ecomdy's Inbox + Escalated in one list).
+  const fromAll = from.startsWith("/");
+  const listName = fromAll ? "All requests" : page === "escalated" ? "Escalated" : page === "appeals" ? "Appeals" : "Inbox";
   // Back to the list with the same tab and filters the admin came from.
-  const backTo = `${listPath}${(location.state as { from?: string } | null)?.from ?? ""}`;
+  const backTo = fromAll ? from : `${listPath}${from}`;
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });
@@ -310,7 +313,7 @@ function RequestDetail({ id }: { id: ID }) {
     return a.id === me.agentId ? `${a.firstName} (you)` : a.firstName;
   };
   /** History line: "Linh", "Hoa · Brightway Ads" (on Ecomdy's side), or "Ecomdy team" (partners never see Ecomdy names). */
-  const urgencyActor = (agentId?: ID) => (agentId ? changedBy(agentId).replace(" (you)", "") : ESCALATION_OWNER);
+  const actorName = (agentId?: ID) => (agentId ? changedBy(agentId).replace(" (you)", "") : ESCALATION_OWNER);
   // Every request has an owner from the start (auto-assign). Only the team leader can Reassign, with a reason.
   const ownerInfo = mine ? ownerOf(c) : null;
   const allowed = can(c);
@@ -499,7 +502,16 @@ function RequestDetail({ id }: { id: ID }) {
                   if (item.event.kind === "urgency") {
                     return (
                       <p key={`e-${i}`} className={s.event} data-event="urgency">
-                        <span><span className="sr-only">Update: </span>{urgencyActor(item.event.agentId)} changed urgency from {urgencyLabel[item.event.from!]} to {urgencyLabel[item.event.to!]}, <time dateTime={item.at}>{dueDateText(item.at)}</time></span>
+                        <span><span className="sr-only">Update: </span>{actorName(item.event.agentId)} changed urgency from {urgencyLabel[item.event.from!]} to {urgencyLabel[item.event.to!]}, <time dateTime={item.at}>{dueDateText(item.at)}</time></span>
+                      </p>
+                    );
+                  }
+                  const re = item.event.reassign;
+                  // Who, from whom, to whom, why and when. The reason is the leader's own team's business: never shown to the other side.
+                  if (re && text) {
+                    return (
+                      <p key={`e-${i}`} className={s.event} data-event="reassign">
+                        <span><span className="sr-only">Update: </span>{actorName(re.byAgentId)} reassigned this{re.fromAgentId && ` from ${actorName(re.fromAgentId)}`} to {actorName(item.event.agentId)}{agents.find((a) => a.id === re.byAgentId)?.team === me.side && `: “${re.reason}”`}, <time dateTime={item.at}>{dueDateText(item.at)}</time></span>
                       </p>
                     );
                   }

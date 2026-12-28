@@ -1,6 +1,6 @@
 /**
  * Overview dashboard numbers. Every number comes from the same rows and rules as the lists it links to
- * (lib/requests + lib/stats), so the Overview always agrees with the Inbox and Escalated.
+ * (lib/requests + lib/stats), so the Overview always agrees with them.
  *
  * Privacy (Ecomdy): only Ecomdy's own Inbox requests and partner requests escalated to Ecomdy. Nothing else.
  * Chart = this week, Monday to Sunday, on the working clock (UTC+7): the real requests in the list, plus
@@ -10,7 +10,7 @@
 import { api } from "./adminApi";
 import type { ID } from "@shared/types";
 import { me } from "./me";
-import { inInbox, isEscalatedToEcomdy, toRow, type InboxRow } from "./requests";
+import { inCombined, inInbox, requestPath, toRow, type InboxRow } from "./requests";
 import { chartExtras } from "./requestInfo";
 import { inStat, lastWeekNote, solvedTimes, type StatId } from "./stats";
 import { appealsFor, runAutoEscalation, withLocal } from "./store";
@@ -18,7 +18,7 @@ import { endOfToday, startOfWeek } from "./time";
 import { urgencyRank } from "./urgencyRules";
 
 /** One row of "Needs attention". */
-export interface AttentionRow { row: InboxRow; partnerName: string | null }
+export interface AttentionRow { row: InboxRow; partnerName: string | null; href: string }
 
 /** At most this many rows in "Needs attention" ("See all" opens the full list in the same order). */
 const ATTENTION_MAX = 8;
@@ -26,7 +26,7 @@ const ATTENTION_MAX = 8;
 export interface OverviewData {
   /**
    * The stat cards under the banner (the Urgent card uses `urgentCount`). Urgency comes from the rules (message context), never from time,
-   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: escalated rows only, the Escalated page's (Solved included).
+   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: Inbox + Escalated together (Solved included).
    */
   cards: {
     waiting: number;
@@ -39,7 +39,7 @@ export interface OverviewData {
   };
   /**
    * Open requests by urgency first (Urgent → Normal → Low), then most late first inside each group (byAttention).
-   * At most 8. Ecomdy: open escalated requests.
+   * At most 8. Ecomdy: Inbox + Escalated.
    */
   attention: AttentionRow[];
   /**
@@ -150,51 +150,35 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   const weekRange = weekRangeText(now);
   const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && r.urgency === u).length;
 
-  const inboxConvs = conversations.filter((c) => inInbox(viewer, c));
-  const inboxRows = inboxConvs.map((c) => toRow(viewer, c, data));
+  // The same requests for EVERY number (cards, Needs attention, chart). Partner: its Inbox. Ecomdy: its Inbox + Escalated,
+  // the "All requests" list. Never any other partner request.
+  const convs = conversations.filter((c) => (viewer.side === "ecomdy" ? inCombined(viewer, c) : inInbox(viewer, c)));
+  const rows = convs.map((c) => toRow(viewer, c, data));
 
-  if (viewer.side === "partner") {
-    return {
-      cards: {
-        waiting: count(inboxRows, "waiting"),
-        mine: count(inboxRows, "mine"),
-        mineUrgent: mineUrgent(inboxRows),
-        solved: count(inboxRows, "solved"),
-        lastWeek: lastWeekNote(inboxRows, solved, now),
-      },
-      attention: openByUrgency(inboxRows).map((row) => ({ row, partnerName: null })),
-      urgentCount: openWith(inboxRows, "urgent"),
-      urgentMine: mineUrgent(inboxRows),
-      normalCount: openWith(inboxRows, "normal"),
-      // New = requests that reached the Inbox each day (created); Solved = the same solved times as "Solved this week".
-      days: thisWeek(inboxConvs.map((c) => c.createdAt), solvedOn(inboxRows), extras, now),
-      weekRange,
-    };
-  }
-
-  // Ecomdy: partner requests escalated to it, for EVERY number (cards, Needs attention, chart), so they match the
-  // Escalated page and the sidebar count: same rows, same rules. Never any other partner request.
-  const escConvs = conversations.filter(isEscalatedToEcomdy);
-  const escRows = escConvs.map((c) => toRow(viewer, c, data));
-  const partnerName = (id: ID | null) => partners.find((p) => p.id === id)?.name ?? "—";
+  // New = the day each request reached this side: created, or (Ecomdy) escalated to it.
+  const ecomdy = viewer.side === "ecomdy";
+  const partnerName = (id: ID | null) => (id === null ? "Ecomdy customer" : partners.find((p) => p.id === id)?.name ?? "Partner");
   return {
     cards: {
-      waiting: count(escRows, "waiting"),
-      mine: count(escRows, "mine"),
-      mineUrgent: mineUrgent(escRows),
-      solved: count(escRows, "solved"),
-      lastWeek: lastWeekNote(escRows, solved, now),
+      waiting: count(rows, "waiting"),
+      mine: count(rows, "mine"),
+      mineUrgent: mineUrgent(rows),
+      solved: count(rows, "solved"),
+      lastWeek: lastWeekNote(rows, solved, now),
     },
-    attention: openByUrgency(escRows).map((row) => ({
-      row, partnerName: partnerName(escConvs.find((c) => c.id === row.id)?.partnerId ?? null),
-    })),
-    urgentCount: openWith(escRows, "urgent"),
-    urgentMine: mineUrgent(escRows),
-    normalCount: openWith(escRows, "normal"),
-    // New = the day each request reached Ecomdy; Solved = the same solved times as "Solved this week" (Escalated's Solved tab).
-    days: thisWeek(escConvs.map((c) => c.escalation!.at), solvedOn(escRows), extras, now),
+    attention: openByUrgency(rows).map((row) => ({ row, ...about(row.id) })),
+    urgentCount: openWith(rows, "urgent"),
+    urgentMine: mineUrgent(rows),
+    normalCount: openWith(rows, "normal"),
+    // Solved = the same solved times as "Solved this week".
+    days: thisWeek(convs.map((c) => (ecomdy && c.partnerId !== null ? c.escalation!.at : c.createdAt)), solvedOn(rows), extras, now),
     weekRange,
   };
+
+  function about(id: ID): Omit<AttentionRow, "row"> {
+    const c = convs.find((x) => x.id === id)!;
+    return { partnerName: ecomdy ? partnerName(c.partnerId) : null, href: requestPath(viewer, c) };
+  }
 }
 
 /**

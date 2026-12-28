@@ -15,6 +15,7 @@ import { useCommands, useShortcuts } from "../lib/keys";
 import { isTeamLeader } from "../lib/owners";
 import { InlineLogo } from "../components/InlineLogo";
 import { me } from "../lib/me";
+import { pageName, usePageTitle } from "../lib/title";
 import { isAway, setAway } from "../lib/presence";
 import { hasUnsaved, isActiveMember, setUnsaved, teamWithLocal, unsavedPage } from "../lib/settings";
 import { isShownTo, requestPath, toRow, type InboxRow } from "../lib/requests";
@@ -78,6 +79,7 @@ const SWITCH = "switch:"; // + the person's id
  */
 export function Shell({ session, base, inbox, logo, nav, roleLabel }: ShellProps) {
   const { pathname } = useLocation();
+  usePageTitle(pageName(pathname));
   const navigate = useNavigate();
   /** null = still loading (grey placeholders), "failed" = no counts. */
   const [countData, setCountData] = useState<CountData | null | "failed">(null);

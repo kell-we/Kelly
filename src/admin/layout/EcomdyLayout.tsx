@@ -11,9 +11,10 @@ const under = (path: string) => (p: string) => p === path || p.startsWith(`${pat
 /** Ecomdy sidebar (sitemap v2). Every page is real; Chatbot knowledge and Settings reuse the partner pages. */
 const nav: NavItem[] = [
   // Overview first: signing in lands here (the Inbox keeps its address).
-  { to: `${B}/overview`, label: "Overview", icon: "overview", match: under(`${B}/overview`) },
+  // "All requests" (the list its numbers open) belongs to it.
+  { to: `${B}/overview`, label: "Overview", icon: "overview", match: (p) => under(`${B}/overview`)(p) || /\/requests\/?$/.test(p) },
   // Inbox stays active on request detail, which belongs to it. Count: your open ones (= the Mine tab; every request has an owner).
-  { to: B, label: "Inbox", icon: "inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests`), group: "Work",
+  { to: B, label: "Inbox", icon: "inbox", match: (p) => p === B || p === `${B}/` || p.startsWith(`${B}/requests/`) && p !== `${B}/requests/`, group: "Work",
     count: { of: (r, c) => inInbox(me, c) && inTab(r, "mine", me.agentId), words: "open for you" } },
   // Count: escalated partner requests not solved yet (same as the Escalated page's open rows).
   { to: `${B}/escalated`, label: "Escalated", icon: "escalated", match: under(`${B}/escalated`),

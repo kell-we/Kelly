@@ -28,6 +28,8 @@ type Ask = { cs: Conversation[]; to: ID };
 export interface RequestActions {
   pickUrgency: (cs: Conversation[], at: MenuAt) => void;
   pickOwner: (cs: Conversation[], at: MenuAt) => void;
+  /** The Reassign dialog straight away: new owner + reason. */
+  reassign: (c: Conversation) => void;
   solve: (cs: Conversation[], skipped?: number) => void;
   rowMenu: (c: Conversation, at: MenuAt, go: { open: () => void; preview?: () => void }) => void;
   /** The request whose menu or picker is open: its row stays highlighted, with its buttons showing. */
@@ -124,6 +126,7 @@ export function useRequestActions(team: Agent[], { onSolved, onChanged }: { onSo
   );
   return {
     pickUrgency, pickOwner, solve, busy, ui,
+    reassign: (c) => { if (can(c).reassign) setAsk({ cs: [c], to: "" }); },
     rowMenu: (c, at, go) => setMenu({ kind: "row", c, at, ...go }),
     closeMenu: () => setMenu(null),
     menuFor: !menu ? null : menu.kind === "row" ? menu.c.id : menu.cs.length === 1 ? menu.cs[0].id : null,

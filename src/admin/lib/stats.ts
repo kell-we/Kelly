@@ -7,7 +7,7 @@
  * - Solved this week: Solved since Monday 00:00. Solved time = the same one the chat's "Solved" divider uses.
  * - Avg first reply:  created → first real staff reply ("Ask for more info" questions don't count), in working hours.
  * - Urgent:           open (not Solved) and Urgent (from the urgency rules, not from time). Overview only.
- * - Waiting for customer: status Waiting (the clock is paused). Overview only.
+ * - Waiting for customer: a question went out and the customer hasn't answered (the clock is paused). Overview only.
  */
 import type { Appeal, Conversation, ID } from "@shared/types";
 import { chatEvents } from "./chatEvents";
@@ -44,7 +44,7 @@ export function inStat(row: InboxRow, stat: StatId, solved: Date | null, now: Da
     case "mine": return !row.done && row.ownerId === me.agentId;
     case "solved": return row.done && !!solved && solved >= startOfWeek(now);
     case "urgent": return !row.done && row.urgency === "urgent";
-    case "waiting": return row.status === "waiting";
+    case "waiting": return row.waiting;
   }
 }
 

@@ -25,8 +25,10 @@ export function AdminRoutes() {
       <Route path="ecomdy-login" element={<Navigate to="/admin" replace />} />
       {/* Ecomdy staff (sitemap v2). every page is real (the partner Chatbot knowledge and Settings are reused with Ecomdy's data). */}
       <Route path="ecomdy" element={<EcomdyLayout />}>
-        <Route index element={<Inbox />} />
+        <Route index element={<Inbox key="inbox" />} />
         <Route path="overview" element={<Overview />} />
+        {/* Inbox + Escalated in one list: what the Overview's numbers open. */}
+        <Route path="requests" element={<Inbox key="all" combined />} />
         <Route path="requests/:id" element={<RequestDetailRoute />} />
         <Route path="escalated" element={<Escalated />} />
         <Route path="escalated/:id" element={<RequestDetailRoute />} />

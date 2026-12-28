@@ -18,6 +18,7 @@ import logoMark from "../assets/ecomdy-logo.png";
 import illustration from "../assets/login-illustration.svg?raw";
 import larkIcon from "../assets/lark-icon.png";
 import { WorkButton } from "../components/WorkButton";
+import { usePageTitle } from "../lib/title";
 import s from "./Login.module.css";
 
 /**
@@ -37,6 +38,7 @@ import s from "./Login.module.css";
  * After signing in: the soft welcome (lib/welcome) with your side's logo.
  */
 export function SignIn() {
+  usePageTitle("Sign in");
   const session = useSession();
   const [params] = useSearchParams();
   const next = params.get("next");

@@ -19,6 +19,7 @@ import s from "./Properties.module.css";
 /**
  * Request page, top of the right column: Status, Urgency, Owner, Reply due (Decide by on appeals), each with an icon.
  * Urgency and Owner open the same pickers as the lists; the due date is worked out from the urgency, so it's read-only.
+ * The team leader also gets a Reassign link next to the owner (new owner + reason, straight away).
  * While the request is Waiting for customer and this side handles it: Remind me (lib/reminders), a personal nudge only.
  */
 export function Properties({ c, row, ra, due, mine }: {
@@ -33,9 +34,12 @@ export function Properties({ c, row, ra, due, mine }: {
           <Prop icon={icons.status} label="Status"><StatusPill status={row.status} note={row.accountNote} full /></Prop>
           <Prop icon={icons.urgency} label="Urgency"><UrgencyPick c={c} row={row} ra={ra} /></Prop>
           <Prop icon={icons.owner} label="Owner">
-            {allowed.urgency && !allowed.reassign
-              ? <span data-hint="Only the team leader can reassign"><OwnerPick c={c} row={row} ra={ra} /></span>
-              : <OwnerPick c={c} row={row} ra={ra} />}
+            <span className={s.owner}>
+              {allowed.urgency && !allowed.reassign
+                ? <span data-hint="Only the team leader can reassign"><OwnerPick c={c} row={row} ra={ra} /></span>
+                : <OwnerPick c={c} row={row} ra={ra} />}
+              {allowed.reassign && <button type="button" className={s.reassign} aria-haspopup="dialog" data-reassign onClick={() => ra.reassign(c)}>Reassign</button>}
+            </span>
           </Prop>
           <Prop icon={icons.due} label={c.appealId ? "Decide by" : "Reply due"}>
             <span data-hint="Set by the urgency. Read-only."><DueText {...due} /></span>

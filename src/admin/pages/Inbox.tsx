@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
-import type { Agent, Appeal, Conversation, ID, Product, ReplyTimeTarget } from "@shared/types";
+import type { Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
 import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
@@ -20,7 +20,7 @@ import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from "../lib/store";
 import {
-  ESCALATION_OWNER, WEBSITE_PRODUCT, inTab, isShownProduct, isSortId, isTabId, sortRows, sorts, statusLabel,
+  ESCALATION_OWNER, WEBSITE_PRODUCT, combinedTabs, ecomdySection, inCombined, inInbox, inTab, isShownProduct, isSortId, isTabId, requestPath, sortRows, sorts, statusLabel, statusOrder,
   statusesFor, tabsFor, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
 import { todayLabel } from "../lib/time";
@@ -51,6 +51,7 @@ interface Loaded {
   conversations: Conversation[];
   team: Agent[];
   products: Product[];
+  partners: Partner[];
   /** Products this side runs (the filter's options). Ecomdy: its own products + "Website". */
   myProductIds: ID[];
   targets: ReplyTimeTarget[];
@@ -70,7 +71,11 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
 /** The chatbot knowledge dot: true when the chatbot has an answer (lib/requestInfo). Unknown (e.g. a new request) = no. */
 const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
 
-export function Inbox() {
+/**
+ * `combined` (Ecomdy only, /admin/ecomdy/requests): "All requests", the Inbox and Escalated in one list, opened from the
+ * Overview, whose numbers count both. Each row says which list it's in and opens there.
+ */
+export function Inbox({ combined = false }: { combined?: boolean }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -78,8 +83,11 @@ export function Inbox() {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
 
-  const tabs = tabsFor(me);
-  const tab: TabId = isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "mine";
+  const statParam = params.get("stat");
+  const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
+  const tabs = combined ? combinedTabs : tabsFor(me);
+  const tab: TabId = combined ? (stat === "solved" || (!stat && params.get("tab") === "solved") ? "solved" : "open")
+    : isTabId(params.get("tab"), me) ? (params.get("tab") as TabId) : "mine";
   // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
   const tabsRef = useTabIndicator(tab, state, params.toString());
   const isEcomdy = me.side === "ecomdy";
@@ -89,8 +97,6 @@ export function Inbox() {
   const statusParam = params.get("status") ?? "";
   const ownerParam = params.get("owner") ?? "";
   const productParam = params.get("product") ?? "";
-  const statParam = params.get("stat");
-  const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
   // Entrance on first load (lib/motion); later tab / filter / sort / search changes only crossfade the list.
@@ -113,7 +119,7 @@ export function Inbox() {
         ? partners.find((p) => p.id === partnerId)?.productIds ?? []
         : [...products.filter((p) => !partners.some((pt) => pt.productIds.includes(p.id))).map((p) => p.id), WEBSITE_PRODUCT.id];
       const appeals = await appealsFor(conversations);
-      return { kind: "ready", data: { conversations, team, products, myProductIds, targets, appeals } };
+      return { kind: "ready", data: { conversations, team, products, partners, myProductIds, targets, appeals } };
     } catch (e) {
       return { kind: "error", message: errorText(e) };
     }
@@ -145,6 +151,17 @@ export function Inbox() {
     setNotice(null);
   }
 
+  /** All requests: switching tab drops a card filter that belongs to the other tab (like Escalated). */
+  function pickTab(id: TabId) {
+    if (!combined) { setParam("tab", id); return; }
+    const next = new URLSearchParams(params);
+    if (id === "solved") next.set("tab", id); else next.delete("tab");
+    if (stat && (stat === "solved") !== (id === "solved")) next.delete("stat");
+    next.delete("page");
+    setParams(next, { replace: true });
+    setNotice(null);
+  }
+
   function clearFilters() {
     const next = new URLSearchParams(params);
     ["product", "status", "owner", "page", "stat"].forEach((k) => next.delete(k));
@@ -157,7 +174,7 @@ export function Inbox() {
     if (!step) return;
     e.preventDefault();
     const next = tabs[(index + step + tabs.length) % tabs.length];
-    setParam("tab", next.id);
+    pickTab(next.id);
     tabRefs.current[next.id]?.focus();
   }
 
@@ -165,13 +182,22 @@ export function Inbox() {
     // Links and buttons inside the row do their own thing.
     if (!inControl(e)) open(id);
   }
-  const open = (id: ID) => navigate(`${base}/requests/${id}`, { state: { from: backSearch } });
+  const hrefFor = (id: ID) => { const c = byId.get(id); return c ? requestPath(me, c) : `${base}/requests/${id}`; };
+  const open = (id: ID) => navigate(hrefFor(id), { state: { from: backSearch } });
 
   // ---------- Derived data (only when loaded) ----------
   const data = state.kind === "ready" ? state.data : null;
-  const shownProducts = data ? [...data.products, WEBSITE_PRODUCT].filter((p) => data.myProductIds.includes(p.id) && isShownProduct(p)) : [];
+  const conversations = data ? data.conversations.map(withLocal) : [];
+  const allRows = data ? toRows(me, conversations, data, combined ? inCombined : inInbox) : [];
+  // All requests: the products in the list. Two of them can be called "Billing", so a partner's product says whose it is.
+  const shownProducts = !data ? [] : [...data.products, WEBSITE_PRODUCT]
+    .filter((p) => isShownProduct(p) && (combined ? allRows.some((r) => r.productKey === p.id) : data.myProductIds.includes(p.id)))
+    .map((p) => {
+      const partner = combined && data.products.filter((x) => x.name === p.name).length > 1 && data.partners.find((x) => x.productIds.includes(p.id));
+      return partner ? { ...p, name: `${p.name} · ${partner.name}` } : p;
+    });
   const productId = shownProducts.some((p) => p.id === productParam) ? productParam : "";
-  const statuses = statusesFor(me);
+  const statuses = combined ? statusOrder.filter((st) => st === "escalated" || statusesFor(me).includes(st)) : statusesFor(me);
   const status = statuses.some((st) => st === statusParam) ? statusParam : "";
   // Invited (not joined yet) and removed teammates can't own requests, so they aren't owner choices.
   const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
@@ -186,12 +212,11 @@ export function Inbox() {
   const owner = ownerOptions.some((o) => o.value === ownerParam) ? ownerParam : "";
   const filtersOn = Boolean(productId || status || owner || stat);
 
-  const conversations = data ? data.conversations.map(withLocal) : [];
-  const allRows = data ? toRows(me, conversations, data) : [];
   const solved = data ? solvedTimes(conversations, data.appeals) : new Map<ID, Date | null>();
   const now = new Date();
   // Request detail's "← Inbox" comes back to this same tab and filters.
-  const backSearch = params.toString() ? `?${params}` : "";
+  // (All requests has no list of its own on Request detail, so it gives its whole address.)
+  const backSearch = `${combined ? `${base}/requests` : ""}${params.toString() ? `?${params}` : ""}`;
   // Counts on the tabs follow the same filters as the table, so they always match the rows.
   const dropdownFiltered = allRows.filter((r) =>
     (!productId || r.productKey === productId) &&
@@ -229,7 +254,7 @@ export function Inbox() {
     <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={s.header}>
         <div className={`${s.titleBlock} enter-title`}>
-          <h1>{isEcomdy ? "Ecomdy Inbox" : "Inbox"}</h1>
+          <h1>{combined ? "All requests" : isEcomdy ? "Ecomdy Inbox" : "Inbox"}</h1>
           <p className={s.subtitle}>
             {data && `${openCount} open ${openCount === 1 ? "request" : "requests"} · `}{todayLabel()}
           </p>
@@ -262,7 +287,7 @@ export function Inbox() {
             aria-controls="inbox-panel"
             tabIndex={tab === t.id ? 0 : -1}
             className={s.tab}
-            onClick={() => setParam("tab", t.id)}
+            onClick={() => pickTab(t.id)}
             onKeyDown={(e) => onTabKey(e, i)}
           >
             {t.label}
@@ -293,13 +318,13 @@ export function Inbox() {
             team={data.team}
             appeals={data.appeals}
             now={now}
-            hrefFor={(id) => `${base}/requests/${id}`}
+            hrefFor={hrefFor}
             backSearch={backSearch}
             notify={(text) => setNotice({ kind: "ok", text })}
             onRowMenu={(c, at) => ra.rowMenu(c, at, { open: () => open(c.id) })}
             empty={emptyNode}
-            titleDot={(r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
-            metaAfter={(r) => <UrgencyPill urgency={r.urgency} dot />}
+            titleDot={combined ? undefined : (r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
+            metaAfter={(r) => <>{combined && <ListTag c={r.conversation} />}<UrgencyPill urgency={r.urgency} dot /></>}
           />
           </div>
         )}
@@ -327,7 +352,8 @@ export function Inbox() {
                     onGo={() => open(r.id)}
                     now={now}
                     backSearch={backSearch}
-                    base={base}
+                    href={hrefFor(r.id)}
+                    combined={combined}
                     onOpen={(e) => openRow(e, r.id)}
                   />
                 ))}
@@ -355,10 +381,10 @@ export function Inbox() {
         )}
 
         {/* What the dot before each title means (Table and Split). */}
-        {data && rows.length > 0 && <KnowledgeLegend />}
+        {data && rows.length > 0 && !combined && <KnowledgeLegend />}
 
         {/* 🔒 note: one line under the table, like Escalated, Appeals and Common issues (table.css). */}
-        {isEcomdy && (
+        {isEcomdy && !combined && (
           <p className="admin-table-note">
             <LockIcon />Partner requests only show here when they're escalated.
             <Link to={`${base}/escalated`} className={s.privacyLink}>Go to Escalated →</Link>
@@ -369,12 +395,15 @@ export function Inbox() {
       <BulkBar bulk={bulk} ra={ra} />
       {data && previewRow && (
         <PreviewPanel c={byId.get(previewRow.id)!} row={previewRow} team={data.team} ra={ra} from={backSearch}
-          href={`${base}/requests/${previewRow.id}`} onClose={() => setPreviewId(null)} />
+          href={hrefFor(previewRow.id)} onClose={() => setPreviewId(null)} />
       )}
       {ra.ui}
     </main>
   );
 }
+
+/** All requests: which list the row is in. */
+const ListTag = ({ c }: { c: Conversation }) => <span className={s.listTag} data-list-tag>{ecomdySection(c) === "escalated" ? "Escalated" : "Inbox"}</span>;
 
 function Head({ bulk }: { bulk?: Bulk }) {
   return (
@@ -394,9 +423,9 @@ function Head({ bulk }: { bulk?: Bulk }) {
   );
 }
 
-function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, base, onOpen }: {
+function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, href, combined, onOpen }: {
   row: InboxRow; c: Conversation; ra: RequestActions; bulk: Bulk; previewed: boolean; onPreview: () => void; onGo: () => void;
-  now: Date; backSearch: string; base: string; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+  now: Date; backSearch: string; href: string; combined: boolean; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   return (
     <tr className={["admin-table-row", s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}
@@ -405,8 +434,8 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, ba
       {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
       <td className={s.urgencyCell}><UrgencyPick c={c} row={row} ra={ra} /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
-      <RequestCell to={`${base}/requests/${row.id}`} from={backSearch} title={row.title} meta={<span className={s.metaLine}>#{row.id}</span>}
-        dot={<KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
+      <RequestCell to={href} from={backSearch} title={row.title} meta={<span className={s.metaLine}>#{row.id}{combined && <ListTag c={c} />}</span>}
+        dot={combined ? undefined : <KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
       <DueCell row={row} now={now} />
       <EmailCell email={row.email} verified={row.emailVerified} />

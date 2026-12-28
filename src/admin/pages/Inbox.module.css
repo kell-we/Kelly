@@ -332,6 +332,8 @@
 
 /* #id (Inbox), then the urgency pill (Escalated). */
 .metaLine { display: inline-flex; align-items: center; gap: 6px; }
+/* All requests: "Inbox" / "Escalated" after the number. */
+.listTag { padding: 0 6px; border-radius: 4px; background: #f3f4f6; color: #4b5563; font-size: 11px; font-weight: 500; line-height: 16px; white-space: nowrap; }
 
 /* "⚠ not found" under the email: a 20px line of its own (no extra top gap), so the row stays 56px like the rest. */
 .listPage .table .tagMissing { display: block; width: fit-content; max-width: 100%; margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

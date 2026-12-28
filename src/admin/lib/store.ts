@@ -303,7 +303,7 @@ export const requests = {
     const at = new Date().toISOString();
     const before = ownerOf(c);
     setOwner(c.id, { agentId, assignedBy: "team leader", reassign: { byAgentId: me.agentId, reason: reason.trim(), at } });
-    const unlog = logEvent(c.id, { kind: "assigned", at, agentId });
+    const unlog = logEvent(c.id, { kind: "assigned", at, agentId, reassign: { byAgentId: me.agentId, reason: reason.trim(), fromAgentId: before.agentId, before } });
     const untrack = track("assigned", c, agentId);
     changed();
     return { undo: () => { setOwner(c.id, before); unlog(); untrack(); changed(); } };

@@ -1,6 +1,7 @@
 /**
  * Events shown as centred dividers in the Request detail chat: "Passed to the team", "Appeal sent",
  * "Assigned to Hoa", "Escalated to Ecomdy", "Sent back to partner", "Solved", and every urgency change
+ * and every reassign with its reason
  * ("Linh changed urgency from Normal to Urgent, 28 Dec, 11:50 AM"). Admin only: the customer's chat never reads these.
  *
  * The api keeps no event history, so:
@@ -12,7 +13,7 @@
  */
 import type { Appeal, Conversation, ID, InternalNote } from "@shared/types";
 import { handoverAt } from "./adminApi";
-import { ownerOf } from "./owners";
+import { ownerOf, type Owner } from "./owners";
 import type { Urgency } from "./urgencyRules";
 
 export type ChatEventKind = "passed" | "appeal_sent" | "assigned" | "escalated" | "sent_back" | "solved" | "urgency";
@@ -24,6 +25,8 @@ export interface ChatEvent {
   agentId?: ID;
   /** Only for "assigned": picked by the auto-assign rule ("Auto-assigned to Hoa"). */
   auto?: boolean;
+  /** Only for "assigned" by the team leader: who did it, from whom, and why. */
+  reassign?: { byAgentId: ID; reason: string; fromAgentId?: ID; /** The owner before it, so an earlier reassign keeps its line. */ before?: Owner };
   /** Only for "urgency". */
   from?: Urgency;
   to?: Urgency;
@@ -59,8 +62,12 @@ export function chatEvents(c: Conversation, _notes: InternalNote[], appeal: Appe
     const handover = events.find((e) => e.kind === "passed" || e.kind === "appeal_sent")?.at ?? c.createdAt;
     // One second after the step it follows, so "Passed to the team" / "Escalated" show first.
     const at = o.reassign?.at ?? new Date(Date.parse(c.escalation ? c.escalation.at : handover) + 1000).toISOString();
-    events.push({ kind: "assigned", at, agentId: o.agentId, auto: o.assignedBy === "auto" });
+    events.push({ kind: "assigned", at, agentId: o.agentId, auto: o.assignedBy === "auto", reassign: o.reassign });
   }
+
+  // This session reassigned it: the reassign from before that stays in the history.
+  const before = log.find((e) => e.kind === "assigned")?.reassign?.before;
+  if (before?.reassign) events.push({ kind: "assigned", at: before.reassign.at, agentId: before.agentId, reassign: before.reassign });
 
   // The latest escalation step (the api keeps only that one). Skipped if this session already logged it.
   if (c.escalation) {

@@ -21,6 +21,10 @@
 }
 .remind:hover { background: var(--color-main-light); }
 .remind:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.owner { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); }
+.reassign { padding: 2px 0; border: 0; border-radius: 4px; background: none; color: var(--color-main); font: 600 var(--admin-small) / 18px var(--font-body); cursor: pointer; }
+.reassign:hover { text-decoration: underline; }
+.reassign:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .date { box-sizing: border-box; width: 100%; height: 40px; padding: 0 var(--space-3); border: 1px solid var(--color-control-border); border-radius: var(--radius); font: 400 var(--admin-body) / 20px var(--font-body); }
 .date:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
 .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
