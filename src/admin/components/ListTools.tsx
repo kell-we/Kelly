@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 import type { Conversation, ID } from "@shared/types";
 import { can } from "../lib/actions";
 import { KEYS, mouseIsLatest, useShortcuts } from "../lib/keys";
-import type { SolvePhase } from "../lib/solving";
 import { requestStatus, type InboxRow } from "../lib/requests";
+import { EdgeLight } from "./EdgeLight";
 import { icons } from "./icons";
 import { themeRoot } from "./Menu";
 import { OwnerName } from "./OwnerName";
@@ -60,7 +60,7 @@ export function RowActions({ c, ra, onOpen, onPreview }: { c: Conversation; ra: 
           <button type="button" className={`${s.iconBtn} ${s.solveBtn}`} aria-label={phase ? `${phase === "saving" ? "Solving" : "Solved"} #${c.id}` : `Solve #${c.id}${off ? `. ${off}` : ""}`}
             data-hint={phase ? undefined : off || "Solve"} data-hint-key={off || phase ? undefined : KEYS.solve}
             aria-disabled={off || phase ? true : undefined}
-            onClick={() => { if (!off && !phase) ra.solve([c]); }}>{icons.solve}{phase && <SolveTick phase={phase} />}</button>
+            onClick={() => { if (!off && !phase) ra.solve([c]); }}>{icons.solve}{phase === "saving" ? <EdgeLight round /> : phase && <SolveTick />}</button>
         )}
         <button type="button" className={s.iconBtn} aria-label={`Preview #${c.id}`} data-hint="Preview" data-hint-key={KEYS.preview} onClick={onPreview}>{icons.preview}</button>
         <button type="button" className={`${s.iconBtn} ${s.more}`} aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen}
@@ -71,12 +71,12 @@ export function RowActions({ c, ra, onOpen, onPreview }: { c: Conversation; ra: 
   );
 }
 
-/** Over the tick button while its request is being solved: a ring, then a green circle with a white tick (lib/solving). */
-function SolveTick({ phase }: { phase: SolvePhase }) {
+/** Over the tick button while its request is being solved: first the light (EdgeLight), then this green circle with a white tick (lib/solving). */
+function SolveTick() {
   return (
-    <svg className={`${s.tick} ${phase === "saving" ? s.ring : s.solved}`} viewBox="0 0 28 28" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className={`${s.tick} ${s.solved}`} viewBox="0 0 28 28" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="14" cy="14" r="12.5" pathLength={1} />
-      {phase !== "saving" && <path d="m8.5 14.6 3.7 3.7 7.3-8" pathLength={1} />}
+      <path d="m8.5 14.6 3.7 3.7 7.3-8" pathLength={1} />
     </svg>
   );
 }

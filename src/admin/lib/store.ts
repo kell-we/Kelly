@@ -39,7 +39,7 @@ import { isQuestion, markQuestion } from "./questions";
  * updatedAt: if anything happens after it (e.g. the customer reopens it), the api's status wins again.
  */
 const local = new Map<ID, { status: Conversation["status"]; at: string }>();
-/** Solved and saved, but the row is still playing its solve animation (lib/solving): screens show the old status until it ends. */
+/** Saved, but the button or row is still playing its animation (lib/work, lib/solving): screens show the request as it was until it ends. */
 const onShow = new Set<ID>();
 export function holdStatus(ids: ID[]) { ids.forEach((id) => onShow.add(id)); }
 export function releaseStatus(ids: ID[]) { ids.forEach((id) => onShow.delete(id)); changed(); }
@@ -63,7 +63,7 @@ export function useRequestsVersion(): number {
 /** The request as every admin screen should see it (api data + local status changes). */
 export function withLocal(c: Conversation): Conversation {
   const h = held.get(c.id);
-  if (h) {
+  if (h && !onShow.has(c.id)) {
     if (c.messages.some((m) => m.id === h.message.id)) return c; // already applied
     return { ...c, messages: [...c.messages, h.message], status: h.solve ? "solved" : "team_replied", updatedAt: h.message.sentAt };
   }
@@ -327,7 +327,7 @@ export const requests = {
     return {
       c: withLocal(current),
       send: () => sendHeld(c.id),
-      onSending: (fn) => { h.onSending = fn; },
+      onSending: (fn) => { if (h.sending) fn(); else h.onSending = fn; }, // already going out: at once
       undo: () => {
         if (held.get(c.id) !== h || h.sending) return; // it has already gone
         held.delete(c.id);

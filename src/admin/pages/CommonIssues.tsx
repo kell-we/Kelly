@@ -187,9 +187,10 @@ export function CommonIssues() {
         start={writing ? { question: writing.question, issueType: writing.issueType } : undefined}
         products={[]}
         onClose={() => setWriting(null)}
-        onSave={async (values) => {
+        onSave={async (values, saved) => {
           // Ecomdy's OWN Chatbot knowledge (not a technical answer): partners never see it. All products.
           const b = await library.createAnswer(me, { ...values, productId: null, fromCommonIssues: true });
+          await saved();
           setWriting(null);
           setNotice({ answerId: b.id });
         }}

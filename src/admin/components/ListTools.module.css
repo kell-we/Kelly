@@ -51,28 +51,17 @@ tr:is(:hover, :focus-visible, :has(:focus-visible), [data-menu]) > .actionsCell 
 
 /*
  * Solving (tr[data-solve], steps and times: lib/solving). The tick button stays visible, also when the mouse leaves:
- * a ring draws around it, it turns green with a white tick, then the row fades and closes.
+ * a light runs around it (EdgeLight), it turns green with a white tick, then the row fades and closes.
  */
 .solveBtn { position: relative; }
 tr[data-solve] > .actionsCell .actions .solveBtn { display: grid; opacity: 1; background: none; color: #15803d; cursor: default; }
 tr[data-solve] > .actionsCell .chevron { opacity: 0; }
 .tick { position: absolute; inset: 0; width: 28px; height: 28px; }
-.ring { animation: solve-spin 800ms linear 400ms infinite; }
-.ring circle {
-  stroke: #15803d;
-  stroke-width: 2;
-  stroke-dasharray: 1;
-  transform: rotate(-90deg);
-  transform-origin: center;
-  animation: solve-draw 400ms ease-in-out backwards, solve-gap 200ms ease-out 400ms forwards;
-}
 .solveBtn:has(.solved) > :first-child { opacity: 0; } /* the grey tick, under the green one */
 .solved circle { fill: #15803d; stroke: #15803d; stroke-width: 2; transform-origin: center; animation: solve-fill 200ms var(--ease-out) backwards; }
-.solved path { stroke: #ffffff; stroke-width: 2.5; stroke-dasharray: 1; animation: solve-draw 200ms ease-out backwards; }
+.solved path { stroke: #ffffff; stroke-width: 2.5; stroke-dasharray: 1; animation: solve-draw 120ms ease-out backwards; }
 @keyframes solve-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes solve-gap { to { stroke-dashoffset: 0.3; } }
-@keyframes solve-spin { to { transform: rotate(360deg); } }
-@keyframes solve-fill { from { opacity: 0; transform: scale(0.8); } }
+@keyframes solve-fill { from { transform: scale(0.7); } } /* never see-through: the tick must not blink away */
 tr[data-solve="fading"] > td { animation: solve-fade 140ms var(--ease-out) forwards; }
 /* The content is see-through by now, so it can go, and the empty row closes (--row-h: its height, set by lib/actions). */
 tr[data-solve="closing"] > td { animation: solve-close 220ms var(--ease-out) both; }

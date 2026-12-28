@@ -4,6 +4,7 @@ import type { BotAnswer, ID, IssueType, Product } from "@shared/types";
 import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
 import type { AnswerInput } from "../lib/library";
+import { useWork } from "../lib/work";
 import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
@@ -25,7 +26,8 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
   /** Products the team runs (the dropdown's options). */
   products: Product[];
   onClose: () => void;
-  onSave: (values: AnswerInput) => Promise<void>;
+  /** `saved` (lib/work, kind "common"): await it after saving, before closing, so the button can say "Added" first. */
+  onSave: (values: AnswerInput, saved: () => Promise<void>) => Promise<void>;
 }) {
   const [question, setQuestion] = useState("");
   const [also, setAlso] = useState("");
@@ -33,6 +35,7 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
   const [productId, setProductId] = useState("");
   const [active, setActive] = useState(true);
   const [busy, setBusy] = useState(false);
+  const work = useWork();
   const [error, setError] = useState<{ field: "question" | "answer" | null; text: string } | null>(null);
   const id = useId();
 
@@ -53,14 +56,14 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
     setBusy(true);
     setError(null);
     try {
-      await onSave({
+      await work.run((saved) => onSave({
         question: question.trim(),
         alsoMatches: also.split(",").map((x) => x.trim()).filter(Boolean),
         answer: text.trim(),
         productId: productId || null,
         issueType: answer?.issueType ?? start?.issueType ?? null,
         active,
-      });
+      }, saved));
     } catch (e) {
       setError({ field: null, text: errorText(e) });
     } finally {
@@ -81,7 +84,7 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>{editing ? "Save changes" : technical && !common ? "Add technical answer" : "Add answer"}</WorkButton>
+          <WorkButton loading={busy} phase={common ? work.phase : undefined} loadingLabel={common ? "Adding…" : "Saving…"} doneLabel="Added" onClick={save}>{editing ? "Save changes" : technical && !common ? "Add technical answer" : "Add answer"}</WorkButton>
         </>
       }
     >

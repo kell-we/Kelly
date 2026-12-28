@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedReply } from "@shared/types";
+import { useWork } from "../lib/work";
 import { WorkButton } from "./WorkButton";
 import s from "./ReplyBox.module.css";
 
@@ -11,7 +12,8 @@ interface ReplyBoxProps {
   /** Why replying is off, shown above the box. */
   noReplyReason?: string;
   savedReplies: SavedReply[];
-  onReply: (text: string) => Promise<void>;
+  /** `saved` (lib/work): await it between saving and showing the result, so the button can say "Sent" first. */
+  onReply: (text: string, saved: () => Promise<void>) => Promise<void>;
   onAskForInfo: (text: string) => Promise<void>;
   onNote: (text: string) => Promise<void>;
   /** "secondary" when another button is this screen's primary (e.g. Unblock on an appeal). Default "primary". */
@@ -29,7 +31,7 @@ interface ReplyBoxProps {
    */
   showAsk?: boolean;
   /** Every request that can be solved: a second button, "Send & solve". */
-  onReplyAndSolve?: (text: string) => Promise<void>;
+  onReplyAndSolve?: (text: string, saved: () => Promise<void>) => Promise<void>;
   /** Text to put back in the box (an undone reply). A new `n` = put it back again. */
   draft?: { text: string; n: number } | null;
   /** Small grey line left of the buttons, e.g. "Customer sees: Support team (your name stays hidden)". */
@@ -56,6 +58,7 @@ export function ReplyBox({
   const mode: Mode = canReply ? chosenMode : "note";
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"send" | "ask" | "solve" | null>(null);
+  const work = useWork();
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
@@ -106,6 +109,7 @@ export function ReplyBox({
   }
 
   async function run(kind: "send" | "ask" | "solve") {
+    if (busy) return;
     const value = text.trim();
     if (!value || (mode === "reply" && value.startsWith("/") && slash !== null)) {
       setError(kind === "ask" ? "Write your question in the box first." : mode === "reply" ? "Write a reply first." : "Write a note first.");
@@ -115,9 +119,9 @@ export function ReplyBox({
     setError(null);
     try {
       setBusy(kind);
-      if (kind === "solve") await onReplyAndSolve?.(value);
+      if (kind === "solve") await work.run((saved) => onReplyAndSolve!(value, saved));
       else if (kind === "ask") await onAskForInfo(value);
-      else if (mode === "reply") await onReply(value);
+      else if (mode === "reply") await work.run((saved) => onReply(value, saved));
       else await onNote(value);
       setText("");
     } catch (e) {
@@ -209,11 +213,11 @@ export function ReplyBox({
             </WorkButton>
           )}
           {mode === "reply" && onReplyAndSolve && (
-            <WorkButton variant="secondary" loading={busy === "solve"} loadingLabel="Sending…" disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
+            <WorkButton variant="secondary" phase={busy === "solve" ? work.phase : null} loadingLabel="Sending…" doneLabel="Sent" disabled={busy !== null && busy !== "solve"} onClick={() => run("solve")}>
               Send &amp; solve
             </WorkButton>
           )}
-          <WorkButton variant={sendVariant} loading={busy === "send"} loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy !== null && busy !== "send"} onClick={() => run("send")}>
+          <WorkButton variant={sendVariant} loading={busy === "send"} phase={mode === "reply" ? (busy === "send" ? work.phase : null) : undefined} doneLabel="Sent" loadingLabel={mode === "reply" ? "Sending…" : "Adding…"} disabled={busy !== null && busy !== "send"} onClick={() => run("send")}>
             {mode === "reply" ? sendLabel : "Add note"}
           </WorkButton>
         </div>

@@ -1,0 +1,39 @@
+/* The light around a working button (components/EdgeLight). 3px thick, 2px outside the edge. */
+.edge {
+  position: absolute;
+  inset: -6px; /* the button's 1px border + 2px gap + 3px line */
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  overflow: visible;
+  pointer-events: none;
+  --bright: var(--color-main);
+}
+/* The main colour (each partner's own), turned up so it reads as light. */
+@supports (color: oklch(from red l c h)) {
+  .edge { --bright: oklch(from var(--color-main) 0.6 max(c, 0.24) h); }
+}
+.edge rect {
+  x: 1.5px;
+  y: 1.5px;
+  width: calc(100% - 3px);
+  height: calc(100% - 3px);
+  rx: 11.5px; /* the button's 8px corners + 3.5px */
+  fill: none;
+  stroke: var(--bright);
+  stroke-width: 3px;
+}
+.edge .track { opacity: 0.14; }
+.edge .tail { opacity: 0.17; animation: edge-run 800ms linear infinite; }
+.edge .front { animation: edge-run 800ms linear infinite; filter: drop-shadow(0 0 4px var(--bright)); }
+/* The end of each dash is the front: it starts at 0 and goes once round. */
+@keyframes edge-run {
+  from { stroke-dashoffset: calc(var(--len) * 1px); }
+  to { stroke-dashoffset: calc((var(--len) - 100) * 1px); }
+}
+
+/* Around the round tick on a list row (28px, no border). */
+.round { inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); }
+.round rect { rx: 50%; }
+
+/* Reduced motion: no light. The button's word says it's working. */
+@media (prefers-reduced-motion: reduce) { .edge { display: none; } }

@@ -16,6 +16,10 @@
 
 /* Working: the button keeps its own colour and its size. */
 .work.work[aria-busy="true"] { opacity: 1; cursor: progress; }
+/* The edge light sits outside the button, so nothing may cut it off (.light does, but it's off while working). */
+.work { position: relative; }
+.work.work.work[data-work] { overflow: visible; transition: none; }
+.work.work.work[data-work="done"] { background: #15803d; border-color: #15803d; color: #ffffff; }
 .stack { display: inline-grid; place-items: center; }
 .stack > * { grid-area: 1 / 1; }
 .hidden { visibility: hidden; } /* keeps its width; screen readers skip it */

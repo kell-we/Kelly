@@ -34,6 +34,7 @@ import {
 } from "../lib/requests";
 import { AUTO_LATE_NOTE, hasRealReply, lastRealReply, requests, runAutoEscalation, takeDraft, useRequestsVersion, wasOnHold, withLocal } from "../lib/store";
 import { prefersReducedMotion, useEntrance } from "../lib/motion";
+import { useWork, type WorkPhase } from "../lib/work";
 import { useToast } from "../components/Toasts";
 import s from "./RequestDetail.module.css";
 
@@ -413,8 +414,9 @@ function RequestDetail({ id }: { id: ID }) {
             )}
             {canSolve && (
               <SolveButton
+                id={c.id}
                 disabled={!staffReplied}
-                loading={ra.busy.has(c.id)}
+                phase={ra.busy.has(c.id) ? (ra.busy.get(c.id) === "saving" ? "busy" : "done") : null}
                 onSolve={() => ra.solve([c])}
               />
             )}
@@ -494,7 +496,7 @@ function RequestDetail({ id }: { id: ID }) {
             {/* Messages scroll inside the card (height: useChatPanel), so the composer below never covers one. */}
             <div ref={chatScrollRef} className={s.chatScroll} tabIndex={0} aria-label="Chat messages, scrollable">
             <ChatLog label="Chat with the customer">
-              {timeline(c.messages, notes, chatEvents(c, notes, appeal, solved)).map((item, i, all) => {
+              {timeline(c.messages, notes, chatEvents(c, notes, appeal, solved).filter((e) => e.kind !== "solved" || !ra.busy.has(c.id))).map((item, i, all) => {
                 const when = chatTime(item.at, all[i - 1]?.at);
                 if (item.kind === "event") {
                   const text = eventText(item.event, (id) =>
@@ -563,8 +565,8 @@ function RequestDetail({ id }: { id: ID }) {
               sendLabel="Send reply"
               replyHint={`Sends to ${to}${canSolve ? ". Send reply keeps the request open." : ""}`}
               draft={draft}
-              onReply={(text) => sendReply(c, text, false, to)}
-              onReplyAndSolve={canSolve ? async (text) => { await sendReply(c, text, true, to); setBotOffer(true); } : undefined}
+              onReply={(text, saved) => sendReply(c, text, false, to, saved)}
+              onReplyAndSolve={canSolve ? async (text, saved) => { await sendReply(c, text, true, to, saved); setBotOffer(true); } : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
               onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
             />
@@ -700,9 +702,10 @@ function RequestDetail({ id }: { id: ID }) {
         question={firstCustomerMessage(c) || requestTitle(c)}
         answer={lastStaffReply}
         onClose={() => setBotOpen(false)}
-        onAdd={async ({ question, answer }) => {
+        onAdd={async ({ question, answer }, saved) => {
           // Shows in Chatbot knowledge (type: Chatbot answers) as "From request #c-…".
           await library.createAnswer(me, { question, alsoMatches: [], answer, issueType: c.issueType, productId: c.productId, fromConversationId: c.id });
+          await saved();
           addActivity(activityFrom(me, "added_to_chatbot", c));
           setBotOpen(false);
           setBotOffer(false);
@@ -944,11 +947,11 @@ function Banner({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Solve is off until someone has replied to the customer; the hint says why. */
-function SolveButton({ disabled, loading, onSolve }: { disabled: boolean; loading: boolean; onSolve: () => void }) {
+function SolveButton({ id, disabled, phase, onSolve }: { id: ID; disabled: boolean; phase: WorkPhase | null; onSolve: () => void }) {
   const hintId = useId();
   return (
     <span className={s.solve}>
-      <WorkButton variant="secondary" disabled={disabled} loading={loading} loadingLabel="Solving…" onClick={onSolve} data-hint={disabled ? undefined : "Solve"} data-hint-key={KEYS.solve}
+      <WorkButton variant="secondary" disabled={disabled} phase={phase} loadingLabel="Solving…" doneLabel="Solved" data-solve-button={id} onClick={onSolve} data-hint={disabled ? undefined : "Solve"} data-hint-key={KEYS.solve}
         aria-describedby={disabled ? hintId : undefined}>
         Solve
       </WorkButton>
@@ -1104,11 +1107,11 @@ function EscalateModal({ open, onClose, onEscalate }: { open: boolean; onClose: 
  */
 function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
   open: boolean; question: string; answer: string; onClose: () => void;
-  onAdd: (values: { question: string; answer: string }) => Promise<void>;
+  onAdd: (values: { question: string; answer: string }, saved: () => Promise<void>) => Promise<void>;
 }) {
   const [q, setQ] = useState(question);
   const [a, setA] = useState(answer);
-  const [busy, setBusy] = useState(false);
+  const work = useWork();
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
@@ -1123,9 +1126,8 @@ function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
   async function add() {
     if (!q.trim()) { setError("Add the question customers ask."); return; }
     if (!a.trim()) { setError("Write the answer the chatbot should give."); return; }
-    setBusy(true);
     setError(null);
-    try { await onAdd({ question: q.trim(), answer: a.trim() }); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    try { await work.run((saved) => onAdd({ question: q.trim(), answer: a.trim() }, saved)); } catch (e) { setError(errorText(e)); }
   }
 
   return (
@@ -1136,7 +1138,7 @@ function BotAnswerModal({ open, question, answer, onClose, onAdd }: {
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>Not now</Button>
-          <WorkButton loading={busy} loadingLabel="Adding…" onClick={add}>Add to chatbot answers</WorkButton>
+          <WorkButton phase={work.phase} loadingLabel="Adding…" doneLabel="Added" onClick={add}>Add to chatbot answers</WorkButton>
         </>
       }
     >

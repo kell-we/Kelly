@@ -20,7 +20,8 @@ import { isTeamLeader } from "./owners";
 import { requestStatus } from "./requests";
 import { prefersReducedMotion } from "./motion";
 import { isSolving, setSolvePhase, SOLVE_MS } from "./solving";
-import { hasRealReply, holdStatus, releaseStatus, requests, type Undoable } from "./store";
+import { hasRealReply, holdStatus, releaseStatus, requests, type HeldReply, type Undoable } from "./store";
+import { greenMoment, lap, wait } from "./work";
 import { changeUrgency, urgencyLabel, urgencyOf, type Urgency } from "./urgencyRules";
 
 export interface Can {
@@ -74,23 +75,23 @@ async function each(cs: Conversation[], run: (c: Conversation) => Promise<Undoab
   return { done, problem };
 }
 
-const wait = (ms: number) => new Promise<void>((r) => { window.setTimeout(r, ms); });
 const rowOf = (id: ID) => document.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(id)}"]`);
 
 /**
  * Solves every request that can be solved. `skipped`: how many of the selected ones couldn't be (bulk). Returns the solved ids.
- * Saving starts right away. In a table the row plays its animation first (lib/solving); the row, the numbers and the
- * toast then change together. Anywhere else (the request page, Split) they change as soon as it's saved.
+ * Saving starts right away. In a table the row plays its animation first (lib/solving), on the request page the Solve
+ * button does; the row or page, the numbers and the toast then change together. In Split they change as soon as it's saved.
  */
 export async function solveRequests(requested: Conversation[], skipped = 0): Promise<ID[]> {
   const cs = requested.filter((c) => !isSolving(c.id)); // no double clicks
   if (!cs.length) return [];
   const all = cs.map((c) => c.id);
-  const animate = all.some((id) => rowOf(id));
+  const inTable = all.some((id) => rowOf(id));
+  const animate = inTable || all.some((id) => document.querySelector(`[data-solve-button="${CSS.escape(id)}"]`));
   const still = prefersReducedMotion();
   setSolvePhase(all, "saving");
   if (animate) holdStatus(all);
-  const ring = wait(animate && !still ? SOLVE_MS.ring : 0);
+  const oneLap = animate ? lap() : null;
   const { done, problem } = await each(cs, (c) => requests.solve(c));
   const ids = done.map((d) => d.c.id);
   const failed = all.filter((id) => !ids.includes(id));
@@ -100,15 +101,15 @@ export async function solveRequests(requested: Conversation[], skipped = 0): Pro
     showError(new Error(`Couldn't solve ${failed.length === 1 ? `#${failed[0]}` : `${failed.length} requests`}. ${errorText(problem)}`));
   }
   if (animate && ids.length) {
-    await ring;
+    await oneLap;
     setSolvePhase(ids, "done");
-    await wait(SOLVE_MS.tick + SOLVE_MS.hold);
-    if (!still) {
+    await greenMoment();
+    if (inTable && !still) {
       setSolvePhase(ids, "fading");
       await wait(SOLVE_MS.fade);
     }
     moveFocusOff(ids); // before the content is hidden: a hidden element loses focus
-    if (!still) {
+    if (inTable && !still) {
       const rows = ids.flatMap((id) => rowOf(id) ?? []);
       for (const row of rows) row.style.setProperty("--row-h", `${row.offsetHeight}px`);
       setSolvePhase(ids, "closing");
@@ -161,9 +162,17 @@ export function setUrgency(cs: Conversation[], to: Urgency): void {
 /** Words that promise the customer more to come. Solving after one of these leaves a promise unkept, so the toast says so. */
 const FOLLOW_UP = /\b(update you|get back|within|follow[ -]?up)\b/i;
 
-/** Send reply / Send & solve. The customer gets it when the Undo time is up (lib/store "Replies on hold"). */
-export async function sendReply(c: Conversation, text: string, solve: boolean, to: string): Promise<void> {
-  const held = await requests.reply(c, text, solve);
+/** Send reply / Send & solve. The customer gets it when the Undo time is up (lib/store "Replies on hold"). `saved`: lib/work. */
+export async function sendReply(c: Conversation, text: string, solve: boolean, to: string, saved: () => Promise<void>): Promise<void> {
+  // The page keeps its old look until the button has said "Sent" (lib/work): only then the reply, the status and the toast show.
+  holdStatus([c.id]);
+  let held: HeldReply;
+  try {
+    held = await requests.reply(c, text, solve);
+    await saved();
+  } finally {
+    releaseStatus([c.id]);
+  }
   const promise = solve ? FOLLOW_UP.exec(text)?.[0] : undefined;
   let timeUp = false; // then the toast fades out by itself
   const send = () => { timeUp = true; held.send().catch((e) => showToast({ kind: "error", content: `The reply on #${c.id} wasn't sent. ${errorText(e)} Your text is back in the reply box.` })); };
