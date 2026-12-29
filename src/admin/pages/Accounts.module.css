@@ -1,7 +1,11 @@
 /* Accounts. Page, cards and the shared table come from Settings.module.css and ../table.css; colours from ../theme.css. */
 
-.lead { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
-.page .whoLink { height: auto; padding: 0; font-size: var(--admin-small); font-weight: 500; line-height: 21px; }
+.lead { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.page .whoBtn { margin-top: var(--space-3); }
+.page .clear { height: auto; padding: 0; font-size: var(--admin-small); font-weight: 500; line-height: 21px; }
+
+/* Empty space at the end, so the last row can be scrolled clear of a message at the bottom right. */
+.page { padding-bottom: 160px; }
 
 /* One column that can shrink: a wide row scrolls inside itself, never the page. */
 .page, .page .peopleCard { grid-template-columns: minmax(0, 1fr); }
@@ -75,10 +79,16 @@
 .more { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: #4b5563; cursor: pointer; }
 .more:hover, .more[aria-expanded="true"] { background: rgb(17 24 39 / 0.08); color: var(--color-main); }
 .more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-/* With a mouse only: Edit shows on its row's hover, on keyboard focus, and while the row's menu is open. Touch: always. */
-@media (hover: hover) and (not (any-pointer: coarse)) {
-  .row .edit { opacity: 0; }
-  .row:hover .edit, .row:focus-within .edit, .row:has([aria-expanded="true"]) .edit { opacity: 1; }
+/* Yourself and Ecomdy's Team leader have no "⋯": the same space, so every Edit lines up. */
+.noMore { width: 28px; }
+/* Always there, but quiet: text only. */
+.edit { height: 28px; padding: 0 var(--space-2); border: 0; border-radius: 6px; background: none; color: var(--color-main); font: 500 var(--admin-body) / 20px var(--font-body); cursor: pointer; }
+.edit:hover { background: rgb(17 24 39 / 0.08); }
+.edit:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Fingers need more room. */
+@media (any-pointer: coarse) {
+  .edit, .more { min-width: 40px; height: 40px; }
+  .noMore { width: 40px; }
 }
 
 /* Narrow (phones): each person is a small block. Name and email; role + actions; status + last sign-in. */
@@ -90,6 +100,7 @@
   .people .table tbody .row:last-child { border-bottom: 0; }
   .people .table .groupRow, .people .table .group { display: block; }
   .people .table .group { padding: var(--space-3); }
+  .people .table .row td { background: none; } /* the block itself turns grey, in one piece */
   .people .table td { height: auto; padding: 0; border: 0; }
   .people .table .personCell { grid-column: 1 / -1; min-width: 0; }
   .people .table .roleCell { grid-column: 1 / 3; padding-left: 48px; }
@@ -97,14 +108,17 @@
   .people .table .lastCell { grid-row: 3; grid-column: 2 / -1; color: var(--color-text-secondary); font-size: var(--admin-small); }
   .people .table .actionCell { grid-row: 2; grid-column: 3; }
   .lastLabel { display: inline; }
-  .row:hover, .row:focus-within { background: #f9fafb; }
+  .row:hover { background: #f9fafb; }
+  .people .table .row:focus-visible { outline: 2px solid var(--color-main); outline-offset: -2px; }
+  .people .table .row:focus-visible td { box-shadow: none; }
 }
 /* The page itself: no card around the list, so names and emails get the whole width. */
 @media (max-width: 719px) {
-  .page { margin-inline: calc(-1 * var(--space-4)); }
+  .page { margin-inline: calc(-1 * var(--space-4)); padding-bottom: 240px; }
   .page .peopleCard { padding: 0; border: 0; background: none; }
   .bar > .tabs { flex: 1 1 100%; flex-wrap: nowrap; gap: 0; min-width: 0; overflow-x: auto; }
   .bar > .tabs > button { gap: var(--space-1); padding-inline: 6px; font-size: var(--admin-small); }
+  .bar > .tabs > button > span { min-width: 0; padding-inline: 7px; }
   .search { flex: 1 1 100%; }
 }
 

@@ -6,6 +6,9 @@ import s from "./Escalation.module.css";
 /** An appeal that moved to Ecomdy, as the partner sees it (read only). */
 const HANDLED_BY_ECOMDY = "Handled by Ecomdy";
 
+/** "All requests", which a partner opens from the Overview: an open request or appeal that is with Ecomdy now, so they can only read it. */
+export const WithEcomdyTag = () => <span className={s.tag}>With Ecomdy</span>;
+
 /** Small label in the lists: "Escalated", or "No active partner account" on an appeal (Ecomdy), "Handled by Ecomdy" on the same appeal (partner), or "Sent back" (partner). */
 export function EscalationTag({ c }: { c: Conversation }) {
   const text = isEscalated(c) && isPartner() && c.appealId ? HANDLED_BY_ECOMDY

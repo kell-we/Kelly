@@ -251,7 +251,7 @@ function BannerPattern() {
 /**
  * Urgency first (the Inbox's dot + word), then most late first in each level (lib/overview byAttention). No time column: urgency comes from rules,
  * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request this team can act on).
- * "See all" opens every open request; for a partner that includes the ones Ecomdy has now.
+ * "See all" opens every open request; for a partner that includes the ones Ecomdy has now, labelled "With Ecomdy".
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
  * The Partner column says where a request comes from (a partner, or an Ecomdy customer). Not for partners: all theirs are their own.
  */

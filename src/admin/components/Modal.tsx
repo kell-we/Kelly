@@ -43,7 +43,7 @@ export function Modal({ open, title, onClose, children, actions }: ModalProps) {
     dialog.inert = true; // never focusable or clickable while it fades
     dialog.classList.add(s.closing);
     dialog.show();
-    if (dialog.contains(document.activeElement)) returned?.focus();
+    if (document.activeElement !== returned) returned?.focus({ preventScroll: true }); // show() took it away
     const t = window.setTimeout(() => {
       dialog.classList.remove(s.closing);
       dialog.close();

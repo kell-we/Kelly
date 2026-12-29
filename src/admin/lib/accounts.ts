@@ -129,16 +129,16 @@ function checkAdminLeft(all: Agent[], without: ID) {
   }
 }
 
-/** Why this person can't be turned off or removed, or null. `note`: next to the menu item. `text`: the full sentence. */
-export function whyNotLeave(a: Agent): { note: string; text: string } | null {
-  if (a.id === me.agentId) return { note: "This is you", text: "You can't turn off or remove your own account." };
-  if (a.team === "ecomdy" && a.id === leaderId()) return { note: "Team leader", text: `${a.firstName} is the Team leader. Choose a new one first.` };
+/** Why this person can't be turned off or removed, or null. The Edit window shows it. */
+export function whyNotLeave(a: Agent): string | null {
+  if (a.id === me.agentId) return "You can't turn off or remove your own account.";
+  if (a.team === "ecomdy" && a.id === leaderId()) return `${a.firstName} is the Team leader. Choose a new one first.`;
   return null;
 }
 
 function checkCanLeave(all: Agent[], a: Agent) {
   const why = whyNotLeave(a);
-  if (why) throw new Error(why.text);
+  if (why) throw new Error(why);
   if (a.team === "ecomdy") checkAdminLeft(all, a.id);
 }
 

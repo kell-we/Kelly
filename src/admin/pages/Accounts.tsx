@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { Button } from "@shared/components";
 import type { Agent, Partner } from "@shared/types";
 import { CreateAccountModal, EditAccountModal, LeaveModal, type Leaving } from "../components/AccountModals";
@@ -8,11 +8,12 @@ import { PersonAvatar } from "../components/PersonAvatar";
 import { icons } from "../components/icons";
 import { Menu, type MenuAt, type MenuItem } from "../components/Menu";
 import { underRight } from "../components/RequestActions";
-import { useToast } from "../components/Toasts";
+import { inControl } from "../components/ListTools";
+import { closeToast, showToast } from "../components/Toasts";
 import { accountHistory, type AccountEvent, accounts, countOpenRequests, isLastOfPartner, listAccounts, whyNotLeave } from "../lib/accounts";
 import { api } from "../lib/adminApi";
 import { isPartner, me } from "../lib/me";
-import { prefersReducedMotion, useEntrance, useTabIndicator } from "../lib/motion";
+import { useEntrance, useTabIndicator } from "../lib/motion";
 import { leaderId } from "../lib/owners";
 import { useSession } from "../lib/session";
 import { isActiveMember } from "../lib/settings";
@@ -52,8 +53,8 @@ const STATUS = {
   off: { label: "Off", tag: a.tagOff },
 };
 
-/** The most the page moves for a message (px): about five rows. */
-const NUDGE_MAX = 300;
+/** Messages here often say what to do next, so they stay longer than the usual 4 seconds. */
+const MESSAGE_MS = 9000;
 
 /** One company's block in the table. */
 interface Group { /** null = Ecomdy. */ partner: Partner | null; name: string; /** The ones that match the tab and search. */ people: Agent[]; total: number }
@@ -64,7 +65,7 @@ const HISTORY_SHORT = 3;
 /**
  * Accounts: who can sign in. An Ecomdy Admin sees everyone, grouped by company (Ecomdy first), with a company's missing team
  * leader in its header. A partner's team leader gets the same page for their own company only: no groups or tabs, and Edit
- * only changes the name.
+ * only changes the name. Clicking a row opens Edit; "⋯" has the rest, and only what works for that person.
  * The rules live in lib/accounts: this page only shows what it can and says why something can't be done.
  */
 export function Accounts() {
@@ -91,8 +92,6 @@ function AccountsPage() {
   const [events, setEvents] = useState<AccountEvent[]>([]);
   const [failed, setFailed] = useState(false);
   const entrance = useEntrance(people !== null || failed);
-  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  useToast(notice, (n) => ({ kind: n.kind, content: n.text }));
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Agent | null>(null);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
@@ -107,24 +106,17 @@ function AccountsPage() {
     return () => { live = false; };
   }, [version, tries]);
 
-  // A message at the bottom right must not sit on the last rows' status or buttons: the page moves up just enough.
-  // Never more than a few rows, so the person you just changed doesn't leave the screen.
-  useEffect(() => {
-    if (!notice) return;
-    const frame = requestAnimationFrame(() => {
-      const toast = document.querySelector("[data-toast-stack]")?.firstElementChild?.getBoundingClientRect();
-      const panel = document.getElementById("people-panel")?.getBoundingClientRect();
-      const over = toast && panel ? panel.bottom - toast.top + 12 : 0;
-      if (over > 0 && over <= NUDGE_MAX) window.scrollBy({ top: over, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [notice, people]);
-
-  const say = (text: string) => setNotice({ kind: "ok", text });
+  // One message at a time: a new one replaces the last, so the space at the bottom of the page always clears it.
+  const message = useRef(0);
+  function show(kind: "ok" | "error", text: string) {
+    closeToast(message.current);
+    message.current = showToast({ kind, content: text, ms: MESSAGE_MS });
+  }
+  const say = (text: string) => show("ok", text);
   /** Menu actions without a dialog: a problem shows as a message. */
   async function run(action: () => Promise<string>) {
     try { say(await action()); }
-    catch (e) { setNotice({ kind: "error", text: e instanceof Error && e.message ? e.message : "Something went wrong. Try again." }); }
+    catch (e) { show("error", e instanceof Error && e.message ? e.message : "Something went wrong. Try again."); }
   }
 
   async function askLeave(kind: "off" | "remove", agent: Agent) {
@@ -132,7 +124,7 @@ function AccountsPage() {
     const none = { all: 0, appeals: 0 };
     const lastAt = isLastOfPartner(people ?? [], agent) ? companyOf(agent) : null;
     const leads = agent.partnerId && leaderId(agent.partnerId) === agent.id ? companyOf(agent) : null;
-    setLeaving({ kind, agent, lastAt, leads, open: isInvite ? none : null });
+    setLeaving({ kind, agent, lastAt, leads, company: companyOf(agent), open: isInvite ? none : null });
     if (isInvite) return;
     const open = await countOpenRequests(agent.id).catch(() => none);
     setLeaving((l) => (l?.agent.id === agent.id && l.kind === kind ? { ...l, open } : l));
@@ -140,36 +132,45 @@ function AccountsPage() {
 
   async function confirmLeave() {
     if (!leaving) return;
-    const { kind, agent, leads } = leaving;
+    const { kind, agent, leads, lastAt, company, open } = leaving;
     const { moved, escalated: { requests, appeals } } = await (kind === "off" ? accounts.turnOff(agent.id) : accounts.remove(agent.id));
     setLeaving(null);
-    const note = [
-      moved ? ` ${plural(moved, "request was", "requests were")} auto-assigned to others.` : "",
-      requests ? ` ${plural(requests, "request", "requests")} went to Ecomdy.` : "",
-      appeals ? ` ${plural(appeals, "appeal", "appeals")} went to Ecomdy.` : "",
-      leads ? ` ${leads} needs a new team leader.` : "",
-    ].join("");
-    say(kind === "off" ? `${agent.firstName}'s account is off.${note}` : `${agent.firstName}'s account is removed.${note}`);
+    const toEcomdy = [requests && plural(requests, "request", "requests"), appeals && plural(appeals, "appeal", "appeals")].filter(Boolean).join(" and ");
+    say([
+      `${agent.firstName}'s account is ${kind === "off" ? "off" : "removed"}.`,
+      moved ? `${plural(moved, "request", "requests")} went to other people at ${company}.`
+        : toEcomdy ? `${toEcomdy} went to Ecomdy.`
+        : agent.status !== "invited" && open?.all === 0 && "No requests had to move.",
+      lastAt ? `Next: turn on or create an account at ${lastAt}. Nobody there is active now.`
+        : leads && `Next: pick a new team leader for ${leads}.`,
+    ].filter(Boolean).join(" "));
   }
 
+  async function turnOn(x: Agent) {
+    await accounts.turnOn(x.id);
+    const needsLeader = !isPartner() && x.partnerId && !leaderId(x.partnerId);
+    return `${x.firstName}'s account is on. They can sign in and get new requests again.${needsLeader ? ` Next: pick a team leader for ${companyOf(x)}.` : ""}`;
+  }
+
+  /** Only what works for this person. Empty for yourself and for Ecomdy's Team leader: Edit says why. */
   function menuItems(a: Agent): MenuItem[] {
-    const stop = whyNotLeave(a)?.note;
+    if (whyNotLeave(a)) return [];
     const list: MenuItem[] = [];
     if (a.status === "invited") {
       list.push({ id: "resend", label: "Resend invite", onPick: () => run(async () => { await accounts.resendInvite(a.id); return `Invite sent again to ${a.email}. (Prototype: no email is really sent.)`; }) });
     } else if (a.status === "off") {
-      list.push({ id: "on", label: "Turn on account", onPick: () => run(async () => { await accounts.turnOn(a.id); return `${a.firstName}'s account is on. They can sign in again.`; }) });
+      list.push({ id: "on", label: "Turn on account", onPick: () => run(() => turnOn(a)) });
     } else {
-      list.push({ id: "off", label: "Turn off account…", off: stop, onPick: () => askLeave("off", a) });
+      list.push({ id: "off", label: "Turn off account", onPick: () => askLeave("off", a) });
     }
-    list.push({ id: "remove", label: "Remove…", off: stop, line: true, onPick: () => askLeave("remove", a) });
+    list.push({ id: "remove", label: "Remove account", line: true, onPick: () => askLeave("remove", a) });
     return list;
   }
 
   const team = people ?? [];
-  const companyOf = (a: Agent) => partners.find((p) => p.id === a.partnerId)?.name ?? "Partner";
+  const companyOf = (a: Agent) => (a.team === "ecomdy" ? "Ecomdy" : partners.find((p) => p.id === a.partnerId)?.name ?? "their company");
   const words = query.trim().toLowerCase();
-  const matches = (x: Agent) => !words || [x.firstName, x.email ?? "", x.team === "partner" ? companyOf(x) : "Ecomdy"].some((v) => v.toLowerCase().includes(words));
+  const matches = (x: Agent) => !words || [x.firstName, x.email ?? "", companyOf(x)].some((v) => v.toLowerCase().includes(words));
   const inTab = (t: TabId) => team.filter((x) => (t === "all" || x.team === t) && matches(x));
   const shown = inTab(tab);
   /** A partner's team leader: their own company. null = an Ecomdy Admin. */
@@ -204,8 +205,15 @@ function AccountsPage() {
     const status = STATUS[x.status ?? "active"];
     const off = x.status === "off";
     const menuOpen = menu?.agent.id === x.id;
+    // The whole row opens Edit, also with Enter or Space. Its buttons do their own thing, and selecting an email isn't a click.
+    const onClick = (e: MouseEvent) => { if (!inControl(e) && !window.getSelection()?.toString()) setEditing(x); };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      setEditing(x);
+    };
     return (
-      <tr key={x.id} className={`admin-table-hover ${a.row} ${off ? a.offRow : ""}`}>
+      <tr key={x.id} className={`admin-table-row ${a.row} ${off ? a.offRow : ""}`} tabIndex={0} onClick={onClick} onKeyDown={onKeyDown}>
         <td className={a.personCell}>
           <span className={a.person}>
             <PersonAvatar id={x.id} name={x.firstName} off={off} />
@@ -220,9 +228,9 @@ function AccountsPage() {
         <td className={a.lastCell}><span className={a.lastLabel}>Last sign-in: </span>{x.lastSignInAt ? <time dateTime={x.lastSignInAt} title={fullDateText(x.lastSignInAt)}>{dayText(x.lastSignInAt)}</time> : <span className={a.muted}>Never</span>}</td>
         <td className={a.actionCell}>
           <span className={a.actions}>
-            <Button variant="secondary" className={`${s.small} ${a.edit}`} onClick={() => setEditing(x)} aria-label={`Edit ${x.firstName}`}>Edit</Button>
-            <button type="button" className={a.more} aria-label={`More actions for ${x.firstName}`} aria-haspopup="menu" aria-expanded={menuOpen}
-              onClick={(e) => setMenu(menuOpen ? null : { agent: x, at: underRight(e.currentTarget) })}>{icons.more}</button>
+            <button type="button" className={a.edit} onClick={() => setEditing(x)} aria-label={`Edit ${x.firstName}`}>Edit</button>
+            {whyNotLeave(x) ? <span className={a.noMore} /> : <button type="button" className={a.more} aria-label={`More actions for ${x.firstName}`} aria-haspopup="menu" aria-expanded={menuOpen}
+              onClick={(e) => setMenu(menuOpen ? null : { agent: x, at: underRight(e.currentTarget) })}>{icons.more}</button>}
           </span>
         </td>
       </tr>
@@ -235,11 +243,11 @@ function AccountsPage() {
         <div className="enter-title">
           <h1>Accounts</h1>
           <p className={a.lead}>
-            <span>{isPartner() ? `Your team${own ? ` at ${own.name}` : ""}. Only people on this list can sign in.` : "Only people on this list can sign in."}</span>
-            {people && <Button variant="link" className={a.whoLink} aria-expanded={whoOpen} aria-controls="who-card" onClick={() => setWhoOpen((v) => !v)}>{whoOpen ? "Hide who can do what" : "Who can do what"}</Button>}
+            {isPartner() ? `Your team${own ? ` at ${own.name}` : ""}. Only people on this list can sign in.` : "Only people on this list can sign in."}
           </p>
+            {people && <Button variant="secondary" className={`${s.small} ${a.whoBtn}`} aria-expanded={whoOpen} aria-controls="who-card" onClick={() => setWhoOpen((v) => !v)}>{whoOpen ? "Hide who can do what" : "See who can do what"}</Button>}
         </div>
-        <Button onClick={() => { setNotice(null); setCreating(true); }}>Create account</Button>
+        <Button onClick={() => setCreating(true)}>Create account</Button>
       </header>
 
       {failed && !people && (
@@ -272,7 +280,7 @@ function AccountsPage() {
             </div>
             <div id="people-panel" role={isPartner() ? undefined : "tabpanel"} aria-label="People" className={`admin-table-card ${a.people}`}>
               {shown.length === 0 && words ? (
-                <p className={a.empty} role="status">No accounts match “{query.trim()}”. <Button variant="link" className={a.whoLink} onClick={() => setQuery("")}>Clear search</Button></p>
+                <p className={a.empty} role="status">No accounts match “{query.trim()}”. <Button variant="link" className={a.clear} onClick={() => setQuery("")}>Clear search</Button></p>
               ) : (
               <table className={`admin-table ${a.table}`}>
                 <caption className="sr-only">Accounts{isPartner() ? "" : ", grouped by company"}</caption>
@@ -305,20 +313,29 @@ function AccountsPage() {
           {menu && <Menu at={menu.at} label={menu.agent.firstName} items={menuItems(menu.agent)} onClose={() => setMenu(null)} />}
           {leaderMenu && <Menu at={leaderMenu.at} label={`Team leader of ${leaderMenu.partner.name}`} onClose={() => setLeaderMenu(null)}
             items={team.filter((a) => a.partnerId === leaderMenu.partner.id && isActiveMember(a)).map((a) => ({
-              id: a.id, label: a.firstName, onPick: () => run(async () => { await accounts.edit(a.id, { firstName: a.firstName, leader: true }); return `${a.firstName} is the team leader of ${leaderMenu.partner.name} now.`; }),
+              id: a.id, label: a.firstName, onPick: () => run(async () => { await accounts.edit(a.id, { firstName: a.firstName, leader: true }); return `${a.firstName} is now the team leader of ${leaderMenu.partner.name}.`; }),
             }))} />}
           <CreateAccountModal open={creating} partners={partners} own={own} onClose={() => setCreating(false)}
             onCreate={async (v) => {
               const a = await accounts.create(v);
               setCreating(false);
-              say(`Account created for ${a.firstName}. They show as Invited until they sign in.`);
+              // Show the new person, whatever was searched or picked before.
+              setTab("all");
+              setQuery("");
+              say(`Account created. Invite sent to ${a.email}. ${a.firstName} shows as Invited until they sign in. (Prototype: no email is really sent.)`);
             }} />
           <EditAccountModal nameOnly={isPartner()} agent={editing} company={editing?.team === "partner" ? companyOf(editing) : null} isMe={editing?.id === me.agentId} isLeader={editing !== null && isLeader(editing)} leaderName={editing && leaderOf(editing)}
             onClose={() => setEditing(null)}
             onSave={async (v) => {
-              const a = await accounts.edit(editing!.id, v);
+              const before = editing!;
+              const wasLeader = isLeader(before);
+              const a = await accounts.edit(before.id, v);
               setEditing(null);
-              say(`${a.firstName}'s account is updated.`);
+              say([
+                a.firstName !== before.firstName && `${before.firstName}'s name is now ${a.firstName}.`,
+                a.role !== before.role && `${a.firstName} is now an ${a.role === "admin" ? "Admin" : "Agent"}.`,
+                v.leader && !wasLeader && `${a.firstName} is now the team leader of ${companyOf(a)}.`,
+              ].filter(Boolean).join(" ") || "Saved. Nothing was changed.");
             }} />
           <LeaveModal ask={leaving} onClose={() => setLeaving(null)} onConfirm={confirmLeave} />
         </>
@@ -350,7 +367,7 @@ function History({ events }: { events: AccountEvent[] }) {
   );
 }
 
-/** Closed until someone asks for it, with the link under the page title. */
+/** Closed until someone asks for it, with the button under the page title. */
 function WhoCanDoWhat() {
   // A partner's team leader only sees the partner columns, and the rows someone there can do.
   const cols = isPartner() ? [0, 1] : WHO.map((_, i) => i);

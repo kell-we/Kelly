@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button } from "@shared/components";
 import type { Agent, ID, Partner } from "@shared/types";
-import { NAME_MAX, type NewAccount, type Role } from "../lib/accounts";
+import { NAME_MAX, whyNotLeave, type NewAccount, type Role } from "../lib/accounts";
 import { isActiveMember } from "../lib/settings";
 import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
@@ -145,8 +145,9 @@ export function EditAccountModal({ nameOnly, agent, company, isMe, isLeader, lea
       actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>Save</WorkButton></>}>
       <div className={s.form}>
         <NameField value={firstName} onChange={(v) => { setName(v); clear(); }} />
-        {nameOnly ? <p className={s.hint}>You can only change the name here.</p> : <>
-        {partner ? <p className={s.hint}>Partner{company && ` · ${company}`}. The type and company can't be changed.</p> : <>
+        <p className={s.hint}>{shown?.email}{company && !nameOnly && ` · ${company}`}. {company && !nameOnly ? "The email and company" : "The email"} can't be changed.</p>
+        {!nameOnly && <>
+        {!partner && <>
         <RolePick value={role} onChange={(r) => { setRole(r); clear(); }} disabled={isMe} />
         {isMe && <p className={s.hint}>You can't change your own role. Ask another Admin.</p>}
         </>}
@@ -161,6 +162,8 @@ export function EditAccountModal({ nameOnly, agent, company, isMe, isLeader, lea
             : `${company ? `The only person at ${company} who can reassign requests and manage its accounts.` : "The only person at Ecomdy who can reassign requests."}${leaderName ? ` This replaces ${leaderName}.` : ""}`}
         </p>
         </>}
+        {/* No "⋯" menu for them: say why. */}
+        {shown && whyNotLeave(shown) && <p className={s.hint}>{whyNotLeave(shown)}</p>}
         <ErrorLine text={error} />
       </div>
     </Modal>
@@ -174,6 +177,8 @@ export interface Leaving {
   lastAt: string | null;
   /** The company whose team leader they are. An Ecomdy Admin must pick a new one. */
   leads: string | null;
+  /** Where they work: "Ecomdy" or the partner's name. */
+  company: string;
   /** The open requests they own (`all` includes the appeals). null while counting. */
   open: { all: number; appeals: number } | null;
 }
@@ -195,25 +200,27 @@ export function LeaveModal({ ask, onClose, onConfirm }: {
   const invited = shown?.agent.status === "invited";
 
   let body: ReactNode;
-  if (invited) body = <p className={s.intro}>{name} hasn't signed in yet. The invite to {shown?.agent.email} stops working.</p>;
+  if (invited) body = <p className={s.intro}>{name} hasn't signed in yet, so no requests move. The invite to {shown?.agent.email} stops working.</p>;
   else body = (
     <>
       <p className={s.intro}>
-        {off ? `${name} can't sign in and gets no new requests until the account is turned on again.`
+        {off ? `${name} can't sign in and gets no new requests. You can turn the account on again later.`
           : `${name} can't sign in any more. This can't be undone. If they may come back, turn off the account instead.`}
       </p>
       <p className={s.intro}>
-        {n === null ? "Checking their requests…"
-          : n === 0 ? `${name} owns no open requests.`
-          : !shown?.lastAt ? `${name}'s ${go(n, "request goes", "requests go")} to the least busy teammates (auto-assign).`
-          : [
+        {n === null ? "Checking their open requests…"
+          : shown?.lastAt ? [
             `${name} is the last active person at ${shown.lastAt}.`,
+            n === 0 && "They have no open requests now.",
             n > appeals && `${go(n - appeals, "request goes", "requests go")} to Ecomdy.`,
-            appeals > 0 && `${go(appeals, "appeal goes", "appeals go")} to Ecomdy, and an Ecomdy owner decides ${appeals === 1 ? "it" : "them"}.`,
-          ].filter(Boolean).join(" ")}
-        {" "}Old messages keep their name.
+            appeals > 0 && `${go(appeals, "appeal goes", "appeals go")} to Ecomdy, and Ecomdy decides ${appeals === 1 ? "it" : "them"}.`,
+            "New requests go to Ecomdy too, until someone there is active.",
+          ].filter(Boolean).join(" ")
+          : n === 0 ? `${name} has no open requests, so nothing moves.`
+          : `${name}'s ${go(n, "request goes", "requests go")} to other active people at ${shown?.company}. This happens by itself.`}
       </p>
-      {shown?.leads && <p className={s.intro}><strong>{name} is the team leader of {shown.leads}.</strong> Pick a new one afterwards.</p>}
+      {shown?.leads && <p className={s.intro}><strong>{name} is the team leader of {shown.leads} and loses this job.</strong> {shown.lastAt ? "You can pick a new one when someone there is active." : "Pick a new one afterwards."}</p>}
+      <p className={s.hint}>Old messages keep their name.</p>
     </>
   );
 
@@ -224,7 +231,7 @@ export function LeaveModal({ ask, onClose, onConfirm }: {
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           {/* Danger style from the style guide (red border + text), like Keep block. */}
           <WorkButton variant="secondary" main className="admin-danger" loading={busy} loadingLabel={off ? "Turning off…" : "Removing…"} disabled={n === null} onClick={save}>
-            {off ? "Turn off" : "Remove"}
+            {off ? "Turn off account" : "Remove account"}
           </WorkButton>
         </>
       }>

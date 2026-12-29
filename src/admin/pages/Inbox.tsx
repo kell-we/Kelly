@@ -9,7 +9,7 @@ import { EmailCell, KnowledgeDot, KnowledgeLegend, RequestCell } from "../compon
 import { StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { BulkBar, CheckCell, CheckHead, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
-import { EscalationTag } from "../components/Escalation";
+import { EscalationTag, WithEcomdyTag } from "../components/Escalation";
 import { LateReminder } from "../components/LateReminder";
 import { OwnerName } from "../components/OwnerName";
 import { PreviewPanel } from "../components/PreviewPanel";
@@ -327,7 +327,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
             onRowMenu={(c, at) => ra.rowMenu(c, at, { open: () => open(c.id) })}
             empty={emptyNode}
             titleDot={combined ? undefined : (r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
-            metaAfter={(r) => <><EscalationTag c={r.conversation} />{combined && <ListTag c={r.conversation} />}<UrgencyPill urgency={r.urgency} dot /></>}
+            metaAfter={(r) => <>{combined && withEcomdy(r) ? <WithEcomdyTag /> : <EscalationTag c={r.conversation} />}{combined && <ListTag c={r.conversation} />}<UrgencyPill urgency={r.urgency} dot /></>}
           />
           </div>
         )}
@@ -399,6 +399,9 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
   );
 }
 
+/** A partner's open request or appeal that Ecomdy is handling. */
+const withEcomdy = (r: InboxRow) => isPartner() && r.readOnly && !r.done;
+
 /** All requests: which list the row is in. */
 const LIST_NAME = { inbox: "Inbox", appeals: "Appeal" };
 const ListTag = ({ c }: { c: Conversation }) => <span className={s.listTag} data-list-tag>{LIST_NAME[sectionOf(c)]}</span>;
@@ -434,7 +437,7 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, hr
       {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
       <td className={s.urgencyCell}><UrgencyPick c={c} row={row} ra={ra} /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
-      <RequestCell to={href} from={backSearch} title={row.title} meta={<span className={s.metaLine}><span className={s.metaText}>#{row.id}{partnerName && ` · ${partnerName}`}</span>{!withNote && <EscalationTag c={c} />}{combined && <ListTag c={c} />}</span>}
+      <RequestCell to={href} from={backSearch} title={row.title} meta={<span className={s.metaLine}><span className={s.metaText}>#{row.id}{partnerName && ` · ${partnerName}`}</span>{combined && withEcomdy(row) ? <WithEcomdyTag /> : !withNote && <EscalationTag c={c} />}{combined && <ListTag c={c} />}</span>}
         note={withNote ? <><EscalationTag c={c} />{!c.appealId && <> {escalationNote(c)}</>}</> : undefined}
         dot={combined ? undefined : <KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}

@@ -16,7 +16,7 @@ import s from "./Toasts.module.css";
  */
 
 export type ToastKind = "ok" | "error";
-interface Toast { id: number; kind: ToastKind; content: ReactNode; action?: { label: string; onClick: () => void }; onGone?: () => void }
+interface Toast { id: number; kind: ToastKind; content: ReactNode; action?: { label: string; onClick: () => void }; onGone?: () => void; /** How long a success stays. Default: 4 seconds. */ ms?: number }
 
 const SHOW_MS = 4000;
 export const UNDO_MS = 5000;
@@ -98,7 +98,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   // Success: 4 seconds, paused while hovered (leaving the toast starts a fresh 4 seconds). Errors stay.
   useEffect(() => {
     if (toast.kind === "error" || hovered || leaving) return;
-    const t = window.setTimeout(() => close(), toast.action ? UNDO_MS : SHOW_MS);
+    const t = window.setTimeout(() => close(), toast.ms ?? (toast.action ? UNDO_MS : SHOW_MS));
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hovered, leaving, toast.kind]);
