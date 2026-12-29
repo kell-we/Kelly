@@ -5,7 +5,7 @@ import { statLabel, type StatId } from "../lib/stats";
 import s from "./StatCards.module.css";
 
 /**
- * Stat tiles above a list (Inbox, Ecomdy Inbox, Escalated, Common issues), dashboard "asset card" style:
+ * Stat tiles above a list (Inbox, Common issues), dashboard "asset card" style:
  * plain white with a soft shadow; number + label; an icon square and a short note at the bottom, in the tile's colour.
  * On hover (and keyboard focus) a tile glows in its own colour and lifts 2px.
  * Tiles with an `id` filter the list (a real button, aria-pressed when on: the glow stays, with a 2px border);

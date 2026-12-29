@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { EcomdyLayout } from "./layout/EcomdyLayout";
+import { INBOX_PATH, SIGN_IN_PATH } from "./lib/me";
 import { Accounts } from "./pages/Accounts";
 import { Appeals } from "./pages/Appeals";
 import { CommonIssues } from "./pages/CommonIssues";
@@ -26,9 +27,12 @@ export function AdminRoutes() {
         <Route path="library" element={<Library />} />
         <Route path="accounts" element={<Accounts />} />
         <Route path="settings" element={<Settings />} />
+        {/* The old Escalated page: its requests are in the Inbox now. */}
+        <Route path="escalated/*" element={<Navigate to={INBOX_PATH} replace />} />
         <Route path="*" element={<Placeholder title="Page not found" note="This page doesn't exist. Use the menu on the left." />} />
       </Route>
-      <Route path="*" element={<Navigate to="/admin" replace />} />
+      {/* Old partner admin links, and anything else: the sign-in page. */}
+      <Route path="*" element={<Navigate to={SIGN_IN_PATH} replace />} />
     </Routes>
   );
 }

@@ -6,7 +6,7 @@ import { useSolving, type SolvePhase } from "../lib/solving";
 import { me } from "../lib/me";
 import { ownerOf } from "../lib/owners";
 import { isActiveMember } from "../lib/settings";
-import { hoursFor, hoursLabel, scopeOfRequest, urgencyLabel, urgencyOf, urgencyOrder } from "../lib/urgencyRules";
+import { hoursFor, hoursLabel, urgencyLabel, urgencyOf, urgencyOrder } from "../lib/urgencyRules";
 import { icons } from "./icons";
 import { Menu, type MenuAt, type MenuItem } from "./Menu";
 import { ReassignModal } from "./ReassignModal";
@@ -69,9 +69,8 @@ export function useRequestActions(team: Agent[], { onSolved, onChanged }: { onSo
   function items(m: Open): MenuItem[] {
     if (m.kind === "urgency") {
       const has = m.cs.map((c) => urgencyOf(c).urgency);
-      const scope = scopeOfRequest(m.cs[0]);
       return urgencyOrder.map((x) => ({
-        id: x, label: urgencyLabel[x], view: <UrgencyPill urgency={x} dot body />, note: `reply within ${hoursLabel(hoursFor(scope, x))}`,
+        id: x, label: urgencyLabel[x], view: <UrgencyPill urgency={x} dot body />, note: `reply within ${hoursLabel(hoursFor(x))}`,
         checked: has.every((h) => h === x),
         onPick: () => { const cs = m.cs.filter((_, i) => has[i] !== x); if (cs.length) { setUrgency(cs, x); onChanged?.(); } },
       }));

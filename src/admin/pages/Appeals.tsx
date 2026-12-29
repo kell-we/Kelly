@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
-import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
+import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product } from "@shared/types";
 import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
-import { basePath, me } from "../lib/me";
-import { byReplyDue, isDecided, isEcomdyAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
+import { BASE_PATH, me } from "../lib/me";
+import { byReplyDue, isDecided, isAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
 import { dayText, dueDateText, fullDateText, todayLabel } from "../lib/time";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
@@ -19,8 +19,7 @@ import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
 
 /**
- * A7e · Ecomdy Appeals. Appeals of blocks ECOMDY placed: on its own customers and on partner customers.
- * Whoever placed the block decides (Sơn), so appeals of a partner's own blocks never come here.
+ * A7e · Appeals. Every appeal comes here: Ecomdy's own customers and partner customers.
  * Tabs: To decide (late first) · Decided (the appeal history, newest decision first).
  * Opening a row goes to the appeal page (/admin/ecomdy/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
  * Filters live in the address (?tab=…&partner=…&product=…), so Back from an appeal keeps them.
@@ -33,14 +32,13 @@ interface Loaded {
   team: Agent[];
   partners: Partner[];
   products: Product[];
-  targets: ReplyTimeTarget[];
 }
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
 
 type TabId = "to_decide" | "decided";
 const tabs: { id: TabId; label: string; empty: string }[] = [
-  { id: "to_decide", label: "To decide", empty: "No appeals waiting. When a customer appeals a block Ecomdy placed, it shows up here." },
+  { id: "to_decide", label: "To decide", empty: "No appeals waiting. When a customer appeals a block, it shows up here." },
   { id: "decided", label: "Decided", empty: "No decided appeals yet. Once you Unblock or Keep block, the appeal moves here." },
 ];
 const isTabId = (v: string | null): v is TabId => tabs.some((t) => t.id === v);
@@ -75,19 +73,16 @@ export function Appeals() {
   const listFade = useSwapFade(params.toString());
   const navigate = useNavigate();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const base = basePath();
 
   const load = useCallback(async (): Promise<State> => {
     try {
-      const [all, team, partners, products, targets] = await Promise.all([
+      const [all, team, partners, products] = await Promise.all([
         api.listConversations(me, { appealsOnly: true }),
         api.listTeam(me),
         api.listPartners(),
         api.listProducts(),
-        api.listReplyTimeTargets(me),
       ]);
-      // Double check the rule: only appeals of blocks Ecomdy placed (the api routes those to Ecomdy).
-      const conversations = all.filter(isEcomdyAppeal);
+      const conversations = all.filter(isAppeal);
       const ids = conversations.flatMap((c) => (c.appealId ? [c.appealId] : []));
       const [appealList, blockList] = await Promise.all([
         Promise.all(ids.map((id) => api.getAppeal(id))),
@@ -95,12 +90,7 @@ export function Appeals() {
       ]);
       const appeals = new Map(appealList.map((x) => [x.id, x]));
       const blocks = new Map(blockList.map((b) => [b.id, b]));
-      // Second guard: the block itself must be Ecomdy's.
-      const ours = conversations.filter((c) => {
-        const ap = c.appealId ? appeals.get(c.appealId) : undefined;
-        return ap && blocks.get(ap.blockId)?.blockedBy === "ecomdy";
-      });
-      return { kind: "ready", data: { conversations: ours, appeals, blocks, team, partners, products, targets } };
+      return { kind: "ready", data: { conversations, appeals, blocks, team, partners, products } };
     } catch (err) {
       return { kind: "error", message: errorText(err) };
     }
@@ -151,10 +141,10 @@ export function Appeals() {
         const appeal = c.appealId ? data.appeals.get(c.appealId) ?? null : null;
         const block = appeal ? data.blocks.get(appeal.blockId) ?? null : null;
         const partner = data.partners.find((p) => p.id === c.partnerId);
-        // Earlier appeals on the same block that Ecomdy can see (sent before this one).
+        // Earlier appeals on the same block (sent before this one).
         const earlier = appeal ? [...data.appeals.values()].filter((x) => x.blockId === appeal.blockId && x.sentAt < appeal.sentAt).length : 0;
         return {
-          ...toRow(me, c, data),
+          ...toRow(c, data),
           conversation: c,
           appeal,
           block,
@@ -207,7 +197,7 @@ export function Appeals() {
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
     if (!inControl(ev)) open(id);
   }
-  const open = (id: ID) => navigate(`${base}/appeals/${id}`, { state: { from: backSearch } });
+  const open = (id: ID) => navigate(`${BASE_PATH}/appeals/${id}`, { state: { from: backSearch } });
 
   // Row tools (components/ListTools), without ticks and Solve: an appeal ends with Unblock / Keep block on its own page.
   const byId = new Map(allRows.map((r) => [r.id, r.conversation]));
@@ -284,7 +274,7 @@ export function Appeals() {
               <Head tab={tab} />
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
                 {rows.map((r) => (
-                  <Row key={r.id} row={r} ra={ra} previewed={r.id === previewId} onPreview={() => setPreviewId(r.id)} onGo={() => open(r.id)} tab={tab} base={base} backSearch={backSearch} team={data.team}
+                  <Row key={r.id} row={r} ra={ra} previewed={r.id === previewId} onPreview={() => setPreviewId(r.id)} onGo={() => open(r.id)} tab={tab} backSearch={backSearch} team={data.team}
                     onOpen={(ev) => openRow(ev, r.id)} />
                 ))}
               </tbody>
@@ -304,7 +294,7 @@ export function Appeals() {
 
       {data && previewRow && (
         <PreviewPanel c={previewRow.conversation} row={previewRow} team={data.team} ra={ra} from={backSearch} due={decideBy(previewRow)}
-          href={`${base}/appeals/${previewRow.id}`} onClose={() => setPreviewId(null)} />
+          href={`${BASE_PATH}/appeals/${previewRow.id}`} onClose={() => setPreviewId(null)} />
       )}
       {ra.ui}
     </main>
@@ -335,18 +325,18 @@ const decideBy = (row: AppealRow): Parameters<typeof DueText>[0] =>
     ? { text: row.status === "waiting" ? "Paused" : "—", full: row.status === "waiting" ? "Waiting for the customer: the decide-by clock is paused." : undefined }
     : row.overdue && !isDecided(row.appeal) ? { row } : { text: shortDate(row.dueAt), full: `Decide by ${fullDateText(row.dueAt)}` };
 
-function Row({ row, ra, previewed, onPreview, onGo, tab, base, backSearch, team, onOpen }: {
+function Row({ row, ra, previewed, onPreview, onGo, tab, backSearch, team, onOpen }: {
   ra: RequestActions; previewed: boolean; onPreview: () => void; onGo: () => void;
-  row: AppealRow; tab: TabId; base: string; backSearch: string; team: Agent[];
+  row: AppealRow; tab: TabId; backSearch: string; team: Agent[];
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
   const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
   return (
     <tr className={`admin-table-row ${s.row}`} onClick={onOpen}
       data-on={previewed ? "" : undefined} {...rowProps(row.conversation, ra, { open: onGo, preview: onPreview })}>
-      {/* Urgency first, the same column as the Inbox and Escalated (dot + word). */}
+      {/* Urgency first, the same column as the Inbox (dot + word). */}
       <td className={s.urgencyCell}><UrgencyPick c={row.conversation} row={row} ra={ra} /></td>
-      <RequestCell to={`${base}/appeals/${row.id}`} from={backSearch} title={row.title}
+      <RequestCell to={`${BASE_PATH}/appeals/${row.id}`} from={backSearch} title={row.title}
         meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
       {tab === "to_decide" ? (
         <DueCell {...decideBy(row)} />

@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import type { Agent, Conversation, ID, Message, Partner } from "@shared/types";
+import type { Agent, Conversation, Message } from "@shared/types";
 import { can } from "../lib/actions";
-import { api } from "../lib/adminApi";
 import { me } from "../lib/me";
-import { firstCustomerMessage, requestTitle, staffLabelForEcomdy, staffName, type InboxRow } from "../lib/requests";
+import { firstCustomerMessage, requestTitle, staffName, type InboxRow } from "../lib/requests";
 import { dueDateText } from "../lib/time";
 import { DueText } from "./DueCell";
 import { icons } from "./icons";
@@ -20,9 +19,9 @@ import s from "./PreviewPanel.module.css";
 const LAST = 4;
 
 /**
- * Preview: a 480px side panel over the list (Inbox, Escalated, Appeals), so you can read a request and act on it
+ * Preview: a 480px side panel over the list (Inbox, Appeals), so you can read a request and act on it
  * without leaving the list. The list stays usable: Preview on another row swaps what's here. Esc or × closes it.
- * Shows only what the request page shows this person: no internal notes here, and staff names follow the same privacy rules.
+ * Shows only what the request page shows this person: no internal notes here.
  */
 export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
   c: Conversation; row: InboxRow; team: Agent[]; ra: RequestActions;
@@ -35,14 +34,6 @@ export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
 }) {
   const ref = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const partnerCustomer = false as boolean;
-  const [who, setWho] = useState<{ agents: Agent[]; partners: Partner[] } | null>(null);
-  useEffect(() => {
-    if (!partnerCustomer || who) return;
-    let live = true;
-    Promise.all([api.listAgents(), api.listPartners()]).then(([agents, partners]) => { if (live) setWho({ agents, partners }); }).catch(() => { /* names fall back to "Staff" */ });
-    return () => { live = false; };
-  }, [partnerCustomer, who]);
   // Focus goes to the panel when it opens (not when it swaps), so Esc and Tab work from here.
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [c.id]);
@@ -50,8 +41,7 @@ export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
   const allowed = can(c);
   const light = useLight<HTMLAnchorElement>();
   const sender = (m: Message) =>
-    m.from === "customer" ? "Customer" : m.from === "bot" ? "Chatbot"
-    : partnerCustomer ? staffLabelForEcomdy(me, m.agentId as ID, who?.agents ?? team, who?.partners ?? []) : staffName(me, m.agentId, team);
+    m.from === "customer" ? "Customer" : m.from === "bot" ? "Chatbot" : staffName(me, m.agentId, team);
   const last = c.messages.slice(-LAST);
   const earlier = c.messages.length - last.length;
   const first = firstCustomerMessage(c);

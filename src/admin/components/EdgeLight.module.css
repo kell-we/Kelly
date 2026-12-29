@@ -8,7 +8,7 @@
   pointer-events: none;
   --bright: var(--color-main);
 }
-/* The main colour (each partner's own), turned up so it reads as light. */
+/* The main colour, turned up so it reads as light. */
 @supports (color: oklch(from red l c h)) {
   .edge { --bright: oklch(from var(--color-main) 0.6 max(c, 0.24) h); }
 }

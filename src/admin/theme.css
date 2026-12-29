@@ -30,8 +30,6 @@
   --color-note-border: #fde68a;
   --color-note-edge: #eab308; /* the 3px left edge (note box in the composer, notes in the chat) */
   --color-note-label: #854d0e; /* "🔒 Internal note" text: 7:1 on white and on the pale fill */
-  --color-partner-note: #f1f0fd; /* Ecomdy screens: a partner's internal note (not Ecomdy's own yellow) */
-  --color-partner-note-border: #a78bfa; /* dashed, with a "🔒 Partner note" label: never mistaken for a staff reply */
   --color-bot-bubble: #f3f4f6; /* Request detail: chatbot bubble, file chips */
   --color-control-border: #858c97; /* inputs, dropdowns, search, reply box, switch "off" track (3:1) */
   --color-text-secondary-tint: #4b5563; /* secondary text on a tinted background */
@@ -54,13 +52,12 @@
   --status-open-text: #374151;        --status-open-bg: #f3f4f6;
   --status-progress-text: #1d4ed8;    --status-progress-bg: #dbeafe;
   --status-waiting-text: #6d28d9;     --status-waiting-bg: #ede9fe;
-  --status-escalated-text: #b45309;   --status-escalated-bg: #fef3c7;
   --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
   --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
   /* User menu status dot: Available uses --status-solved-text (green); Away is this grey. Both get a 2px white ring. */
   --status-away: #6b7280;
 
-  /* Email tags: verified = green, not found = grey with ⚠ (amber only ever means Escalated) */
+  /* Email tags: verified = green, not found = grey with ⚠ */
   --tag-verified-text: #15803d;  --tag-verified-bg: #dcfce7;
   --tag-missing-text: #374151;   --tag-missing-bg: #f3f4f6;
 
@@ -271,7 +268,7 @@
 
 /*
  * Selected row: the ONE look for a selected row or card in every admin list (today: the Split view's left list on
- * the Inbox, Ecomdy Inbox and Escalated, components/SplitView). Put .row-selected on whatever paints the selection.
+ * the Inbox, components/SplitView). Put .row-selected on whatever paints the selection.
  * Light main colour (#EEEEFC) with a square 3px main-colour bar on the left edge; the row's text keeps its normal
  * colours (dark title, red / blue / grey urgency, status dots), only the secondary grey steps up to the tint grey
  * (#4B5563, ≥ 4.5:1 on #EEEEFC). Hover on other rows stays grey (#F9FAFB), so hover and selected look different.
@@ -284,7 +281,7 @@
 }
 
 /*
- * List view switch (Inbox, Ecomdy Inbox, Escalated): Table ⇄ Split with the View Transitions API
+ * List view switch (Inbox): Table ⇄ Split with the View Transitions API
  * (components/SplitView: switchView). Names: request-list (table card / left column), split-preview,
  * split-highlight + split-selected (opening only), view-switch-thumb / -table / -split (the switch).
  * Everything else is the page itself and stays still (old and new are the same pixels).

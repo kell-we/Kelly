@@ -1,27 +1,26 @@
 /**
  * Notifications (the bell in the top bar). Fake, but every one points at a real request and takes its time from
- * that request's own data (messages, escalation, reassign), so the bell agrees with the lists and Request detail.
+ * that request's own data (messages, reassign), so the bell agrees with the lists and Request detail.
  *
  * Types (icon colour in components/NotificationBell):
  * - urgent      "New urgent request"            a new Urgent request auto-assigned to you (urgency comes from the rules)
  * - assigned    "Assigned to you"               a new Normal / Low request auto-assigned to you
  * - reassigned  "Linh reassigned #c-19 to you"  your team leader gave it to you (matches requestInfo's `reassign`)
  * - replied     "Customer replied"              the customer wrote back in the chat
- * - escalated   "Escalated to you"              a partner request reached Ecomdy (Ecomdy staff only)
- * - sent_back   "Sent back to you"              Ecomdy returned your escalated request (partner only)
  * - appeal      "Appeal received"               a customer appealed a block
  * - reminder    "Reminder: still waiting"       a "Remind me" you set, once its time has come (lib/reminders)
  * No "late" or "almost late" notifications: urgency comes from rules, not from time.
  *
- * Privacy: each notification goes to one person, about a request their own side handles. Never the other side's.
+ * Each notification goes to one person, about a request they own.
  * Read / unread is kept in memory per person (resets on refresh, like the fake api). Some start as read.
  */
-import type { AdminViewer, Agent, Conversation, ID } from "@shared/types";
+import type { Agent, Conversation, ID } from "@shared/types";
+import type { Viewer } from "./me";
 import { ownerOf } from "./owners";
 import { dueReminders } from "./reminders";
 import { requestStatus, requestTitle } from "./requests";
 
-export type NoticeKind = "urgent" | "assigned" | "reassigned" | "replied" | "escalated" | "sent_back" | "appeal" | "reminder";
+export type NoticeKind = "urgent" | "assigned" | "reassigned" | "replied" | "appeal" | "reminder";
 
 export interface Notice {
   /** Stable id: kind + request. */
@@ -39,15 +38,8 @@ export interface Notice {
 interface Seed { to: ID; kind: NoticeKind; requestId: ID; read?: boolean }
 
 /*
- * Everyone who can sign in has some, so the bell's red number shows on both views (partner and Ecomdy).
- * All on requests the person owns now (lib/owners), on their own side:
- * - Hoa (Brightway): her urgent appeal c-13, c-8 sent back by Ecomdy, new urgent c-6 and c-8, c-12 assigned,
- *   customers confirming on c-32 and c-34 (solved this week).
- * - Mai (Brightway): Hoa reassigned c-10 to her; c-11 assigned; a customer confirming on c-33.
- * - Tuan (Nova): the appeal c-9; a customer confirming on c-44.
- * - Vy (Nova): c-7 assigned; a customer confirming on c-45.
- * - Linh (Ecomdy, the Ecomdy door's sign-in): new urgent c-29, c-23 and c-25 escalated to her, c-18 and c-31 assigned.
- * - Minh (Ecomdy): Linh reassigned c-19 to him; c-2 and c-15 escalated to him; new urgent c-30.
+ * Everyone in the sample team has some, all on requests the person owns now (lib/owners):
+ * a customer's appeal, new requests, a customer who wrote back, and the two the Team leader reassigned (c-10, c-19).
  */
 const SEEDS: Seed[] = [
   { to: "a-hoa", kind: "appeal", requestId: "c-13" },
@@ -94,8 +86,6 @@ function whenOf(kind: NoticeKind, c: Conversation): string | null {
     case "assigned": return c.createdAt;
     case "replied":
     case "appeal": return lastCustomerAt(c);
-    case "escalated": return c.escalation?.state === "escalated" ? c.escalation.at : null;
-    case "sent_back": return c.escalation?.state === "sent_back" ? c.escalation.at : null;
     case "reassigned": return ownerOf(c).reassign?.at ?? null;
     case "reminder": return null; // not a seed: see notificationsFor
   }
@@ -107,8 +97,6 @@ function titleOf(kind: NoticeKind, c: Conversation, team: Agent[]): string {
     case "urgent": return "New urgent request";
     case "assigned": return "Assigned to you";
     case "replied": return "Customer replied";
-    case "escalated": return "Escalated to you";
-    case "sent_back": return "Sent back to you";
     case "appeal": return "Appeal received";
     case "reminder": return "Reminder: still waiting for the customer";
     case "reassigned": {
@@ -118,14 +106,14 @@ function titleOf(kind: NoticeKind, c: Conversation, team: Agent[]): string {
   }
 }
 
-/** This person's notifications, newest first. `team`: their own side's people (for the leader's name). */
-export function notificationsFor(viewer: AdminViewer, conversations: Conversation[], team: Agent[], now: Date = new Date()): Notice[] {
+/** This person's notifications, newest first. `team`: for the leader's name. */
+export function notificationsFor(viewer: Viewer, conversations: Conversation[], team: Agent[], now: Date = new Date()): Notice[] {
   const out: Notice[] = [];
   for (const seed of SEEDS) {
     if (seed.to !== viewer.agentId) continue;
     const c = conversations.find((x) => x.id === seed.requestId);
-    // Only requests this side handles and this person owns (privacy + data agree with the lists).
-    if (!c || c.handledBy !== viewer.side || ownerOf(c).agentId !== viewer.agentId) continue;
+    // Only requests this person owns now (so it agrees with the lists).
+    if (!c || ownerOf(c).agentId !== viewer.agentId) continue;
     const at = whenOf(seed.kind, c);
     if (!at || at > now.toISOString()) continue;
     out.push({ key: keyOf(seed), kind: seed.kind, title: titleOf(seed.kind, c, team), requestId: c.id, requestTitle: requestTitle(c), at });
@@ -133,7 +121,7 @@ export function notificationsFor(viewer: AdminViewer, conversations: Conversatio
   // "Remind me": only while it's still waiting for the customer.
   for (const [id, at] of dueReminders(viewer.agentId, now)) {
     const c = conversations.find((x) => x.id === id);
-    if (!c || c.handledBy !== viewer.side || requestStatus(c) !== "waiting") continue;
+    if (!c || requestStatus(c) !== "waiting") continue;
     out.push({ key: `reminder:${id}:${at.toISOString()}`, kind: "reminder", title: titleOf("reminder", c, team), requestId: id, requestTitle: requestTitle(c), at: at.toISOString() });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));

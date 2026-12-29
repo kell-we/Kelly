@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
-import { canAct } from "@shared/api";
 import type { Agent, Appeal, Conversation, ID } from "@shared/types";
 import { useShortcuts } from "../lib/keys";
 import { me } from "../lib/me";
@@ -15,7 +14,7 @@ import { useLight } from "./WorkButton";
 import s from "./SplitView.module.css";
 
 /**
- * "Table | Split" view for the request lists (Inbox, Ecomdy Inbox, Escalated).
+ * "Table | Split" view for the request lists (Inbox, All requests).
  * Split: the list on the left (a listbox: Up/Down selects, Enter opens) and a preview of the selected request
  * on the right, in the main colour. Below 1100px the preview hides and a row opens the request, like Table.
  * The rows come in already filtered and sorted by the page, so tabs, filters, stat tiles and sort work the same.
@@ -142,11 +141,11 @@ const StatusDot = ({ status }: { status: RequestStatus }) => (
 
 export interface SplitRow extends InboxRow {
   conversation: Conversation;
-  /** Ecomdy Escalated: whose customer it is. */
+  /** The partner the customer belongs to, if any. */
   partnerName?: string;
 }
 
-export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notify, onRowMenu, empty, whyText, titleDot, metaAfter }: {
+export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notify, onRowMenu, empty, titleDot, metaAfter }: {
   rows: SplitRow[];
   team: Agent[];
   appeals?: Map<ID, Appeal>;
@@ -158,8 +157,6 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
   onRowMenu?: (c: Conversation, at: MenuAt) => void;
   /** Shown in the list when the tab has no requests (e.g. "No requests match these filters." + Clear filters). */
   empty: ReactNode;
-  /** Ecomdy Escalated: an Escalated row shows this reason as plain text instead of its (repeated) status pill. */
-  whyText?: (row: SplitRow) => string;
   /** Inbox only: something before each title in the list (the chatbot knowledge dot). */
   titleDot?: (row: SplitRow) => ReactNode;
   /** Something after the #id · product line (the urgency pill). */
@@ -182,7 +179,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
 
   const open = useCallback((id: ID) => navigate(hrefFor(id), { state: { from: backSearch } }), [navigate, hrefFor, backSearch]);
 
-  // A light partner colour: dark text on it (contrast stays 4.5:1 or more).
+  // A light main colour: dark text on it (contrast stays 4.5:1 or more).
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (el) setLight(whiteContrast(getComputedStyle(el).getPropertyValue("--color-main")) < 4.5);
@@ -315,12 +312,7 @@ export function SplitView({ rows, team, appeals, now, hrefFor, backSearch, notif
                     )}
                   </span>
                   <span className={s.side}>
-                    {/* Escalated page: the reason replaces the Escalated pill; other statuses keep their pill there. */}
-                    {whyText
-                      ? r.status === "escalated"
-                        ? <span className={s.why}><span className="sr-only">Escalated: </span>{whyText(r)}</span>
-                        : <StatusPill status={r.status} />
-                      : <StatusDot status={r.status} />}
+                    <StatusDot status={r.status} />
                     <VeryLateBadge show={r.veryLate} />
                     {!r.done && (
                       <span className={late ? s.dueLate : s.due}>
@@ -358,10 +350,8 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
   const late = redLate(row); // every late row: bold red
   const due = row.done ? "Solved" : replyDueText(row, now);
   const first = firstCustomerMessage(c);
-  // Handled by the other team (e.g. a partner looking at a request Ecomdy took): nothing to do here but look.
-  const viewOnly = row.status === "escalated" && !canAct(me, c);
-  // One main button: Open request (outline when view only). Every request already has an owner (auto-assign).
-  const light = useLight<HTMLAnchorElement>(!viewOnly);
+  // One main button: Open request. Every request already has an owner (auto-assign).
+  const light = useLight<HTMLAnchorElement>();
   const [fade] = useState(animate); // decided once, so a later re-render never replays it
 
   return (
@@ -445,8 +435,7 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
           </a>
         </div>
         <div className={s.actions}>
-          {viewOnly && <span className={s.viewOnly}><span aria-hidden="true">🔒 </span>View only</span>}
-          <Link to={href} state={{ from: backSearch }} className={viewOnly ? s.outlineBtn : `${s.primaryBtn} ${light.className}`} {...light.props}>Open request</Link>
+          <Link to={href} state={{ from: backSearch }} className={`${s.primaryBtn} ${light.className}`} {...light.props}>Open request</Link>
         </div>
       </div>
     </div>

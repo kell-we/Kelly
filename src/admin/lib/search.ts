@@ -1,6 +1,6 @@
 /**
  * The Ctrl+K search (components/SearchBar): finds requests and appeals by whatever someone remembers.
- * It gets the same rows as the tables (layout/Shell), already cut down to what this side may see.
+ * It gets the same rows as the tables (layout/Shell).
  *
  * How a word matches, best first: request number · title · customer · partner · product, status, urgency · chat.
  * Every word must match somewhere (small words like "my" or "the" only help the order). A word also matches:
@@ -13,7 +13,7 @@ import type { Conversation } from "@shared/types";
 import { byUrgency, statusLabel, type InboxRow } from "./requests";
 import { urgencyLabel } from "./urgencyRules";
 
-export interface SearchEntry { c: Conversation; row: InboxRow; /** "" on partner screens for Ecomdy's own name: never shown there. */ partner: string }
+export interface SearchEntry { c: Conversation; row: InboxRow; partner: string }
 /** A piece of text and which parts of it to show in bold. */
 export interface Marked { text: string; marks: [number, number][] }
 export interface Hit {

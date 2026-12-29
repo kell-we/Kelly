@@ -12,10 +12,8 @@
  * - rating.team only has a number when answeredBy is "team".
  * - ruleId links each request to the urgency rule it matched (urgency + reply time come from the rule).
  * - Not everyone rates, so many ratings are null.
- * - Partner data and Ecomdy's own data stay different (overviewStats is per side).
- * - Every request has an owner (assignedTo), always someone on the side handling it now:
- *   the partner's own staff, or Ecomdy staff for Ecomdy's customers and escalated partner requests. Never mixed.
- * - Owners were given by the auto-assign rule (lib/owners): urgent first, to the least busy person on that side.
+ * - Every request has an owner (assignedTo), always someone on the Ecomdy team.
+ * - Owners were given by the auto-assign rule (lib/owners): urgent first, to the least busy person.
  *   People who already replied in the chat keep their request.
  * - assignedBy "team leader" always comes with `reassign` (who, why, when). c-10 and c-19 show it.
  */
@@ -23,15 +21,15 @@ import type { ID } from "@shared/types";
 
 /** "verified" = matches an account. "not_found" = no account with that email. "none" = no email given. */
 export type EmailStatus = "verified" | "not_found" | "none";
-/** Who has answered the customer so far. (Not "handledBy": that name already means partner vs Ecomdy.) */
+/** Who has answered the customer so far. */
 export type AnsweredBy = "chatbot" | "team";
 /** 1–5 stars, or null if the customer didn't rate. */
 export type Stars = 1 | 2 | 3 | 4 | 5 | null;
 
-/** "auto" = the auto-assign rule picked the owner. "team leader" = the side's team leader reassigned it. */
+/** "auto" = the auto-assign rule picked the owner. "team leader" = the Team leader reassigned it. */
 export type AssignedBy = "auto" | "team leader";
 
-/** A team leader's reassignment: shown as "Reassigned by Hoa: reason" on Request detail. */
+/** A team leader's reassignment: shown as "Reassigned by Linh: reason" on Request detail. */
 export interface Reassign {
   byAgentId: ID;
   reason: string;
@@ -42,7 +40,7 @@ export interface RequestInfo {
   customerEmail: string | null;
   emailStatus: EmailStatus;
   /**
-   * The urgency rule the chatbot matched (lib/urgencyRules, the request's own side's rules).
+   * The urgency rule the chatbot matched (lib/urgencyRules).
    * Urgency and the reply deadline come from that rule, so they're never typed in here.
    */
   ruleId: ID;
@@ -50,7 +48,7 @@ export interface RequestInfo {
   chatbotCanAnswer: boolean;
   rating: { chatbot: Stars; team: Stars };
   answeredBy: AnsweredBy;
-  /** The owner: a staff member's id on the side handling the request (shown by first name). Never empty. */
+  /** The owner: a staff member's id (shown by first name). Never empty. */
   assignedTo: ID;
   assignedBy: AssignedBy;
   /** Only when assignedBy is "team leader". */
@@ -58,7 +56,7 @@ export interface RequestInfo {
 }
 
 export const requestInfo: Record<ID, RequestInfo> = {
-  // ---------- Brightway Ads (partner) ----------
+  // ---------- Brightway Ads' customers ----------
   "c-1": {
     customerEmail: "an.nguyen@example.com", emailStatus: "verified",
     ruleId: "ur-balance",
@@ -100,7 +98,7 @@ export const requestInfo: Record<ID, RequestInfo> = {
     ruleId: "ur-balance",
     chatbotCanAnswer: true, rating: { chatbot: 2, team: null }, answeredBy: "chatbot",
     assignedTo: "a-mai", assignedBy: "team leader",
-    reassign: { byAgentId: "a-hoa", reason: "Mai knows the balance screens best.", at: "2026-12-03T02:10:00Z" },
+    reassign: { byAgentId: "a-linh", reason: "Mai knows the balance screens best.", at: "2026-12-03T02:10:00Z" },
   },
   "c-11": {
     customerEmail: "linh.mai@example.com", emailStatus: "not_found",
@@ -126,7 +124,6 @@ export const requestInfo: Record<ID, RequestInfo> = {
     chatbotCanAnswer: false, rating: { chatbot: null, team: 2 }, answeredBy: "team",
     assignedTo: "a-hoa", assignedBy: "auto",
   },
-  // Mai escalated it the same day (see chatFixes below), so Ecomdy owns it: auto-assigned to Minh.
   "c-15": {
     customerEmail: "quan.vu@example.com", emailStatus: "verified",
     ruleId: "ur-ads-stopped",
@@ -190,7 +187,7 @@ export const requestInfo: Record<ID, RequestInfo> = {
     assignedTo: "a-hoa", assignedBy: "auto",
   },
 
-  // ---------- Nova Growth (partner) ----------
+  // ---------- Nova Growth's customers ----------
   "c-7": {
     customerEmail: "em.vo@example.com", emailStatus: "verified",
     ruleId: "ur-teammate",
@@ -343,15 +340,8 @@ export const requestInfo: Record<ID, RequestInfo> = {
   },
 };
 
-/**
- * One team leader per side: the only person who can Reassign (Request detail), and named on Settings > Team.
- * Keys like StatsScope below: "ecomdy" or a partner id.
- */
-export const teamLeaders: Record<"ecomdy" | ID, ID> = {
-  ecomdy: "a-linh",
-  "pt-bright": "a-hoa",
-  "pt-nova": "a-tuan",
-};
+/** The Team leader when the prototype opens. An Admin can choose another one (lib/accounts); lib/owners knows who it is now. */
+export const firstTeamLeader: ID = "a-linh";
 
 /** The extra fields for one request, or null if it has none (e.g. a new request made in the app). */
 export const getRequestInfo = (id: ID): RequestInfo | null => requestInfo[id] ?? null;
@@ -379,7 +369,7 @@ export interface SupportStats {
   avgRating: number | null;
 }
 
-/** One support person's own numbers. Only that side's own staff (agent ids from the fake data). */
+/** One support person's own numbers (agent ids from the fake data). */
 export interface PersonStats extends SupportStats {
   agentId: ID;
   /** First name, as the rest of the admin shows it. */
@@ -412,68 +402,46 @@ export function ratingChange(p: PersonStats): number | null {
   return Math.round((p.avgRating - p.lastMonthRating) * 10) / 10;
 }
 
-export interface SideStats {
+export interface TeamStats {
   /**
    * Chats the chatbot solved on its own this month. They never became requests, so they aren't in the
    * request list above: a monthly total with its own ratings (rating.chatbot on the requests above is from
    * customers it could NOT help, so those don't count here).
    */
   chatbot: SupportStats;
-  /** Each support person on this side (active staff only). Always far fewer than the chatbot. */
+  /** Each support person (active staff only). Always far fewer than the chatbot. */
   people: PersonStats[];
   period: "This month";
 }
-
-/** "ecomdy" = Ecomdy's own customers. Partners by partner id. Each side sees only its own numbers. */
-export type StatsScope = "ecomdy" | ID;
 
 /*
  * People: requests they solved this month (most aren't in the sample list; the solved ones that are:
  * Hoa c-32, c-34 · Mai c-33 · Linh c-39 · Minh c-40 · Tuan c-44). Ratings: the star breakdown, so the
  * average is always worked out, never typed. Hoa's one 2-star is c-14 (the kept block).
  */
-export const sideStats: Record<StatsScope, SideStats> = {
-  ecomdy: {
-    // 110 rated → 4.1
-    chatbot: support("Ecomdy chatbot", 286, { 5: 52, 4: 35, 3: 13, 2: 6, 1: 4 }),
-    people: [
-      // 31 rated → 4.5. Up from 4.3.
-      person("a-linh", "Linh", 44, { 5: 20, 4: 8, 3: 2, 2: 1, 1: 0 }, 4.3, 39),
-      // 22 rated → 4.2. Down from 4.4 (shows the red "−" case).
-      person("a-minh", "Minh", 31, { 5: 11, 4: 7, 3: 2, 2: 1, 1: 1 }, 4.4, 35),
-    ],
-    period: "This month",
-  },
-  "pt-bright": {
-    // 60 rated → 4.2
-    chatbot: support("Brightway chatbot", 142, { 5: 30, 4: 17, 3: 8, 2: 3, 1: 2 }),
-    people: [
-      // 27 rated → 4.6. Up from 4.4.
-      person("a-hoa", "Hoa", 38, { 5: 20, 4: 5, 3: 1, 2: 1, 1: 0 }, 4.4, 41),
-      // 14 rated → 4.3. Same as last month (grey).
-      person("a-mai", "Mai", 21, { 5: 6, 4: 6, 3: 2, 2: 0, 1: 0 }, 4.3, 19),
-    ],
-    period: "This month",
-  },
-  "pt-nova": {
-    // 40 rated → 4.0
-    chatbot: support("Nova chatbot", 96, { 5: 17, 4: 13, 3: 6, 2: 2, 1: 2 }),
-    people: [
-      // 18 rated → 4.3. Up from 4.1.
-      person("a-tuan", "Tuan", 26, { 5: 9, 4: 6, 3: 2, 2: 1, 1: 0 }, 4.1, 24),
-      // 11 rated → 4.0. Down from 4.2.
-      person("a-vy", "Vy", 17, { 5: 4, 4: 4, 3: 2, 2: 1, 1: 0 }, 4.2, 20),
-    ],
-    period: "This month",
-  },
+export const teamStats: TeamStats = {
+  // 110 rated → 4.1
+  chatbot: support("Chatbot", 286, { 5: 52, 4: 35, 3: 13, 2: 6, 1: 4 }),
+  people: [
+    // 31 rated → 4.5. Up from 4.3.
+    person("a-linh", "Linh", 44, { 5: 20, 4: 8, 3: 2, 2: 1, 1: 0 }, 4.3, 39),
+    // 22 rated → 4.2. Down from 4.4 (shows the red "−" case).
+    person("a-minh", "Minh", 31, { 5: 11, 4: 7, 3: 2, 2: 1, 1: 1 }, 4.4, 35),
+    // 27 rated → 4.6. Up from 4.4.
+    person("a-hoa", "Hoa", 38, { 5: 20, 4: 5, 3: 1, 2: 1, 1: 0 }, 4.4, 41),
+    // 14 rated → 4.3. Same as last month (grey).
+    person("a-mai", "Mai", 21, { 5: 6, 4: 6, 3: 2, 2: 0, 1: 0 }, 4.3, 19),
+    // 18 rated → 4.3. Up from 4.1.
+    person("a-tuan", "Tuan", 26, { 5: 9, 4: 6, 3: 2, 2: 1, 1: 0 }, 4.1, 24),
+    // 11 rated → 4.0. Down from 4.2.
+    person("a-vy", "Vy", 17, { 5: 4, 4: 4, 3: 2, 2: 1, 1: 0 }, 4.2, 20),
+  ],
+  period: "This month",
 };
 
-/** Stats for one side: an Ecomdy viewer gets "ecomdy", a partner viewer gets its own partner id. */
-export const getSideStats = (scope: StatsScope): SideStats | null => sideStats[scope] ?? null;
-
-/** One person's own numbers on their side, or null (e.g. someone new with no numbers yet). */
-export const getPersonStats = (scope: StatsScope, agentId: ID): PersonStats | null =>
-  getSideStats(scope)?.people.find((p) => p.agentId === agentId) ?? null;
+/** One person's own numbers, or null (e.g. someone new with no numbers yet). */
+export const getPersonStats = (agentId: ID): PersonStats | null =>
+  teamStats.people.find((p) => p.agentId === agentId) ?? null;
 
 // ---------- "This week" chart (Overview): requests that aren't in the sample list ----------
 
@@ -482,11 +450,7 @@ export const getPersonStats = (scope: StatsScope, agentId: ID): PersonStats | nu
  * Index 0 = Monday … 6 = Sunday. Only Monday → today are used: days after today stay empty.
  * No solved extras: the chart's Solved bars must add up to the "Solved this week" card, which counts the list only.
  */
-export const chartExtras: Record<StatsScope, { new: number[] }> = {
-  ecomdy: { new: [6, 0, 4, 3, 5, 1, 0] },
-  "pt-bright": { new: [2, 0, 3, 2, 4, 1, 0] },
-  "pt-nova": { new: [1, 2, 1, 2, 1, 0, 0] },
-};
+export const chartExtras = { new: [6, 0, 4, 3, 5, 1, 0] };
 
 // ---------- Chat wording and times (admin copy) ----------
 /*
@@ -501,7 +465,7 @@ export const chartExtras: Record<StatsScope, { new: number[] }> = {
 
 /** New text for a message, by message id. null = removed from the chat. */
 export const chatText: Record<ID, string | null> = {
-  // ---------- Brightway Ads ----------
+  // ---------- Brightway Ads' customers ----------
   "m-2": "Sorry your top-up isn't showing yet! Card top-ups show straight away, but bank transfers can take up to 1 working day. Could you check Balance → History and let me know if it's there?",
   "m-30": null,
   "m-114": "Sorry about that! When a refund goes to an expired card, it usually comes back to us within 5 working days, and our billing team sends it again. When was the refund sent?",
@@ -548,7 +512,7 @@ export const chatText: Record<ID, string | null> = {
   "m-170": "Sorry about that! A failed top-up is often a card limit. Could you try a smaller amount or another card, and let me know if it works?",
   "m-172": null,
 
-  // ---------- Nova Growth ----------
+  // ---------- Nova Growth's customers ----------
   "m-17": null,
   "m-21": null,
   "m-93": "Thanks for letting us know! You can update your company name in Billing → Company details, and new invoices will use it. Do you need older invoices changed too?",
@@ -602,33 +566,17 @@ export const chatText: Record<ID, string | null> = {
  * Times that didn't match the chat, fixed here. Each request is either:
  * - `at`: fixed times (ISO), or
  * - `anchor` + `minutes`: minutes from the anchor, which keeps the time the data gives it
- *   (a message id, or "escalation"). The data moves open requests relative to today, so the anchor keeps
+ *   (a message id). The data moves open requests relative to today, so the anchor keeps
  *   the reply-due badges as they were; only the gaps in the chat change.
- * `escalation`: the escalation step's time (same ways) and, if it changed, who made it and the note.
- * Only applied while the escalation is still the one from the data (not after a Send back in this session).
  */
 export interface ChatFix {
   at?: Record<ID, string>;
-  anchor?: ID | "escalation";
+  anchor?: ID;
   minutes?: Record<ID, number>;
-  escalation?: {
-    /** The note the data has, to recognise the step (the fix applies only to that one). */
-    dataNote: string;
-    at?: string;
-    minutes?: number;
-    agentId?: ID;
-    note?: string;
-  };
-  /** Partner escalations that happened before the prototype opens (lib/adminApi makes them once, as this person). */
-  escalateAs?: ID;
 }
-
-/** Mai's note on c-15 (Partner escalated). */
-export const C15_ESCALATION_NOTE = "Ads still paused 3 hours after the card payment went through. We can't see the payment check on our side: needs Ecomdy's payments team.";
 
 export const chatFixes: Record<ID, ChatFix> = {
   // Bel, 15 Dec: Thu 10 Dec, UTC+7. Customer 3:20 PM, chatbot 3:21, customer 6:25 ("3 hours"), chatbot 6:26.
-  // Mai escalated it at 6:40 PM, the same day (urgent), and it was auto-assigned to Minh.
   "c-15": {
     at: {
       "m-54": "2026-12-10T08:20:00Z",
@@ -636,31 +584,16 @@ export const chatFixes: Record<ID, ChatFix> = {
       "m-56": "2026-12-10T11:25:00Z",
       "m-57": "2026-12-10T11:26:00Z",
     },
-    escalation: { dataNote: C15_ESCALATION_NOTE, at: "2026-12-10T11:40:00Z" },
-    escalateAs: "a-mai",
   },
-  // Urgent. Was: the customer checked with their bank 2 minutes after the chatbot's answer, and the send-back
-  // was dated a day after the chat (in the future). Now: the bank call takes 45 minutes, sent back 40 minutes after.
+  // Urgent. Was: the customer checked with their bank 2 minutes after the chatbot's answer. Now: the bank call takes 45 minutes.
   "c-8": {
     anchor: "m-35",
     minutes: { "m-18": -45, "m-19": -44 },
-    escalation: { dataNote: "Not a billing problem: the customer needs to re-verify their card in your portal.", minutes: 40 },
   },
   // Urgent. Was: "It's been over an hour" 2 minutes after the chatbot said "a few minutes". Now: 1 hour later.
   "c-29": {
     anchor: "m-122",
     minutes: { "m-120": -65, "m-121": -64 },
-  },
-  // Urgent (balance). Was: auto-escalated as late, a working day after the customer wrote. An urgent request
-  // can't wait that long, so Tuan escalated it 10 minutes after the customer (Ecomdy's clock is kept: anchor).
-  "c-27": {
-    anchor: "escalation",
-    minutes: { "m-106": -15, "m-107": -13, "m-108": -10 },
-    escalation: {
-      dataNote: "Auto: late",
-      agentId: "a-tuan",
-      note: "The transfer has the right reference but isn't in the balance. We can't see the bank side: needs Ecomdy payments to check.",
-    },
   },
 };
 

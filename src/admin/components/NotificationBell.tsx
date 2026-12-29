@@ -100,14 +100,13 @@ const alert = svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01
 const personPlus = svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 12 0v1M19 8v6M16 11h6" /></>);
 const arrows = svg(<><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></>);
 const chat = svg(<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />);
-const arrowUp = svg(<path d="M12 19V5M5 12l7-7 7 7" />);
 const shield = svg(<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z" />);
 
 const clock = svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
 
 const kindIcon: Record<NoticeKind, ReactNode> = {
-  urgent: alert, assigned: personPlus, reassigned: arrows, replied: chat, escalated: arrowUp, sent_back: arrowUp, appeal: shield, reminder: clock,
+  urgent: alert, assigned: personPlus, reassigned: arrows, replied: chat, appeal: shield, reminder: clock,
 };
-const kindTone: Record<NoticeKind, "red" | "indigo" | "green" | "orange"> = {
-  urgent: "red", assigned: "indigo", reassigned: "indigo", replied: "green", escalated: "orange", sent_back: "orange", appeal: "red", reminder: "indigo",
+const kindTone: Record<NoticeKind, "red" | "indigo" | "green"> = {
+  urgent: "red", assigned: "indigo", reassigned: "indigo", replied: "green", appeal: "red", reminder: "indigo",
 };

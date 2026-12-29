@@ -3,7 +3,7 @@ import { VeryLateBadge } from "./VeryLateBadge";
 import s from "./DueCell.module.css";
 
 /**
- * The one Reply due cell for every table (Inbox, Escalated, Overview "Needs attention", Appeals' Decide by):
+ * The one Reply due cell for every table (Inbox, Overview "Needs attention", Appeals' Decide by):
  * always one line, so every row is the same height. Very late (over 1 working day): the solid red badge
  * "Very late · 13 days". Late: bold red "Late · 5h". Otherwise grey "Due in 23m", "Replied 11:35 AM", "Paused".
  * The full text ("Late by 13 working days (due …)") is the tooltip.

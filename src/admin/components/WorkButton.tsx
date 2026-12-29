@@ -51,7 +51,7 @@ type Props = Omit<ComponentProps<"button">, "children"> & {
 };
 
 /**
- * The admin's button for real work (Send reply, Escalate, Save…). While it works: a small spinner and a clear word
+ * The admin's button for real work (Send reply, Solve, Save…). While it works: a small spinner and a clear word
  * ("Sending…"), and it can't be pressed again. Both texts sit on top of each other and the wider one sets the width,
  * so the button never changes size. Screen readers hear the word and "busy".
  */

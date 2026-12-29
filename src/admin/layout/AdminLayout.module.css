@@ -43,42 +43,7 @@
 /* Fades with the labels: visible when open (fades in after the width grows), gone when collapsed (fades first). */
 .fade { opacity: 1; transition: opacity 150ms var(--ease-out) 250ms; }
 .collapsed .fade { opacity: 0; transition: opacity 120ms var(--ease-in) 0ms; }
-/* The other way round (the partner logo's letter): shows only when collapsed, after the width has shrunk. */
-.fadeIn { opacity: 0; transition: opacity 120ms var(--ease-in) 0ms; }
-.collapsed .fadeIn { opacity: 1; transition: opacity 150ms var(--ease-out) 370ms; }
-
-.logo {
-  display: grid;
-  place-items: center;
-  height: 48px;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--color-border);
-  color: var(--color-text-secondary);
-  font: 600 var(--admin-small) / 1 var(--font-body);
-  --color-text-secondary: var(--color-text-secondary-tint);
-}
-img.logo { width: 100%; object-fit: contain; }
-span.logo { grid-template-columns: minmax(0, 1fr); } /* the hidden name never pushes the letter off-centre */
-.logo > * { grid-area: 1 / 1; justify-self: center; max-width: 100%; }
-.logoText { overflow: hidden; white-space: nowrap; }
-.logoMark { font: 700 var(--admin-card) / 1 var(--font-heading); }
-
-/*
- * Partner logo as inline SVG (follows --color-main): no grey box, the logo sits on the white sidebar.
- * Both layers start 10px in, like the Ecomdy brand, so collapsed (48px box) the 28px mark is centred over the icons.
- * Open: the full logo (mark + name). Collapsed: the name fades, then the mark alone fades in at the same spot.
- */
-.logoSvg { justify-items: start; background: transparent; }
-.logo > .logoFull, .logo > .logoSvgMark { justify-self: start; margin-left: 10px; height: 28px; max-width: calc(100% - 10px); }
-.logoFull svg { display: block; width: auto; height: 28px; max-width: 100%; }
-.logoSvgMark svg { display: block; width: 28px; height: 28px; }
-
-/* Partner side: the logo box is a link to the Overview. */
-.logoLink { display: block; border-radius: var(--radius); text-decoration: none; }
-.logoLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
-/* Ecomdy side: logo mark + name (no box), same height as the box. The mark's centre lines up with the icons'. */
+/* Ecomdy's logo mark + name, 48px high. The mark's centre lines up with the icons'. */
 .brand {
   display: flex;
   align-items: center;

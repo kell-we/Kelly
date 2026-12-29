@@ -1,5 +1,5 @@
 /*
- * Split view (Inbox, Ecomdy Inbox, Escalated). Colours: main colour, #EEEEFC, white, greys, status pills, red for late only.
+ * Split view (Inbox). Colours: main colour, #EEEEFC, white, greys, status pills, red for late only.
  * Text on the main colour uses --on-main / --on-main-rgb (white, or #1F2937 when a partner's main colour is light).
  */
 
@@ -142,17 +142,12 @@
 /* #id · product, then the urgency (dot + word). */
 .metaLine { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .metaAfter { display: inline-flex; flex: none; }
-
-/* Right column: pill over reply due, 6px apart, right-aligned, centred on the 2 text lines (12px from them: .option gap). */
-/* Ecomdy Escalated: the reason in place of the repeated Escalated pill. Pill height, so rows don't change. */
-.why { color: var(--color-text-secondary); font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
 /* Inbox lists: status dot + word instead of a pill. Pill height (24px), so rows don't change. */
 .status { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font: 400 var(--admin-small) / 24px var(--font-body); white-space: nowrap; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .dot_open { background: #6b7280; }
 .dot_in_progress { background: #1d4ed8; }
 .dot_waiting { background: #6d28d9; }
-.dot_escalated { background: #b45309; }
 .dot_solved { background: #15803d; }
 .dot_blocked { background: #b91c1c; }
 .side { display: grid; flex: none; align-self: center; justify-items: end; align-content: center; gap: 6px; }
@@ -300,7 +295,7 @@
 }
 .iconBtn:hover::after, .iconBtn:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .iconBtn::after { transition: none; } }
-.outlineBtn, .primaryBtn {
+.primaryBtn {
   display: inline-flex;
   align-items: center;
   height: 40px;
@@ -311,16 +306,12 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.outlineBtn { border: 1px solid var(--on-main); background: none; color: var(--on-main); }
-.outlineBtn:hover:not(:disabled) { background: rgb(var(--on-main-rgb) / 0.12); }
-.outlineBtn:disabled { cursor: default; opacity: 0.75; }
 .primaryBtn.primaryBtn { --light: color-mix(in srgb, var(--color-main) 22%, transparent); }
 .primaryBtn { border: 1px solid #ffffff; background: #ffffff; color: var(--color-main); transition: background-color var(--motion-fast) var(--ease-out); }
 .primaryBtn:hover:not(:disabled) { background: var(--color-main-light); }
 .primaryBtn:disabled { cursor: default; opacity: 0.75; }
-.viewOnly { color: rgb(var(--on-main-rgb) / 0.85); font: 500 var(--admin-small) / 1.4 var(--font-body); white-space: nowrap; }
 /* Keyboard ring on the main colour: white, so it shows. */
-.iconBtn:focus-visible, .outlineBtn:focus-visible, .primaryBtn:focus-visible { outline: 2px solid var(--on-main); outline-offset: 2px; }
+.iconBtn:focus-visible, .primaryBtn:focus-visible { outline: 2px solid var(--on-main); outline-offset: 2px; }
 
 /* ---------- Table ⇄ Split view transition (timings in ../theme.css, "List view switch") ---------- */
 /* The list: the table card in Table, the left column in Split (only one exists at a time). */

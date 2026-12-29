@@ -14,13 +14,11 @@ interface UserMenuProps {
   name: string;
   role: string;
   email?: string;
-  /** Under the email: "Brightway Ads · Admin" or "Ecomdy · Agent". */
+  /** Under the email: "Ecomdy · Agent". */
   orgLine?: string;
   away: boolean;
   onSetAway: (away: boolean) => void;
-  /** Partner side only: Ecomdy staff use their Lark account. */
-  onChangePassword?: () => void;
-  /** Prototype: other people on the SAME side (never the other side). */
+  /** Prototype: other people who can sign in. */
   people: SwitchPerson[];
   onSwitch: (id: string) => void;
   onSignOut: () => void;
@@ -28,11 +26,11 @@ interface UserMenuProps {
 
 /**
  * The name in the header bar. Click it for a menu: who you are, Status (Available / Away),
- * Change password (partners), Switch user (prototype), Sign out.
+ * Switch user (prototype), Sign out.
  * The avatar dot shows the status: green = Available, grey = Away.
  * Keyboard: Enter / Space / ↓ opens it, ↑ ↓ Home End move, Esc closes it, Tab moves on.
  */
-export function UserMenu({ name, role, email, orgLine, away, onSetAway, onChangePassword, people, onSwitch, onSignOut }: UserMenuProps) {
+export function UserMenu({ name, role, email, orgLine, away, onSetAway, people, onSwitch, onSignOut }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   // The menu fades out for 100ms after closing (can't be clicked meanwhile; at once with reduced motion).
   const menu = usePresent(open, 100);
@@ -122,12 +120,6 @@ export function UserMenu({ name, role, email, orgLine, away, onSetAway, onChange
             </button>
             <p id={`${id}-away-hint`} className={s.hint} role="none">Away: no new requests are assigned to you, and you're not pinged.</p>
           </div>
-
-          {onChangePassword && (
-            <div className={s.group} role="none">
-              <button type="button" role="menuitem" className={s.item} onClick={pick(onChangePassword)}>Change password</button>
-            </div>
-          )}
 
           {people.length > 0 && (
             <div className={s.group} role="group" aria-labelledby={`${id}-switch`}>

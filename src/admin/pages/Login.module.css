@@ -1,4 +1,4 @@
-/* A1 Partner login and A0 Ecomdy staff login (LoginLayout). Colours and sizes from ../theme.css. */
+/* Sign-in page (LoginLayout). Colours and sizes from ../theme.css. */
 
 .page {
   position: relative;
@@ -13,7 +13,7 @@
 }
 
 /*
- * Soft fade-in when a login page opens (either door, and going between them). Runs once, when the page appears:
+ * Soft fade-in when the login page opens. Runs once, when the page appears:
  * typing or a failed sign-in doesn't replay it. Reduced motion: instant (theme.css), so no movement.
  * 1. The background fades in (500ms) on its own layer, so the card isn't faded with it.
  * 2. 250ms in, the card (logo, title, button, everything in it together) fades in and rises 12px (700ms).
@@ -32,14 +32,12 @@
  * centre-left (behind the picture side), spreading a little past the card edges. The card is solid white, so it
  * never tints the card or changes any text contrast. Strength is in the colours' alpha (about 0.22), not in
  * opacity, so the fade-in (opacity 0 → 1) ends at the right strength.
- * Partner door: from --color-main (white label). Ecomdy door (.pageEcomdy): Ecomdy indigo + a lighter violet.
  */
 .page {
   --glow-a: var(--color-main);
   --glow-b: color-mix(in srgb, var(--color-main) 55%, #ffffff);
   overflow: clip; /* the glow never makes the page scroll */
 }
-.pageEcomdy { --glow-a: #2f2bc6; --glow-b: #6d6af0; }
 .page::after {
   content: "";
   position: absolute;
@@ -86,7 +84,7 @@
   animation: login-card-in 700ms var(--login-ease) 250ms backwards;
 }
 
-/* ---------- Left: colour panel, CSS only. Drawn from --color-main, so each door gets its own colour. ---------- */
+/* ---------- Left: colour panel, CSS only. Drawn from --color-main. ---------- */
 .panel {
   position: relative;
   overflow: hidden;
@@ -102,35 +100,6 @@
   pointer-events: none;
 }
 .circleA { width: 420px; height: 420px; top: -140px; right: -120px; }
-.circleB { width: 280px; height: 280px; top: 32%; left: -110px; opacity: 0.8; }
-.circleC { width: 200px; height: 200px; bottom: 18%; right: 14%; opacity: 0.6; }
-/*
- * Ecomdy door: the mascot picture fills the panel above the text (no blue gradient, no circles). The panel's radius
- * clips it (overflow hidden). Below the picture: the picture's own bottom colour (#1B1876), so the white text sits on
- * dark navy (about 14:1), never on the picture's bright glass icons.
- */
-.panelWithImage { flex-direction: column; align-items: stretch; background: #1b1876; }
-.panelPicture { position: relative; flex: 1; min-height: 0; }
-.panelImage { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
-/* The picture's bottom edge melts into the panel colour. */
-.panelPicture::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 30%; background: linear-gradient(to bottom, rgb(27 24 118 / 0) 0%, #1b1876 100%); }
-/* Soft dark fade at the bottom of the panel, behind the text. */
-.panelFade { position: absolute; right: 0; bottom: 0; left: 0; height: 45%; background: linear-gradient(to bottom, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.45) 100%); pointer-events: none; }
-.panelWithImage .panelText { padding-top: 0; }
-
-/*
- * Partner door with its own picture (white label, inline SVG): it fills the whole rounded panel (cover, never stretched),
- * and a dark gradient over its bottom part keeps the white caption readable on any photo (about 0.75 black under the text).
- */
-.panelWithPhoto { background: #111827; }
-.panelPhoto { position: absolute; inset: 0; }
-.panelPhoto svg { display: block; width: 100%; height: 100%; } /* preserveAspectRatio="xMidYMid slice" = cover */
-.photoFade {
-  position: absolute; right: 0; bottom: 0; left: 0; height: 55%;
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.78) 100%);
-  pointer-events: none;
-}
-.panelWithPhoto .panelText { text-shadow: 0 1px 2px rgb(0 0 0 / 0.35); }
 
 .panelText { position: relative; display: grid; gap: var(--space-2); padding: var(--space-8); color: #ffffff; }
 .panelText p { margin: 0; }
@@ -141,27 +110,10 @@
 .side { display: grid; place-items: center; padding: var(--space-6) var(--space-4); }
 .content { display: grid; gap: var(--space-6); width: min(424px, 100%); }
 
-/* Ecomdy door: the "e" mark (32px) + "Ecomdy", 8px apart, centred where the placeholder box was. */
+/* The "e" mark (32px) + "Ecomdy", 8px apart, centred where the placeholder box was. */
 .brand { display: flex; align-items: center; justify-content: center; gap: var(--space-2); height: 40px; }
 .brandMark { display: block; width: auto; height: 32px; }
 .brandWord { color: #1f2937; font: 700 22px / 1 var(--font-heading); }
-
-/* Logo box: swap in the real logo file later. Light main colour, like the style guide's selected state. */
-.logo {
-  display: grid;
-  place-items: center;
-  justify-self: center;
-  min-width: 154px;
-  height: 40px;
-  padding: 0 var(--space-6);
-  box-sizing: border-box;
-  border-radius: var(--radius);
-  background: var(--color-main-light);
-  color: var(--color-main);
-  font: 500 var(--admin-body) / 1 var(--font-body);
-  object-fit: contain;
-  --color-text-secondary: var(--color-text-secondary-tint);
-}
 
 .heading { display: grid; gap: var(--space-2); text-align: center; }
 .lead { margin: 0; color: var(--color-text-secondary); }
@@ -174,57 +126,12 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-/* "Forgot password?": a plain link on this page only. .form .forgot beats the shared Button's .link (Kelly's file stays as it is). */
-.form .forgot {
-  justify-self: end;
-  height: auto;
-  min-height: 0;
-  margin-top: calc(-1 * var(--space-2));
-  padding: 0;
-  color: var(--color-main);
-  font-weight: 400;
-  text-decoration: none;
-}
-.form .forgot:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-/* Not red: red is only for late. */
-.formError { margin: 0; font-weight: 600; }
-
-/* Ecomdy door only: the Lark button + "Partner admin? Sign in with email", 16px apart. */
-.doorActions { display: grid; gap: var(--space-4); }
-.otherDoor { margin: 0; color: #4b5563; font-size: 14px; line-height: 1.5; text-align: center; }
-.otherDoorLink { color: var(--color-main); font-weight: 500; text-decoration: none; border-radius: 4px; }
-.otherDoorLink:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.otherDoorLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
-.small { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); text-align: center; }
-
-/* Prototype sign-in help: small and grey, under the form. */
-.demo { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
-.demoTag {
-  margin-right: var(--space-1);
-  padding: 1px 6px;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-round);
-}
 
 /* Below 900px: form only. */
 @media (max-width: 899px) {
   .card { grid-template-columns: 1fr; min-height: 0; padding: var(--space-4); }
   .panel { display: none; }
 }
-
-/* Partner door with a photo: below 1100px the photo panel hides, form only (the photo needs the width). */
-@media (max-width: 1099px) {
-  .card:has(.panelWithPhoto) { grid-template-columns: 1fr; min-height: 0; }
-  .panelWithPhoto { display: none; }
-}
-
-/* Partner door: its own logo (inline SVG, follows --color-main), 32px tall, centred. */
-.partnerLogo { display: flex; justify-content: center; height: 40px; align-items: center; }
-.partnerLogo svg { display: block; width: auto; height: 32px; }
-
-/* Ecomdy door: sign-in icon before "Continue with Lark". */
-.withIcon { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 /* ---------- Soft welcome after sign-in (lib/welcome: timings) ---------- */
 /* The card fades out (200ms). */
@@ -251,38 +158,9 @@
 .welcomeText { margin: 0; color: var(--color-text); font: 600 28px / 1.25 var(--font-heading); text-align: center; animation: welcome-fade-in 250ms var(--ease-out, ease-out) 1850ms backwards; }
 .welcomeLine { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-body); animation: welcome-fade-in 250ms var(--ease-out, ease-out) 2050ms backwards; }
 
-/* ---------- Partner door, opened from the Ecomdy door (?from=staff): "← Back", top left, outside the card ---------- */
-.back {
-  position: absolute;
-  top: var(--space-4);
-  left: var(--space-4);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border-radius: 6px;
-  color: #4b5563;
-  font: 500 14px / 1.5 var(--font-body);
-  text-decoration: none;
-  animation: login-fade-in 700ms var(--login-ease) 250ms backwards; /* comes in with the card */
-}
-.back:hover { color: var(--color-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.back:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
 /* ---------- The one sign-in page (/admin, SignIn.tsx) ---------- */
-/* Each step (email → password, and back) fades in and rises a little. Reduced motion: instant (theme.css). */
+/* Each step (email → code, and back) fades in and rises a little. Reduced motion: instant (theme.css). */
 .stepIn { display: grid; gap: var(--space-6); animation: login-card-in 320ms var(--login-ease) backwards; }
-
-/* "or" between Continue and Continue with Lark: a thin line each side. */
-.divider { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-secondary); font-size: var(--admin-small); }
-.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
-
-/* Ecomdy email typed: point at the Lark button (main-colour border + soft ring). */
-.larkHighlight {
-  border-color: var(--color-main) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-main) 22%, transparent);
-  transition: box-shadow var(--motion-base, 200ms) var(--ease-out), border-color var(--motion-base, 200ms) var(--ease-out);
-}
 
 /* Step 2: the email typed + "Change". */
 .emailRow {
@@ -320,11 +198,9 @@
 .supportMark { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text); font: 600 16px / 1 var(--font-heading); }
 .supportMark svg { display: block; flex: none; }
 
-/* Left-aligned: title, subtitle, partner logo. */
+/* Left-aligned: title, subtitle. */
 .sideWithMark .heading { text-align: left; }
 .sideWithMark .heading h1 { margin: 0; }
-.sideWithMark .partnerLogo { justify-content: flex-start; }
-.sideWithMark .logo { justify-self: start; }
 /* Field labels here: bold, sentence case, dark (not the grey uppercase label). */
 .sideWithMark .field label { color: var(--color-text); font: 600 14px / 1.4 var(--font-body); text-transform: none; letter-spacing: 0; }
 
@@ -333,9 +209,6 @@
 /* Prototype help: a small light-grey box, two lines. */
 .demoBox { padding: 12px; border-radius: 8px; background: #f3f4f6; color: #4b5563; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .demoBox p { margin: 0; }
-
-/* Lark's icon in "Continue with Lark": 20×20, 8px before the text (.withIcon gap). */
-.larkIcon { display: block; flex: none; width: 20px; height: 20px; object-fit: contain; }
 
 /* One-time code */
 .code input { font-size: 22px; font-weight: 600; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; }

@@ -1,6 +1,5 @@
 /*
- * The one admin table style (the Chatbot knowledge look), used by every table: Inbox (partner + Ecomdy), Escalated,
- * Appeals, Common issues, Chatbot knowledge and Settings → Team. Pages only add column widths and cell content.
+ * The one admin table style (the Chatbot knowledge look), used by every table: Inbox, Appeals, Common issues, Chatbot knowledge and Settings → Team. Pages only add column widths and cell content.
  *
  *   <div class="admin-table-card">                one white box: 1px #E5E7EB border, 12px corners, no gaps
  *     <div class="admin-table-scroll">            around wide tables: too narrow a screen scrolls it sideways, last column stays
@@ -115,7 +114,7 @@
 /* "(working time)" after a column label: lighter, so the label still reads first. */
 .admin-table-unit { font-weight: 400; }
 
-/* The 🔒 / rule note: always one line under the table, 12px grey (Inbox, Escalated, Appeals, Common issues). */
+/* The 🔒 / rule note: always one line under the table, 12px grey (Appeals, Common issues). */
 .admin-table-note {
   margin: var(--space-2) 0 0;
   color: #6b7280;

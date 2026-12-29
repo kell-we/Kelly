@@ -22,7 +22,7 @@ import s from "./Properties.module.css";
  * once solved), each with an icon. The status is in the top card only.
  * Urgency opens the same picker as the lists; the due date is worked out from the urgency, so it's read-only.
  * Reassign (new owner + reason) lives here and nowhere else: a link next to the owner, for the team leader only.
- * While the request is Waiting for customer and this side handles it: Remind me (lib/reminders), a personal nudge only.
+ * While the request is Waiting for customer: Remind me (lib/reminders), a personal nudge only.
  */
 export function Properties({ c, row, ra, due, urgencyReason, solvedAt, mine }: {
   c: Conversation; row: InboxRow; ra: RequestActions; due: Parameters<typeof DueText>[0];

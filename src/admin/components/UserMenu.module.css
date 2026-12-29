@@ -1,4 +1,4 @@
-/* Header name + user menu (status, password, switch user, sign out). Colours and sizes from ../theme.css. */
+/* Header name + user menu (status, switch user, sign out). Colours and sizes from ../theme.css. */
 .root { position: relative; }
 .button {
   display: flex;

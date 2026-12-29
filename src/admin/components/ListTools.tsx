@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { Conversation, ID } from "@shared/types";
 import { can } from "../lib/actions";
 import { KEYS, mouseIsLatest, useShortcuts } from "../lib/keys";
-import { requestStatus, type InboxRow } from "../lib/requests";
+import type { InboxRow } from "../lib/requests";
 import { EdgeLight } from "./EdgeLight";
 import { icons } from "./icons";
 import { themeRoot } from "./Menu";
@@ -13,7 +13,7 @@ import { WorkButton } from "./WorkButton";
 import s from "./ListTools.module.css";
 
 /**
- * What the request lists (Inbox, Escalated, Appeals) share on top of the table: hover buttons, clickable
+ * What the request lists (Inbox, Appeals) share on top of the table: hover buttons, clickable
  * urgency, checkboxes + the bulk bar, the row menu (right-click or ⋯) and the keyboard extras. The rules are in lib/actions.
  */
 
@@ -71,12 +71,12 @@ function SolveTick() {
 
 // ---------- Checkboxes + bulk bar ----------
 
-/** Can it be picked for a bulk action? Never appeals, solved requests, or ones the other side handles. */
+/** Can it be picked for a bulk action? Never appeals or solved requests. */
 export const canBulk = (c: Conversation) => { const a = can(c); return !c.appealId && a.solve; };
 
 /** Why a row can't be picked. */
 const whyNot = (c: Conversation) =>
-  c.appealId ? "Appeals are decided one by one" : requestStatus(c) === "solved" ? "Already solved" : "Another team handles this one";
+  c.appealId ? "Appeals are decided one by one" : "Already solved";
 
 /** Which rows are ticked. Only rows on screen count, so a bulk action never touches something you can't see. */
 export function useBulk(shown: Conversation[]) {

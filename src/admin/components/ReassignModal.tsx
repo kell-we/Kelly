@@ -10,13 +10,13 @@ import s from "./LibraryForm.module.css";
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
- * Reassign (team leader only; from the Properties panel on the request page). For exceptions: a wrong match, someone on leave. Pick a teammate and say why (required).
+ * Reassign (Team leader only). For exceptions: a wrong match, someone on leave. Pick a teammate and say why (required).
  * Each person shows how many open requests they have, so the leader can see who's least busy.
  * Away people can't be picked (no new requests go to them).
  */
 export function ReassignModal({ open, people, currentId, meId, onClose, onSave }: {
   open: boolean;
-  /** Joined teammates on this side. */
+  /** People who can own requests. */
   people: Agent[];
   currentId: ID;
   meId: ID;

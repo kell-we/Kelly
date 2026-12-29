@@ -8,7 +8,7 @@ import { LockIcon } from "../components/ListCells";
 import { StatCards, StatCardsLoading, statIcons } from "../components/StatCards";
 import { isPeriod, loadCommonIssues, periods, type CommonIssuesData, type Period } from "../lib/commonIssues";
 import { library } from "../lib/library";
-import { basePath, me } from "../lib/me";
+import { BASE_PATH, me } from "../lib/me";
 import { useRequestsVersion } from "../lib/store";
 import { useEntrance, useSwapFade } from "../lib/motion";
 import { useToast } from "../components/Toasts";
@@ -19,10 +19,9 @@ import c from "./CommonIssues.module.css";
  * A7c · Common issues (Ecomdy). Problems across ALL partners, without reading any private chat.
  * Privacy: topics and counts only. No customer words, emails, partner staff names or partner request ids;
  * "Asked by" is a number of partners, never names.
- * Layout (Bel, 10 Dec 2026): same as the other list pages (Escalated): title + subtitle, filter chips, 3 stat tiles,
+ * Layout (Bel, 10 Dec 2026): same as the other list pages: title + subtitle, filter chips, 3 stat tiles,
  * then white card rows. "Chatbot answered" is a % with a small main-colour bar (no amber / red / green pills).
- * Action: "Write a technical answer": saved with Ecomdy's scope, so every partner sees it read-only under
- * Chatbot knowledge, type Technical answers ("From the dev team"). Partners keep writing their own chatbot answers.
+ * Action: "Add to chatbot": saves an answer in Chatbot knowledge.
  * Filters live in the address (?period=month&product=Top-up).
  */
 
@@ -50,7 +49,7 @@ export function CommonIssues() {
   /** The toast after adding: "Added to Chatbot knowledge · View" (View opens the new answer). */
   const [notice, setNotice] = useState<{ answerId: string } | null>(null);
   // components/Toasts: 4s, pause on hover, × to close; "View" opens the new answer in Chatbot knowledge.
-  useToast(notice, (n) => ({ kind: "ok", content: <>Added to Chatbot knowledge · <Link to={`${basePath()}/library?highlight=${n.answerId}`}>View</Link></> }));
+  useToast(notice, (n) => ({ kind: "ok", content: <>Added to Chatbot knowledge · <Link to={`${BASE_PATH}/library?highlight=${n.answerId}`}>View</Link></> }));
 
   const load = useCallback(async (): Promise<State> => {
     try {
@@ -188,7 +187,7 @@ export function CommonIssues() {
         products={[]}
         onClose={() => setWriting(null)}
         onSave={async (values, saved) => {
-          // Ecomdy's OWN Chatbot knowledge (not a technical answer): partners never see it. All products.
+          // A chatbot answer (not a technical one), for all products.
           const b = await library.createAnswer(me, { ...values, productId: null, fromCommonIssues: true });
           await saved();
           setWriting(null);

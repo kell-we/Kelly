@@ -14,7 +14,7 @@ interface Option { id: string; group?: string; label: ReactNode; second?: ReactN
 const SHOWN = 6;
 
 /**
- * The header's search box (Ctrl+K / ⌘K): finds every request and appeal this side can see (lib/search), pages, and
+ * The header's search box (Ctrl+K / ⌘K): finds every request and appeal (lib/search), pages, and
  * the open request's actions. Before typing: recently opened, pages and the shortcuts sheet.
  * Typing: one list, best match first, the first one already selected, so type + Enter opens it.
  * Keyboard: ↑ ↓ to move, Enter to pick, Esc to close.

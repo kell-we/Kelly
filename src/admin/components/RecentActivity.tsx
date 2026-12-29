@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
 import type { ID } from "@shared/types";
@@ -8,7 +8,7 @@ import { Cut } from "./Cut";
 import s from "./RecentActivity.module.css";
 
 /**
- * "Recent activity" (Overview, right column): the latest events this viewer may see (lib/activity).
+ * "Recent activity" (Overview, right column): the latest events (lib/activity).
  * - No inner scroll: shows as many rows as fit the rest of the column (at most 8, at least 3), each fully visible.
  *   "See all" shows up to 20 in place; the card grows and the page scrolls. One column (below 1100px): 8, natural height.
  * - New events slide in on top with a short tint highlight (off with reduced motion).
@@ -165,16 +165,13 @@ const verbs: Record<ActivityType, string> = {
   asked_info: "asked for more info on",
   solved: "solved",
   added_to_chatbot: "added a chatbot answer from",
-  escalated: "escalated",
-  auto_escalated: "escalated",
-  sent_back: "sent back",
   unblocked: "unblocked",
   kept_blocked: "kept the block on",
 };
 
 function Row({ e, isNew, now }: { e: ActivityEvent; isNew: boolean; now: Date }) {
   const verb = e.type === "assigned" && e.assignee ? `assigned ${e.assignee} to` : verbs[e.type];
-  // Only the #id is a link. Ecomdy after Send back can't open the request any more: plain grey text then.
+  // Only the #id is a link.
   const id = e.href
     ? <Link to={e.href} className={s.id} aria-label={`#${e.requestId} ${e.requestTitle}`}>#{e.requestId}</Link>
     : <span className={`${s.id} ${s.idPlain}`}>#{e.requestId}</span>;
@@ -183,12 +180,7 @@ function Row({ e, isNew, now }: { e: ActivityEvent; isNew: boolean; now: Date })
       <Avatar e={e} />
       <span className={s.body}>
         <span className={s.line}>
-          {e.type === "auto_escalated" ? (
-            // No "System" actor: the request is the subject.
-            <>{id}<span className={s.verb}>auto-escalated ·</span></>
-          ) : (
-            <><span className={s.verb}><span className={s.actor}>{e.isMe ? `${e.actor} (you)` : e.actor}</span> {verb}</span>{id}</>
-          )}
+          <span className={s.verb}><span className={s.actor}>{e.isMe ? `${e.actor} (you)` : e.actor}</span> {verb}</span>{id}
           <Cut className={s.reqTitle} tab>{e.requestTitle}</Cut>
         </span>
         <span className={s.meta} title={`${e.partner ? `${e.partner} · ` : ""}${timeAgo(e.time, now)}`}>
@@ -213,7 +205,7 @@ function Avatar({ e }: { e: ActivityEvent }) {
       </span>
     );
   }
-  return <span className={`${s.avatar} ${s.grey}`} aria-hidden="true">{icons[e.actorKind]}{check}</span>;
+  return <span className={`${s.avatar} ${s.grey}`} aria-hidden="true">{chatbotIcon}{check}</span>;
 }
 
 // ---------- Time: "Just now", "5m ago", "3h ago", "Yesterday 4:20 PM", "7 Dec, 4:20 PM" (working clock, UTC+7) ----------
@@ -234,12 +226,7 @@ export function timeAgo(iso: string, now: Date): string {
   return `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: TZ })}, ${clock(at)}`;
 }
 
-// ---------- Icons for the chatbot, the system and "Ecomdy team" (grey circle) ----------
-const icon = (d: ReactNode) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+/** The chatbot, in a grey circle. */
+const chatbotIcon = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01" /></svg>
 );
-const icons: Record<"chatbot" | "system" | "team", ReactNode> = {
-  chatbot: icon(<><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01" /></>),
-  system: icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
-  team: icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6" /></>),
-};

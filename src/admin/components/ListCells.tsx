@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import s from "../pages/Inbox.module.css";
 
 /**
- * Cells shared by the request lists (Inbox, Escalated, Appeals), so all three look the same.
+ * Cells shared by the request lists (Inbox, Appeals), so both look the same.
  */
 
 /** Title (link) + a small grey line under it (#id, …). No letter tile. Inbox: the chatbot dot before the title. */
@@ -48,7 +48,7 @@ export function EmailCell({ email, verified }: { email: string; verified: boolea
   );
 }
 
-/** Ecomdy pages: the grey privacy line under the title (lock icon, plain text, optional link). */
+/** A small lock, before a grey note. */
 export function LockIcon() {
   return (
     <svg className={s.lockIcon} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

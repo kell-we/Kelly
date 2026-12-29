@@ -17,6 +17,5 @@ export const icons = {
   close: svg(<path d="M6 6l12 12M18 6 6 18" />),
   search: svg(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>),
   keyboard: svg(<><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" /></>),
-  escalate: svg(<><circle cx="12" cy="12" r="9" /><path d="m16 12-4-4-4 4M12 16V8" /></>),
   chatbot: svg(<><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4M9 14h.01M15 14h.01" /></>),
 };

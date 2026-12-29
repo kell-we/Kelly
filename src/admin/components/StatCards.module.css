@@ -1,4 +1,4 @@
-/* Stat tiles (asset-card style) above the Inbox / Escalated lists. Colours come from ../theme.css. Amber is never used here (amber = Escalated). */
+/* Stat tiles (asset-card style) above a list. Colours come from ../theme.css. */
 
 /* Equal tiles (4 on the request lists, 3 on Common issues): plain white, 1px grey border, a soft neutral shadow.
    Colour only shows on hover, keyboard focus and an active filter (a glow in the tile's own colour). */

@@ -2,23 +2,22 @@
  * Overview dashboard numbers. Every number comes from the same rows and rules as the lists it links to
  * (lib/requests + lib/stats), so the Overview always agrees with them.
  *
- * Privacy (Ecomdy): only Ecomdy's own Inbox requests, partner requests escalated to Ecomdy, and appeals of blocks Ecomdy placed. Nothing else.
  * Chart = this week, Monday to Sunday, on the working clock (UTC+7): the real requests in the list, plus
  * lib/requestInfo chartExtras (new requests that aren't in the sample list). Days after today stay empty.
  * Solved counts only the list, so the week's Solved total is the "Solved this week" card.
  */
 import { api } from "./adminApi";
 import type { ID } from "@shared/types";
-import { me } from "./me";
-import { inCombined, inInbox, isEscalatedToEcomdy, requestPath, toRow, type InboxRow } from "./requests";
+import type { Viewer } from "./me";
+import { isShown, requestPath, toRow, type InboxRow } from "./requests";
 import { chartExtras } from "./requestInfo";
 import { inStat, lastWeekNote, solvedTimes, type StatId } from "./stats";
-import { appealsFor, runAutoEscalation, withLocal } from "./store";
+import { appealsFor, assignOwners, withLocal } from "./store";
 import { endOfToday, startOfWeek } from "./time";
 import { urgencyRank } from "./urgencyRules";
 
 /** One row of "Needs attention". */
-export interface AttentionRow { row: InboxRow; partnerName: string | null; href: string }
+export interface AttentionRow { row: InboxRow; partnerName: string; href: string }
 
 /** At most this many rows in "Needs attention" ("See all" opens the full list in the same order). */
 const ATTENTION_MAX = 8;
@@ -26,7 +25,7 @@ const ATTENTION_MAX = 8;
 export interface OverviewData {
   /**
    * The stat cards under the banner (the Urgent card uses `urgentCount`). Urgency comes from the rules (message context), never from time,
-   * so there's no "late" or "due" card. Partner: the Inbox's rows. Ecomdy: Inbox + Escalated + Appeals together (Solved included).
+   * so there's no "late" or "due" card. Inbox + Appeals together (Solved included).
    */
   cards: {
     waiting: number;
@@ -39,7 +38,7 @@ export interface OverviewData {
   };
   /**
    * Open requests by urgency first (Urgent → Normal → Low), then most late first inside each group (byAttention).
-   * At most 8. Ecomdy: Inbox + Escalated + Appeals.
+   * At most 8. Inbox + Appeals.
    */
   attention: AttentionRow[];
   /**
@@ -67,8 +66,6 @@ export interface ChartDay {
   new: number;
   solved: number;
 }
-
-type Viewer = typeof me;
 
 const DAY = 86400_000;
 
@@ -110,33 +107,31 @@ function weekRangeText(now: Date): string {
 }
 
 // ---------- Loaded during the welcome after sign-in, so the Overview opens already filled ----------
-const viewerKey = (v: Viewer) => (v.side === "ecomdy" ? `ecomdy:${v.agentId}` : `partner:${v.partnerId}:${v.agentId}`);
 let prefetched: { key: string; data: OverviewData } | null = null;
 
 /** Start loading the Overview for this person (the welcome screen calls it). Resolves when the data is in. */
 export function prefetchOverview(viewer: Viewer): Promise<void> {
-  const key = viewerKey(viewer);
+  const key = viewer.agentId;
   prefetched = null;
   return loadOverview(viewer).then((data) => { prefetched = { key, data }; });
 }
 /** The prefetched data for this person, if any (read during the Overview's first render). */
 export const peekPrefetchedOverview = (viewer: Viewer): OverviewData | null =>
-  prefetched && prefetched.key === viewerKey(viewer) ? prefetched.data : null;
+  prefetched && prefetched.key === viewer.agentId ? prefetched.data : null;
 /** Used once: the Overview clears it after its first paint, so later visits load fresh. */
 export const clearPrefetchedOverview = () => { prefetched = null; };
 
 export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
-  await runAutoEscalation();
-  const [all, team, products, partners, targets] = await Promise.all([
+  await assignOwners();
+  const [all, team, products, partners] = await Promise.all([
     api.listConversations(viewer),
     api.listTeam(viewer),
     api.listProducts(),
     api.listPartners(),
-    api.listReplyTimeTargets(viewer),
   ]);
   const conversations = all.map(withLocal);
   const appeals = await appealsFor(conversations);
-  const data = { team, products, targets, appeals };
+  const data = { team, products, appeals };
   const now = new Date();
   const solved = solvedTimes(conversations, appeals);
   const count = (rows: InboxRow[], stat: StatId) => rows.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)).length;
@@ -146,17 +141,12 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   // soonest due, then oldest first. Unlike the Inbox's sort, very late Normal rows don't jump above Urgent ones.
   const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byAttention).slice(0, ATTENTION_MAX);
   const mineUrgent = (rows: InboxRow[]) => rows.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length;
-  const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [] };
   const weekRange = weekRangeText(now);
   const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && r.urgency === u).length;
 
-  // The same requests for EVERY number (cards, Needs attention, chart). Partner: its Inbox (appeals included). Ecomdy: its Inbox + Escalated + Appeals,
-  // the "All requests" list. Never any other partner request.
-  const convs = conversations.filter((c) => (viewer.side === "ecomdy" ? inCombined(viewer, c) : inInbox(viewer, c)));
-  const rows = convs.map((c) => toRow(viewer, c, data));
-
-  // New = the day each request reached this side: created, or (Ecomdy) escalated to it.
-  const ecomdy = viewer.side === "ecomdy";
+  // The same requests for EVERY number (cards, Needs attention, chart): Inbox + Appeals, the "All requests" list.
+  const convs = conversations.filter(isShown);
+  const rows = convs.map((c) => toRow(c, data));
   const partnerName = (id: ID | null) => (id === null ? "Ecomdy customer" : partners.find((p) => p.id === id)?.name ?? "Partner");
   return {
     cards: {
@@ -171,13 +161,13 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     urgentMine: mineUrgent(rows),
     normalCount: openWith(rows, "normal"),
     // Solved = the same solved times as "Solved this week".
-    days: thisWeek(convs.map((c) => (ecomdy && isEscalatedToEcomdy(c) ? c.escalation!.at : c.createdAt)), solvedOn(rows), extras, now),
+    days: thisWeek(convs.map((c) => c.createdAt), solvedOn(rows), chartExtras, now),
     weekRange,
   };
 
   function about(id: ID): Omit<AttentionRow, "row"> {
     const c = convs.find((x) => x.id === id)!;
-    return { partnerName: ecomdy ? partnerName(c.partnerId) : null, href: requestPath(viewer, c) };
+    return { partnerName: partnerName(c.partnerId), href: requestPath(c) };
   }
 }
 

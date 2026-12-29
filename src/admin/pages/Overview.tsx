@@ -5,9 +5,8 @@ import { BannerGlow, BannerSweep, popClass, useBannerWelcome, useCountUp, type B
 import { RecentActivity } from "../components/RecentActivity";
 import { StatCards, StatCardsLoading } from "../components/StatCards";
 import { OwnerName } from "../components/OwnerName";
-import { StatusPill } from "../components/StatusPill";
 import { UrgencyPill } from "../components/UrgencyPill";
-import { basePath, inboxPath, me } from "../lib/me";
+import { BASE_PATH, me } from "../lib/me";
 import { clearPrefetchedOverview, loadOverview, peekPrefetchedOverview, type OverviewData } from "../lib/overview";
 import { useEntrance } from "../lib/motion";
 import { useSession } from "../lib/session";
@@ -19,7 +18,7 @@ import { DueCell } from "../components/DueCell";
 import s from "./Overview.module.css";
 
 /**
- * Overview (both sides): a dashboard above the lists. Every number links to the list it came from,
+ * Overview: a dashboard above the lists. Every number links to the list it came from,
  * and uses the same rules, so they always match. Login still lands on the Inbox.
  * Colours: only the main colour (and tints mixed from it), white, greys, red for urgent numbers, green for solved.
  * No "late" or "due" anywhere: urgency comes from the urgency rules (message context), not from time.
@@ -64,16 +63,10 @@ export function Overview() {
   const entrance = useEntrance(state.kind !== "loading", { cards: 4, tabs: true });
   // Straight after sign-in only: a ~3s welcome moment on the banner and rating card (components/BannerWelcome).
   const welcome = useBannerWelcome();
-  const isEcomdy = me.side === "ecomdy";
-  const base = basePath();
-  const inbox = inboxPath();
-  // Each card opens the list it counts. Partner: the Inbox (Mine / Waiting tabs, or All + a filter).
-  // Ecomdy: "All requests", its Inbox + Escalated + Appeals in one list (every number here counts all three).
-  const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") =>
-    isEcomdy ? `${base}/requests?stat=${stat}`
-    : stat === "mine" ? `${inbox}?tab=mine` : stat === "waiting" ? `${inbox}?tab=waiting` : `${inbox}?tab=all&stat=${stat}`;
-  // Banner button: your urgent requests. Partner: Mine tab + the Urgent filter. Ecomdy: urgent + you as the owner.
-  const myUrgentLink = isEcomdy ? `${base}/requests?stat=urgent&owner=${me.agentId}` : `${inbox}?tab=mine&stat=urgent`;
+  // Each card opens the list it counts: "All requests", the Inbox + Appeals in one list (every number here counts both).
+  const statLink = (stat: "urgent" | "waiting" | "mine" | "solved") => `${BASE_PATH}/requests?stat=${stat}`;
+  // Banner button: urgent + you as the owner.
+  const myUrgentLink = `${BASE_PATH}/requests?stat=urgent&owner=${me.agentId}`;
 
   const load = useCallback(async (): Promise<State> => {
     try { return { kind: "ready", data: await loadOverview(me) }; }
@@ -141,7 +134,7 @@ export function Overview() {
       {state.kind !== "error" && (
         <div className={`${s.layout} enter-rows`}>
           <div className={s.left}>
-            {data ? <NeedsAttention data={data} isEcomdy={isEcomdy} base={base} /> : <LoadingAttention />}
+            {data ? <NeedsAttention data={data} /> : <LoadingAttention />}
           </div>
 
           <div className={s.right}>
@@ -169,7 +162,7 @@ function YourRating({ welcome }: { welcome: BannerWelcome }) {
   const timer = useRef<number | undefined>(undefined);
   const descId = useId();
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const mine = getPersonStats(me.side === "ecomdy" ? "ecomdy" : me.partnerId, me.agentId);
+  const mine = getPersonStats(me.agentId);
   const shownRating = useCountUp(mine?.avgRating ?? 0, welcome);
   if (!mine || mine.avgRating === null) return null;
   const change = ratingChange(mine);
@@ -259,10 +252,9 @@ function BannerPattern() {
  * Urgency first (the Inbox's dot + word), then most late first in each level (lib/overview byAttention). No time column: urgency comes from rules,
  * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request "See all" opens).
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
- * Status column: partners only. On Ecomdy's card the Partner column says where a request comes from (a partner, or an Ecomdy customer). A partner's card mixes Open, In progress, Waiting, Escalated and Blocked, so it stays.
+ * The Partner column says where a request comes from (a partner, or an Ecomdy customer).
  */
-function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy: boolean; base: string }) {
-  const showStatus = !isEcomdy;
+function NeedsAttention({ data }: { data: OverviewData }) {
   const now = new Date();
 
   return (
@@ -275,19 +267,18 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
           </span>
         </h2>
         {/* The full list. */}
-        <Link to={isEcomdy ? `${base}/requests` : `${inboxPath()}?tab=all`} className={s.seeAll}>See all</Link>
+        <Link to={`${BASE_PATH}/requests`} className={s.seeAll}>See all</Link>
       </div>
       {data.attention.length === 0 ? (
         <p className={s.empty}>{"No open requests right now."}</p>
       ) : (
-        <table className={`${s.attentionTable} ${isEcomdy ? s.withPartner : ""}`}>
+        <table className={s.attentionTable}>
           <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), most late first in each group.</caption>
           <thead className="sr-only">
             <tr>
               <th scope="col">Urgency</th>
               <th scope="col">Request · product</th>
-              {isEcomdy && <th scope="col">Partner</th>}
-              {showStatus && <th scope="col">Status</th>}
+              <th scope="col">Partner</th>
               <th scope="col">Owner</th>
               <th scope="col">Reply due (working time)</th>
             </tr>
@@ -303,8 +294,7 @@ function NeedsAttention({ data, isEcomdy, base }: { data: OverviewData; isEcomdy
                       <span className={s.attId} data-cut>#{row.id} · {row.productName}</span>
                     </span>
                   </td>
-                  {isEcomdy && <td className={s.attMuted}>{partnerName}</td>}
-                  {showStatus && <td><StatusPill status={row.status} /></td>}
+                  <td className={s.attMuted}>{partnerName}</td>
                   {/* Every request has an owner from the start (auto-assign); a tag only when it was reassigned. */}
                   <td><OwnerName row={row} /></td>
                   {/* Same text and colours as the Inbox's Reply due: red bold "Late by …", grey "Due in …" / "Paused". */}

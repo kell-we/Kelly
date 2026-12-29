@@ -3,10 +3,10 @@
  * the bulk bar, the request page and Ctrl+K all use this one file, so they follow the same rules and say the same words.
  *
  * Rules (unchanged):
- * - Only the side handling a request can act on it. Solved requests and decided appeals: nothing to do.
- * - Owner: given automatically (lib/owners). Reassign is for exceptions (a wrong match, someone on leave): team leader only,
+ * - Solved requests and decided appeals: nothing to do.
+ * - Owner: given automatically (lib/owners). Reassign is for exceptions (a wrong match, someone on leave): Team leader only,
  *   with a reason.
- * - Urgency: anyone on the side handling it. It changes at once, with Undo.
+ * - Urgency: anyone. It changes at once, with Undo.
  * - Solve: after at least one real reply. Never on appeals (they end with Unblock / Keep block).
  *
  * No "are you sure?" for these: each shows a toast with Undo for 5 seconds.

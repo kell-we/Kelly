@@ -5,29 +5,25 @@ import { WorkButton } from "../components/WorkButton";
 import { api } from "@shared/api";
 import type { Agent } from "@shared/types";
 import { LockIcon } from "../components/ListCells";
-import { basePath, me } from "../lib/me";
+import { BASE_PATH, me } from "../lib/me";
 import {
-  getRules, pingLabelsFor, saveRules, setUnsaved, teamWithLocal, type PingKey, type Rules,
+  getRules, isActiveMember, pingLabels, saveRules, setUnsaved, type PingKey, type Rules,
 } from "../lib/settings";
-import { DEFAULT_URGENCY_HOURS, replyHoursOf, scopeOfViewer, setReplyHours, urgencyLabel, urgencyOrder, type Urgency } from "../lib/urgencyRules";
+import { DEFAULT_URGENCY_HOURS, replyHours, setReplyHours, urgencyLabel, urgencyOrder, type Urgency } from "../lib/urgencyRules";
 import { useSession } from "../lib/session";
-import { settingsSaved, useRequestsVersion } from "../lib/store";
-import { leaderOf, sideOfViewer } from "../lib/owners";
+import { changed, useRequestsVersion } from "../lib/store";
+import { leaderId } from "../lib/owners";
 import { useEntrance } from "../lib/motion";
 import { useToast } from "../components/Toasts";
 import s from "./Settings.module.css";
 
 /**
- * A6 · Settings. Each partner runs its own team, so the rules are theirs.
- * Cards on one page. Reply time per urgency, pings and escalation rules are saved together: when something
+ * A6 · Settings: the team's rules. Cards on one page. Reply time per urgency and pings are saved together: when something
  * changed, a bar sticks to the bottom of the screen with Discard and the one primary button, "Save changes".
- * Team changes (invite, remove) happen straight away in their own modals.
+ * People and the Team leader are on the Accounts page.
  *
- * Reply time per urgency (Sơn: urgency, not time): Urgent / Normal / Low hours. Every reply due, the Urgency rules
- * board and auto-escalation use them (lib/urgencyRules). Each side has its own.
- *
- * Ecomdy Settings (/admin/ecomdy/settings): the same page with Ecomdy's team, reply times and its own pings.
- * Three cards: no Escalation rules (Ecomdy can't escalate to itself). Agents on both sides get the admins-only note.
+ * Reply time per urgency (Sơn: urgency, not time): Urgent / Normal / Low hours. Every reply due and the Urgency rules
+ * board use them (lib/urgencyRules). Agents get the admins-only note.
  */
 
 interface Loaded {
@@ -48,9 +44,9 @@ async function load(): Promise<State> {
   }
 }
 
-/** This side's saved reply time per urgency, as text for the boxes. */
+/** The saved reply time per urgency, as text for the boxes. */
 const savedUrgencyHours = (): Hours => {
-  const h = replyHoursOf(scopeOfViewer(me));
+  const h = replyHours();
   return { urgent: String(h.urgent), normal: String(h.normal), low: String(h.low) };
 };
 
@@ -71,7 +67,7 @@ function AdminsOnly() {
   useEffect(() => {
     let live = true;
     api.listTeam(me)
-      .then((team) => { if (live) setAdmins(team.filter((a) => a.role === "admin" && a.status !== "invited").map((a) => a.firstName)); })
+      .then((team) => { if (live) setAdmins(team.filter((a) => a.role === "admin" && isActiveMember(a)).map((a) => a.firstName)); })
       .catch(() => { if (live) setAdmins([]); });
     return () => { live = false; };
   }, []);
@@ -82,22 +78,18 @@ function AdminsOnly() {
       <h1 className="enter-title">Settings</h1>
       <div className={`${s.card} enter`} style={enterAt(120)} role="note">
         <p className={s.strong}>Only admins can change settings.</p>
-        <p className={s.cardNote}>{admins === null ? "\u00a0" : `Ask ${who} if ${me.side === "partner" ? "a reply time, ping or escalation rule" : "a reply time or ping"} should change.`}</p>
+        <p className={s.cardNote}>{admins === null ? "\u00a0" : `Ask ${who} if a reply time or ping should change.`}</p>
       </div>
     </main>
   );
 }
 
 function SettingsForm() {
-  // Each side keeps its own rules: Ecomdy's pings never change a partner's.
-  const side = me.side;
-  const isEcomdy = side === "ecomdy";
   const [state, setState] = useState<State>({ kind: "loading" });
   // Entrance on first load (lib/motion): title, then the cards one by one.
   const entrance = useEntrance(state.kind !== "loading");
   const [hours, setHours] = useState<Hours | null>(null);
-  const [rules, setRules] = useState<Rules>(() => getRules(side));
-  const [lateHours, setLateHours] = useState(String(getRules(side).autoEscalateHours));
+  const [rules, setRules] = useState<Rules>(() => getRules());
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -127,11 +119,9 @@ function SettingsForm() {
   // ---------- What changed ----------
   const data = state.kind === "ready" ? state.data : null;
   const savedHours = data ? savedUrgencyHours() : null;
-  const draftRules: Rules = { ...rules, autoEscalateHours: validHours(lateHours) ? Number(lateHours) : rules.autoEscalateHours };
   const hoursChanged = Boolean(hours && savedHours && urgencyOrder.some((u) => hours[u].trim() !== savedHours[u]));
-  const dirty = hoursChanged || !sameRules(draftRules, getRules(side)) || lateHours.trim() !== String(getRules(side).autoEscalateHours);
+  const dirty = hoursChanged || !sameRules(rules, getRules());
   const hourErrors = hours ? urgencyOrder.filter((u) => !validHours(hours[u])) : [];
-  const lateError = rules.autoEscalate && !validHours(lateHours);
 
   // The layout asks before leaving with unsaved changes; the browser asks on close or refresh.
   useEffect(() => {
@@ -145,7 +135,7 @@ function SettingsForm() {
 
   async function save() {
     if (!hours || !savedHours) return;
-    if (hourErrors.length > 0 || lateError) {
+    if (hourErrors.length > 0) {
       setShowErrors(true);
       setNotice({ kind: "error", text: "Fix the highlighted numbers, then save." });
       return;
@@ -153,14 +143,13 @@ function SettingsForm() {
     setSaving(true);
     setNotice(null);
     try {
-      if (hoursChanged) setReplyHours(scopeOfViewer(me), { urgent: Number(hours.urgent), normal: Number(hours.normal), low: Number(hours.low) });
-      saveRules(draftRules, side);
-      setRules(getRules(side));
-      setLateHours(String(getRules(side).autoEscalateHours));
+      if (hoursChanged) setReplyHours({ urgent: Number(hours.urgent), normal: Number(hours.normal), low: Number(hours.low) });
+      saveRules(rules);
+      setRules(getRules());
       setHours(savedUrgencyHours());
       setShowErrors(false);
-      settingsSaved(); // Inbox, Request detail and the Urgency rules board re-read reply times; auto-escalation re-checks now
-      setNotice({ kind: "ok", text: isEcomdy ? "Saved. Reply due times, the urgency rules and pings now use these settings." : "Saved. Reply due times, the urgency rules and the auto-escalate rule now use these settings." });
+      changed(); // Inbox, Request detail and the Urgency rules board re-read reply times
+      setNotice({ kind: "ok", text: "Saved. Reply due times, the urgency rules and pings now use these settings." });
     } catch (e) {
       setNotice({ kind: "error", text: `Couldn't save. ${errorText(e)}` });
     } finally {
@@ -171,25 +160,22 @@ function SettingsForm() {
   /** Back to what's saved. */
   function discard() {
     if (savedHours) setHours(savedHours);
-    setRules(getRules(side));
-    setLateHours(String(getRules(side).autoEscalateHours));
+    setRules(getRules());
     setShowErrors(false);
     setNotice(null);
   }
 
-  const team = data ? teamWithLocal(data.team, me) : [];
-  const leaderId = leaderOf(sideOfViewer(me));
-  const leaderName = team.find((a) => a.id === leaderId)?.firstName ?? "Not set";
+  const leader = leaderId();
+  const leaderName = data?.team.find((a) => a.id === leader)?.firstName ?? "Not set";
 
   return (
     <main className={s.page} {...entrance.attrs}>
       <header className={s.header}>
         <div className="enter-title">
           <h1>Settings</h1>
-          <p className={s.lead}>{"Rules for the Ecomdy team."}</p>
+          <p className={s.lead}>Rules for the Ecomdy team.</p>
         </div>
       </header>
-
 
       {state.kind === "error" && (
         <div className={s.error} role="alert">
@@ -202,7 +188,7 @@ function SettingsForm() {
 
       {data && hours && (
         <>
-          {/* 1b. Auto-assign (read-only for now): how every request gets its owner, and who can reassign. */}
+          {/* 1. Auto-assign (read-only for now): how every request gets its owner, and who can reassign. */}
           <section className={`${s.card} enter`} style={enterAt(160)} aria-labelledby="auto-title">
             <div className={s.cardHead}>
               <div>
@@ -214,11 +200,11 @@ function SettingsForm() {
             </div>
             <dl className={s.autoList}>
               <div><dt>Rule</dt><dd>Urgent first, to the least busy person. People who are Away get no new requests.</dd></div>
-              <div><dt>Team leader</dt><dd>{leaderName}{leaderId === me.agentId && <span className={s.muted}> (you)</span>} · the only one who can reassign a request, with a reason. <Link to={`${basePath()}/accounts`}>Change in Accounts</Link></dd></div>
+              <div><dt>Team leader</dt><dd>{leaderName}{leader === me.agentId && <span className={s.muted}> (you)</span>} · the only one who can reassign a request, with a reason. <Link to={`${BASE_PATH}/accounts`}>Change in Accounts</Link></dd></div>
             </dl>
           </section>
 
-          {/* 2–4 in a 2-column grid: Reply times | Pings, then Escalation rules (partners) */}
+          {/* 2 and 3 side by side: Reply times | Pings */}
           <div className={`${s.grid} enter-rows`} style={{ "--enter-rows": "200ms" } as CSSProperties}>
           {/* 2. Reply time per urgency: the one source for reply due (urgency, not topic). */}
           <section className={s.card} aria-labelledby="targets-title">
@@ -247,7 +233,7 @@ function SettingsForm() {
               <p className={s.cardNote}>Choose what's worth a ping, and who gets it.</p>
             </div>
             <div className={s.rows}>
-              {pingLabelsFor(side).map((p) => (
+              {pingLabels.map((p) => (
                 <Toggle
                   key={p.key}
                   label={p.label}
@@ -267,7 +253,6 @@ function SettingsForm() {
               onChange={(v) => { setRules({ ...rules, pingWho: v }); setNotice(null); }}
             />
           </section>
-
           </div>
 
           {dirty && (

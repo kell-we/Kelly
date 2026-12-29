@@ -3,7 +3,7 @@
   position: relative;
   flex: 0 1 400px;
 }
-/* Grey fill, no border at rest; white with a main-colour edge and a soft glow when focused. Same on both sides. */
+/* Grey fill, no border at rest; white with a main-colour edge and a soft glow when focused. */
 .icon {
   display: grid;
   position: absolute;
