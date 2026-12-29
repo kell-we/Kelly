@@ -417,7 +417,7 @@ export const api = {
     }),
 
   /**
-   * Unblock / Keep block with reason. Only the side that placed the block can decide.
+   * Unblock / Keep block with reason. Only the side that placed the block can decide, or Ecomdy once the appeal was escalated to it.
    * Unblock can carry an optional note for the customer: sent after "Your account is unblocked." in the same message.
    */
   decideAppeal: (viewer: AdminViewer, appealId: ID, decision: { unblock: true; note?: string } | { unblock: false; reason: string }) =>
@@ -425,7 +425,7 @@ export const api = {
       const ap = mustFind(db.appeals, appealId, "Appeal");
       const c = actable(viewer, ap.conversationId);
       const block = mustFind(db.blocks, ap.blockId, "Block");
-      if (block.blockedBy !== viewer.side) throw new NotAllowedError("Only the team that placed the block can decide the appeal.");
+      if (block.blockedBy !== viewer.side && c.escalation?.state !== "escalated") throw new NotAllowedError("Only the team that placed the block can decide the appeal.");
       if (!decision.unblock && !decision.reason.trim()) throw new NotAllowedError("Add the reason the block stays, so the customer knows why.");
       ap.status = decision.unblock ? "unblocked" : "kept_blocked";
       ap.decisionReason = decision.unblock ? null : decision.reason;
