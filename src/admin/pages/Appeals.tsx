@@ -151,7 +151,7 @@ export function Appeals() {
           block,
           partnerLabel: c.partnerId === null ? "Ecomdy customer" : partner?.name ?? "Partner",
           partnerKey: c.partnerId ?? OWN,
-          blockedBy: data.team.find((x) => x.id === block?.blockedByAgentId)?.firstName ?? (block?.blockedBy === "partner" ? partner?.name ?? "Partner" : "Ecomdy team"),
+          blockedBy: data.team.find((x) => x.id === block?.blockedByAgentId)?.firstName ?? (block?.blockedBy === "partner" ? partner?.name ?? "Partner" : "Ecomdy"),
           appealNumber: earlier + 1,
         };
       })

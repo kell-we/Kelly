@@ -277,7 +277,7 @@ function RequestDetail({ id }: { id: ID }) {
   const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, agents, partners) : "—");
   // While Send & solve still plays, the new reply doesn't unlock Solve in the top bar yet.
   const staffReplied = hasRealReply(isOnShow(id) && !ra.busy.has(id) ? state.data.c : c); // a question from "Ask for more info" doesn't count
-  /** First name. A partner sees "Ecomdy team" for Ecomdy staff. */
+  /** First name. A partner sees "Ecomdy" for Ecomdy staff. */
   const isTheirs = (agentId?: ID) => me.side === "partner" && agents.find((a) => a.id === agentId)?.partnerId !== me.partnerId;
   const actorName = (agentId?: ID) => (isTheirs(agentId) ? ECOMDY_TEAM : agents.find((a) => a.id === agentId)?.firstName ?? ECOMDY_TEAM);
   // Who at Ecomdy owns it, and why, is Ecomdy's business: a partner only sees "Escalated to Ecomdy".

@@ -12,7 +12,7 @@
  *
  * Privacy (decided once, when the event happens, from the request at that moment):
  * - A partner sees only its own requests' events, never an appeal Ecomdy decides, and never Ecomdy's internal
- *   work (assign, notes). Ecomdy's replies, solves and send-backs show as "Ecomdy team".
+ *   work (assign, notes). Ecomdy's replies, solves and send-backs show as "Ecomdy".
  * - Ecomdy sees only its own requests (incl. appeals of blocks it placed) and partner requests escalated to it
  *   (from the moment they were escalated, plus the send-back itself). Nothing from before the escalation.
  * In memory only, like the fake api: reloading the page resets it.
@@ -60,7 +60,7 @@ interface StoredActivity extends NewActivity { id: ID; time: string }
 export interface ActivityEvent {
   id: ID;
   type: ActivityType;
-  /** "Hoa", "Chatbot", "System", or "Ecomdy team" (Ecomdy staff, seen by a partner). */
+  /** "Hoa", "Chatbot", "System", or "Ecomdy" (Ecomdy staff, seen by a partner). */
   actor: string;
   actorKind: "person" | "team" | "chatbot" | "system";
   /** The signed-in person did it. */
@@ -226,7 +226,7 @@ function actorFor(e: StoredActivity, viewer: AdminViewer, agents: Agent[]): Pick
   if (e.actor.kind === "system") return { actor: "System", actorKind: "system", isMe: false };
   const id = e.actor.agentId;
   const a = agents.find((x) => x.id === id);
-  // A partner never sees Ecomdy staff names (their owner is "Ecomdy team" everywhere).
+  // A partner never sees Ecomdy staff names (their owner is "Ecomdy" everywhere).
   if (viewer.side === "partner" && a?.team === "ecomdy") return { actor: ECOMDY_TEAM, actorKind: "team", isMe: false };
   return { actor: a?.firstName ?? "Someone", actorKind: "person", isMe: id === viewer.agentId };
 }

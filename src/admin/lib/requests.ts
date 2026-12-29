@@ -155,7 +155,7 @@ export const escalationNote = (c: Conversation) =>
   c.escalation?.note === AUTO_LATE_NOTE ? `Escalated automatically: more than ${lateLimitText(getRules().autoEscalateHours)} late` : c.escalation?.note ?? "";
 
 /** What a partner sees instead of Ecomdy staff names. */
-export const ECOMDY_TEAM = "Ecomdy team";
+export const ECOMDY_TEAM = "Ecomdy";
 
 export function requestStatus(c: Conversation): RequestStatus {
   if (c.status === "solved" || c.status === "closed") return "solved";
@@ -243,7 +243,7 @@ export function toRows(conversations: Conversation[], data: RowData, include = i
 
 /**
  * Name on a staff message: "Linh (you)" or a first name. People who left keep their name.
- * A partner sees "Ecomdy team" for Ecomdy staff. Ecomdy sees which partner someone is from (`partners`): "Hoa · Brightway Ads".
+ * A partner sees "Ecomdy" for Ecomdy staff. Ecomdy sees which partner someone is from (`partners`): "Hoa · Brightway Ads".
  */
 export function staffName(viewer: Viewer, agentId: ID | undefined, team: Agent[], partners: Partner[] = []): string {
   const agent = team.find((a) => a.id === agentId);
