@@ -35,12 +35,12 @@ export const partners: Partner[] = [
 export const agents: Agent[] = [
   { id: "a-linh", firstName: "Linh", team: "ecomdy", partnerId: null, email: "linh@ecomdy.example", role: "admin", status: "active" },
   { id: "a-minh", firstName: "Minh", team: "ecomdy", partnerId: null, email: "minh@ecomdy.example", role: "agent", status: "active" },
-  { id: "a-hoa", firstName: "Hoa", team: "ecomdy", partnerId: null, email: "hoa@ecomdy.example", role: "agent", status: "active" },
-  { id: "a-mai", firstName: "Mai", team: "ecomdy", partnerId: null, email: "mai@ecomdy.example", role: "agent", status: "active" },
-  // Invited, hasn't signed in yet.
-  { id: "a-lan", firstName: "Lan", team: "ecomdy", partnerId: null, email: "lan@ecomdy.example", role: "agent", status: "invited" },
-  { id: "a-tuan", firstName: "Tuan", team: "ecomdy", partnerId: null, email: "tuan@ecomdy.example", role: "agent", status: "active" },
-  { id: "a-vy", firstName: "Vy", team: "ecomdy", partnerId: null, email: "vy@ecomdy.example", role: "agent", status: "active" },
+  { id: "a-hoa", firstName: "Hoa", team: "partner", partnerId: "pt-bright", email: "hoa.nguyen@brightway.example", status: "active" },
+  { id: "a-mai", firstName: "Mai", team: "partner", partnerId: "pt-bright", email: "mai.tran@brightway.example", status: "active" },
+  // Invited, hasn't signed in yet. Partner accounts have no role.
+  { id: "a-lan", firstName: "Lan", team: "partner", partnerId: "pt-bright", email: "lan.pham@brightway.example", status: "invited" },
+  { id: "a-tuan", firstName: "Tuan", team: "partner", partnerId: "pt-nova", email: "tuan.bui@novagrowth.example", status: "active" },
+  { id: "a-vy", firstName: "Vy", team: "partner", partnerId: "pt-nova", email: "vy.dao@novagrowth.example", status: "active" },
 ];
 
 export const helpServices: HelpService[] = [
@@ -494,7 +494,7 @@ export const conversations: Conversation[] = [
   // Bot couldn't help → Hoa replied → the customer confirmed it's solved (A6)
   {
     id: "c-1", title: "Top-up not reflected", summary: "Customer's top-up wasn't showing in their balance. Hoa confirmed it arrived.",
-    customer: known, productId: "p-topup", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null, entry: "product_chat",
+    customer: known, productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null, entry: "product_chat",
     issueType: "payment", status: "solved", assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-05T02:00:00Z", updatedAt: "2026-12-05T02:08:00Z",
     messages: [
@@ -511,7 +511,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-28", title: "Refund went to an expired card", summary: "Customer's refund was sent to a card that had expired. Ecomdy billing moved it to their new card.",
     customer: known, productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
-    escalation: null,
+    escalation: { state: "escalated", note: "Refund bounced off an expired card. We can't resend refunds: needs Ecomdy billing.", agentId: "a-hoa", at: "2026-11-18T03:08:00Z" },
     entry: "product_chat",
     issueType: "payment", status: "solved", assigneeId: "a-linh", appealId: null,
     createdAt: "2026-11-18T03:00:00Z", updatedAt: "2026-11-18T03:14:00Z",
@@ -529,7 +529,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-2", title: "Charged twice for a top-up", summary: "Customer was charged twice for one top-up and wants the extra charge refunded.",
     customer: known, productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
-    escalation: null,
+    escalation: { state: "escalated", note: "Double charge on one top-up: needs Ecomdy billing to check.", agentId: "a-hoa", at: "2026-12-06T09:08:00Z" },
     entry: "product_chat",
     issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
     createdAt: "2026-12-06T09:00:00Z", updatedAt: "2026-12-06T09:08:00Z",
@@ -588,7 +588,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-6", title: "Card top-up failed", summary: "Card top-up failed but the money left the customer's bank. Waiting for their bank statement.",
     customer: { email: "dung.pham@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10402" },
-    productId: "p-topup", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "waiting_for_customer",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-06T02:00:00Z", updatedAt: "2026-12-06T03:00:00Z",
@@ -604,7 +604,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-7", title: "Add a teammate to an ad account", summary: "Customer wants to add a teammate to their ad account.",
     customer: { email: "em.vo@example.com", knownAccount: true, productIds: ["p-nova-ads"], accountId: "AC-10419" },
-    productId: "p-nova-ads", partnerId: "pt-nova", handledBy: "ecomdy", escalation: null,
+    productId: "p-nova-ads", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
     createdAt: "2026-12-07T00:30:00Z", updatedAt: "2026-12-07T00:30:05Z",
@@ -617,8 +617,8 @@ export const conversations: Conversation[] = [
   {
     id: "c-8", title: "Card top-up declined", summary: "Every card top-up gets declined. The customer needs to verify their card again.",
     customer: { email: "giang.ho@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10466" },
-    productId: "p-topup", partnerId: "pt-bright", handledBy: "ecomdy",
-    escalation: null,
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner",
+    escalation: { state: "sent_back", note: "Not a billing problem: the customer needs to re-verify their card in your portal.", agentId: "a-minh", at: "2026-12-06T10:00:00Z" },
     entry: "product_chat", issueType: "payment", status: "waiting_for_team",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-05T08:00:00Z", updatedAt: "2026-12-06T10:00:00Z",
@@ -633,7 +633,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-9", title: "Appeal: account blocked", summary: "Customer paid the overdue invoice and is asking to be unblocked.",
     customer: { email: "hai.do@example.com", knownAccount: true, productIds: ["p-wl"], accountId: "AC-10473" },
-    productId: "p-wl", partnerId: "pt-nova", handledBy: "ecomdy", escalation: null,
+    productId: "p-wl", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
     assigneeId: null, appealId: "ap-2",
     createdAt: "2026-12-06T11:00:00Z", updatedAt: "2026-12-06T11:05:00Z",
@@ -646,7 +646,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-10", title: "Bank transfer top-up missing", summary: "Customer's bank transfer top-up from this morning isn't in their balance yet.",
     customer: { email: "khanh.bui@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10508" },
-    productId: "p-topup", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "waiting_for_team",
     assigneeId: null, appealId: null,
     createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:04:00Z",
@@ -772,7 +772,7 @@ export const conversations: Conversation[] = [
     id: "c-23", title: "Ad account suspended, no reason given", summary: "Customer's ad account was suspended overnight with no reason shown. Mai checked; only Ecomdy can ask TikTok why.",
     customer: { email: "duc.nguyen@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10577" },
     productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy",
-    escalation: null,
+    escalation: { state: "escalated", note: "Suspended by TikTok with no reason shown. We can't see why from our side: please ask TikTok.", agentId: "a-mai", at: "2026-12-03T02:08:00Z" },
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team", assigneeId: null, appealId: null,
     createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:08:00Z",
     messages: [
@@ -788,7 +788,7 @@ export const conversations: Conversation[] = [
     id: "c-24", title: "Invoice shows wrong company name", summary: "Customer's invoices show an old company name. Vy can't change invoice details for past months.",
     customer: { email: "thao.pham@example.com", knownAccount: true, productIds: ["p-nova-billing"], accountId: "NV-3021" },
     productId: "p-nova-billing", partnerId: "pt-nova", handledBy: "ecomdy",
-    escalation: null,
+    escalation: { state: "escalated", note: "Past invoices need reissuing with the new company name. We can only change future ones.", agentId: "a-vy", at: "2026-12-03T02:09:00Z" },
     entry: "product_chat", issueType: "general", status: "waiting_for_team", assigneeId: null, appealId: null,
     createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:09:00Z",
     messages: [
@@ -804,7 +804,7 @@ export const conversations: Conversation[] = [
     id: "c-25", title: "Top-up stuck as pending", summary: "Customer's card top-up has shown as pending since yesterday. Tuan can't see it on the payment side.",
     customer: { email: "khoa.lam@example.com", knownAccount: true, productIds: ["p-nova-topup"], accountId: "NV-3048" },
     productId: "p-nova-topup", partnerId: "pt-nova", handledBy: "ecomdy",
-    escalation: null,
+    escalation: { state: "escalated", note: "Top-up pending since yesterday; nothing on our side. Needs a check with the payment provider.", agentId: "a-tuan", at: "2026-12-03T02:08:00Z" },
     entry: "product_chat", issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
     createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:08:00Z",
     messages: [
@@ -820,7 +820,7 @@ export const conversations: Conversation[] = [
     id: "c-26", title: "Can't download invoice", summary: "Customer gets an error when downloading last month's invoice.",
     customer: { email: "hanh.do@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10583" },
     productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy",
-    escalation: null,
+    escalation: { state: "escalated", note: "Auto: late", agentId: "a-hoa", at: "2026-12-03T02:05:00Z" },
     entry: "product_chat", issueType: "general", status: "waiting_for_team", assigneeId: null, appealId: null,
     createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:04:00Z",
     messages: [
@@ -835,7 +835,7 @@ export const conversations: Conversation[] = [
     id: "c-27", title: "Top-up not showing after transfer", summary: "Customer's bank transfer top-up isn't in their balance.",
     customer: { email: "nhi.vu@example.com", knownAccount: true, productIds: ["p-nova-topup"], accountId: "NV-3055" },
     productId: "p-nova-topup", partnerId: "pt-nova", handledBy: "ecomdy",
-    escalation: null,
+    escalation: { state: "escalated", note: "Auto: late", agentId: "a-tuan", at: "2026-12-03T02:05:00Z" },
     entry: "product_chat", issueType: "payment", status: "waiting_for_team", assigneeId: null, appealId: null,
     createdAt: "2026-12-03T02:00:00Z", updatedAt: "2026-12-03T02:05:00Z",
     messages: [
@@ -849,7 +849,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-11", title: "Change ad account time zone", summary: "Customer wants to change the time zone on their ads account.",
     customer: { email: "linh.mai@example.com", knownAccount: false, productIds: [] },
-    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
     createdAt: "2026-12-07T02:30:00Z", updatedAt: "2026-12-07T02:34:00Z",
@@ -864,7 +864,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-12", title: "Invoice request", summary: "Customer needs an invoice that shows their company's tax number.",
     customer: { email: "nam.trinh@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10531" },
-    productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-billing", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "general", status: "waiting_for_team",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-04T03:00:00Z", updatedAt: "2026-12-04T03:04:00Z",
@@ -880,7 +880,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-15", title: "Ads stopped after payment", summary: "Customer's ads stopped running even though their card payment went through.",
     customer: { email: "quan.vu@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10562" },
-    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "waiting_for_team",
     assigneeId: null, appealId: null,
     createdAt: "2026-12-03T03:00:00Z", updatedAt: "2026-12-03T03:04:00Z",
@@ -895,7 +895,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-13", title: "Appeal: account blocked", summary: "Second appeal: the customer says they own the card and sent their full November statement with their name on it.",
     customer: phuong,
-    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "waiting_for_team",
     assigneeId: "a-hoa", appealId: "ap-4",
     createdAt: "2026-12-07T01:00:00Z", updatedAt: "2026-12-07T01:06:00Z",
@@ -910,7 +910,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-14", title: "First appeal: account blocked", summary: "First appeal: the customer sent a statement screenshot without the card owner's name. Block kept.",
     customer: phuong,
-    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "account_blocked", status: "solved",
     assigneeId: "a-hoa", appealId: "ap-3",
     createdAt: "2026-12-02T03:00:00Z", updatedAt: "2026-12-03T02:00:00Z",
@@ -974,7 +974,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-32", title: "Top-up showing the wrong amount", summary: "Customer's top-up showed less than they paid. Hoa found the fee line and fixed the balance.",
     customer: { email: "mai.ngo@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10612" },
-    productId: "p-topup", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "solved",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -990,7 +990,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-33", title: "Can't add a teammate to the ad account", summary: "Customer couldn't add a teammate. Mai sent the invite from the admin side.",
     customer: { email: "tien.dang@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10634" },
-    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "solved",
     assigneeId: "a-mai", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1006,7 +1006,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-34", title: "Need a copy of last month's invoice", summary: "Customer needed last month's invoice again. Hoa resent it.",
     customer: { email: "yen.phan@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10655" },
-    productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-billing", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "general", status: "solved",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1022,7 +1022,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-35", title: "Bank transfer top-up not showing", summary: "Customer's bank transfer top-up hadn't arrived. Mai matched the transfer and added it.",
     customer: { email: "long.vu@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10671" },
-    productId: "p-topup", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "solved",
     assigneeId: "a-mai", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1038,7 +1038,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-36", title: "How to rename an ad account", summary: "Customer asked how to rename their ad account. Hoa explained the steps.",
     customer: { email: "kim.tran@example.com", knownAccount: true, productIds: ["p-ads"], accountId: "AC-10688" },
-    productId: "p-ads", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-ads", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "ad_account", status: "solved",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1054,7 +1054,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-37", title: "Receipt for a card top-up", summary: "Customer needed a receipt for a card top-up. Mai sent it.",
     customer: { email: "hieu.le@example.com", knownAccount: true, productIds: ["p-billing"], accountId: "AC-10702" },
-    productId: "p-billing", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-billing", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "general", status: "solved",
     assigneeId: "a-mai", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1070,7 +1070,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-38", title: "Card top-up failed twice", summary: "Customer's card top-up failed twice. Hoa found the card limit and the customer topped up again.",
     customer: { email: "nga.bui@example.com", knownAccount: true, productIds: ["p-topup"], accountId: "AC-10719" },
-    productId: "p-topup", partnerId: "pt-bright", handledBy: "ecomdy", escalation: null,
+    productId: "p-topup", partnerId: "pt-bright", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "solved",
     assigneeId: "a-hoa", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1166,7 +1166,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-44", title: "Top-up arrived late", summary: "Customer's top-up was late. Tuan confirmed it arrived.",
     customer: { email: "son.mai@example.com", knownAccount: true, productIds: ["p-nova-topup"], accountId: "AC-30115" },
-    productId: "p-nova-topup", partnerId: "pt-nova", handledBy: "ecomdy", escalation: null,
+    productId: "p-nova-topup", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "payment", status: "solved",
     assigneeId: "a-tuan", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1182,7 +1182,7 @@ export const conversations: Conversation[] = [
   {
     id: "c-45", title: "Change company name on new invoices", summary: "Customer wanted a new company name on invoices. Vy updated it.",
     customer: { email: "khang.ly@example.com", knownAccount: true, productIds: ["p-nova-billing"], accountId: "AC-30128" },
-    productId: "p-nova-billing", partnerId: "pt-nova", handledBy: "ecomdy", escalation: null,
+    productId: "p-nova-billing", partnerId: "pt-nova", handledBy: "partner", escalation: null,
     entry: "product_chat", issueType: "general", status: "solved",
     assigneeId: "a-vy", appealId: null,
     createdAt: "2026-12-01T03:00:00Z", updatedAt: "2026-12-01T03:14:00Z",
@@ -1207,13 +1207,13 @@ export const blocks: AccountBlock[] = [
   {
     id: "b-2", productId: "p-wl", partnerId: "pt-nova", customerEmail: "hai.do@example.com", accountId: "AC-10473",
     reason: "Invoice overdue by more than 14 days.",
-    blockedBy: "ecomdy", blockedAt: "2026-12-04T10:00:00Z",
+    blockedBy: "partner", blockedAt: "2026-12-04T10:00:00Z",
     appealDeadline: "2026-12-18T10:00:00Z",
   },
   {
     id: "b-3", productId: "p-ads", partnerId: "pt-bright", customerEmail: "phuong.ly@example.com", accountId: "AC-10549",
     reason: "Ad spend didn't match the top-ups on the account (possible card fraud).",
-    blockedBy: "ecomdy", blockedByAgentId: "a-mai", blockedAt: "2026-12-02T02:00:00Z",
+    blockedBy: "partner", blockedByAgentId: "a-mai", blockedAt: "2026-12-02T02:00:00Z",
     appealDeadline: "2026-12-16T02:00:00Z",
   },
   // Ecomdy's own customer, blocked by Ecomdy (c-22 appeals it).
