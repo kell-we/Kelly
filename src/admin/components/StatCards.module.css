@@ -56,8 +56,12 @@
 .clickable { cursor: pointer; }
 .clickable:focus-visible { outline: none; box-shadow: var(--glow), var(--focus-ring); }
 /* Filter on: the glow stays, with a 2px border in the tile colour (the 1px border + a 1px inset ring, so nothing moves). */
-.clickable[aria-pressed="true"] { border-color: var(--tone); box-shadow: var(--glow), inset 0 0 0 1px var(--tone); }
+.clickable[aria-pressed="true"] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 6%, white); box-shadow: var(--glow), inset 0 0 0 1px var(--tone); }
 .clickable[aria-pressed="true"]:focus-visible { box-shadow: var(--glow), inset 0 0 0 1px var(--tone), var(--focus-ring); }
+/* Touch: a tapped tile keeps "hover" until the next tap. Without this it would still look picked after clearing it. */
+@media (hover: none) {
+  .tile:hover:not([aria-pressed="true"], :focus-visible) { border-color: #e5e7eb; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.06), 0 4px 12px rgba(17, 24, 39, 0.05); transform: none; }
+}
 /* Reduced motion: glow only, no lift. */
 @media (prefers-reduced-motion: reduce) {
   .tile:hover,
@@ -93,6 +97,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* Inbox: a little shorter than on the Overview (about 98px instead of 116px). */
+.compact { gap: var(--space-3); }
+.compact .tile { gap: 0; padding: var(--space-3) var(--space-4); border-radius: 16px; }
+.compact .value { font-size: 24px; line-height: 32px; }
+.compact .iconBox { width: 32px; height: 32px; }
+.compact .bar { height: 32px; }
+@media (max-width: 719px) {
+  .compact .tile { padding: var(--space-3); }
+  .compact .note { display: none; }
 }
 
 /* Loading: the same white tiles with grey placeholders. */

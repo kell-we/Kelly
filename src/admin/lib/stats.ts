@@ -1,13 +1,13 @@
 /**
- * Stat cards above the Inbox and Appeals lists. Same rules as the rows, so the numbers always match them:
+ * Number cards on the Overview and the Inbox. Same rules as the rows, so the numbers always match them:
  * - Late now:         open (not Solved) and past its reply deadline (the red rows).
  * - Due today:        open, not late, reply due before midnight tonight (UTC+7, the working clock).
  * - Assigned to you:  open and owned by the signed-in person (auto-assign or a team leader's reassign).
  *                     Replaced "Unassigned": every request has an owner from the start.
  * - Solved this week: Solved since Monday 00:00. Solved time = the same one the chat's "Solved" divider uses.
  * - Avg first reply:  created → first real staff reply ("Ask for more info" questions don't count), in working hours.
- * - Urgent:           open (not Solved) and Urgent (from the urgency rules, not from time). Overview only.
- * - Waiting for customer: a question went out and the customer hasn't answered (the clock is paused). Overview only.
+ * - Urgent:           open (not Solved) and Urgent (from the urgency rules, not from time).
+ * - Waiting for customer: a question went out and the customer hasn't answered (the clock is paused).
  */
 import type { Appeal, Conversation, ID } from "@shared/types";
 import { chatEvents } from "./chatEvents";

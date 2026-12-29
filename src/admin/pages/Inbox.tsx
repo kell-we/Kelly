@@ -6,7 +6,7 @@ import type { Agent, Appeal, Conversation, ID, Partner, Product } from "@shared/
 import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, KnowledgeDot, KnowledgeLegend, RequestCell } from "../components/ListCells";
-import { StatChip } from "../components/StatCards";
+import { StatCards, StatCardsLoading, StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { BulkBar, CheckCell, CheckHead, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
 import { EscalationTag, WithEcomdyTag } from "../components/Escalation";
@@ -28,7 +28,7 @@ import {
 } from "../lib/requests";
 import { todayLabel } from "../lib/time";
 import {
-  inStat, isStatId, solvedTimes, type StatId,
+  inStat, isStatId, lastWeekNote, solvedTimes, statLabel, type StatId,
 } from "../lib/stats";
 import { useEntrance, usePresent, useSwapFade, useTabIndicator } from "../lib/motion";
 import { useToast } from "../components/Toasts";
@@ -39,7 +39,8 @@ import s from "./Inbox.module.css";
  * customers' and the ones partners escalated ("Escalated" label + the partner's note; the Partner filter tells them apart). Appeals have their own page.
  * Tabs are the work queues: Mine (the default), Waiting, Escalated, All. No Unassigned tab:
  * every request gets an owner from the start (auto-assign, lib/owners).
- * No stat cards: the Overview has them (and links here); the tab counts show the numbers on this page.
+ * 4 number cards above the tabs (not on All requests), the Overview's rules (lib/stats): each counts rows of the All tab, with
+ * the dropdown filters, and leaves out what Ecomdy is handling for a partner. A click shows exactly those rows; again clears it.
  * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group, Solved at the bottom; anything
  * more than 1 working day late ("Very late" badge) sorts above all of them. No row tint; only Urgent requests show a red "Late by".
  * Everything lives in the address (?tab=mine&partner=…&product=…&status=…&owner=…&sort=…&page=2),
@@ -61,7 +62,7 @@ type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: 
 
 type ParamKey = "tab" | "partner" | "product" | "status" | "owner" | "sort" | "page" | "stat";
 
-/** Filters from ?stat= (the Overview cards link here with one): urgency, not time. */
+/** The number cards = filters from ?stat= (the Overview's cards link to All requests with one): urgency, not time. */
 const INBOX_STATS: StatId[] = ["urgent", "waiting", "mine", "solved"];
 
 /** The Partner filter (same as Appeals): "own" = Ecomdy's own customers, otherwise a partner id. */
@@ -88,7 +89,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
   const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
   const tabs = combined ? combinedTabs : inboxTabs;
   const tab: TabId = combined ? (stat === "solved" || (!stat && params.get("tab") === "solved") ? "solved" : "open")
-    : isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "mine";
+    : isTabId(params.get("tab")) ? (params.get("tab") as TabId) : stat ? "all" : "mine"; // a card counts every tab's rows
   // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
   const tabsRef = useTabIndicator(tab, state, params.toString());
   const sortParam = params.get("sort");
@@ -100,7 +101,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
   const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
   const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
   // Entrance on first load (lib/motion); later tab / filter / sort / search changes only crossfade the list.
-  const entrance = useEntrance(state.kind !== "loading", { tabs: true });
+  const entrance = useEntrance(state.kind !== "loading", { cards: combined ? 0 : 4, tabs: true });
   const listFade = useSwapFade(params.toString());
 
   const load = useCallback(async (): Promise<State> => {
@@ -151,6 +152,23 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
     const next = new URLSearchParams(params);
     if (id === "solved") next.set("tab", id); else next.delete("tab");
     if (stat && (stat === "solved") !== (id === "solved")) next.delete("stat");
+    next.delete("page");
+    setParams(next, { replace: true });
+    setNotice(null);
+  }
+
+  /** A number card: show its rows, in All so none hide behind another tab. The same card again clears it and goes back to the tab from before. */
+  const tabBefore = useRef<TabId>("mine");
+  function toggleStat(id: StatId | null) {
+    const next = new URLSearchParams(params);
+    if (id && id !== stat) {
+      if (!stat) tabBefore.current = tab;
+      next.set("stat", id);
+      next.set("tab", "all");
+    } else {
+      next.delete("stat");
+      if (!combined && tab === "all") next.set("tab", tabBefore.current);
+    }
     next.delete("page");
     setParams(next, { replace: true });
     setNotice(null);
@@ -223,8 +241,9 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
     (!status || r.status === status) &&
     (!owner || r.ownerId === owner),
   );
-  // A filter from the Overview's cards (?stat=…, shown as the "Showing: …" chip) narrows the table and tab counts too.
-  const filtered = stat ? dropdownFiltered.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now)) : dropdownFiltered;
+  // The cards count the rows the dropdowns leave. The picked one (?stat=…, also the "Showing: …" chip) then narrows the table and tab counts too.
+  const statRows = (id: StatId) => dropdownFiltered.filter((r) => inStat(r, id, solved.get(r.id) ?? null, now));
+  const filtered = stat ? statRows(stat) : dropdownFiltered;
   const counts = Object.fromEntries(tabs.map((t) => [t.id, filtered.filter((r) => inTab(r, t.id, me.agentId)).length])) as Record<TabId, number>;
   const rows = sortRows(filtered.filter((r) => inTab(r, tab, me.agentId)), sort);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -273,9 +292,23 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
         )}
       </header>
 
-      <LateReminder rows={allRows} />
+      {!combined && state.kind === "loading" && <StatCardsLoading compact labels={INBOX_STATS.map((id) => statLabel[id])} />}
+      {!combined && data && (
+        <StatCards
+          compact
+          className="enter-cards"
+          active={stat}
+          onToggle={toggleStat}
+          cards={[
+            { id: "urgent", label: statLabel.urgent, value: statRows("urgent").length, note: "Reply to these first" },
+            { id: "waiting", label: statLabel.waiting, value: statRows("waiting").length, note: "Paused until they reply" },
+            { id: "mine", label: statLabel.mine, value: statRows("mine").length, note: `${statRows("mine").filter((r) => r.urgency === "urgent").length} urgent` },
+            { id: "solved", label: statLabel.solved, value: statRows("solved").length, note: lastWeekNote(dropdownFiltered, solved, now) },
+          ]}
+        />
+      )}
 
-      {/* No stat cards here: they live on the Overview (its cards link to these tabs and filters). The tab counts do the job. */}
+      <LateReminder rows={allRows} slim />
 
       <div className={`${s.tabsRow} enter-tabs`}>
       <div ref={tabsRef} className={`${s.tabs} motion-tabs`} role="tablist" aria-label="Request queues">
@@ -303,7 +336,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
 
       {/* key: the content fades in when the tab changes. */}
       <section key={tab} id="inbox-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`${s.panel} motion-fade`}>
-        {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam("stat", null)} />}
+        {data && chip.item && <StatChip id={chip.item} leaving={chip.leaving} onClear={() => toggleStat(null)} />}
 
         {state.kind === "error" && (
           <div className={s.error} role="alert">

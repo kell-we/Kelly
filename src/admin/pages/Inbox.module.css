@@ -328,3 +328,15 @@
 .listPage .table .tagMissing { display: block; width: fit-content; max-width: 100%; margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .listPage .table .emailLine { white-space: nowrap; }
 .listPage .table .email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Phones: nothing is wider than the screen; only the table scrolls sideways, inside its card ---------- */
+.listPage { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 719px) {
+  .listPage { gap: var(--space-4); margin-inline: calc(-1 * var(--space-4)); }
+  .listPage .header > * { width: 100%; min-width: 0; }
+  .listPage .tabsRow { flex-wrap: wrap; gap: var(--space-3); }
+  .tabsRow > .tabs { flex: 1 1 100%; flex-wrap: nowrap; gap: 0; overflow-x: auto; }
+  .tabsRow .tab { gap: var(--space-1); padding-inline: 6px; font-size: var(--admin-small); }
+  .tabsRow .count { min-width: 0; padding-inline: 6px; }
+  .listPage .tabsRow + .panel { margin-top: 0; }
+}

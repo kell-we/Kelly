@@ -10,6 +10,7 @@ import s from "./StatCards.module.css";
  * On hover (and keyboard focus) a tile glows in its own colour and lifts 2px.
  * Tiles with an `id` filter the list (a real button, aria-pressed when on: the glow stays, with a 2px border);
  * one without is plain info (Avg first reply, the Common issues tiles). A tile with `to` is a link (Overview: opens the list).
+ * `compact` (Inbox): a little shorter, so the list starts higher.
  */
 export interface StatCard {
   id?: StatId;
@@ -30,10 +31,10 @@ function toneOf(c: StatCard): string {
   return s.main;
 }
 
-export function StatCards({ cards, active = null, onToggle, className }: { cards: StatCard[]; active?: StatId | null; onToggle?: (id: StatId) => void; className?: string }) {
+export function StatCards({ cards, active = null, onToggle, className, compact = false }: { cards: StatCard[]; active?: StatId | null; onToggle?: (id: StatId) => void; className?: string; compact?: boolean }) {
   const mounted = useMounted(); // no fade on the first paint, only on changes
   return (
-    <div className={className ? `${s.tiles} ${className}` : s.tiles} style={tileCount(cards.length)} role="group" aria-label="Summary">
+    <div className={[s.tiles, compact && s.compact, className].filter(Boolean).join(" ")} style={tileCount(cards.length)} role="group" aria-label="Summary">
       {cards.map((c) => {
         const body = (
           <>
@@ -72,9 +73,9 @@ function ChangeFade({ className, animate, children }: { className: string; anima
 }
 
 /** Grey tiles the same size, so nothing jumps when the data arrives. */
-export function StatCardsLoading({ labels }: { labels: string[] }) {
+export function StatCardsLoading({ labels, compact = false }: { labels: string[]; compact?: boolean }) {
   return (
-    <div className={s.tiles} style={tileCount(labels.length)} aria-hidden="true">
+    <div className={compact ? `${s.tiles} ${s.compact}` : s.tiles} style={tileCount(labels.length)} aria-hidden="true">
       {labels.map((label) => (
         <div key={label} className={`${s.tile} ${s.loading}`}>
           <span className={s.head}><span className={s.bar} /><span className={s.iconBox} /></span>

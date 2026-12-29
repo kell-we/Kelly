@@ -1,3 +1,5 @@
 /* Red is only for late (../theme.css). */
 .late { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--late-bg); color: var(--color-text); }
 .late strong { color: var(--late-text); }
+.slim { padding: 6px var(--space-3); border-radius: var(--radius); font-size: 13px; line-height: 20px; }
+@media (max-width: 719px) { .slim .more { display: none; } }
