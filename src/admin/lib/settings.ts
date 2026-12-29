@@ -21,11 +21,8 @@ const commonPings: { key: PingKey; label: string; hint: string }[] = [
 ];
 
 /** Partners hear when Ecomdy sends a request back; Ecomdy hears when a partner request arrives. */
-export const pingLabelsFor = (side: Side): { key: PingKey; label: string; hint: string }[] => [
+export const pingLabelsFor = (_side: Side): { key: PingKey; label: string; hint: string }[] => [
   ...commonPings,
-  side === "ecomdy"
-    ? { key: "escalatedIn", label: "Escalated request arrives", hint: "A partner escalated a request, or it went up automatically." }
-    : { key: "sentBack", label: "Request escalated back", hint: "Ecomdy sent an escalated request back to the team." },
 ];
 
 export interface Rules {
@@ -43,7 +40,7 @@ const allPingsOn: Record<PingKey, boolean> = { newRequest: true, customerReplied
 let rules: Rules = {
   pings: { ...allPingsOn },
   pingWho: "owner",
-  autoEscalate: true,
+  autoEscalate: false,
   autoEscalateHours: 8, // 1 working day
   whoCanEscalate: "admins", // Agents (like Mai) don't see Escalate until an admin changes it
 };

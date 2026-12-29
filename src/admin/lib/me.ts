@@ -7,7 +7,7 @@ import type { AdminViewer } from "@shared/types";
  * imported it follows the signed-in person, on either side, without being rewritten.
  * Starts as Hoa at Brightway Ads (fake data) until someone signs in.
  */
-export const me = { side: "partner", partnerId: "pt-bright", agentId: "a-hoa" } as AdminViewer;
+export const me = { side: "ecomdy", agentId: "a-linh" } as AdminViewer;
 
 /** Point `me` at someone else (used by lib/session only). */
 export function setMe(next: AdminViewer) {

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@shared/components";
 import { api } from "../lib/adminApi";
 import type { Agent, Appeal, Conversation, ID, Partner, Product, ReplyTimeTarget } from "@shared/types";
 import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
-import { EmailCell, KnowledgeDot, KnowledgeLegend, LockIcon, RequestCell } from "../components/ListCells";
+import { EmailCell, KnowledgeDot, KnowledgeLegend, RequestCell } from "../components/ListCells";
 import { StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { BulkBar, CheckCell, CheckHead, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
@@ -118,7 +118,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
       const partnerId = me.side === "partner" ? me.partnerId : null;
       const myProductIds = partnerId
         ? partners.find((p) => p.id === partnerId)?.productIds ?? []
-        : [...products.filter((p) => !partners.some((pt) => pt.productIds.includes(p.id))).map((p) => p.id), WEBSITE_PRODUCT.id];
+        : [...products.map((p) => p.id), WEBSITE_PRODUCT.id];
       const appeals = await appealsFor(conversations);
       return { kind: "ready", data: { conversations, team, products, partners, myProductIds, targets, appeals } };
     } catch (e) {
@@ -192,13 +192,13 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
   const allRows = data ? toRows(me, conversations, data, combined ? inCombined : inInbox) : [];
   // All requests: the products in the list. Two of them can be called "Billing", so a partner's product says whose it is.
   const shownProducts = !data ? [] : [...data.products, WEBSITE_PRODUCT]
-    .filter((p) => isShownProduct(p) && (combined ? allRows.some((r) => r.productKey === p.id) : data.myProductIds.includes(p.id)))
+    .filter((p) => isShownProduct(p) && allRows.some((r) => r.productKey === p.id))
     .map((p) => {
-      const partner = combined && data.products.filter((x) => x.name === p.name).length > 1 && data.partners.find((x) => x.productIds.includes(p.id));
+      const partner = data.products.filter((x) => x.name === p.name).length > 1 && data.partners.find((x) => x.productIds.includes(p.id));
       return partner ? { ...p, name: `${p.name} · ${partner.name}` } : p;
     });
   const productId = shownProducts.some((p) => p.id === productParam) ? productParam : "";
-  const statuses = combined ? statusOrder.filter((st) => st === "escalated" || st === "blocked" || statusesFor(me).includes(st)) : statusesFor(me);
+  const statuses = combined ? statusOrder.filter((st) => st === "blocked" || statusesFor(me).includes(st)) : statusesFor(me);
   const status = statuses.some((st) => st === statusParam) ? statusParam : "";
   // Invited (not joined yet) and removed teammates can't own requests, so they aren't owner choices.
   const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
@@ -384,13 +384,6 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
         {/* What the dot before each title means (Table and Split). */}
         {data && rows.length > 0 && !combined && <KnowledgeLegend />}
 
-        {/* 🔒 note: one line under the table, like Escalated, Appeals and Common issues (table.css). */}
-        {isEcomdy && !combined && (
-          <p className="admin-table-note">
-            <LockIcon />Partner requests only show here when they're escalated.
-            <Link to={`${base}/escalated`} className={s.privacyLink}>Go to Escalated →</Link>
-          </p>
-        )}
       </section>
 
       <BulkBar bulk={bulk} ra={ra} />

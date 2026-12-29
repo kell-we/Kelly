@@ -279,7 +279,7 @@ function RequestDetail({ id }: { id: ID }) {
   // A partner's customer on Ecomdy's screen: an escalated request (A7b) or an appeal of Ecomdy's block (A7e).
   const partnerCustomer = me.side === "ecomdy" && c.partnerId !== null;
   // A7b only: escalation actions, partner staff and partner notes in the history.
-  const escalatedView = partnerCustomer && !c.appealId;
+  const escalatedView = false as boolean;
   // Email is optional: replies go to the customer's chat, + email only when they gave one.
   const email = emailState(c);
   const to = sendsTo(c);
@@ -310,7 +310,7 @@ function RequestDetail({ id }: { id: ID }) {
   // Why it has this urgency: changed by a person, or the rule the chatbot matched. A partner's rule text stays on the
   // partner's side: Ecomdy only sees that the partner's rules set it.
   const urg = urgencyOf(c);
-  const urgencyReason = urg.change ? `Changed by ${actorName(urg.change.byAgentId)}` : partnerCustomer ? "Set by the partner's urgency rules" : urg.rule.text;
+  const urgencyReason = urg.change ? `Changed by ${actorName(urg.change.byAgentId)}` : urg.rule.text;
   // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
   // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate = me.side === "partner" && mine && !solved && !c.appealId && mayEscalate(team.find((a) => a.id === me.agentId)?.role);

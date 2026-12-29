@@ -142,13 +142,13 @@ export function isShownTo(viewer: AdminViewer, c: Conversation): boolean {
   if (c.status === "bot_answering") return false;
   // Ecomdy: its own customers, partner requests escalated to it (Escalated page),
   // and appeals of blocks Ecomdy placed, partner customers included (Appeals page, A7e).
-  if (viewer.side === "ecomdy") return c.partnerId === null || isEscalatedToEcomdy(c) || isEcomdyAppeal(c);
+  if (viewer.side === "ecomdy") return true;
   return !(c.appealId && c.handledBy !== viewer.side);
 }
 
 /** In this side's Inbox (rows, tab counts, the sidebar count). Ecomdy: own customers only, no appeals. */
 export function inInbox(viewer: AdminViewer, c: Conversation): boolean {
-  if (viewer.side === "ecomdy") return isShownTo(viewer, c) && c.partnerId === null && !c.appealId;
+  if (viewer.side === "ecomdy") return isShownTo(viewer, c) && !c.appealId;
   return isShownTo(viewer, c);
 }
 
@@ -163,7 +163,7 @@ export const isEcomdyAppeal = (c: Conversation) => c.appealId !== null && c.hand
 export type EcomdySection = "inbox" | "escalated" | "appeals";
 export function ecomdySection(c: Conversation): EcomdySection {
   if (isEcomdyAppeal(c)) return "appeals";
-  return c.partnerId !== null ? "escalated" : "inbox";
+  return "inbox";
 }
 
 /** Where a request opens: Ecomdy opens appeals from Appeals and partner requests from Escalated. */

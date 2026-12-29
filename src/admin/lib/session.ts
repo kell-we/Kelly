@@ -12,7 +12,7 @@ import { useSyncExternalStore } from "react";
 import { api } from "@shared/api";
 import type { Agent, ID } from "@shared/types";
 import { setMe } from "./me";
-import { isRemoved, teamWithLocal } from "./settings";
+import { isRemoved } from "./settings";
 import { changed, flushHeld } from "./store";
 import brightwayLogo from "../assets/brightway-logo.svg?raw";
 import brightwayMark from "../assets/brightway-mark.svg?raw";
@@ -97,7 +97,9 @@ const listeners = new Set<() => void>();
 function read(): Session | null {
   try {
     const raw = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(KEY) : null;
-    return raw ? (JSON.parse(raw) as Session) : null;
+    const s = raw ? (JSON.parse(raw) as Session) : null;
+    // Accounts made in the demo are gone after a refresh, and so is their session.
+    return s && s.side === "ecomdy" && !/^a-\d+$/.test(s.agentId) ? s : null;
   } catch {
     return null;
   }
@@ -164,70 +166,22 @@ export function afterSignInPath(s: Session, next: string | null): string {
 
 // ---------- Signing in and out ----------
 
-export class SignInError extends Error {
-  constructor(public kind: "unknown" | "invited", message: string) {
-    super(message);
-  }
-}
 
-const doorKey = (door: PartnerDoor) => Object.keys(partnerDoors).find((k) => partnerDoors[k] === door) ?? "brightway";
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-/** Step 1 of the sign-in page: whose email is this? */
-export type EmailLookup =
-  | { kind: "partner"; door: PartnerDoor }
-  | { kind: "ecomdy" }
-  | { kind: "invalid" }
-  | { kind: "unknown" }
-  | { kind: "invited" };
 
-/**
- * Ecomdy staff emails (same domain as the fake Ecomdy team) → "sign in with Lark". A partner teammate's email
- * → that partner's door. Anything else → not found. Email only: no password checked here.
- */
-export async function lookUpEmail(email: string): Promise<EmailLookup> {
+/** Is this email an account? Only accounts an Admin created can sign in. */
+export async function findAccount(email: string): Promise<Agent | "invalid" | null> {
   const value = email.trim().toLowerCase();
-  if (!isEmail(value)) return { kind: "invalid" };
-  const domain = value.split("@")[1];
-  const ecomdyTeam = await api.listTeam({ side: "ecomdy", agentId: "" });
-  const ecomdyDomains = new Set(ecomdyTeam.map((a) => a.email?.split("@")[1]?.toLowerCase()).filter(Boolean));
-  if (ecomdyDomains.has(domain) || domain === "ecomdy.com") return { kind: "ecomdy" };
-  for (const door of Object.values(partnerDoors)) {
-    const viewer = { side: "partner", partnerId: door.partnerId, agentId: "" } as const;
-    const person = teamWithLocal(await api.listTeam(viewer), viewer).find((a) => a.email?.toLowerCase() === value);
-    if (!person || isRemoved(person.id)) continue;
-    if (person.status === "invited") return { kind: "invited" };
-    return { kind: "partner", door };
-  }
-  return { kind: "unknown" };
-}
-
-/** Partner door: any active teammate's email at this partner + any password. */
-export async function signInPartner(door: PartnerDoor, email: string): Promise<Session> {
-  // Includes people invited in Settings, so they get the "invite not accepted" message too.
-  const viewer = { side: "partner", partnerId: door.partnerId, agentId: "" } as const;
-  const team = teamWithLocal(await api.listTeam(viewer), viewer);
-  const person = team.find((a) => a.email?.toLowerCase() === email.trim().toLowerCase());
-  if (!person || isRemoved(person.id)) {
-    throw new SignInError("unknown", "We couldn't find that email. Check it, or ask your team admin.");
-  }
-  if (person.status === "invited") {
-    throw new SignInError("invited", "Your invite hasn't been accepted yet. Open the invite email to join.");
-  }
-  const next: Session = {
-    side: "partner", partnerId: door.partnerId, agentId: person.id, firstName: person.firstName,
-    role: person.role ?? "agent", door: doorKey(door),
-  };
-  set(next);
-  return next;
-}
-
-/** Ecomdy door: "Continue with Lark" signs in a fake Ecomdy staff member (the first admin). */
-export async function signInEcomdy(): Promise<Session> {
+  if (!isEmail(value)) return "invalid";
   const team = await api.listTeam({ side: "ecomdy", agentId: "" });
-  const person = team.find((a) => a.role === "admin" && a.status !== "invited") ?? team[0];
-  if (!person) throw new Error("No Ecomdy staff in the fake data.");
+  return team.find((a) => a.email?.toLowerCase() === value && !isRemoved(a.id)) ?? null;
+}
+
+/** The code was right: sign in as that person. An Invited person becomes Active. */
+export async function signInAs(person: Agent): Promise<Session> {
+  if (person.status === "invited") await api.updateAgent(person.id, { status: "active" });
   const next: Session = { side: "ecomdy", agentId: person.id, firstName: person.firstName, role: person.role ?? "agent" };
   set(next);
   return next;

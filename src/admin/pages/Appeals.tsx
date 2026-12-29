@@ -298,7 +298,7 @@ export function Appeals() {
         )}
 
         <p className="admin-table-note">
-          <LockIcon /> Only appeals of blocks Ecomdy placed come here. A partner decides on its own blocks, and you don't see those.
+          <LockIcon /> Every appeal comes here, whoever placed the block.
         </p>
       </section>
 

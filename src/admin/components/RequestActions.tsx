@@ -16,8 +16,8 @@ import { UrgencyPill } from "./UrgencyPill";
  * The pickers, menus and reason dialogs behind every request action (rules and Undo: lib/actions). A page calls
  * useRequestActions once, renders `ui` once, and opens things from anywhere: row cells, hover buttons, the row menu
  * (the same one for right-click and ⋯), the bulk bar, the preview panel, the Properties panel, Ctrl+K and shortcuts.
- * Picking an urgency changes it at once (toast with Undo). Reassign (new owner + reason) opens from one place only: the
- * link next to Owner in the Properties panel.
+ * Picking an urgency changes it at once (toast with Undo). Reassign (new owner + reason, team leader only) opens from the
+ * row menu and from the link next to Owner in the Properties panel.
  */
 type Open =
   | { kind: "urgency"; cs: Conversation[]; at: MenuAt }
@@ -81,6 +81,7 @@ export function useRequestActions(team: Agent[], { onSolved, onChanged }: { onSo
     if (m.preview) list.push({ id: "preview", label: "Preview", icon: icons.preview, hint: KEYS.preview, onPick: m.preview });
     const start = list.length;
     if (allowed.urgency) list.push({ id: "urgency", label: "Change urgency…", icon: icons.urgency, hint: KEYS.urgency, onPick: () => pickUrgency([m.c], m.at) });
+    if (allowed.reassign) list.push({ id: "reassign", label: "Reassign…", icon: icons.owner, onPick: () => setAsk(m.c) });
     if (allowed.solve) list.push({ id: "solve", label: "Solve", icon: icons.solve, hint: KEYS.solve, off: allowed.solveOff && "Reply first", onPick: () => { void solve([m.c]); } });
     if (list[start]) list[start].line = true;
     return list;

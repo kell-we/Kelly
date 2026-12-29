@@ -12,8 +12,8 @@
  * Everything else is the shared api, unchanged.
  */
 import { api as shared } from "@shared/api";
-import type { AdminViewer, Conversation, Message } from "@shared/types";
-import { chatFixes, chatText, requestInfo, reassignMinutesAfterHandover, C15_ESCALATION_NOTE } from "./requestInfo";
+import type { Conversation, Message } from "@shared/types";
+import { chatFixes, chatText, requestInfo, reassignMinutesAfterHandover } from "./requestInfo";
 import { ownerOf, setOwner } from "./owners";
 
 export * from "@shared/api";
@@ -93,13 +93,6 @@ function copy<T>(value: T): T {
  * Ecomdy handles them now, then team leader reassigns dated from the chat. Runs once; a failure never blocks a screen.
  */
 const ready: Promise<void> = (async () => {
-  for (const [id, fix] of Object.entries(chatFixes)) {
-    if (!fix.escalateAs) continue;
-    const c = await shared.getConversation(id);
-    if (!c.partnerId || c.escalation) continue;
-    const viewer: AdminViewer = { side: "partner", partnerId: c.partnerId, agentId: fix.escalateAs };
-    await shared.escalateToEcomdy(viewer, id, id === "c-15" ? C15_ESCALATION_NOTE : "Escalated");
-  }
   for (const [id, minutes] of Object.entries(reassignMinutesAfterHandover)) {
     const reassign = requestInfo[id]?.reassign;
     if (!reassign) continue;

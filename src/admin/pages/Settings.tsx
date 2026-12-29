@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useId, useState, type CSSProperties } from "react";
-import { Cut } from "../components/Cut";
+import { Link } from "react-router-dom";
 import { Button } from "@shared/components";
 import { WorkButton } from "../components/WorkButton";
 import { api } from "@shared/api";
 import type { Agent } from "@shared/types";
 import { LockIcon } from "../components/ListCells";
-import { InviteModal } from "../components/InviteModal";
-import { RemoveTeammateModal } from "../components/RemoveTeammateModal";
-import { me } from "../lib/me";
+import { basePath, me } from "../lib/me";
 import {
-  addInvite, getRules, lateLimitText, pingLabelsFor, saveRules, setUnsaved, teamWithLocal, type PingKey, type Rules,
+  getRules, pingLabelsFor, saveRules, setUnsaved, teamWithLocal, type PingKey, type Rules,
 } from "../lib/settings";
 import { DEFAULT_URGENCY_HOURS, replyHoursOf, scopeOfViewer, setReplyHours, urgencyLabel, urgencyOrder, type Urgency } from "../lib/urgencyRules";
 import { useSession } from "../lib/session";
-import { openRequestsOf, settingsSaved, team as teamActions, useRequestsVersion } from "../lib/store";
+import { settingsSaved, useRequestsVersion } from "../lib/store";
 import { leaderOf, sideOfViewer } from "../lib/owners";
 import { useEntrance } from "../lib/motion";
 import { useToast } from "../components/Toasts";
@@ -104,9 +102,6 @@ function SettingsForm() {
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [removing, setRemoving] = useState<{ agent: Agent; openCount: number | null } | null>(null);
-  const [, setTeamTick] = useState(0); // re-render after a local invite
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });
@@ -182,31 +177,6 @@ function SettingsForm() {
     setNotice(null);
   }
 
-  async function askRemove(agent: Agent) {
-    setNotice(null);
-    setRemoving({ agent, openCount: agent.status === "invited" ? 0 : null });
-    if (agent.status === "invited") return;
-    try {
-      const open = await openRequestsOf(agent.id);
-      setRemoving((r) => (r && r.agent.id === agent.id ? { ...r, openCount: open.length } : r));
-    } catch {
-      setRemoving((r) => (r && r.agent.id === agent.id ? { ...r, openCount: 0 } : r));
-    }
-  }
-
-  async function remove() {
-    if (!removing) return;
-    const { agent } = removing;
-    const moved = await teamActions.remove(agent);
-    setRemoving(null);
-    setNotice({
-      kind: "ok",
-      text: agent.status === "invited"
-        ? `Invite to ${agent.email} cancelled.`
-        : `${agent.firstName} removed.${moved ? ` ${moved} open ${moved === 1 ? "request is" : "requests are"} auto-assigned to the least busy teammate.` : ""}`,
-    });
-  }
-
   const team = data ? teamWithLocal(data.team, me) : [];
   const leaderId = leaderOf(sideOfViewer(me));
   const leaderName = team.find((a) => a.id === leaderId)?.firstName ?? "Not set";
@@ -216,7 +186,7 @@ function SettingsForm() {
       <header className={s.header}>
         <div className="enter-title">
           <h1>Settings</h1>
-          <p className={s.lead}>{isEcomdy ? "Ecomdy's team and rules. Partners keep their own." : "Your team, your rules. Changes apply to your team only."}</p>
+          <p className={s.lead}>{"Rules for the Ecomdy team."}</p>
         </div>
       </header>
 
@@ -232,41 +202,6 @@ function SettingsForm() {
 
       {data && hours && (
         <>
-          {/* 1. Team */}
-          <section className={`${s.card} enter`} style={enterAt(120)} aria-labelledby="team-title">
-            <div className={s.cardHead}>
-              <div>
-                <h2 id="team-title">Team</h2>
-                <p className={s.cardNote}>People who answer your customers' requests.</p>
-              </div>
-              <Button variant="secondary" className={s.small} onClick={() => { setNotice(null); setInviteOpen(true); }}>Invite teammate</Button>
-            </div>
-            <div className="admin-table-card">
-            <table className={`admin-table ${s.table}`}>
-              <caption className="sr-only">Team members</caption>
-              <colgroup><col style={{ width: "20%" }} /><col style={{ width: "38%" }} /><col style={{ width: "14%" }} /><col style={{ width: "14%" }} /><col style={{ width: "14%" }} /></colgroup>
-              <thead>
-                <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr>
-              </thead>
-              <tbody>
-                {team.map((a) => (
-                  <tr key={a.id}>
-                    <td className={s.strong}>{a.firstName}{a.id === me.agentId && <span className={s.muted}> (you)</span>}{a.id === leaderId && <span className={s.muted}> · Team leader</span>}</td>
-                    <td><Cut className={s.email} tab>{a.email ?? "—"}</Cut></td>
-                    <td>{a.role === "admin" ? "Admin" : "Agent"}</td>
-                    <td><span className={a.status === "invited" ? s.tagInvited : s.tagActive}>{a.status === "invited" ? "Invited" : "Active"}</span></td>
-                    <td className={s.actionCell}>
-                      {a.id === me.agentId || a.id === leaderId
-                        ? <span className={s.muted} title={a.id === me.agentId ? "You can't remove yourself" : "You can't remove the team leader"}>—</span>
-                        : <Button variant="secondary" className={s.small} onClick={() => askRemove(a)}>Remove</Button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          </section>
-
           {/* 1b. Auto-assign (read-only for now): how every request gets its owner, and who can reassign. */}
           <section className={`${s.card} enter`} style={enterAt(160)} aria-labelledby="auto-title">
             <div className={s.cardHead}>
@@ -279,7 +214,7 @@ function SettingsForm() {
             </div>
             <dl className={s.autoList}>
               <div><dt>Rule</dt><dd>Urgent first, to the least busy person. People who are Away get no new requests.</dd></div>
-              <div><dt>Team leader</dt><dd>{leaderName}{leaderId === me.agentId && <span className={s.muted}> (you)</span>} · the only one who can reassign a request, with a reason.</dd></div>
+              <div><dt>Team leader</dt><dd>{leaderName}{leaderId === me.agentId && <span className={s.muted}> (you)</span>} · the only one who can reassign a request, with a reason. <Link to={`${basePath()}/accounts`}>Change in Accounts</Link></dd></div>
             </dl>
           </section>
 
@@ -333,51 +268,8 @@ function SettingsForm() {
             />
           </section>
 
-          {/* 4. Escalation rules (partners only: Ecomdy can't escalate to itself) */}
-          {!isEcomdy && <section className={s.card} aria-labelledby="esc-title">
-            <div>
-              <h2 id="esc-title">Escalation rules</h2>
-              <p className={s.cardNote}>When a request goes to Ecomdy, and who can send it.</p>
-            </div>
-            <div className={s.rows}>
-              <Toggle
-                label="Auto-escalate to Ecomdy when late"
-                hint={rules.autoEscalate ? `Requests more than ${lateLimitText(validHours(lateHours) ? Number(lateHours) : rules.autoEscalateHours)} late go to Ecomdy, with the note "Auto: late".` : "Off: late requests stay with your team."}
-                checked={rules.autoEscalate}
-                onChange={(on) => { setRules({ ...rules, autoEscalate: on }); setNotice(null); }}
-              />
-              <HoursRow
-                label="Late by"
-                value={lateHours}
-                example="8"
-                disabled={!rules.autoEscalate}
-                invalid={showErrors && lateError}
-                onChange={(v) => { setLateHours(v); setNotice(null); }}
-              />
-            </div>
-            <Choice
-              legend="Who can escalate"
-              value={rules.whoCanEscalate}
-              options={[
-                { value: "admins", label: "Admins only", hint: "Agents (like Mai) won't see Escalate to Ecomdy." },
-                { value: "everyone", label: "Everyone" },
-              ]}
-              onChange={(v) => { setRules({ ...rules, whoCanEscalate: v }); setNotice(null); }}
-            />
-          </section>}
           </div>
 
-          <InviteModal
-            open={inviteOpen}
-            takenEmails={team.flatMap((a) => (a.email ? [a.email.toLowerCase()] : []))}
-            onClose={() => setInviteOpen(false)}
-            onInvite={async (v) => {
-              addInvite(v, me);
-              setTeamTick((n) => n + 1);
-              setInviteOpen(false);
-              setNotice({ kind: "ok", text: `Invite sent to ${v.email}. They show as Invited until they join.` });
-            }}
-          />
           {dirty && (
             <div className={s.saveBar} role="region" aria-label="Unsaved changes">
               <p className={s.saveText}>You have unsaved changes</p>
@@ -387,12 +279,6 @@ function SettingsForm() {
               </div>
             </div>
           )}
-          <RemoveTeammateModal
-            agent={removing?.agent ?? null}
-            openCount={removing?.openCount ?? null}
-            onClose={() => setRemoving(null)}
-            onRemove={remove}
-          />
         </>
       )}
     </main>

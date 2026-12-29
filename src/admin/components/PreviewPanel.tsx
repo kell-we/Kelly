@@ -35,7 +35,7 @@ export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
 }) {
   const ref = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const partnerCustomer = me.side === "ecomdy" && c.partnerId !== null && !c.appealId;
+  const partnerCustomer = false as boolean;
   const [who, setWho] = useState<{ agents: Agent[]; partners: Partner[] } | null>(null);
   useEffect(() => {
     if (!partnerCustomer || who) return;

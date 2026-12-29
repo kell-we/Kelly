@@ -336,3 +336,7 @@
 
 /* Lark's icon in "Continue with Lark": 20×20, 8px before the text (.withIcon gap). */
 .larkIcon { display: block; flex: none; width: 20px; height: 20px; object-fit: contain; }
+
+/* One-time code */
+.code input { font-size: 22px; font-weight: 600; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; }
+.resend { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; color: var(--color-text-secondary); }

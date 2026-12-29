@@ -51,7 +51,6 @@ interface Seed { to: ID; kind: NoticeKind; requestId: ID; read?: boolean }
  */
 const SEEDS: Seed[] = [
   { to: "a-hoa", kind: "appeal", requestId: "c-13" },
-  { to: "a-hoa", kind: "sent_back", requestId: "c-8" },
   { to: "a-hoa", kind: "urgent", requestId: "c-6" },
   { to: "a-hoa", kind: "assigned", requestId: "c-12", read: true },
   { to: "a-hoa", kind: "urgent", requestId: "c-8", read: true },
@@ -65,13 +64,9 @@ const SEEDS: Seed[] = [
   { to: "a-vy", kind: "assigned", requestId: "c-7" },
   { to: "a-vy", kind: "replied", requestId: "c-45", read: true },
   { to: "a-linh", kind: "urgent", requestId: "c-29" },
-  { to: "a-linh", kind: "escalated", requestId: "c-23" },
-  { to: "a-linh", kind: "escalated", requestId: "c-25" },
   { to: "a-linh", kind: "assigned", requestId: "c-18", read: true },
   { to: "a-linh", kind: "assigned", requestId: "c-31", read: true },
   { to: "a-minh", kind: "reassigned", requestId: "c-19" },
-  { to: "a-minh", kind: "escalated", requestId: "c-2" },
-  { to: "a-minh", kind: "escalated", requestId: "c-15" },
   { to: "a-minh", kind: "urgent", requestId: "c-30", read: true },
 ];
 

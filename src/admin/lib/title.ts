@@ -6,7 +6,7 @@ const outside = document.title;
 /** Pages by the last part of their address (both sides). The bare Ecomdy address ("/admin/ecomdy") is its Inbox. */
 const NAMES: Record<string, string> = {
   ecomdy: "Inbox", inbox: "Inbox", overview: "Overview", requests: "All requests", escalated: "Escalated", appeals: "Appeals",
-  "common-issues": "Common issues", library: "Chatbot knowledge", settings: "Settings",
+  "common-issues": "Common issues", library: "Chatbot knowledge", settings: "Settings", accounts: "Accounts",
 };
 
 /** "/admin/inbox" → "Inbox", "/admin/requests/c-29" → "Request #c-29". */

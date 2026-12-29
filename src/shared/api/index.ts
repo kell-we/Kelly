@@ -188,7 +188,7 @@ export const api = {
       const partnerId = input.partnerId ?? null;
       const c: Conversation = {
         id: newId("c"), customer: input.customer, productId: input.productId, entry: input.entry,
-        partnerId, handledBy: partnerId ? "partner" : "ecomdy", escalation: null,
+        partnerId, handledBy: "ecomdy", escalation: null,
         issueType: input.issueType, status: "bot_answering", assigneeId: null, appealId: null,
         messages: [], createdAt: now(), updatedAt: now(),
       };
@@ -258,7 +258,7 @@ export const api = {
       const block = mustFind(db.blocks, input.blockId, "Block");
       if (db.appeals.some((a) => a.blockId === block.id)) throw new NotAllowedError("This block has already been appealed.");
       // Whoever placed the block decides the appeal.
-      const handledBy: HandledBy = block.blockedBy === "partner" && block.partnerId ? "partner" : "ecomdy";
+      const handledBy: HandledBy = "ecomdy";
       const c: Conversation = {
         id: newId("c"), customer: { email: block.customerEmail, knownAccount: true, productIds: [block.productId], ...(block.accountId ? { accountId: block.accountId } : {}) },
         productId: block.productId, partnerId: block.partnerId, handledBy, escalation: null,
@@ -321,6 +321,16 @@ export const api = {
 
   /** Request detail. Throws NotFoundError if the viewer may not see it (we don't reveal it exists). */
   getConversationForAdmin: (viewer: AdminViewer, id: ID) => respond<Conversation>(() => visible(viewer, id)),
+
+  /** Accounts (Ecomdy admins): create a staff account; it stays Invited until the first sign-in. */
+  createAgent: (input: { firstName: string; email: string; role: "admin" | "agent" }) =>
+    respond<Agent>(() => {
+      const a: Agent = { id: newId("a"), team: "ecomdy", partnerId: null, status: "invited", ...input };
+      db.agents.push(a);
+      return a;
+    }),
+  updateAgent: (id: ID, patch: Partial<Pick<Agent, "role" | "status">>) =>
+    respond<Agent>(() => Object.assign(mustFind(db.agents, id, "Account"), patch)),
 
   assign: (viewer: AdminViewer, conversationId: ID, agentId: ID | null) =>
     respond<Conversation>(() => {

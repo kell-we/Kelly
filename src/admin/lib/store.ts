@@ -272,8 +272,32 @@ export async function openRequestsOf(agentId: ID): Promise<Conversation[]> {
   return all.filter((c) => c.handledBy === me.side && c.status !== "solved" && c.status !== "closed" && ownerOf(c).agentId === agentId);
 }
 
+const onlyAdmins = async () => {
+  const mine = (await api.listTeam(me)).find((a) => a.id === me.agentId);
+  if (mine?.role !== "admin") throw new Error("Only an Admin can manage accounts.");
+};
+
 export const team = {
+  async create(input: { firstName: string; email: string; role: "admin" | "agent" }): Promise<Agent> {
+    await onlyAdmins();
+    const a = await api.createAgent(input);
+    changed();
+    return a;
+  },
+  async setRole(agent: Agent, role: "admin" | "agent") {
+    await onlyAdmins();
+    if (agent.id === me.agentId) throw new Error("You can't change your own role. Ask another Admin.");
+    await api.updateAgent(agent.id, { role });
+    changed();
+  },
+  async makeLeader(agent: Agent) {
+    await onlyAdmins();
+    if (agent.status === "invited") throw new Error("They need to sign in once first.");
+    teamLeaders.ecomdy = agent.id;
+    changed();
+  },
   async remove(agent: Agent): Promise<number> {
+    await onlyAdmins();
     if (agent.id === me.agentId) throw new Error("You can't remove yourself.");
     if (agent.id === leaderOf(sideOfViewer(me))) throw new Error("You can't remove the team leader.");
     const open = await openRequestsOf(agent.id);
