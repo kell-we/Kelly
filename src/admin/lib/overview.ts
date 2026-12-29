@@ -38,6 +38,11 @@ export interface OverviewData {
     lastWeek: string;
   };
   /**
+   * What each card counts, when that includes appeals: "3 requests · 1 appeal". null = no appeals in it. The Inbox has cards
+   * with the same names that never count appeals, so this says why the numbers can differ.
+   */
+  madeOf: Record<"urgent" | "waiting" | "mine" | "solved", string | null>;
+  /**
    * Open requests by urgency first (Urgent → Normal → Low), then most late first inside each group (byAttention).
    * At most 8. Inbox + Appeals.
    */
@@ -143,6 +148,13 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   // soonest due, then oldest first. Unlike the Inbox's sort, very late Normal rows don't jump above Urgent ones.
   const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done && !r.readOnly).sort(byAttention).slice(0, ATTENTION_MAX);
   const mineUrgent = (rows: InboxRow[]) => rows.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length;
+  const madeOf = (rows: InboxRow[], stat: StatId): string | null => {
+    const counted = rows.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now));
+    const appealCount = counted.filter((r) => r.isAppeal).length;
+    const requestCount = counted.length - appealCount;
+    if (!appealCount) return null;
+    return [requestCount && `${requestCount} ${requestCount === 1 ? "request" : "requests"}`, `${appealCount} ${appealCount === 1 ? "appeal" : "appeals"}`].filter(Boolean).join(" · ");
+  };
   const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [] };
   const weekRange = weekRangeText(now);
   const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && !r.readOnly && r.urgency === u).length;
@@ -163,6 +175,7 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
       solved: count(rows, "solved"),
       lastWeek: lastWeekNote(rows, solved, now),
     },
+    madeOf: { urgent: madeOf(rows, "urgent"), waiting: madeOf(rows, "waiting"), mine: madeOf(rows, "mine"), solved: madeOf(rows, "solved") },
     attention: openByUrgency(rows).map((row) => ({ row, ...about(row.id) })),
     urgentCount: openWith(rows, "urgent"),
     urgentMine: mineUrgent(rows),

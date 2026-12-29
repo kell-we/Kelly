@@ -112,16 +112,16 @@ export function Overview() {
         </div>
       )}
 
-      {/* 4 stat cards (the lists' tile style), each opening the list it counts. */}
+      {/* 4 stat cards (the lists' tile style), each opening the list it counts. The small line says so when appeals are counted. */}
       {state.kind === "loading" && <StatCardsLoading labels={[statLabel.urgent, statLabel.waiting, statLabel.mine, statLabel.solved]} />}
       {data && (
         <StatCards
           className="enter-cards"
           cards={[
-            { id: "urgent", label: statLabel.urgent, value: data.urgentCount, note: "Reply to these first", to: statLink("urgent") },
-            { id: "waiting", label: statLabel.waiting, value: data.cards.waiting, note: "Paused until they reply", to: statLink("waiting") },
-            { id: "mine", label: statLabel.mine, value: data.cards.mine, note: `${data.cards.mineUrgent} urgent`, to: statLink("mine") },
-            { id: "solved", label: statLabel.solved, value: data.cards.solved, note: data.cards.lastWeek, to: statLink("solved") },
+            { id: "urgent", label: statLabel.urgent, value: data.urgentCount, note: data.madeOf.urgent ?? "Reply to these first", to: statLink("urgent") },
+            { id: "waiting", label: statLabel.waiting, value: data.cards.waiting, note: data.madeOf.waiting ?? "Paused until they reply", to: statLink("waiting") },
+            { id: "mine", label: statLabel.mine, value: data.cards.mine, note: data.madeOf.mine ?? `${data.cards.mineUrgent} urgent`, to: statLink("mine") },
+            { id: "solved", label: statLabel.solved, value: data.cards.solved, note: data.madeOf.solved ?? data.cards.lastWeek, to: statLink("solved") },
           ]}
         />
       )}
