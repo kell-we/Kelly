@@ -7,6 +7,7 @@ import { me } from "../lib/me";
 import { firstCustomerMessage, requestTitle, staffName, type InboxRow } from "../lib/requests";
 import { dueDateText } from "../lib/time";
 import { DueText } from "./DueCell";
+import { EscalationNote } from "./Escalation";
 import { icons } from "./icons";
 import { UrgencyPick } from "./ListTools";
 import { themeRoot } from "./Menu";
@@ -62,6 +63,7 @@ export function PreviewPanel({ c, row, team, ra, href, from, due, onClose }: {
         </dl>
       </header>
       <div ref={bodyRef} className={s.body} tabIndex={0} aria-label="Summary and last messages, scrollable">
+        <EscalationNote c={c} />
         <section className={s.summary}>
           <h3 className="admin-label">Chatbot summary</h3>
           <p>{c.summary || <><strong>{requestTitle(c)}</strong>{first && <> · “{first}”</>}</>}</p>

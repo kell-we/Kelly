@@ -5,7 +5,8 @@ import type { Agent, Appeal, Conversation, ID } from "@shared/types";
 import { useShortcuts } from "../lib/keys";
 import { me } from "../lib/me";
 import { prefersReducedMotion, useMounted } from "../lib/motion";
-import { firstCustomerMessage, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
+import { firstCustomerMessage, isAutoEscalated, nextAction, redLate, replyDueText, requestTitle, statusLabel, type InboxRow, type RequestStatus } from "../lib/requests";
+import { EscalationNote } from "./Escalation";
 import type { MenuAt } from "./Menu";
 import { OwnerName } from "./OwnerName";
 import { StatusPill } from "./StatusPill";
@@ -412,6 +413,8 @@ function Preview({ animate, row, team, appeals, now, href, backSearch, onCopy }:
           <dd className={s.tileValue}>{row.productName}</dd>
         </div>
       </dl>
+
+      <EscalationNote c={c} from={isAutoEscalated(c) ? undefined : row.partnerName} />
 
       <div className={s.summary}>
         <p className={s.label}>Chatbot summary</p>

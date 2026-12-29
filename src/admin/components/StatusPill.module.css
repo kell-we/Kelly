@@ -11,6 +11,7 @@
 .in_progress { color: var(--status-progress-text);  background: var(--status-progress-bg); }
 /* 1px outline drawn inside, so Waiting is the same size as the other pills. */
 .waiting     { color: var(--status-waiting-text);   background: var(--status-waiting-bg); }
+.escalated   { color: var(--status-escalated-text); background: var(--status-escalated-bg); }
 .solved      { color: var(--status-solved-text);    background: var(--status-solved-bg); }
 .blocked     { color: var(--status-blocked-text);   background: var(--status-blocked-bg); }
 

@@ -52,6 +52,7 @@
   --status-open-text: #374151;        --status-open-bg: #f3f4f6;
   --status-progress-text: #1d4ed8;    --status-progress-bg: #dbeafe;
   --status-waiting-text: #6d28d9;     --status-waiting-bg: #ede9fe;
+  --status-escalated-text: #b45309;   --status-escalated-bg: #fef3c7;
   --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
   --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
   /* User menu status dot: Available uses --status-solved-text (green); Away is this grey. Both get a 2px white ring. */

@@ -165,6 +165,9 @@ const verbs: Record<ActivityType, string> = {
   asked_info: "asked for more info on",
   solved: "solved",
   added_to_chatbot: "added a chatbot answer from",
+  escalated: "escalated",
+  auto_escalated: "escalated (automatic)",
+  sent_back: "sent back",
   unblocked: "unblocked",
   kept_blocked: "kept the block on",
 };

@@ -105,8 +105,8 @@ const shield = svg(<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z" /
 const clock = svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
 
 const kindIcon: Record<NoticeKind, ReactNode> = {
-  urgent: alert, assigned: personPlus, reassigned: arrows, replied: chat, appeal: shield, reminder: clock,
+  urgent: alert, assigned: personPlus, reassigned: arrows, replied: chat, appeal: shield, reminder: clock, escalated: arrows, sent_back: arrows,
 };
 const kindTone: Record<NoticeKind, "red" | "indigo" | "green"> = {
-  urgent: "red", assigned: "indigo", reassigned: "indigo", replied: "green", appeal: "red", reminder: "indigo",
+  urgent: "red", assigned: "indigo", reassigned: "indigo", replied: "green", appeal: "red", reminder: "indigo", escalated: "indigo", sent_back: "indigo",
 };

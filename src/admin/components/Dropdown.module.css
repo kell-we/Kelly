@@ -117,5 +117,10 @@
 }
 .button.chip:hover { border-color: var(--color-control-border); }
 .chip .arrow { right: 12px; }
+/* Smaller laptops: a chip is only as wide as its value (not its longest option), so the Inbox's filters stay on one line. */
+@media (max-width: 1279px) {
+  .chip .ghost { display: none; }
+  .chip .value { max-width: 104px; }
+}
 /* Chip with its label shown ("Type: …"): the label in grey, then the value. */
 .chipLabel { flex: none; margin-right: 4px; color: var(--color-text-secondary); white-space: nowrap; }

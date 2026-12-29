@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Conversation, ID } from "@shared/types";
 import { can } from "../lib/actions";
+import { canAct } from "../lib/adminApi";
 import { KEYS, mouseIsLatest, useShortcuts } from "../lib/keys";
+import { me } from "../lib/me";
 import type { InboxRow } from "../lib/requests";
 import { EdgeLight } from "./EdgeLight";
 import { icons } from "./icons";
@@ -76,7 +78,7 @@ export const canBulk = (c: Conversation) => { const a = can(c); return !c.appeal
 
 /** Why a row can't be picked. */
 const whyNot = (c: Conversation) =>
-  c.appealId ? "Appeals are decided one by one" : "Already solved";
+  c.appealId ? "Appeals are decided one by one" : canAct(me, c) ? "Already solved" : "Ecomdy has this request now";
 
 /** Which rows are ticked. Only rows on screen count, so a bulk action never touches something you can't see. */
 export function useBulk(shown: Conversation[]) {

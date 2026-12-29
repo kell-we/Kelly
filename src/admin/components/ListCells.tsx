@@ -1,6 +1,7 @@
 import { useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { Cut } from "./Cut";
 import s from "../pages/Inbox.module.css";
 
 /**
@@ -8,10 +9,12 @@ import s from "../pages/Inbox.module.css";
  */
 
 /** Title (link) + a small grey line under it (#id, …). No letter tile. Inbox: the chatbot dot before the title. */
-export function RequestCell({ to, from, title, meta, dot }: {
+export function RequestCell({ to, from, title, meta, dot, note }: {
   to: string; from: string; title: string; meta: ReactNode;
   /** Inbox only: the chatbot dot before the title (KnowledgeDot: filled = can answer, empty = can't). */
   dot?: ReactNode;
+  /** One more grey line, cut with "…" (Inbox: the "Escalated" label and note). */
+  note?: ReactNode;
 }) {
   return (
     <td className={s.requestCell}>
@@ -22,6 +25,7 @@ export function RequestCell({ to, from, title, meta, dot }: {
           <Link to={to} state={{ from }} className={s.requestTitle} data-cut>{title}</Link>
         )}
         <span className={s.meta}>{meta}</span>
+        {note && <Cut className={s.rowNote}>{note}</Cut>}
       </span>
     </td>
   );
