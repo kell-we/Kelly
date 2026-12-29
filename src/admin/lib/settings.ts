@@ -6,8 +6,14 @@
  * (they reset on refresh, like all fake data).
  */
 import type { Agent, ID } from "@shared/types";
+import { me } from "./me";
 
-// ---------- Pings ----------
+/** Settings, urgency rules and chatbot settings are Ecomdy's. A partner account can't change them. */
+export function checkEcomdy() {
+  if (me.side !== "ecomdy") throw new Error("Only Ecomdy staff can change this.");
+}
+
+// ---------- Pings and auto-escalation ----------
 
 /** No "late" / "almost late" pings: urgency comes from the urgency rules, not from time. */
 export type PingKey = "newRequest" | "customerReplied";
@@ -20,13 +26,20 @@ export const pingLabels: { key: PingKey; label: string; hint: string }[] = [
 export interface Rules {
   pings: Record<PingKey, boolean>;
   pingWho: "owner" | "team";
+  /** Escalate a partner's request to Ecomdy when it's more than this many working hours late (lib/store). */
+  autoEscalate: boolean;
+  autoEscalateHours: number;
 }
 
-let rules: Rules = { pings: { newRequest: true, customerReplied: true }, pingWho: "owner" };
+let rules: Rules = { pings: { newRequest: true, customerReplied: true }, pingWho: "owner", autoEscalate: true, autoEscalateHours: 8 };
 export const getRules = (): Rules => rules;
 export function saveRules(next: Rules) {
+  checkEcomdy();
   rules = { ...next, pings: { ...next.pings } };
 }
+
+/** "1 working day" for 8, else "N working hours". */
+export const lateLimitText = (hours: number) => (hours === 8 ? "1 working day" : hours === 1 ? "1 working hour" : `${hours} working hours`);
 
 // ---------- Removed accounts (until the api has it) ----------
 
@@ -119,6 +132,7 @@ export function chatbotSettingsErrors(c: ChatbotSettings): Partial<Record<"greet
 
 /** Throws if a field is wrong (the form checks first, so this is a safety net). */
 export function saveChatbotSettings(next: ChatbotSettings): void {
+  checkEcomdy();
   const first = Object.values(chatbotSettingsErrors(next))[0];
   if (first) throw new Error(first);
   chatbot = copyChatbot({ ...next, greeting: next.greeting.trim(), outsideHoursMessage: next.outsideHoursMessage.trim() });

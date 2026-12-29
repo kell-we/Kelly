@@ -1,12 +1,14 @@
 /**
- * Accounts: who can sign in to the admin, their role, and who the Team leader is.
+ * Accounts: who can sign in to the admin (Ecomdy staff and partners), their role, and who the Team leader is.
  *
  * Every rule is checked here, in the action, on the person as they are right now. Hiding a button is only a courtesy.
- * - Only an active Admin can use any of this. Nobody can turn off, remove or change the role of themselves.
- * - Two roles: Admin and Agent. Team leader is an extra job one active person has (lib/owners).
+ * - Only an active Ecomdy Admin can use any of this. Nobody can turn off, remove or change the role of themselves.
+ * - Two types of account: Ecomdy staff, and Partner (one company, no role). The type and company never change.
+ * - Two roles, for Ecomdy staff only: Admin and Agent. Team leader is an extra job one active person has (lib/owners).
  * - The Team leader can't be turned off or removed: choose a new one first.
  * - There is always at least one active Admin. Two accounts never share an email.
- * - Someone who is turned off or removed owns no open requests: they're auto-assigned to the others.
+ * - Someone who is turned off or removed owns no open requests: they're auto-assigned to the others in the same
+ *   company. A partner with nobody active left: they're escalated to Ecomdy (lib/store).
  *
  * In memory only, like the fake api: reloading the page resets it. No real emails are sent.
  */
@@ -14,12 +16,13 @@ import { api } from "./adminApi";
 import type { Agent, Conversation, ID } from "@shared/types";
 import { logEvent } from "./chatEvents";
 import { me } from "./me";
-import { autoAssign, isWork, leaderId, ownerOf, setLeader, setStaff, syncOwners } from "./owners";
+import { autoAssign, hasActivePartner, isWork, leaderId, ownerOf, setLeader, setStaff, syncOwners } from "./owners";
 import { renameSession } from "./session";
 import { isActiveMember, isRemoved, markRemoved } from "./settings";
-import { changed, withLocal } from "./store";
+import { autoEscalateAndAssign, changed, everyRequest } from "./store";
 
 export type Role = "admin" | "agent";
+export type NewAccount = { firstName: string; email: string } & ({ type: "ecomdy"; role: Role } | { type: "partner"; partnerId: ID });
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 /** Longest name the forms and actions take. */
@@ -38,9 +41,9 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOS
 let nextId = 1;
 /** Newest first. Starts with a few made-up steps that match the sample accounts. */
 let history: AccountEvent[] = [
-  { id: nextId++, at: daysAgo(6), text: "Linh created an account for Lan" },
-  { id: nextId++, at: daysAgo(21), text: "Linh created an account for Vy" },
-  { id: nextId++, at: daysAgo(22), text: "Linh created an account for Tuan" },
+  { id: nextId++, at: daysAgo(6), text: "Linh created an account for Lan (Brightway Ads)" },
+  { id: nextId++, at: daysAgo(21), text: "Linh created an account for Vy (Nova Growth)" },
+  { id: nextId++, at: daysAgo(22), text: "Linh created an account for Tuan (Nova Growth)" },
 ];
 
 /** What happened to the accounts, newest first. */
@@ -52,18 +55,15 @@ function record(by: Agent, what: string) {
 
 // ---------- Checks ----------
 
-/** Everyone with an account (removed people are gone, turned-off ones are still here). */
-export async function listAccounts(): Promise<Agent[]> {
-  return (await api.listTeam(me)).filter((a) => !isRemoved(a.id));
-}
-
-/** The accounts now, and the signed-in Admin. Throws for anyone else. */
+/** Everyone with an account, both types (removed people are gone, turned-off ones are still here), and the signed-in Admin. Throws for anyone else. */
 async function asAdmin(): Promise<{ all: Agent[]; admin: Agent }> {
-  const all = await listAccounts();
+  const all = (await api.listAgents()).filter((a) => !isRemoved(a.id));
   const admin = all.find((a) => a.id === me.agentId);
-  if (admin?.role !== "admin" || !isActiveMember(admin)) throw new Error("Only an Admin can manage accounts.");
+  if (me.side !== "ecomdy" || admin?.team !== "ecomdy" || admin.role !== "admin" || !isActiveMember(admin)) throw new Error("Only an Admin can manage accounts.");
   return { all, admin };
 }
+
+export const listAccounts = async (): Promise<Agent[]> => (await asAdmin()).all;
 
 function find(all: Agent[], id: ID): Agent {
   const a = all.find((x) => x.id === id);
@@ -80,7 +80,7 @@ function checkName(name: string): string {
 
 /** Would there still be an active Admin without this person? */
 function checkAdminLeft(all: Agent[], without: ID) {
-  if (!all.some((a) => a.id !== without && a.role === "admin" && isActiveMember(a))) {
+  if (!all.some((a) => a.id !== without && a.team === "ecomdy" && a.role === "admin" && isActiveMember(a))) {
     throw new Error("There must be at least one active Admin.");
   }
 }
@@ -102,60 +102,88 @@ function checkCanLeave(all: Agent[], a: Agent) {
 const refreshStaff = async () => setStaff(await api.listAgents());
 
 async function openRequestsOf(id: ID): Promise<Conversation[]> {
-  const all = (await api.listConversations(me)).map(withLocal);
+  const all = await everyRequest();
   syncOwners(all); // so "least busy" counts every request
   return all.filter((c) => isWork(c) && ownerOf(c).agentId === id);
 }
 
-/** How many open requests this person owns. */
-export const countOpenRequests = async (id: ID) => (await openRequestsOf(id)).length;
+/** How many open requests this person owns, and how many of them are appeals. */
+export async function countOpenRequests(id: ID): Promise<{ all: number; appeals: number }> {
+  await asAdmin();
+  const open = await openRequestsOf(id);
+  return { all: open.length, appeals: open.filter((c) => c.appealId).length };
+}
 
-/** Someone just left: their open requests go to the least busy of the others. */
-async function handOver(open: Conversation[], from: ID) {
+/** Where the open requests of someone who left went. */
+export interface HandOver { moved: number; escalated: number; waiting: number }
+
+/**
+ * Someone just left: their open requests go to the least busy of the others in the same company. A partner with nobody
+ * active left: lib/store escalates them to Ecomdy. (Its open appeals wait there: whoever placed the block decides.)
+ */
+async function handOver(open: Conversation[], from: Agent): Promise<HandOver> {
   await refreshStaff();
+  if (from.partnerId && !hasActivePartner(from.partnerId)) {
+    const after = await autoEscalateAndAssign(await api.listAgents(), await everyRequest());
+    const ids = new Set(open.map((c) => c.id));
+    const escalated = after.filter((c) => ids.has(c.id) && c.handledBy === "ecomdy").length;
+    return { moved: 0, escalated, waiting: open.length - escalated };
+  }
   for (const c of open) {
-    const owner = autoAssign(c, from);
+    const owner = autoAssign(c, from.id);
     logEvent(c.id, { kind: "assigned", at: new Date().toISOString(), agentId: owner.agentId, auto: true });
   }
+  return { moved: open.length, escalated: 0, waiting: 0 };
 }
+
+/** Is this the last active person at their partner? Then turning them off sends the partner's open requests to Ecomdy. */
+export const isLastOfPartner = (all: Agent[], a: Agent) =>
+  a.partnerId !== null && isActiveMember(a) && !all.some((x) => x.id !== a.id && x.partnerId === a.partnerId && isActiveMember(x));
 
 // ---------- Actions ----------
 
 export const accounts = {
-  /** The new person shows as Invited until their first sign-in. */
-  async create(input: { firstName: string; email: string; role: Role }): Promise<Agent> {
+  /** The new person shows as Invited until their first sign-in. A partner has a company and no role; Ecomdy staff the other way round. */
+  async create(input: NewAccount): Promise<Agent> {
     const { all, admin } = await asAdmin();
     const firstName = checkName(input.firstName);
     const email = input.email.trim().toLowerCase();
-    if (!isEmail(email)) throw new Error("Enter an email like name@ecomdy.example.");
+    if (!isEmail(email)) throw new Error("Enter a full email, like name@company.com.");
     if (all.some((a) => a.email?.toLowerCase() === email)) throw new Error("This email already has an account.");
-    const a = await api.createAgent({ firstName, email, role: input.role });
-    record(admin, `created an account for ${a.firstName}`);
+    const company = input.type === "partner" ? (await api.listPartners()).find((p) => p.id === input.partnerId) : null;
+    if (company === undefined) throw new Error("Choose the partner's company.");
+    if (input.type === "ecomdy" && input.role !== "admin" && input.role !== "agent") throw new Error("Choose a role.");
+    const a = await api.createAgent(input.type === "partner"
+      ? { firstName, email, partnerId: input.partnerId }
+      : { firstName, email, partnerId: null, role: input.role });
+    record(admin, `created an account for ${a.firstName}${company ? ` (${company.name})` : ""}`);
     changed();
     return a;
   },
 
-  /** Name, role and the Team leader job, in one save. Everything is checked before anything changes. */
-  async edit(id: ID, next: { firstName: string; role: Role; leader: boolean }): Promise<Agent> {
+  /** Name, and for Ecomdy staff the role and the Team leader job, in one save. Type and company never change. Everything is checked before anything changes. */
+  async edit(id: ID, next: { firstName: string; role?: Role; leader?: boolean }): Promise<Agent> {
     const { all, admin } = await asAdmin();
     const a = find(all, id);
     const firstName = checkName(next.firstName);
-    const newRole = next.role !== a.role;
-    const newLeader = next.leader && leaderId() !== id;
+    if (a.team === "partner" && (next.role || next.leader)) throw new Error("A partner can't be an Admin, an Agent or the Team leader.");
+    const role = next.role ?? a.role;
+    const newRole = role !== a.role;
+    const newLeader = next.leader === true && leaderId() !== id;
     if (newRole && id === me.agentId) throw new Error("You can't change your own role. Ask another Admin.");
-    if (newRole && next.role === "agent") checkAdminLeft(all, id);
+    if (newRole && role === "agent") checkAdminLeft(all, id);
     if (newLeader && !isActiveMember(a)) {
       throw new Error(a.status === "off" ? "Turn on this account first." : "They need to sign in once first.");
     }
-    if (!next.leader && leaderId() === id) throw new Error("Choose a new Team leader first.");
+    if (next.leader === false && leaderId() === id) throw new Error("Choose a new Team leader first.");
 
-    const updated = await api.updateAgent(id, { firstName, role: next.role });
+    const updated = await api.updateAgent(id, a.team === "partner" ? { firstName } : { firstName, role });
     if (firstName !== a.firstName) {
       record(admin, `changed ${id === me.agentId ? "their own name" : `${a.firstName}'s name`} to ${firstName}`);
       if (id === me.agentId) renameSession(firstName);
     }
     const by = id === me.agentId ? updated : admin;
-    if (newRole) record(by, `made ${firstName} an ${next.role === "admin" ? "Admin" : "Agent"}`);
+    if (newRole) record(by, `made ${firstName} an ${role === "admin" ? "Admin" : "Agent"}`);
     if (newLeader) {
       setLeader(id);
       record(by, `made ${id === me.agentId ? "themselves" : firstName} the Team leader`);
@@ -175,8 +203,8 @@ export const accounts = {
     return a;
   },
 
-  /** They can't sign in and get no new requests. Returns how many open requests moved to others. */
-  async turnOff(id: ID): Promise<number> {
+  /** They can't sign in and get no new requests. Returns where their open requests went. */
+  async turnOff(id: ID): Promise<HandOver> {
     const { all, admin } = await asAdmin();
     const a = find(all, id);
     if (a.status === "off") throw new Error("This account is already off.");
@@ -184,10 +212,10 @@ export const accounts = {
     checkCanLeave(all, a);
     const open = await openRequestsOf(id);
     await api.updateAgent(id, { status: "off" });
-    await handOver(open, id);
+    const went = await handOver(open, a);
     record(admin, `turned off ${a.firstName}'s account`);
     changed();
-    return open.length;
+    return went;
   },
 
   async turnOn(id: ID): Promise<Agent> {
@@ -201,16 +229,16 @@ export const accounts = {
     return updated;
   },
 
-  /** Gone for good. Their old messages keep their name. Returns how many open requests moved to others. */
-  async remove(id: ID): Promise<number> {
+  /** Gone for good. Their old messages keep their name. Returns where their open requests went. */
+  async remove(id: ID): Promise<HandOver> {
     const { all, admin } = await asAdmin();
     const a = find(all, id);
     checkCanLeave(all, a);
     const open = await openRequestsOf(id);
     markRemoved(id);
-    await handOver(open, id);
+    const went = await handOver(open, a);
     record(admin, `removed ${a.firstName}`);
     changed();
-    return open.length;
+    return went;
   },
 };

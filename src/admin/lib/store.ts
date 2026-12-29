@@ -5,6 +5,8 @@
  * - Ask for more info (→ Waiting), Reply, Unblock and Keep block use the fake api, which supports them.
  * - Owners (auto-assign) live in lib/owners, not in the api's assigneeId. Nobody assigns themselves: every request
  *   gets an owner from the start, and only the team leader can Reassign (with a reason).
+ * - Escalate, Send back and the automatic escalations (late, or no active partner account) are here too.
+ *   Only the team handling a request can act on it: a partner can still read one it escalated.
  * - Solve (without sending a reply) has no api yet, so the store keeps it here, on top of the api's data,
  *   until the request moves on (e.g. the customer says it isn't solved). Kelly's api is not changed.
  * - Admins don't reopen requests: the customer does, from the chat.
@@ -17,14 +19,17 @@
  */
 import { useSyncExternalStore } from "react";
 import { api, canAct, NotAllowedError } from "./adminApi";
-import type { Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
-import { activityFrom, addActivity, type ActivityType } from "./activity";
+import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Message } from "@shared/types";
+import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from "./activity";
 import { logEvent } from "./chatEvents";
 import { me, type Viewer } from "./me";
-import { isTeamLeader, ownerOf, setOwner, setStaff, syncOwners } from "./owners";
+import { autoAssign, hasActivePartner, isTeamLeader, ownerOf, setOwner, setStaff, syncOwners } from "./owners";
 import { awayMessage, isAway } from "./presence";
-import { isActiveMember } from "./settings";
+import { getRules, isActiveMember } from "./settings";
 import { isQuestion, markQuestion } from "./questions";
+import { AUTO_LATE_NOTE, NO_PARTNER_NOTE, isAutoEscalated } from "./requests";
+import { businessHoursBetween } from "./time";
+import { ruleReplyDue } from "./urgencyRules";
 
 /**
  * Status changes the api can't make yet (Solve without a reply). Each remembers the request's
@@ -175,28 +180,83 @@ export async function appealsFor(conversations: Conversation[]): Promise<Map<ID,
   return new Map(appeals.map((a) => [a.id, a]));
 }
 
-// ---------- Auto-assign ----------
+// ---------- Auto-assign and automatic escalation ----------
+
+/** Every request of every team. For the automatic jobs only (a server's work in the real product), never for a screen. */
+export async function everyRequest(): Promise<Conversation[]> {
+  const partners = await api.listPartners();
+  const viewers: AdminViewer[] = [
+    { side: "ecomdy", agentId: "" },
+    ...partners.map((p): AdminViewer => ({ side: "partner", partnerId: p.id, agentId: "" })),
+  ];
+  const lists = await Promise.all(viewers.map((v) => api.listConversations(v)));
+  return [...new Map(lists.flat().map((c) => [c.id, withLocal(c)])).values()];
+}
+
+const isOpen = (c: Conversation) => c.status !== "solved" && c.status !== "closed" && c.status !== "bot_answering";
+
+/** More than Settings' number of working hours past its reply time. */
+function tooLate(c: Conversation, now: Date): boolean {
+  const due = ruleReplyDue(c, now);
+  return Boolean(due.dueAt && due.overdue && businessHoursBetween(new Date(due.dueAt), now) > getRules().autoEscalateHours);
+}
+
+/** Why this partner request must go to Ecomdy by itself, or null. Appeals never do: whoever placed the block decides. */
+function autoEscalateNote(c: Conversation, now: Date): string | null {
+  if (c.handledBy !== "partner" || !c.partnerId || c.appealId || !isOpen(c)) return null;
+  if (!hasActivePartner(c.partnerId)) return NO_PARTNER_NOTE;
+  // Never twice for being late: a request Ecomdy sent back stays with the partner.
+  return getRules().autoEscalate && !c.escalation && tooLate(c, now) ? AUTO_LATE_NOTE : null;
+}
 
 /**
- * Gives an owner to every open request without one (a server job in the real product). Reads all requests, so the
- * "least busy" counts are complete. Screens await it before loading. Never blocks a screen: ownerOf() still
- * auto-assigns on the spot if this fails.
+ * Escalates every partner request that must go to Ecomdy, then gives an owner to every open request without one.
+ * `agents`: everyone, as they are right now. Returns the requests as they are afterwards.
  */
+export async function autoEscalateAndAssign(agents: Agent[], all: Conversation[]): Promise<Conversation[]> {
+  setStaff(agents);
+  const now = new Date();
+  let moved = false;
+  const after = await Promise.all(all.map(async (c) => {
+    const note = autoEscalateNote(c, now);
+    if (!note) return c;
+    // The api wants a person. Screens never show a name for automatic ones.
+    const agentId = agents.find((a) => a.partnerId === c.partnerId)?.id ?? "";
+    try {
+      const up = await api.escalateToEcomdy({ side: "partner", partnerId: c.partnerId!, agentId }, c.id, note);
+      local.delete(c.id);
+      moved = true;
+      logEvent(c.id, { kind: "escalated", at: up.escalation!.at });
+      addActivity(autoEscalatedActivity(up));
+      return up;
+    } catch { return c; /* another screen's run did it first */ }
+  }));
+  syncOwners(after);
+  if (moved) changed();
+  return after;
+}
+
+/** Screens await it before loading, so nothing shows in the wrong place. A failure never blocks a screen. */
 export async function assignOwners(): Promise<void> {
   try {
-    const [agents, all] = await Promise.all([api.listAgents(), api.listConversations(me)]);
-    setStaff(agents);
-    syncOwners(all.map(withLocal));
+    const [agents, all] = await Promise.all([api.listAgents(), everyRequest()]);
+    await autoEscalateAndAssign(agents, all);
   } catch { /* the owners from lib/requestInfo still show */ }
+}
+
+/** Only the team handling a request can act on it. */
+function mustAct(c: Conversation) {
+  if (!canAct(me, c)) throw new NotAllowedError("Another team is handling this request now.");
 }
 
 export const requests = {
   /**
-   * Team leader only: give the request to someone else, with a short reason.
+   * Team leader only: give a request Ecomdy handles to someone else at Ecomdy, with a short reason.
    * Request detail then shows "Reassigned by Linh: reason", and the new owner gets a notification.
    */
   async reassign(c: Conversation, agentId: ID, reason: string): Promise<Undoable> {
     if (!isTeamLeader(me)) throw new NotAllowedError("Only the team leader can reassign requests.");
+    mustAct(await api.getConversationForAdmin(me, c.id));
     if (!reason.trim()) throw new NotAllowedError("Add a short reason.");
     const people = await api.listTeam(me);
     const who = people.find((a) => a.id === agentId);
@@ -257,8 +317,45 @@ export const requests = {
     return statusFromApi(updated);
   },
 
+  /** Partner → Ecomdy, with a note. Ecomdy's auto-assign picks the owner. The partner can still read it. */
+  async escalate(c: Conversation, note: string): Promise<void> {
+    if (me.side !== "partner") throw new NotAllowedError("Only a partner can escalate to Ecomdy.");
+    if (c.appealId) throw new NotAllowedError("Appeals can't be escalated: the team that placed the block decides.");
+    if (!note.trim()) throw new NotAllowedError("Add a short note, so Ecomdy knows what to check.");
+    const now = await settle(c);
+    if (!isOpen(now)) throw new NotAllowedError("This request is already solved.");
+    const up = await api.escalateToEcomdy(me, c.id, note);
+    autoAssign(up);
+    logEvent(c.id, { kind: "escalated", at: up.escalation!.at });
+    track("escalated", up);
+    statusFromApi(up);
+  },
+
+  /**
+   * Ecomdy → partner, with a reason the partner sees. It goes back to the person who escalated it if they can still own it,
+   * otherwise to the least busy person there. Ecomdy can't see it any more afterwards.
+   */
+  async sendBack(c: Conversation, reason: string): Promise<void> {
+    if (me.side !== "ecomdy") throw new NotAllowedError("Only Ecomdy can send a request back.");
+    if (!reason.trim()) throw new NotAllowedError("Add a reason, so the partner knows what to do next.");
+    const agents = await api.listAgents();
+    setStaff(agents);
+    if (c.partnerId && !hasActivePartner(c.partnerId)) throw new NotAllowedError("This partner has no active account, so nobody there can take it.");
+    const now = await settle(c);
+    if (!isOpen(now)) throw new NotAllowedError("This request is already solved.");
+    if (c.appealId) throw new NotAllowedError("Appeals can't be sent back: the team that placed the block decides.");
+    const by = isAutoEscalated(now) ? undefined : agents.find((a) => a.id === now.escalation?.agentId);
+    const back = await api.sendBackToPartner(me, c.id, reason);
+    logEvent(c.id, { kind: "sent_back", at: back.escalation!.at });
+    track("sent_back", back);
+    if (by && isActiveMember(by) && by.partnerId === back.partnerId) setOwner(c.id, { agentId: by.id, assignedBy: "auto" });
+    else autoAssign(back);
+    statusFromApi(back);
+  },
+
   /** Status → Solved. Only after at least one real reply (a question from "Ask for more info" doesn't count). */
   async solve(request: Conversation): Promise<Undoable> {
+    mustAct(request);
     const c = await settle(request);
     if (!hasRealReply(c)) throw new NotAllowedError("Reply to the customer first.");
     local.set(c.id, { status: "solved", at: c.updatedAt });
@@ -294,6 +391,7 @@ export const requests = {
 
   /** `c`: the request it's on, for "Recent activity" (passed by Request detail, so no extra api call). */
   async addNote(id: ID, text: string, c?: Conversation): Promise<InternalNote> {
+    mustAct(await api.getConversationForAdmin(me, id));
     const note = await api.addInternalNote(me, id, text);
     if (c) track("note", c);
     changed();

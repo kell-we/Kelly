@@ -2,19 +2,19 @@
  * A5 Chatbot knowledge: the rules behind the page, kept out of the components.
  *
  * Category is the main filter (tabs: All, Payment, Balance, Accounts, Ads, Other). The kind of item is the
- * Type dropdown (Chatbot answers, Technical answers, Saved replies, Most asked):
+ * Type dropdown (Chatbot answers, Technical answers, Saved replies, Most asked).
+ * Each team only sees its own: a partner its company's, Ecomdy its own.
  *
- * - Chatbot answers  = what the bot tells customers. Add, edit, turn off.
- * - Technical answers = product facts from the dev team ("From the dev team"). Turned off = the chatbot doesn't use it.
+ * - Chatbot answers  = this team's own answers: what the bot tells customers. Add, edit, turn off.
+ * - Technical answers = product facts from the dev team ("From the dev team"). Ecomdy only.
  * - Saved replies     = the "/" replies in the reply box. Staff only; customers never see them directly.
- * - Most asked        = customers' top questions this month, and whether the bot answers them.
+ * - Most asked        = this team's customers' top questions this month, and whether the bot answers them.
  */
 import { api } from "@shared/api";
-import type { BotAnswer, ID, IssueType, MostAskedItem, Product, SavedReply } from "@shared/types";
+import type { AdminViewer, BotAnswer, ID, IssueType, MostAskedItem, Product, SavedReply } from "@shared/types";
 import { isShownProduct } from "./requests";
-import type { Viewer } from "./me";
 import { changed } from "./store";
-import { teamStats, type SupportStats } from "./requestInfo";
+import { getSideStats, type SupportStats } from "./requestInfo";
 
 export type LibraryTabId = "chatbot" | "technical" | "saved" | "most-asked";
 
@@ -52,7 +52,9 @@ const sampleCategory: Record<ID, Category> = {
   "ba-1": "balance", "ba-2": "accounts", "ba-3": "other", "ba-5": "balance", "ba-6": "payment",
   "ba-7": "accounts", "ba-8": "balance", "ba-9": "accounts",
   // Extra answers (below), so the category counts differ. Chatbot answers per category (All = the sum):
-  // Payment 3, Balance 2, Accounts 3, Ads 4, Other 2 (= 14).
+  // Brightway: Payment 3, Balance 2, Accounts 2, Ads 4, Other 1 (= 12). Ecomdy: Payment 3, Balance 2, Accounts 3, Ads 4, Other 2 (= 14).
+  "ba-21": "payment", "ba-22": "accounts", "ba-23": "ads", "ba-24": "ads",
+  "ba-26": "payment", "ba-27": "ads", "ba-28": "ads",
   "ba-31": "payment", "ba-32": "payment", "ba-33": "balance", "ba-34": "accounts", "ba-35": "ads", "ba-36": "ads",
   "ba-37": "other", "ba-38": "other", "ba-39": "payment", "ba-40": "accounts", "ba-41": "ads", "ba-42": "ads",
   "sr-1": "payment", "sr-2": "balance", "sr-3": "accounts", "sr-4": "accounts", "sr-5": "payment", "sr-6": "accounts",
@@ -132,13 +134,30 @@ export const withSampleQuestion = (m: MostAskedItem): MostAskedItem =>
   m.id === "ma-10" && m.question === OLD_TOPUP_QUESTION ? { ...m, question: REFUND_QUESTION } : m;
 
 // ---------- Extra sample answers (admin view only) ----------
-// The shared mock data (Kelly's) has no Ads answers and 1 or 0 in some categories. These add 12, so every category has some and the counts differ (see sampleCategory).
-// "What are your support hours?" (ba-38) is turned off, so the Off state shows. They live here (not in src/shared), so edits
+// The shared mock data (Kelly's) has no Ads answers and 1 or 0 in some categories. These add 7 for Brightway,
+// 3 for Nova Growth and 12 for Ecomdy's own chatbot, so every category has some and the counts differ (see sampleCategory).
+// "What are your support hours?" is turned off on both sides (Brightway's ba-3 in the shared data, Ecomdy's ba-38),
+// so the Off state shows. They live here (not in src/shared), so edits
 // and the Live switch on them are saved here too (library.updateAnswer / setActive).
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400_000).toISOString();
+const bright = { side: "partner", partnerId: "pt-bright" } as const;
+const nova = { side: "partner", partnerId: "pt-nova" } as const;
 const ecomdy = { side: "ecomdy" } as const;
 type Seed = Omit<BotAnswer, "articleIds" | "updatedAt" | "lastUsedAt"> & { updatedDaysAgo: number; usedDaysAgo: number };
 const extraSeed: Seed[] = [
+  // Brightway Ads
+  { id: "ba-21", scope: bright, productId: "p-topup", question: "Why was my card declined?", alsoMatches: ["card not working", "payment failed"], answer: "Your bank declined the payment. Check the card has enough funds and allows online payments abroad, then try again or use another card.", issueType: "payment", active: true, timesUsed: 37, updatedDaysAgo: 12, usedDaysAgo: 0 },
+  { id: "ba-22", scope: bright, productId: "p-ads", question: "How do I add a teammate to my ad account?", alsoMatches: ["give access", "invite someone"], answer: "Go to Ads account → Members, click Invite and enter their email. They get access once they accept.", issueType: "ad_account", active: true, timesUsed: 22, updatedDaysAgo: 20, usedDaysAgo: 1 },
+  { id: "ba-23", scope: bright, productId: "p-ads", question: "Why did my ads stop running?", alsoMatches: ["ads paused", "no delivery"], answer: "Ads stop when the balance runs out or the daily budget is reached. Top up or raise the budget, and they start again within a few minutes.", issueType: "ad_account", active: true, timesUsed: 64, updatedDaysAgo: 6, usedDaysAgo: 0 },
+  { id: "ba-24", scope: bright, productId: "p-ads", question: "Why was my ad rejected?", alsoMatches: ["ad not approved", "ad disapproved"], answer: "TikTok rejects ads that break its ad policies. Open the ad to see the reason, fix it and submit it again.", issueType: "ad_account", active: true, timesUsed: 8, updatedDaysAgo: 40, usedDaysAgo: 12 },
+  { id: "ba-26", scope: bright, productId: "p-billing", question: "Can I pay an invoice by bank transfer?", alsoMatches: ["pay invoice", "transfer payment"], answer: "Yes. The bank details are on the invoice. Add the invoice number as the payment reference so we can match it.", issueType: "payment", active: true, timesUsed: 27, updatedDaysAgo: 14, usedDaysAgo: 1 },
+  { id: "ba-27", scope: bright, productId: "p-ads", question: "Why are my ads spending slowly?", alsoMatches: ["low spend", "ads not spending"], answer: "New ads spend slowly while TikTok learns who to show them to. Give them 2–3 days, and check your bid and budget aren't too low.", issueType: "ad_account", active: true, timesUsed: 19, updatedDaysAgo: 9, usedDaysAgo: 2 },
+  { id: "ba-28", scope: bright, productId: "p-ads", question: "How do I pause my ads?", alsoMatches: ["stop ads", "turn off campaign"], answer: "Open the campaign and switch it off. Your balance stays in the account, and you can switch it back on any time.", issueType: "ad_account", active: true, timesUsed: 11, updatedDaysAgo: 26, usedDaysAgo: 4 },
+  // Nova Growth
+  { id: "ba-51", scope: nova, productId: "p-nova-topup", question: "How long does a transfer top-up take?", alsoMatches: ["top-up not showing", "bank transfer"], answer: "Transfers take 1–2 working days. Add the payment reference, then check Balance → History.", issueType: "payment", active: true, timesUsed: 43, updatedDaysAgo: 13, usedDaysAgo: 0 },
+  { id: "ba-52", scope: nova, productId: "p-nova-billing", question: "Where do I find my invoices?", alsoMatches: ["download invoice"], answer: "Go to Billing → Invoices and pick the month you need.", issueType: "payment", active: true, timesUsed: 29, updatedDaysAgo: 21, usedDaysAgo: 1 },
+  { id: "ba-53", scope: nova, productId: "p-nova-ads", question: "Why is my ad still in review?", alsoMatches: ["ad pending"], answer: "Most ads are reviewed within 24 hours. If it takes longer, tell us the ad's name and we'll check.", issueType: "ad_account", active: true, timesUsed: 17, updatedDaysAgo: 10, usedDaysAgo: 2 },
+  // Ecomdy (its own customers)
   { id: "ba-31", scope: ecomdy, productId: "p-ecomdy-billing", question: "Which payment methods can I use?", alsoMatches: ["how can I pay", "pay by card"], answer: "Card, PayPal, Payoneer, Airwallex, PingPong and USDT. Pick one under Billing → Top up.", issueType: "payment", active: true, timesUsed: 120, updatedDaysAgo: 9, usedDaysAgo: 0 },
   { id: "ba-32", scope: ecomdy, productId: "p-ecomdy-billing", question: "How do I get a VAT invoice?", alsoMatches: ["tax invoice", "invoice with tax number"], answer: "Add your tax number under Billing → Company details. Invoices from then on include it.", issueType: "payment", active: true, timesUsed: 46, updatedDaysAgo: 15, usedDaysAgo: 2 },
   { id: "ba-33", scope: ecomdy, productId: "p-tta", question: "Can I move balance between ad accounts?", alsoMatches: ["transfer balance", "move money"], answer: "Yes. Go to Balance → Transfer, pick the two ad accounts and the amount. It moves straight away.", issueType: "payment", active: true, timesUsed: 58, updatedDaysAgo: 18, usedDaysAgo: 1 },
@@ -161,14 +180,23 @@ function extras(): BotAnswer[] {
   }));
   return extraAnswers;
 }
-const findExtra = (id: ID) => extras().find((b) => b.id === id);
+const ownScope = (viewer: AdminViewer, b: BotAnswer) =>
+  viewer.side === "ecomdy" ? b.scope.side === "ecomdy" : b.scope.side === "partner" && b.scope.partnerId === viewer.partnerId;
+/** The extra answer with this id, or undefined if it's one of the api's. Refused if it's another team's. */
+function findExtra(viewer: AdminViewer, id: ID) {
+  const b = extras().find((x) => x.id === id);
+  if (b && !ownScope(viewer, b)) throw new Error("You can only change your own team's answers.");
+  return b;
+}
 
-/** The api's answers + the extra ones. */
-export const withExtraAnswers = (answers: BotAnswer[]): BotAnswer[] => [...answers, ...extras().map((b) => ({ ...b }))];
+/** This team's own answers: the api's (it also gives partners Ecomdy's technical ones, left out here) + the extra ones. */
+export const ownAnswers = (viewer: AdminViewer, answers: BotAnswer[]): BotAnswer[] =>
+  [...answers.filter((b) => ownScope(viewer, b)), ...extras().filter((b) => ownScope(viewer, b)).map((b) => ({ ...b }))];
 
 // ---------- Chatbot stats (the grey strip on Answers) ----------
-/** The chatbot this month: rating + customers helped (lib/requestInfo). */
-export const chatbotStats: SupportStats = teamStats.chatbot;
+/** This side's chatbot this month: rating + customers helped (lib/requestInfo). */
+export const chatbotStats = (viewer: AdminViewer): SupportStats | null =>
+  getSideStats(viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId)?.chatbot ?? null;
 
 // ---------- Saving ----------
 // The api's create/update types don't list the new optional fields (productId, fromConversationId) yet,
@@ -187,46 +215,46 @@ type CreateInput = Parameters<typeof api.createBotAnswer>[1];
 type UpdatePatch = Parameters<typeof api.updateBotAnswer>[2];
 
 /**
- * Answers added from Common issues: the "From Common issues" tag. Kept here because the shared
- * BotAnswer type has no field for it.
+ * Answers added from Common issues (Ecomdy only): the "From Common issues" tag. Kept here because the shared
+ * BotAnswer type has no field for it. They're plain answers in Ecomdy's own Chatbot knowledge: partners never see them.
  */
 const fromCommonIssues = new Set<ID>();
 export const isFromCommonIssues = (b: BotAnswer) => fromCommonIssues.has(b.id);
 
 export const library = {
-  /** fromCommonIssues: tagged "From Common issues". */
-  async createAnswer(viewer: Viewer, input: Omit<AnswerInput, "active"> & { fromConversationId?: ID; fromMostAskedId?: ID; technical?: boolean; fromCommonIssues?: boolean }): Promise<BotAnswer> {
+  /** technical: Ecomdy only. fromCommonIssues: Ecomdy only, an answer for Ecomdy's own chatbot (tagged "From Common issues"). */
+  async createAnswer(viewer: AdminViewer, input: Omit<AnswerInput, "active"> & { fromConversationId?: ID; fromMostAskedId?: ID; technical?: boolean; fromCommonIssues?: boolean }): Promise<BotAnswer> {
     const { productId, fromConversationId, technical, fromCommonIssues: fromCI, ...rest } = input;
     const body: CreateInput & Pick<BotAnswer, "productId" | "fromConversationId" | "technical"> = {
       ...rest, articleIds: [], productId, fromConversationId: fromConversationId ?? null,
-      ...(technical ? { technical: true } : {}),
+      ...(technical && viewer.side === "ecomdy" ? { technical: true } : {}),
     };
     const b = await api.createBotAnswer(viewer, body);
-    if (fromCI) fromCommonIssues.add(b.id);
+    if (fromCI && viewer.side === "ecomdy") fromCommonIssues.add(b.id);
     changed();
     return b;
   },
-  async updateAnswer(viewer: Viewer, id: ID, input: AnswerInput): Promise<BotAnswer> {
-    const extra = findExtra(id);
+  async updateAnswer(viewer: AdminViewer, id: ID, input: AnswerInput): Promise<BotAnswer> {
+    const extra = findExtra(viewer, id);
     if (extra) { Object.assign(extra, input, { updatedAt: new Date().toISOString() }); changed(); return { ...extra }; }
     const patch: UpdatePatch & Pick<BotAnswer, "productId"> = input;
     const b = await api.updateBotAnswer(viewer, id, patch);
     changed();
     return b;
   },
-  async setActive(viewer: Viewer, id: ID, active: boolean): Promise<BotAnswer> {
-    const extra = findExtra(id);
+  async setActive(viewer: AdminViewer, id: ID, active: boolean): Promise<BotAnswer> {
+    const extra = findExtra(viewer, id);
     if (extra) { Object.assign(extra, { active, updatedAt: new Date().toISOString() }); changed(); return { ...extra }; }
     const b = await api.updateBotAnswer(viewer, id, { active });
     changed();
     return b;
   },
-  async createReply(viewer: Viewer, input: Pick<SavedReply, "title" | "body" | "issueType">): Promise<SavedReply> {
+  async createReply(viewer: AdminViewer, input: Pick<SavedReply, "title" | "body" | "issueType">): Promise<SavedReply> {
     const r = await api.createSavedReply(viewer, input);
     changed(); // the "/" menu in Request detail reads saved replies on load
     return r;
   },
-  async updateReply(viewer: Viewer, id: ID, input: Pick<SavedReply, "title" | "body" | "issueType">): Promise<SavedReply> {
+  async updateReply(viewer: AdminViewer, id: ID, input: Pick<SavedReply, "title" | "body" | "issueType">): Promise<SavedReply> {
     const r = await api.updateSavedReply(viewer, id, input);
     changed();
     return r;

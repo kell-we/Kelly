@@ -5,11 +5,13 @@
  * - Start: the owners in lib/requestInfo (assignedTo + assignedBy).
  * - Auto-assign: a request without an owner (new from the chatbot, or its owner was turned off or removed) goes to
  *   the person with the fewest open requests. Urgent requests are given out first. Away, invited, turned-off and
- *   removed people get none. If everyone is Away, someone Away gets it (never empty).
- * - Team leader (one person, an Admin chooses who): the only one who can Reassign, with a reason.
+ *   removed people get none. If everyone is Away, someone Away gets it.
+ * - Teams never mix: a partner's request goes to that partner's people. Ecomdy's own customers and requests
+ *   escalated to Ecomdy go to Ecomdy staff. A partner with nobody active: no owner ("") until lib/store escalates it.
+ * - Team leader (one Ecomdy person, an Admin chooses who): the only one who can Reassign, with a reason.
  *
  * Status (src/admin only, src/shared is not changed): Open = has an owner who hasn't started;
- * In progress = someone on the team has replied in the chat. See requestStatus in lib/requests.
+ * In progress = someone on the team handling it has replied in the chat. See requestStatus in lib/requests.
  * In memory only, like the fake api: reloading the page resets it.
  */
 import type { Agent, Conversation, ID } from "@shared/types";
@@ -25,6 +27,9 @@ export interface Owner {
   /** Only when the team leader reassigned it. */
   reassign?: Reassign;
 }
+
+/** The team handling the request right now: a partner's id, or null for Ecomdy. */
+const teamOf = (c: Conversation): ID | null => (c.handledBy === "partner" ? c.partnerId : null);
 
 const live = new Map<ID, Owner>(
   Object.entries(requestInfo).map(([id, i]) => [id, { agentId: i.assignedTo, assignedBy: i.assignedBy, ...(i.reassign ? { reassign: i.reassign } : {}) }]),
@@ -50,15 +55,18 @@ export function openCount(agentId: ID): number {
 function fits(o: Owner, c: Conversation): boolean {
   if (!staff.length || !isWork(c)) return true;
   const a = staff.find((x) => x.id === o.agentId);
-  return Boolean(a && isActiveMember(a));
+  return Boolean(a && isActiveMember(a) && a.partnerId === teamOf(c));
 }
 
-/** The least busy person who can get requests, not Away if possible (ties: the order of the team list). */
-function pick(except?: ID): ID {
-  const team = staff.filter((a) => isActiveMember(a) && a.id !== except);
+/** Does this partner have anyone who can own requests? */
+export const hasActivePartner = (partnerId: ID) => staff.some((a) => a.partnerId === partnerId && isActiveMember(a));
+
+/** The least busy person on the team handling it, not Away if possible (ties: the order of the team list). */
+function pick(c: Conversation, except?: ID): ID {
+  const team = staff.filter((a) => a.partnerId === teamOf(c) && isActiveMember(a) && a.id !== except);
   const available = team.filter((a) => !isAway(a.id));
   const people = available.length ? available : team;
-  if (!people.length) return leader;
+  if (!people.length) return teamOf(c) ? "" : leader;
   return people.reduce((best, p) => (openCount(p.id) < openCount(best.id) ? p : best)).id;
 }
 
@@ -68,10 +76,10 @@ export function syncOwners(conversations: Conversation[]) {
   const todo = conversations
     .filter((c) => { const o = live.get(c.id); return !o || !fits(o, c); })
     .sort((a, b) => urgencyRank[urgencyOf(a).urgency] - urgencyRank[urgencyOf(b).urgency] || a.createdAt.localeCompare(b.createdAt));
-  for (const c of todo) live.set(c.id, { agentId: pick(), assignedBy: "auto" });
+  for (const c of todo) live.set(c.id, { agentId: pick(c), assignedBy: "auto" });
 }
 
-/** The request's owner. Always someone (auto-assigned on the spot if needed). */
+/** The request's owner (auto-assigned on the spot if needed). */
 export function ownerOf(c: Conversation): Owner {
   const o = live.get(c.id);
   known.set(c.id, c);
@@ -80,7 +88,7 @@ export function ownerOf(c: Conversation): Owner {
   return live.get(c.id)!;
 }
 
-/** Sets the owner (lib/store and lib/adminApi only: reassign and its Undo). */
+/** Sets the owner (lib/store and lib/adminApi only: reassign and its Undo, send back). */
 export function setOwner(id: ID, owner: Owner) {
   live.set(id, owner);
 }
@@ -88,7 +96,7 @@ export function setOwner(id: ID, owner: Owner) {
 /** Auto-assign this request again, skipping `except` (someone who was turned off or removed). */
 export function autoAssign(c: Conversation, except?: ID): Owner {
   known.set(c.id, c);
-  const owner: Owner = { agentId: pick(except), assignedBy: "auto" };
+  const owner: Owner = { agentId: pick(c, except), assignedBy: "auto" };
   live.set(c.id, owner);
   return owner;
 }
@@ -99,7 +107,11 @@ let leader: ID = firstTeamLeader;
 export const leaderId = (): ID => leader;
 /** lib/accounts only: it checks who may choose, and who can be it. */
 export const setLeader = (id: ID) => { leader = id; };
-export const isTeamLeader = (v: Viewer) => leader === v.agentId;
+export const isTeamLeader = (v: Viewer) => v.side === "ecomdy" && leader === v.agentId;
 
-/** Has someone on the team started on it (a reply in the chat)? Open vs In progress. */
-export const hasStarted = (c: Conversation): boolean => c.messages.some((m) => m.from === "team");
+/** Has someone on the team handling it started on it (a reply in the chat)? Open vs In progress. */
+export const hasStarted = (c: Conversation): boolean => c.messages.some((m) => {
+  if (m.from !== "team") return false;
+  const a = staff.find((x) => x.id === m.agentId);
+  return !a || a.partnerId === teamOf(c);
+});

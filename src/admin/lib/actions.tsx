@@ -7,6 +7,8 @@
  * - Owner: given automatically (lib/owners). Reassign is for exceptions (a wrong match, someone on leave): Team leader only,
  *   with a reason.
  * - Urgency: anyone. It changes at once, with Undo.
+ * - Escalate: a partner, on its own open requests. Send back: Ecomdy, on requests a partner escalated. Both need a note.
+ *   Never on appeals: whoever placed the block decides.
  * - Solve: after at least one real reply. Never on appeals (they end with Unblock / Keep block).
  *
  * No "are you sure?" for these: each shows a toast with Undo for 5 seconds.
@@ -17,7 +19,7 @@ import { closeToast, showToast } from "../components/Toasts";
 import { logEvent } from "./chatEvents";
 import { me } from "./me";
 import { isTeamLeader } from "./owners";
-import { requestStatus } from "./requests";
+import { isEscalated, requestStatus } from "./requests";
 import { prefersReducedMotion } from "./motion";
 import { isSolving, setSolvePhase, SOLVE_MS } from "./solving";
 import { hasRealReply, holdStatus, releaseStatus, requests, type Undoable } from "./store";
@@ -32,6 +34,10 @@ export interface Can {
   solve: boolean;
   /** Why Solve is off right now. */
   solveOff?: string;
+  /** Partner → Ecomdy. */
+  escalate: boolean;
+  /** Ecomdy → the partner it came from. */
+  sendBack: boolean;
 }
 
 export function can(c: Conversation): Can {
@@ -43,6 +49,8 @@ export function can(c: Conversation): Can {
     reassign,
     solve,
     solveOff: solve && !hasRealReply(c) ? "Reply to the customer first" : undefined,
+    escalate: active && me.side === "partner" && !c.appealId,
+    sendBack: active && me.side === "ecomdy" && isEscalated(c) && !c.appealId,
   };
 }
 

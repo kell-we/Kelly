@@ -15,7 +15,9 @@
  * - Appeals don't use this: they have their own "Decide by" (APPEAL_DECIDE_HOURS after the appeal was sent).
  * - Fake and in memory, like the fake api: a page refresh resets everything.
  */
-import { addBusinessHours } from "@shared/api";
+import { addBusinessHours, canAct } from "@shared/api";
+import { me } from "./me";
+import { checkEcomdy } from "./settings";
 import type { Conversation, ID, ReplyDue } from "@shared/types";
 import type { Category } from "./library";
 import { getRequestInfo } from "./requestInfo";
@@ -93,6 +95,7 @@ export const hoursFor = (u: Urgency): ReplyHours => hours[u];
 
 /** Settings → Reply time per urgency → Save. Every rule, reply due and the board follow at once. */
 export function setReplyHours(next: Record<Urgency, ReplyHours>): void {
+  checkEcomdy();
   for (const u of urgencyOrder) {
     const h = next[u];
     if (!Number.isInteger(h) || h < REPLY_HOURS_MIN || h > REPLY_HOURS_MAX) throw new Error(`Reply times must be whole hours from ${REPLY_HOURS_MIN} to ${REPLY_HOURS_MAX}.`);
@@ -159,12 +162,14 @@ export function previewMatch(message: string): UrgencyRule {
 let nextId = 1;
 export const urgencyRules = {
   add(input: RuleInput): UrgencyRule {
+    checkEcomdy();
     const rule = { ...input, replyHours: hoursFor(input.urgency), id: `ur-new-${nextId++}` };
     rules.push(rule);
     changed(); // lists and deadlines re-read
     return rule;
   },
   update(id: ID, input: RuleInput): void {
+    checkEcomdy();
     const rule = rules.find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
     Object.assign(rule, input, { replyHours: hoursFor(input.urgency) });
@@ -172,6 +177,7 @@ export const urgencyRules = {
   },
   /** Board: drag to a column, or "Move to". The reply time follows the new urgency. */
   move(id: ID, urgency: Urgency): void {
+    checkEcomdy();
     const rule = rules.find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
     rule.urgency = urgency;
@@ -180,6 +186,7 @@ export const urgencyRules = {
   },
   /** Requests linked to it fall back to "Other" (or Normal 4h if that's gone too). */
   remove(id: ID): void {
+    checkEcomdy();
     const i = rules.findIndex((r) => r.id === id);
     if (i >= 0) rules.splice(i, 1);
     changed();
@@ -231,6 +238,7 @@ export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue 
 
 /** Change urgency (request page, lists). Returns a function that puts the old urgency back (Undo). */
 export function changeUrgency(c: Conversation, to: Urgency, byAgentId: ID): () => void {
+  if (!canAct(me, c)) throw new Error("Another team is handling this request now.");
   const rule = ruleFor(c);
   const before = changes.get(c.id);
   const from = before?.to ?? rule.urgency; // the urgency it had just now, like the history line
