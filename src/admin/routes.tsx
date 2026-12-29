@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
 import { EcomdyLayout } from "./layout/EcomdyLayout";
 import { INBOX_PATH, SIGN_IN_PATH } from "./lib/me";
+import { useSession } from "./lib/session";
 import { Accounts } from "./pages/Accounts";
 import { Appeals } from "./pages/Appeals";
 import { CommonIssues } from "./pages/CommonIssues";
@@ -11,6 +13,11 @@ import { Placeholder } from "./pages/Placeholder";
 import { RequestDetailRoute } from "./pages/RequestDetail";
 import { Settings } from "./pages/Settings";
 import { SignIn } from "./pages/SignIn";
+
+const NotFound = () => <Placeholder title="Page not found" note="This page doesn't exist, or you can't open it. Use the menu on the left." />;
+
+/** Common issues, Accounts and Settings are Ecomdy's: for a partner the page doesn't exist. */
+const EcomdyOnly = ({ children }: { children: ReactNode }) => (useSession()?.partnerId ? <NotFound /> : children);
 
 export function AdminRoutes() {
   return (
@@ -23,13 +30,13 @@ export function AdminRoutes() {
         <Route path="requests/:id" element={<RequestDetailRoute />} />
         <Route path="appeals" element={<Appeals />} />
         <Route path="appeals/:id" element={<RequestDetailRoute />} />
-        <Route path="common-issues" element={<CommonIssues />} />
+        <Route path="common-issues" element={<EcomdyOnly><CommonIssues /></EcomdyOnly>} />
         <Route path="library" element={<Library />} />
-        <Route path="accounts" element={<Accounts />} />
-        <Route path="settings" element={<Settings />} />
+        <Route path="accounts" element={<EcomdyOnly><Accounts /></EcomdyOnly>} />
+        <Route path="settings" element={<EcomdyOnly><Settings /></EcomdyOnly>} />
         {/* The old Escalated page: its requests are in the Inbox now. */}
         <Route path="escalated/*" element={<Navigate to={INBOX_PATH} replace />} />
-        <Route path="*" element={<Placeholder title="Page not found" note="This page doesn't exist. Use the menu on the left." />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
       {/* Old partner admin links, and anything else: the sign-in page. */}
       <Route path="*" element={<Navigate to={SIGN_IN_PATH} replace />} />

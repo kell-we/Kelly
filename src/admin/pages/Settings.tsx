@@ -7,7 +7,7 @@ import type { Agent } from "@shared/types";
 import { LockIcon } from "../components/ListCells";
 import { BASE_PATH, me } from "../lib/me";
 import {
-  getRules, isActiveMember, pingLabels, saveRules, setUnsaved, type PingKey, type Rules,
+  getRules, isActiveMember, lateLimitText, pingLabels, saveRules, setUnsaved, type PingKey, type Rules,
 } from "../lib/settings";
 import { DEFAULT_URGENCY_HOURS, replyHours, setReplyHours, urgencyLabel, urgencyOrder, type Urgency } from "../lib/urgencyRules";
 import { useSession } from "../lib/session";
@@ -90,6 +90,8 @@ function SettingsForm() {
   const entrance = useEntrance(state.kind !== "loading");
   const [hours, setHours] = useState<Hours | null>(null);
   const [rules, setRules] = useState<Rules>(() => getRules());
+  /** Auto-escalation hours, as typed. */
+  const [lateHours, setLateHours] = useState(() => String(getRules().autoEscalateHours));
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -120,7 +122,8 @@ function SettingsForm() {
   const data = state.kind === "ready" ? state.data : null;
   const savedHours = data ? savedUrgencyHours() : null;
   const hoursChanged = Boolean(hours && savedHours && urgencyOrder.some((u) => hours[u].trim() !== savedHours[u]));
-  const dirty = hoursChanged || !sameRules(rules, getRules());
+  const dirty = hoursChanged || !sameRules(rules, getRules()) || lateHours.trim() !== String(getRules().autoEscalateHours);
+  const lateError = !validHours(lateHours);
   const hourErrors = hours ? urgencyOrder.filter((u) => !validHours(hours[u])) : [];
 
   // The layout asks before leaving with unsaved changes; the browser asks on close or refresh.
@@ -135,7 +138,7 @@ function SettingsForm() {
 
   async function save() {
     if (!hours || !savedHours) return;
-    if (hourErrors.length > 0) {
+    if (hourErrors.length > 0 || lateError) {
       setShowErrors(true);
       setNotice({ kind: "error", text: "Fix the highlighted numbers, then save." });
       return;
@@ -144,12 +147,13 @@ function SettingsForm() {
     setNotice(null);
     try {
       if (hoursChanged) setReplyHours({ urgent: Number(hours.urgent), normal: Number(hours.normal), low: Number(hours.low) });
-      saveRules(rules);
+      saveRules({ ...rules, autoEscalateHours: Number(lateHours) });
       setRules(getRules());
+      setLateHours(String(getRules().autoEscalateHours));
       setHours(savedUrgencyHours());
       setShowErrors(false);
       changed(); // Inbox, Request detail and the Urgency rules board re-read reply times
-      setNotice({ kind: "ok", text: "Saved. Reply due times, the urgency rules and pings now use these settings." });
+      setNotice({ kind: "ok", text: "Saved. Your new settings are on now." });
     } catch (e) {
       setNotice({ kind: "error", text: `Couldn't save. ${errorText(e)}` });
     } finally {
@@ -161,6 +165,7 @@ function SettingsForm() {
   function discard() {
     if (savedHours) setHours(savedHours);
     setRules(getRules());
+    setLateHours(String(getRules().autoEscalateHours));
     setShowErrors(false);
     setNotice(null);
   }
@@ -254,6 +259,21 @@ function SettingsForm() {
             />
           </section>
           </div>
+
+          {/* 4. Late partner requests come to Ecomdy by themselves (lib/store). */}
+          <section className={`${s.card} enter`} style={enterAt(240)} aria-labelledby="late-title">
+            <div>
+              <h2 id="late-title">Late partner requests</h2>
+              <p className={s.cardNote}>When a partner is late to reply, the request can come to Ecomdy by itself. Appeals stay with the team that placed the block.</p>
+            </div>
+            <div className={s.rows}>
+              <Toggle label="Escalate late requests automatically"
+                hint={rules.autoEscalate && !lateError ? `More than ${lateLimitText(Number(lateHours))} after the reply was due.` : undefined}
+                checked={rules.autoEscalate} onChange={(on) => { setRules({ ...rules, autoEscalate: on }); setNotice(null); }} />
+              <HoursRow label="Escalate when it's late by more than" value={lateHours} example="8" invalid={showErrors && lateError} disabled={!rules.autoEscalate}
+                onChange={(v) => { setLateHours(v); setNotice(null); }} />
+            </div>
+          </section>
 
           {dirty && (
             <div className={s.saveBar} role="region" aria-label="Unsaved changes">

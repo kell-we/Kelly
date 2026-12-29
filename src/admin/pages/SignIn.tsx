@@ -22,7 +22,7 @@ const RESEND_SECONDS = 30;
 const EXPIRES_MS = 10 * 60_000;
 const MAX_TRIES = 5;
 
-/** Sign in for Ecomdy staff: work email, then a 6-digit code. No passwords. */
+/** Sign in for everyone, Ecomdy staff and partners: work email, then a 6-digit code. The email decides the account type. */
 export function SignIn() {
   usePageTitle("Sign in");
   const session = useSession();
@@ -102,7 +102,7 @@ export function SignIn() {
   return (
     <LoginLayout
       panelTitle="Every customer request, in one place."
-      panelLine="For the Ecomdy team."
+      panelLine="For the Ecomdy team and our partners."
       panelArt={illustration}
       sideMark={<SupportMark />}
       welcome={session ? { phase, name: session.firstName, logo: <EcomdyBrand />, still } : undefined}
@@ -114,7 +114,7 @@ export function SignIn() {
         </div>
         {!person ? (
           <form className={s.form} onSubmit={onEmail} noValidate>
-            <Input className={s.field} label="Work email" type="email" autoComplete="username" placeholder="name@ecomdy.example" value={email} error={error}
+            <Input className={s.field} label="Work email" type="email" autoComplete="username" placeholder="name@company.com" value={email} error={error}
               onChange={(e) => { setEmail(e.target.value); setError(undefined); }} />
             <WorkButton type="submit" fullWidth loading={busy} loadingLabel="Checking…">Continue</WorkButton>
           </form>
@@ -142,8 +142,11 @@ export function SignIn() {
         {person ? <p>Prototype: no email is sent. Use the code <strong>{DEMO_CODE}</strong>.</p> : (
           <>
             <p>Prototype. Try one of these:</p>
-            <p><strong>linh@ecomdy.example</strong> (Admin, Team leader)</p>
-            <p><strong>minh@ecomdy.example</strong> (Agent)</p>
+            <p><strong>linh@ecomdy.example</strong> (Ecomdy Admin, Team leader)</p>
+            <p><strong>minh@ecomdy.example</strong> (Ecomdy Agent)</p>
+            <p><strong>hoa.nguyen@brightway.example</strong> (Partner, Brightway Ads)</p>
+            <p><strong>tuan.bui@novagrowth.example</strong> (Partner, Nova Growth)</p>
+            <p>Code: <strong>{DEMO_CODE}</strong></p>
           </>
         )}
       </div>

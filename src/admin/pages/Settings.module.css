@@ -195,4 +195,5 @@
 .history { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .tagLeader { display: inline-block; margin-left: 4px; padding: 0 var(--space-2); border-radius: var(--radius-round); background: var(--color-main-light, #eeeefc); color: var(--color-main); font: 500 var(--admin-small) / 20px var(--font-body); white-space: nowrap; }
 .yes { color: var(--tag-verified-text); font-weight: 600; }
+.company { display: block; font-size: var(--admin-small); }
 .canTable tbody tr { cursor: default; }

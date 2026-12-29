@@ -39,6 +39,8 @@ export interface NavItem {
   match: (pathname: string) => boolean;
   /** Hidden from Agents (e.g. Settings). */
   adminsOnly?: boolean;
+  /** Hidden from partners. */
+  ecomdyOnly?: boolean;
   /** Its section in the sidebar. None: on its own at the top (Overview). */
   group?: "Work" | "Improve" | "Team";
   /** Stays at the bottom of the sidebar (Settings). */
@@ -116,9 +118,6 @@ export function Shell({ session, nav }: ShellProps) {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Name and role come with the sign-in, so they show straight away.
-  const isAdmin = session.role === "admin";
-
   // Re-count whenever a request changes (Solve, a decision…), so the number always matches the Inbox.
   const version = useRequestsVersion();
   useEffect(() => {
@@ -148,20 +147,21 @@ export function Shell({ session, nav }: ShellProps) {
   const all = counted ? counted.conversations.map(withLocal).map((c) => ({ c, row: toRow(c, counted) })) : [];
   const countOf = (item: NavItem) => {
     if (!item.count || !counted) return null;
-    const mine = all.filter(({ c, row }) => !row.done && item.count!.of(row, c));
+    const mine = all.filter(({ c, row }) => isShown(c) && !row.done && item.count!.of(row, c));
     const late = mine.filter(({ row }) => row.overdue).length;
     return { n: mine.length, text: `${mine.length} ${item.count.words}${late ? ` · ${late} late` : ""}` };
   };
-  const roleWord = session.role === "admin" ? "Admin" : "Agent";
+  const roleOf = (role: Session["role"] | undefined) => (session.company ? "Partner" : role === "admin" ? "Admin" : "Agent");
+  const roleWord = roleOf(session.role);
   const notices = notificationsFor(me, conversations.map(withLocal), team);
   const self = team.find((a) => a.id === session.agentId);
   const switchable = team
     .filter((a) => a.id !== session.agentId && isActiveMember(a))
-    .map((a) => ({ id: a.id, firstName: a.firstName, roleLabel: a.role === "admin" ? "Admin" : "Agent", away: isAway(a.id) }));
+    .map((a) => ({ id: a.id, firstName: a.firstName, roleLabel: roleOf(a.role), away: isAway(a.id) }));
 
   // Ctrl+K searches the same live rows as the tables.
   const searchable = countData === "failed" ? "failed" : counted && all.filter(({ c }) => isShown(c))
-    .map(({ c, row }) => ({ c, row, partner: counted.partners.find((p) => p.id === c.partnerId)?.name ?? "" }));
+    .map(({ c, row }) => ({ c, row, partner: session.company ? "" : counted.partners.find((p) => p.id === c.partnerId)?.name ?? "" }));
 
   /** Ctrl+K "Go to": asks first like the sidebar. */
   function goTo(to: string) {
@@ -196,10 +196,10 @@ export function Shell({ session, nav }: ShellProps) {
   }
 
   /** Prototype: become a teammate, then start at their Inbox. */
-  function doSwitch(agentId: string) {
+  async function doSwitch(agentId: string) {
     const person = team.find((a) => a.id === agentId);
     if (!person) return;
-    switchUser(person);
+    await switchUser(person);
     navigate(INBOX_PATH, { replace: true });
   }
 
@@ -250,8 +250,7 @@ export function Shell({ session, nav }: ShellProps) {
             </div>
           </div>
           <nav aria-label="Admin" className={s.nav}>
-              {/* Agents don't change Settings, so they don't see it. */}
-              {navGroups(nav.filter((item) => isAdmin || !item.adminsOnly)).map((g) => (
+              {navGroups(nav).map((g) => (
                 <div key={g.key} className={[s.navGroup, g.key === "pinned" && s.pinned].filter(Boolean).join(" ")}>
                   {g.label && <p id={`nav-${g.key}`} className={s.groupLabel}><span className={s.fade}>{g.label}</span></p>}
                   <ul className={s.navList} aria-labelledby={g.label ? `nav-${g.key}` : undefined}>
@@ -298,7 +297,7 @@ export function Shell({ session, nav }: ShellProps) {
         <div className={s.main}>
           <header className={s.topbar}>
             <SearchBar entries={searchable} onOpen={(e) => { addRecent(me.agentId, e.row.id); goTo(requestPath(e.c)); }} onHelp={() => setHelpOpen(true)}
-              pages={nav.filter((item) => isAdmin || !item.adminsOnly).map((item) => ({ label: item.label, icon: navIcons[item.icon], go: () => goTo(item.to) }))} />
+              pages={nav.map((item) => ({ label: item.label, icon: navIcons[item.icon], go: () => goTo(item.to) }))} />
             <div className={s.topRight}>
             <NotificationBell
               notices={notices}
@@ -313,9 +312,9 @@ export function Shell({ session, nav }: ShellProps) {
             />
             <UserMenu
               name={session.firstName}
-              role={`Ecomdy ${roleWord.toLowerCase()}`}
+              role={session.company ?? `Ecomdy ${roleWord.toLowerCase()}`}
               email={self?.email}
-              orgLine={`Ecomdy · ${roleWord}`}
+              orgLine={`${session.company ?? "Ecomdy"} · ${roleWord}`}
               away={isAway(session.agentId)}
               onSetAway={(on) => setAway(session.agentId, on)}
               people={switchable}
