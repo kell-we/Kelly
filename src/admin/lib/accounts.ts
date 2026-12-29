@@ -115,25 +115,31 @@ export async function countOpenRequests(id: ID): Promise<{ all: number; appeals:
 }
 
 /** Where the open requests of someone who left went. */
-export interface HandOver { moved: number; escalated: number; waiting: number }
+export interface HandOver {
+  /** To others in the same company, appeals included. */
+  moved: number;
+  /** To Ecomdy, because nobody active is left at the partner. */
+  escalated: { requests: number; appeals: number };
+}
 
 /**
  * Someone just left: their open requests go to the least busy of the others in the same company. A partner with nobody
- * active left: lib/store escalates them to Ecomdy. (Its open appeals wait there: whoever placed the block decides.)
+ * active left: lib/store sends them to Ecomdy, appeals included.
  */
 async function handOver(open: Conversation[], from: Agent): Promise<HandOver> {
   await refreshStaff();
   if (from.partnerId && !hasActivePartner(from.partnerId)) {
     const after = await autoEscalateAndAssign(await api.listAgents(), await everyRequest());
     const ids = new Set(open.map((c) => c.id));
-    const escalated = after.filter((c) => ids.has(c.id) && c.handledBy === "ecomdy").length;
-    return { moved: 0, escalated, waiting: open.length - escalated };
+    const went = after.filter((c) => ids.has(c.id) && c.handledBy === "ecomdy");
+    const appeals = went.filter((c) => c.appealId).length;
+    return { moved: 0, escalated: { requests: went.length - appeals, appeals } };
   }
   for (const c of open) {
     const owner = autoAssign(c, from.id);
     logEvent(c.id, { kind: "assigned", at: new Date().toISOString(), agentId: owner.agentId, auto: true });
   }
-  return { moved: open.length, escalated: 0, waiting: 0 };
+  return { moved: open.length, escalated: { requests: 0, appeals: 0 } };
 }
 
 /** Is this the last active person at their partner? Then turning them off sends the partner's open requests to Ecomdy. */

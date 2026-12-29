@@ -189,7 +189,7 @@ export function LeaveModal({ ask, onClose, onConfirm }: {
           : [
             `${name} is the last active person at ${shown.lastAt}.`,
             n > appeals && `${go(n - appeals, "request goes", "requests go")} to Ecomdy.`,
-            appeals > 0 && `${go(appeals, "appeal waits", "appeals wait")} until someone there is active, because the team that placed the block decides.`,
+            appeals > 0 && `${go(appeals, "appeal goes", "appeals go")} to Ecomdy, and an Ecomdy owner decides ${appeals === 1 ? "it" : "them"}.`,
           ].filter(Boolean).join(" ")}
         {" "}Old messages keep their name.
       </p>

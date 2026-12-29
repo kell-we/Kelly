@@ -5,6 +5,8 @@ import { api } from "../lib/adminApi";
 import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product } from "@shared/types";
 import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
+import { EscalationTag } from "../components/Escalation";
+import { LateReminder } from "../components/LateReminder";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { BASE_PATH, isPartner, me } from "../lib/me";
 import { byReplyDue, isDecided, isAppeal, isShown, isShownProduct, toRow, type InboxRow } from "../lib/requests";
@@ -21,6 +23,7 @@ import a from "./Appeals.module.css";
 /**
  * A7e · Appeals. Whoever placed the block decides: Ecomdy sees appeals of its own blocks (its customers and partners'
  * customers), a partner sees appeals of the blocks it placed.
+ * A partner with no active account can't decide: its appeals come to Ecomdy, with the label "No active partner account".
  * Tabs: To decide (late first) · Decided (the appeal history, newest decision first).
  * Opening a row goes to the appeal page (/admin/ecomdy/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
  * Filters live in the address (?tab=…&partner=…&product=…), so Back from an appeal keeps them.
@@ -226,6 +229,8 @@ export function Appeals() {
         )}
       </header>
 
+      <LateReminder rows={allRows} appeals />
+
       <div ref={tabsRef} className={`${s.tabs} motion-tabs enter-tabs`} role="tablist" aria-label="Appeals">
         {tabs.map((t, i) => (
           <button
@@ -289,7 +294,8 @@ export function Appeals() {
         )}
 
         <p className="admin-table-note">
-          <LockIcon /> Only appeals of blocks your team placed. Whoever placed the block decides.
+          <LockIcon /> {isPartner() ? "Only appeals of blocks your team placed. Whoever placed the block decides."
+            : "Appeals of blocks Ecomdy placed, and appeals from partners with no active account."}
         </p>
       </section>
 
@@ -338,7 +344,8 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, backSearch, team, onOpe
       {/* Urgency first, the same column as the Inbox (dot + word). */}
       <td className={s.urgencyCell}><UrgencyPick c={row.conversation} row={row} ra={ra} /></td>
       <RequestCell to={`${BASE_PATH}/appeals/${row.id}`} from={backSearch} title={row.title}
-        meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`} />
+        meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`}
+        note={row.escalated ? <EscalationTag c={row.conversation} /> : undefined} />
       {tab === "to_decide" ? (
         <DueCell {...decideBy(row)} />
       ) : (

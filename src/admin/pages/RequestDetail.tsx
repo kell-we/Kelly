@@ -18,6 +18,7 @@ import { ownerOf } from "../lib/owners";
 import { urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { Modal } from "../components/Modal";
 import { EscalationNote } from "../components/Escalation";
+import { LateReminder } from "../components/LateReminder";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { activityFrom, addActivity } from "../lib/activity";
@@ -290,7 +291,10 @@ function RequestDetail({ id }: { id: ID }) {
   const canSolve = mine && !solved && !c.appealId;
   // No admin Reopen: the customer reopens from the chat if it isn't solved.
 
-  const noReplyReason = decided
+  // Not this team's any more: a partner looking at a request it escalated. Internal notes only.
+  const noReplyReason = !mine
+    ? `${solved ? "Ecomdy solved this request." : "Ecomdy has this request now."} You can still add internal notes, and Ecomdy sees them.`
+    : decided
       ? "This appeal is decided, and the customer has the answer. You can add internal notes."
       : solved
         ? "This request is solved. If the customer says it isn't, it comes back here."
@@ -337,6 +341,8 @@ function RequestDetail({ id }: { id: ID }) {
       <div className={s.columns}>
         {/* ---------- 2. Middle ---------- */}
         <div className={`${s.main} enter-rows`}>
+          <LateReminder rows={[row]} appeals={row.isAppeal} one />
+
           {appeal && (
             <AppealCard appeal={appeal} block={block} blockedByName={blockedByName} history={history} nameOf={nameOf}
               decide={canDecide ? (
@@ -419,7 +425,7 @@ function RequestDetail({ id }: { id: ID }) {
 
           {/* Right under the chat card, in normal flow (not sticky). An appeal's decide row is in the Appeal card, under the proof. */}
           <div ref={composerRef} className={s.composer}>
-            {!mine ? <p className={s.readOnly}>Ecomdy has this request now. You can read it, but not act on it.</p> : <ReplyBox
+            <ReplyBox
               canReply={mine && !solved && !decided}
               sendVariant={canDecide ? "secondary" : "primary"}
               noReplyReason={noReplyReason}
@@ -433,7 +439,7 @@ function RequestDetail({ id }: { id: ID }) {
               onReplyAndSolve={canSolve ? async (text, saved) => { await sendReply(c, text, true, to, saved); setBotOffer(true); } : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
               onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
-            />}
+            />
           </div>
         </div>
 

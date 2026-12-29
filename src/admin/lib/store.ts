@@ -27,7 +27,7 @@ import { autoAssign, hasActivePartner, isTeamLeader, ownerOf, setOwner, setStaff
 import { awayMessage, isAway } from "./presence";
 import { getRules, isActiveMember } from "./settings";
 import { isQuestion, markQuestion } from "./questions";
-import { AUTO_LATE_NOTE, NO_PARTNER_NOTE, isAutoEscalated } from "./requests";
+import { AUTO_LATE_NOTE, NO_PARTNER_NOTE, isAutoEscalated, isEscalated } from "./requests";
 import { businessHoursBetween } from "./time";
 import { ruleReplyDue } from "./urgencyRules";
 
@@ -201,12 +201,12 @@ function tooLate(c: Conversation, now: Date): boolean {
   return Boolean(due.dueAt && due.overdue && businessHoursBetween(new Date(due.dueAt), now) > getRules().autoEscalateHours);
 }
 
-/** Why this partner request must go to Ecomdy by itself, or null. Appeals never do: whoever placed the block decides. */
+/** Why this partner request must go to Ecomdy by itself, or null. An appeal only moves when its partner has nobody active to decide it. */
 function autoEscalateNote(c: Conversation, now: Date): string | null {
-  if (c.handledBy !== "partner" || !c.partnerId || c.appealId || !isOpen(c)) return null;
+  if (c.handledBy !== "partner" || !c.partnerId || !isOpen(c)) return null;
   if (!hasActivePartner(c.partnerId)) return NO_PARTNER_NOTE;
   // Never twice for being late: a request Ecomdy sent back stays with the partner.
-  return getRules().autoEscalate && !c.escalation && tooLate(c, now) ? AUTO_LATE_NOTE : null;
+  return getRules().autoEscalate && !c.appealId && !c.escalation && tooLate(c, now) ? AUTO_LATE_NOTE : null;
 }
 
 /**
@@ -389,9 +389,10 @@ export const requests = {
     return statusFromApi(updated);
   },
 
-  /** `c`: the request it's on, for "Recent activity" (passed by Request detail, so no extra api call). */
+  /** Also open to the partner on a request it escalated: Ecomdy reads those notes. `c`: the request it's on, for "Recent activity" (passed by Request detail, so no extra api call). */
   async addNote(id: ID, text: string, c?: Conversation): Promise<InternalNote> {
-    mustAct(await api.getConversationForAdmin(me, id));
+    const now = await api.getConversationForAdmin(me, id);
+    if (!(me.side === "partner" && isEscalated(now) && !now.appealId)) mustAct(now);
     const note = await api.addInternalNote(me, id, text);
     if (c) track("note", c);
     changed();

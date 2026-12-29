@@ -1,0 +1,3 @@
+/* Red is only for late (../theme.css). */
+.late { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--late-bg); color: var(--color-text); }
+.late strong { color: var(--late-text); }

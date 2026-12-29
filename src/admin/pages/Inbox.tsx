@@ -10,6 +10,7 @@ import { StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { BulkBar, CheckCell, CheckHead, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
 import { EscalationTag } from "../components/Escalation";
+import { LateReminder } from "../components/LateReminder";
 import { OwnerName } from "../components/OwnerName";
 import { PreviewPanel } from "../components/PreviewPanel";
 import { useRequestActions, type RequestActions } from "../components/RequestActions";
@@ -272,6 +273,8 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
         )}
       </header>
 
+      <LateReminder rows={allRows} />
+
       {/* No stat cards here: they live on the Overview (its cards link to these tabs and filters). The tab counts do the job. */}
 
       <div className={`${s.tabsRow} enter-tabs`}>
@@ -432,7 +435,7 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, hr
       <td className={s.urgencyCell}><UrgencyPick c={c} row={row} ra={ra} /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
       <RequestCell to={href} from={backSearch} title={row.title} meta={<span className={s.metaLine}><span className={s.metaText}>#{row.id}{partnerName && ` · ${partnerName}`}</span>{!withNote && <EscalationTag c={c} />}{combined && <ListTag c={c} />}</span>}
-        note={withNote ? <><EscalationTag c={c} /> {escalationNote(c)}</> : undefined}
+        note={withNote ? <><EscalationTag c={c} />{!c.appealId && <> {escalationNote(c)}</>}</> : undefined}
         dot={combined ? undefined : <KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
       <DueCell row={row} now={now} />

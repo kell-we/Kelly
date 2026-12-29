@@ -125,7 +125,8 @@ export function accountNote(appeal: Appeal | null | undefined): string | null {
 /**
  * May the signed-in person see it at all? On top of the api's own check:
  * - a request only exists once the chatbot couldn't help;
- * - a partner never sees an appeal of a block Ecomdy placed: whoever placed the block decides.
+ * - a partner never sees an appeal Ecomdy decides: of a block Ecomdy placed, or moved to Ecomdy because the partner
+ *   had nobody active.
  */
 export const isShown = (c: Conversation) =>
   c.status !== "bot_answering" && !(me.side === "partner" && c.appealId !== null && c.handledBy === "ecomdy");
@@ -296,7 +297,7 @@ export function nextAction(viewer: Viewer, c: Conversation, team: Agent[], appea
   if (appeal?.status === "unblocked") return "Done. The account is unblocked, and the customer has been told.";
   if (c.handledBy !== viewer.side) {
     return status === "solved" ? "Done. Ecomdy solved it. If the customer says it isn't solved, it goes back to Ecomdy."
-      : "Ecomdy's turn: they reply in the customer's chat. You can read it here.";
+      : "Ecomdy's turn: they reply in the customer's chat. You can read it and add internal notes.";
   }
   if (status === "solved") return "Done. If the customer says it isn't solved, it comes back to you.";
   if (c.appealId && c.status === "waiting_for_customer") return "Customer's turn: waiting for the extra info you asked for. The decide-by clock is paused. You can still Unblock or Keep block.";

@@ -106,12 +106,12 @@ function AccountsPage() {
   async function confirmLeave() {
     if (!leaving) return;
     const { kind, agent } = leaving;
-    const { moved, escalated, waiting } = await (kind === "off" ? accounts.turnOff(agent.id) : accounts.remove(agent.id));
+    const { moved, escalated: { requests, appeals } } = await (kind === "off" ? accounts.turnOff(agent.id) : accounts.remove(agent.id));
     setLeaving(null);
     const note = [
       moved ? ` ${plural(moved, "request was", "requests were")} auto-assigned to others.` : "",
-      escalated ? ` ${plural(escalated, "request was", "requests were")} escalated to Ecomdy.` : "",
-      waiting ? ` ${plural(waiting, "appeal waits", "appeals wait")} for the partner.` : "",
+      requests ? ` ${plural(requests, "request", "requests")} went to Ecomdy.` : "",
+      appeals ? ` ${plural(appeals, "appeal", "appeals")} went to Ecomdy.` : "",
     ].join("");
     say(kind === "off" ? `${agent.firstName}'s account is off.${note}` : `${agent.firstName}'s account is removed.${note}`);
   }

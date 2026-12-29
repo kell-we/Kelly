@@ -264,11 +264,11 @@ function SettingsForm() {
           <section className={`${s.card} enter`} style={enterAt(240)} aria-labelledby="late-title">
             <div>
               <h2 id="late-title">Late partner requests</h2>
-              <p className={s.cardNote}>When a partner is late to reply, the request can come to Ecomdy by itself. Appeals stay with the team that placed the block.</p>
+              <p className={s.cardNote}>Late requests always show as late to the partner, with a reminder. Partners can escalate them by hand. Late appeals never move by themselves.</p>
             </div>
             <div className={s.rows}>
               <Toggle label="Escalate late requests automatically"
-                hint={rules.autoEscalate && !lateError ? `More than ${lateLimitText(Number(lateHours))} after the reply was due.` : undefined}
+                hint={rules.autoEscalate && !lateError ? `More than ${lateLimitText(Number(lateHours))} after the reply was due.` : rules.autoEscalate ? undefined : "Off: late requests stay with the partner."}
                 checked={rules.autoEscalate} onChange={(on) => { setRules({ ...rules, autoEscalate: on }); setNotice(null); }} />
               <HoursRow label="Escalate when it's late by more than" value={lateHours} example="8" invalid={showErrors && lateError} disabled={!rules.autoEscalate}
                 onChange={(v) => { setLateHours(v); setNotice(null); }} />

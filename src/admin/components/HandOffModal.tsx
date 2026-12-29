@@ -7,7 +7,7 @@ import s from "./LibraryForm.module.css";
 const TEXT = {
   escalate: {
     title: "Escalate to Ecomdy?", button: "Escalate to Ecomdy", busy: "Escalating…", label: "Note for Ecomdy (required)",
-    intro: "Ecomdy takes it over and replies to the customer. You can still read it, but not act on it.",
+    intro: "Ecomdy takes it over and replies to the customer. You can still read it and add internal notes.",
     placeholder: "e.g. Double charge on one top-up. We can't see the bank side: please check.",
     missing: "Add a short note, so Ecomdy knows what to check.",
   },

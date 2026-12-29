@@ -8,7 +8,7 @@
  *   with a reason.
  * - Urgency: anyone. It changes at once, with Undo.
  * - Escalate: a partner, on its own open requests. Send back: Ecomdy, on requests a partner escalated. Both need a note.
- *   Never on appeals: whoever placed the block decides.
+ *   Never on appeals: whoever placed the block decides (lib/store moves them to Ecomdy when the partner has nobody active).
  * - Solve: after at least one real reply. Never on appeals (they end with Unblock / Keep block).
  *
  * No "are you sure?" for these: each shows a toast with Undo for 5 seconds.

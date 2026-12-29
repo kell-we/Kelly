@@ -31,7 +31,7 @@ export interface Rules {
   autoEscalateHours: number;
 }
 
-let rules: Rules = { pings: { newRequest: true, customerReplied: true }, pingWho: "owner", autoEscalate: true, autoEscalateHours: 8 };
+let rules: Rules = { pings: { newRequest: true, customerReplied: true }, pingWho: "owner", autoEscalate: false, autoEscalateHours: 8 };
 export const getRules = (): Rules => rules;
 export function saveRules(next: Rules) {
   checkEcomdy();
