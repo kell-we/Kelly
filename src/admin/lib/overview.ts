@@ -43,7 +43,7 @@ export interface OverviewData {
    */
   attention: AttentionRow[];
   /**
-   * ALL open urgent requests in the list "See all" opens (not just the 8 shown). The ONE urgent number:
+   * ALL open urgent requests this team can act on (not just the 8 shown; a partner's never include the ones with Ecomdy). The ONE urgent number:
    * the Urgent card, the banner line and the "Needs attention" title all show this.
    */
   urgentCount: number;
@@ -141,13 +141,14 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
   const solvedOn = (rows: InboxRow[]) => rows.flatMap((r) => (inStat(r, "solved", solved.get(r.id) ?? null, now) ? [solved.get(r.id)!.toISOString()] : []));
   // Needs attention: urgency first (so the "N urgent" header matches the top rows), then most late first, then
   // soonest due, then oldest first. Unlike the Inbox's sort, very late Normal rows don't jump above Urgent ones.
-  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done).sort(byAttention).slice(0, ATTENTION_MAX);
+  const openByUrgency = (rows: InboxRow[]) => rows.filter((r) => !r.done && !r.readOnly).sort(byAttention).slice(0, ATTENTION_MAX);
   const mineUrgent = (rows: InboxRow[]) => rows.filter((r) => inStat(r, "mine", null, now) && r.urgency === "urgent").length;
   const extras = chartExtras[viewer.side === "ecomdy" ? "ecomdy" : viewer.partnerId] ?? { new: [] };
   const weekRange = weekRangeText(now);
-  const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && r.urgency === u).length;
+  const openWith = (rows: InboxRow[], u: InboxRow["urgency"]) => rows.filter((r) => !r.done && !r.readOnly && r.urgency === u).length;
 
-  // The same requests for EVERY number (cards, Needs attention, chart): Inbox + Appeals, the "All requests" list.
+  // The same requests for every number (cards, Needs attention, chart): Inbox + Appeals, the "All requests" list.
+  // A partner's open ones that are with Ecomdy don't count as work: they're in the list and the chart only.
   const convs = conversations.filter(isShown);
   const rows = convs.map((c) => toRow(c, data));
 

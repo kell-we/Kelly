@@ -3,7 +3,7 @@
  *
  * Every rule is checked here, in the action, on the person as they are right now. Hiding a button is only a courtesy.
  * - An active Ecomdy Admin manages every account. A partner's team leader manages their own company's only: create,
- *   resend an invite, turn off, turn on and remove. Everything else (names, roles, team leaders, companies) is the Admin's.
+ *   edit a name, resend an invite, turn off, turn on and remove. Everything else (roles, team leaders, companies) is the Admin's.
  * - Nobody can turn off, remove or change the role of themselves.
  * - Two types of account: Ecomdy staff, and Partner (one company, no role). The type and company never change.
  * - Two roles, for Ecomdy staff only: Admin and Agent. Team leader is an extra job: one person at Ecomdy, and one in each
@@ -98,13 +98,6 @@ async function asManager(): Promise<Manager> {
     }
   }
   throw new Error("Only an Admin can manage accounts.");
-}
-
-/** What a partner's team leader can't do, even in their own company. */
-async function asAdmin(): Promise<{ all: Agent[]; admin: Agent }> {
-  const { all, by, company } = await asManager();
-  if (company !== null) throw new Error("Only an Ecomdy Admin can do this.");
-  return { all, admin: by };
 }
 
 /** The accounts the signed-in person manages. */
@@ -241,9 +234,10 @@ export const accounts = {
     return a;
   },
 
-  /** Ecomdy Admins only. Name, the team leader job, and for Ecomdy staff the role, in one save. Type and company never change. Everything is checked before anything changes. */
+  /** Name, the team leader job, and for Ecomdy staff the role, in one save. A partner's team leader: names only. Type, email and company never change. Everything is checked before anything changes. */
   async edit(id: ID, next: { firstName: string; role?: Role; leader?: boolean }): Promise<Agent> {
-    const { all, admin } = await asAdmin();
+    const { all, by: manager, company: own } = await asManager();
+    if (own !== null && (next.role !== undefined || next.leader !== undefined)) throw new Error("You can only change names. Ask Ecomdy for the rest.");
     const a = find(all, id);
     const firstName = checkName(next.firstName);
     if (a.team === "partner" && next.role) throw new Error("A partner has no role.");
@@ -260,10 +254,10 @@ export const accounts = {
 
     const updated = await api.updateAgent(id, a.team === "partner" ? { firstName } : { firstName, role });
     if (firstName !== a.firstName) {
-      record(admin, `changed ${id === me.agentId ? "their own name" : `${a.firstName}'s name`} to ${firstName}`, a.partnerId);
+      record(manager, `changed ${id === me.agentId ? "their own name" : `${a.firstName}'s name`} to ${firstName}`, a.partnerId);
       if (id === me.agentId) renameSession(firstName);
     }
-    const by = id === me.agentId ? updated : admin;
+    const by = id === me.agentId ? updated : manager;
     if (newRole) record(by, `made ${firstName} an ${role === "admin" ? "Admin" : "Agent"}`, null);
     if (newLeader) {
       setLeader(a.partnerId, id);

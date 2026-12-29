@@ -90,6 +90,8 @@ export interface InboxRow {
   ownerLabel: string;
   /** A partner's request that is with Ecomdy now, because it was escalated. */
   escalated: boolean;
+  /** The other team handles it now, so the viewer can only read it: a partner's request or appeal that is with Ecomdy. */
+  readOnly: boolean;
   isAppeal: boolean;
   /** Nothing left to do (Solved). */
   done: boolean;
@@ -223,6 +225,7 @@ export function toRow(c: Conversation, data: RowData): InboxRow {
         assignedBy: owner?.assignedBy ?? "auto",
         ownerLabel: owner ? data.team.find((a) => a.id === owner.agentId)?.firstName ?? "Teammate" : ECOMDY_TEAM,
         escalated: isEscalated(c),
+        readOnly: c.handledBy !== me.side,
         isAppeal: isAppeal(c),
         done: status === "solved",
         accountNote: accountNote(appeal),

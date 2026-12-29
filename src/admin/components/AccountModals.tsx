@@ -123,15 +123,15 @@ export function CreateAccountModal({ open, partners, own, onClose, onCreate }: {
   );
 }
 
-/** Ecomdy Admins only: correct a name, change a role, or give someone the team leader job (Ecomdy's, or their company's). */
-export function EditAccountModal({ agent, company, isMe, isLeader, leaderName, onClose, onSave }: {
-  agent: Agent | null; /** Partners only. They have no role. */ company: string | null; isMe: boolean; isLeader: boolean; /** Who has the job now, on their team. null = nobody. */ leaderName: string | null;
+/** Correct a name, change a role, or give someone the team leader job (Ecomdy's, or their company's). A partner's team leader (`nameOnly`): just the name. */
+export function EditAccountModal({ nameOnly, agent, company, isMe, isLeader, leaderName, onClose, onSave }: {
+  nameOnly: boolean; agent: Agent | null; /** Partners only. They have no role. */ company: string | null; isMe: boolean; isLeader: boolean; /** Who has the job now, on their team. null = nobody. */ leaderName: string | null;
   onClose: () => void; onSave: (v: { firstName: string; role?: Role; leader?: boolean }) => Promise<void>;
 }) {
   const [firstName, setName] = useState("");
   const [role, setRole] = useState<Role>("agent");
   const [leader, setLeader] = useState(false);
-  const { busy, error, save, clear } = useSave(() => onSave(company ? { firstName, leader } : { firstName, role, leader }));
+  const { busy, error, save, clear } = useSave(() => onSave(nameOnly ? { firstName } : company ? { firstName, leader } : { firstName, role, leader }));
   const shown = useLast(agent);
   useEffect(() => {
     if (!agent) return;
@@ -145,6 +145,7 @@ export function EditAccountModal({ agent, company, isMe, isLeader, leaderName, o
       actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>Save</WorkButton></>}>
       <div className={s.form}>
         <NameField value={firstName} onChange={(v) => { setName(v); clear(); }} />
+        {nameOnly ? <p className={s.hint}>You can only change the name here.</p> : <>
         {partner ? <p className={s.hint}>Partner{company && ` · ${company}`}. The type and company can't be changed.</p> : <>
         <RolePick value={role} onChange={(r) => { setRole(r); clear(); }} disabled={isMe} />
         {isMe && <p className={s.hint}>You can't change your own role. Ask another Admin.</p>}
@@ -159,6 +160,7 @@ export function EditAccountModal({ agent, company, isMe, isLeader, leaderName, o
             : shown?.status === "off" ? "Turn on this account before they can be team leader."
             : `${company ? `The only person at ${company} who can reassign requests and manage its accounts.` : "The only person at Ecomdy who can reassign requests."}${leaderName ? ` This replaces ${leaderName}.` : ""}`}
         </p>
+        </>}
         <ErrorLine text={error} />
       </div>
     </Modal>

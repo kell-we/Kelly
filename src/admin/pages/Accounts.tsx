@@ -28,7 +28,8 @@ const CAN: [string, Can, Can, Can, Can, Can][] = [
   ["Escalate to Ecomdy", "own", "own", false, false, false],
   ["Reassign a request (with a reason)", false, "own", false, true, false],
   ["Create, turn off and remove accounts", false, "own", false, false, true],
-  ["Edit names and roles", false, false, false, false, true],
+  ["Edit names", false, "own", false, false, true],
+  ["Change roles", false, false, false, false, true],
   ["Choose team leaders", false, false, false, false, true],
   ["Add a partner company", false, false, false, false, true],
   ["Change settings", false, false, false, false, true],
@@ -54,7 +55,7 @@ const HISTORY_SHORT = 5;
 
 /**
  * Accounts: who can sign in. An Ecomdy Admin sees everyone, their role or company, and who the team leaders are. A partner's
- * team leader gets the same page for their own company only: no types, roles or companies, and no Edit.
+ * team leader gets the same page for their own company only: no types, roles or companies, and Edit only changes the name.
  * The rules live in lib/accounts: this page only shows what it can and says why something can't be done.
  */
 export function Accounts() {
@@ -202,7 +203,7 @@ function AccountsPage() {
             <div id="people-panel" role={isPartner() ? undefined : "tabpanel"} aria-label="People" className="admin-table-card">
               <table className={`admin-table ${s.table}`}>
                 <caption className="sr-only">Accounts</caption>
-                {isPartner() ? <colgroup><col style={{ width: "28%" }} /><col style={{ width: "34%" }} /><col style={{ width: "13%" }} /><col style={{ width: "14%" }} /><col style={{ width: "11%" }} /></colgroup>
+                {isPartner() ? <colgroup><col style={{ width: "27%" }} /><col style={{ width: "32%" }} /><col style={{ width: "13%" }} /><col style={{ width: "14%" }} /><col style={{ width: "14%" }} /></colgroup>
                 : <colgroup><col style={{ width: "19%" }} /><col style={{ width: "24%" }} /><col style={{ width: "15%" }} /><col style={{ width: "8%" }} /><col style={{ width: "10%" }} /><col style={{ width: "11%" }} /><col style={{ width: "13%" }} /></colgroup>}
                 <thead>
                   <tr><th scope="col">Name</th><th scope="col">Email</th>{!isPartner() && <><th scope="col">Type</th><th scope="col">Role</th></>}<th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr>
@@ -221,7 +222,7 @@ function AccountsPage() {
                         <td>{a.lastSignInAt ? <time dateTime={a.lastSignInAt} title={fullDateText(a.lastSignInAt)}>{dayText(a.lastSignInAt)}</time> : <span className={s.muted}>Never</span>}</td>
                         <td className={s.actionCell}>
                           <span className={s.rowActions}>
-                            {!isPartner() && <Button variant="secondary" className={s.small} onClick={() => setEditing(a)} aria-label={`Edit ${a.firstName}`}>Edit</Button>}
+                            <Button variant="secondary" className={s.small} onClick={() => setEditing(a)} aria-label={`Edit ${a.firstName}`}>Edit</Button>
                             <button type="button" className={s.more} aria-label={`More actions for ${a.firstName}`} aria-haspopup="menu" aria-expanded={menuOpen}
                               onClick={(e) => setMenu(menuOpen ? null : { agent: a, at: underRight(e.currentTarget) })}>{icons.more}</button>
                           </span>
@@ -248,7 +249,7 @@ function AccountsPage() {
               setCreating(false);
               say(`Account created for ${a.firstName}. They show as Invited until they sign in.`);
             }} />
-          <EditAccountModal agent={editing} company={editing?.team === "partner" ? companyOf(editing) : null} isMe={editing?.id === me.agentId} isLeader={editing !== null && isLeader(editing)} leaderName={editing && leaderOf(editing)}
+          <EditAccountModal nameOnly={isPartner()} agent={editing} company={editing?.team === "partner" ? companyOf(editing) : null} isMe={editing?.id === me.agentId} isLeader={editing !== null && isLeader(editing)} leaderName={editing && leaderOf(editing)}
             onClose={() => setEditing(null)}
             onSave={async (v) => {
               const a = await accounts.edit(editing!.id, v);

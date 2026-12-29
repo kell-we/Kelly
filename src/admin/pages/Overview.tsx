@@ -250,7 +250,8 @@ function BannerPattern() {
 // ---------- Needs attention ----------
 /**
  * Urgency first (the Inbox's dot + word), then most late first in each level (lib/overview byAttention). No time column: urgency comes from rules,
- * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request "See all" opens).
+ * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request this team can act on).
+ * "See all" opens every open request; for a partner that includes the ones Ecomdy has now.
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
  * The Partner column says where a request comes from (a partner, or an Ecomdy customer). Not for partners: all theirs are their own.
  */
@@ -270,7 +271,7 @@ function NeedsAttention({ data }: { data: OverviewData }) {
         <Link to={`${BASE_PATH}/requests`} className={s.seeAll}>See all</Link>
       </div>
       {data.attention.length === 0 ? (
-        <p className={s.empty}>{"No open requests right now."}</p>
+        <p className={s.empty}>{isPartner() ? "Nothing needs your action right now." : "No open requests right now."}</p>
       ) : (
         <table className={s.attentionTable}>
           <caption className="sr-only">Open requests by urgency (Urgent, Normal, Low), most late first in each group.</caption>

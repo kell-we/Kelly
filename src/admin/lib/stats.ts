@@ -36,8 +36,9 @@ export function solvedAt(c: Conversation, appeal: Appeal | null | undefined): Da
   return at ? new Date(at) : null;
 }
 
-/** Is this row counted by this card? */
+/** Is this row counted by this card? What another team handles only counts once it's solved: nothing to do for the viewer before that. */
 export function inStat(row: InboxRow, stat: StatId, solved: Date | null, now: Date): boolean {
+  if (row.readOnly && stat !== "solved") return false;
   switch (stat) {
     case "late": return !row.done && row.overdue;
     case "today": return !row.done && !row.overdue && !!row.dueAt && row.dueAt < endOfToday(now);
