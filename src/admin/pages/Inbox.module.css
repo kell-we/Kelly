@@ -121,6 +121,7 @@
 .solvedRow td { color: #6b7280; }
 
 .requestCell { overflow: hidden; }
+.metaText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .requestTitle {
   display: block;
   overflow: hidden;
@@ -245,7 +246,7 @@
 .listPage .table td.urgencyCell { white-space: nowrap; }
 
 /* Request cell: title + #id (no letter tile). */
-.requestText { display: grid; min-width: 0; }
+.requestText { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .listPage .requestTitle { font-size: var(--admin-body); }
 
 /* Email + small check when verified. */
@@ -316,7 +317,8 @@
 .kLegendItem { display: inline-flex; align-items: center; gap: 6px; }
 
 /* #id (Inbox). */
-.metaLine { display: inline-flex; align-items: center; gap: 6px; }
+.rowNote { display: block; overflow: hidden; color: var(--color-text-secondary); font-size: var(--admin-small); text-overflow: ellipsis; white-space: nowrap; }
+.metaLine { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; }
 /* All requests: "Inbox" / "Appeal" after the number. */
 .listTag { padding: 0 6px; border-radius: 4px; background: #f3f4f6; color: #4b5563; font-size: 11px; font-weight: 500; line-height: 16px; white-space: nowrap; }
 

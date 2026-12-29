@@ -17,15 +17,16 @@ import { KEYS, usePageCommands, useShortcuts, type Command } from "../lib/keys";
 import { ownerOf } from "../lib/owners";
 import { urgencyLabel, urgencyOf } from "../lib/urgencyRules";
 import { Modal } from "../components/Modal";
+import { EscalationNote } from "../components/Escalation";
 import { ReplyBox } from "../components/ReplyBox";
 import { StatusPill } from "../components/StatusPill";
 import { activityFrom, addActivity } from "../lib/activity";
 import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
 import { solvedAt } from "../lib/stats";
-import { BASE_PATH, INBOX_PATH, me } from "../lib/me";
+import { BASE_PATH, INBOX_PATH, isPartner, me } from "../lib/me";
 import {
-  accountNote, emailState, sameCustomer, sectionOf, sendsTo, firstCustomerMessage, isDecided, isShown, nextAction, requestPath, requestStatus,
+  ECOMDY_TEAM, accountNote, emailState, isAutoEscalated, isEscalated, sameCustomer, sectionOf, sendsTo, firstCustomerMessage, isDecided, isShown, nextAction, requestPath, requestStatus,
   requestTitle, staffName, toRow,
 } from "../lib/requests";
 import { assignOwners, hasRealReply, isOnShow, lastRealReply, requests, takeDraft, useRequestsVersion, wasOnHold, withLocal } from "../lib/store";
@@ -139,7 +140,7 @@ function RequestDetail({ id }: { id: ID }) {
   const [askOpen, setAskOpen] = useState(false);
   /** An undone reply's text, on its way back to the reply box. */
   const [draft, setDraft] = useState<{ text: string; n: number } | null>(null);
-  const ra = useRequestActions(state.kind === "ready" ? state.data.team : [], { onSolved: () => setBotOffer(true) });
+  const ra = useRequestActions(state.kind === "ready" ? state.data.team : [], { onSolved: () => setBotOffer(true), onSentBack: () => navigate(backTo) });
   // The chat scrolls inside its card; the composer sits right under it, in normal flow (see useChatPanel).
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -237,8 +238,8 @@ function RequestDetail({ id }: { id: ID }) {
     return (
       <main className={s.state}>
         <BackLink to={backTo} label={listName} />
-        <h1>Request not found</h1>
-        <p>We couldn't find request #{id}. It may have been removed.</p>
+        <h1>Page not found</h1>
+        <p>This page doesn't exist, or you can't open it.</p>
         <Button variant="secondary" href={backTo}>Back to {listName}</Button>
       </main>
     );
@@ -272,11 +273,16 @@ function RequestDetail({ id }: { id: ID }) {
   const customerSeesHint = partnerCustomer && mine && !solved && !decided;
   // An appeal is decided only once.
   const canDecide = mine && Boolean(appeal) && !decided;
-  const blockedByName = !block ? "—" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? "Ecomdy team"; // matches the Appeals list
-  const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : "—");
+  const blockedByName = !block ? "—" : team.find((a) => a.id === block.blockedByAgentId)?.firstName ?? (block.blockedBy === "partner" ? partnerName : ECOMDY_TEAM); // matches the Appeals list
+  const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, agents, partners) : "—");
   // While Send & solve still plays, the new reply doesn't unlock Solve in the top bar yet.
   const staffReplied = hasRealReply(isOnShow(id) && !ra.busy.has(id) ? state.data.c : c); // a question from "Ask for more info" doesn't count
-  const actorName = (agentId?: ID) => agents.find((a) => a.id === agentId)?.firstName ?? "Ecomdy team";
+  /** First name. A partner sees "Ecomdy team" for Ecomdy staff. */
+  const isTheirs = (agentId?: ID) => me.side === "partner" && agents.find((a) => a.id === agentId)?.partnerId !== me.partnerId;
+  const actorName = (agentId?: ID) => (isTheirs(agentId) ? ECOMDY_TEAM : agents.find((a) => a.id === agentId)?.firstName ?? ECOMDY_TEAM);
+  // Who at Ecomdy owns it, and why, is Ecomdy's business: a partner only sees "Escalated to Ecomdy".
+  const events = chatEvents(c, appeal, solved)
+    .filter((e) => !(e.kind === "assigned" && isTheirs(e.agentId)) && (e.kind !== "solved" || !ra.busy.has(c.id)));
   // Why it has this urgency: changed by a person, or the rule the chatbot matched.
   const urg = urgencyOf(c);
   const urgencyReason = urg.change ? `Changed by ${actorName(urg.change.byAgentId)}` : urg.rule.text;
@@ -313,6 +319,8 @@ function RequestDetail({ id }: { id: ID }) {
         {mine && (
           <div className={`${s.actionsWrap} enter-filters`}>
           <div className={s.actions}>
+            {can(c).escalate && <Button variant="secondary" onClick={() => ra.handOff("escalate", c)}>Escalate to Ecomdy</Button>}
+            {can(c).sendBack && <Button variant="secondary" onClick={() => ra.handOff("sendBack", c)}>Send back to partner</Button>}
             {canSolve && (
               <SolveButton
                 id={c.id}
@@ -335,7 +343,7 @@ function RequestDetail({ id }: { id: ID }) {
               <section className={`${s.decisionBar} ${s.decisionInCard}`} aria-labelledby="decide-title">
                 <div className={s.decisionText}>
                   <h2 id="decide-title" className={s.decisionTitle}>Decide this appeal</h2>
-                  {customerSeesHint && <p className={s.customerSeesTop}>{CUSTOMER_SEES}</p>}
+                  {customerSeesHint && <p className={s.customerSeesTop}>{customerSees()}</p>}
                 </div>
                 <div className={s.actions}>
                   {/* Not a decision: asks the customer, sets Waiting for customer and pauses the decide-by clock. */}
@@ -346,6 +354,8 @@ function RequestDetail({ id }: { id: ID }) {
               </section>
               ) : undefined} />
           )}
+
+          <EscalationNote c={c} from={isEscalated(c) && !isAutoEscalated(c) ? nameOf(c.escalation!.agentId) : undefined} />
 
           <section className={s.summary} aria-labelledby="summary-title">
             <h2 id="summary-title" className="admin-label">Chatbot summary</h2>
@@ -361,10 +371,10 @@ function RequestDetail({ id }: { id: ID }) {
             {/* Messages scroll inside the card (height: useChatPanel), so the composer below never covers one. */}
             <div ref={chatScrollRef} className={s.chatScroll} tabIndex={0} aria-label="Chat messages, scrollable">
             <ChatLog label="Chat with the customer">
-              {timeline(c.messages, notes, chatEvents(c, appeal, solved).filter((e) => e.kind !== "solved" || !ra.busy.has(c.id))).map((item, i, all) => {
+              {timeline(c.messages, notes, events).map((item, i, all) => {
                 const when = chatTime(item.at, all[i - 1]?.at);
                 if (item.kind === "event") {
-                  const text = eventText(item.event, (id) => (agents.some((a) => a.id === id) ? staffName(me, id, agents) : null));
+                  const text = eventText(item.event, (id) => (agents.some((a) => a.id === id) ? staffName(me, id, agents, partners) : null));
                   if (item.event.kind === "urgency") {
                     return (
                       <p key={`e-${i}`} className={s.event} data-event="urgency">
@@ -389,7 +399,7 @@ function RequestDetail({ id }: { id: ID }) {
                   );
                 }
                 if (item.kind === "message") {
-                  return <Bubble key={item.message.id} message={item.message} sender={senderName(item.message, agents)} when={when} isNew={isNew(item.message.id)} />;
+                  return <Bubble key={item.message.id} message={item.message} sender={senderName(item.message, agents, partners)} when={when} isNew={isNew(item.message.id)} />;
                 }
                 return (
                   <article key={item.note.id} id={`chat-item-${item.note.id}`}
@@ -397,7 +407,7 @@ function RequestDetail({ id }: { id: ID }) {
                     <p className={s.noteLabel}>Internal note · only staff see this</p>
                     <p className={s.noteText}>{item.note.text}</p>
                     <p className={s.noteMeta}>
-                      {staffName(me, item.note.agentId, agents)}
+                      {staffName(me, item.note.agentId, agents, partners)}
                       {" · "}<time dateTime={item.note.createdAt}>{shortDate(item.note.createdAt)}</time>
                     </p>
                   </article>
@@ -409,13 +419,13 @@ function RequestDetail({ id }: { id: ID }) {
 
           {/* Right under the chat card, in normal flow (not sticky). An appeal's decide row is in the Appeal card, under the proof. */}
           <div ref={composerRef} className={s.composer}>
-            <ReplyBox
+            {!mine ? <p className={s.readOnly}>Ecomdy has this request now. You can read it, but not act on it.</p> : <ReplyBox
               canReply={mine && !solved && !decided}
               sendVariant={canDecide ? "secondary" : "primary"}
               noReplyReason={noReplyReason}
               savedReplies={saved}
               showAsk={!c.appealId}
-              footerNote={customerSeesHint && !canDecide ? CUSTOMER_SEES : undefined}
+              footerNote={customerSeesHint && !canDecide ? customerSees() : undefined}
               sendLabel="Send reply"
               replyHint={`Sends to ${to}${canSolve ? ". Send reply keeps the request open." : ""}`}
               draft={draft}
@@ -423,7 +433,7 @@ function RequestDetail({ id }: { id: ID }) {
               onReplyAndSolve={canSolve ? async (text, saved) => { await sendReply(c, text, true, to, saved); setBotOffer(true); } : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
               onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
-            />
+            />}
           </div>
         </div>
 
@@ -552,7 +562,7 @@ function RequestDetail({ id }: { id: ID }) {
 /**
  * White label: a partner's customer never sees Ecomdy's name or the staff member's.
  */
-const CUSTOMER_SEES = "Customer sees: Support team (your name and Ecomdy stay hidden)";
+const customerSees = () => `Customer sees: Support team (your name ${isPartner() ? "stays" : "and Ecomdy stay"} hidden)`;
 
 /**
  * Unblock, with an optional note for the customer (sent with "Your account is unblocked." to the customer's chat,
@@ -781,15 +791,17 @@ function eventText(e: ChatEvent, nameOf: (agentId: ID) => string | null): string
     case "passed": return "Passed to the team";
     case "appeal_sent": return "Appeal sent";
     case "assigned": { const who = e.agentId ? nameOf(e.agentId) : null; return who ? `${e.auto ? "Auto-assigned" : "Assigned"} to ${who}` : null; }
+    case "escalated": return "Escalated to Ecomdy";
+    case "sent_back": return isPartner() ? "Sent back by Ecomdy" : "Sent back to partner";
     case "solved": return "Solved";
     case "urgency": return null; // its own line, with the full date (see the chat)
   }
 }
 
-function senderName(m: Message, team: Agent[]): string {
+function senderName(m: Message, agents: Agent[], partners: Partner[]): string {
   if (m.from === "customer") return "Customer";
   if (m.from === "bot") return "Chatbot";
-  return staffName(me, m.agentId, team);
+  return staffName(me, m.agentId, agents, partners);
 }
 
 /** Read before each message, so the bubble's colour and side are never the only clue. */

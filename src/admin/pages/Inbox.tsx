@@ -9,11 +9,12 @@ import { EmailCell, KnowledgeDot, KnowledgeLegend, RequestCell } from "../compon
 import { StatChip } from "../components/StatCards";
 import { SplitView, ViewSwitch, listMorphClass, useListView, type SplitRow } from "../components/SplitView";
 import { BulkBar, CheckCell, CheckHead, RowActions, UrgencyPick, inControl, rowProps, useBulk, useListKeys, type Bulk } from "../components/ListTools";
+import { EscalationTag } from "../components/Escalation";
 import { OwnerName } from "../components/OwnerName";
 import { PreviewPanel } from "../components/PreviewPanel";
 import { useRequestActions, type RequestActions } from "../components/RequestActions";
 import { StatusPill } from "../components/StatusPill";
-import { BASE_PATH, me } from "../lib/me";
+import { BASE_PATH, isPartner, me } from "../lib/me";
 import { getRequestInfo } from "../lib/requestInfo";
 import { UrgencyPill } from "../components/UrgencyPill";
 import { DueCell } from "../components/DueCell";
@@ -21,7 +22,7 @@ import { withAway } from "../lib/presence";
 import { isActiveMember } from "../lib/settings";
 import { appealsFor, assignOwners, useRequestsVersion, withLocal } from "../lib/store";
 import {
-  WEBSITE_PRODUCT, combinedTabs, inInbox, inTab, isShown, isShownProduct, isSortId, isTabId, requestPath, sectionOf, sortRows, sorts, statusLabel, statusOrder,
+  WEBSITE_PRODUCT, combinedTabs, escalationNote, inInbox, isEscalated, inTab, isShown, isShownProduct, isSortId, isTabId, requestPath, sectionOf, sortRows, sorts, statusLabel, statusOrder,
   tabs as inboxTabs, toRows, type InboxRow, type SortId, type TabId,
 } from "../lib/requests";
 import { todayLabel } from "../lib/time";
@@ -33,9 +34,9 @@ import { useToast } from "../components/Toasts";
 import s from "./Inbox.module.css";
 
 /**
- * A2 · Ecomdy Inbox. Every request the chatbot couldn't solve lands here: Ecomdy's own customers and partner customers
- * (the Partner filter tells them apart). Appeals have their own page.
- * Tabs are the work queues: Mine (the default), Waiting, All. No Unassigned tab:
+ * A2 · Inbox. Every request the chatbot couldn't solve lands here. A partner sees its own company's. Ecomdy sees its own
+ * customers' and the ones partners escalated ("Escalated" label + the partner's note; the Partner filter tells them apart). Appeals have their own page.
+ * Tabs are the work queues: Mine (the default), Waiting, Escalated, All. No Unassigned tab:
  * every request gets an owner from the start (auto-assign, lib/owners).
  * No stat cards: the Overview has them (and links here); the tab counts show the numbers on this page.
  * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group, Solved at the bottom; anything
@@ -191,12 +192,12 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
     });
   // Partner filter: only the places the requests in this list come from.
   const partnerKeyOf = (r: InboxRow) => byId.get(r.id)?.partnerId ?? OWN;
-  const partnerNameOf = (r: InboxRow) => data?.partners.find((p) => p.id === partnerKeyOf(r))?.name;
+  const partnerNameOf = (r: InboxRow) => isPartner() ? undefined : data?.partners.find((p) => p.id === partnerKeyOf(r))?.name;
   const partnerOptions = !data ? [] : [{ value: OWN, label: "Ecomdy customers" }, ...data.partners.map((p) => ({ value: p.id, label: p.name }))]
     .filter((o) => allRows.some((r) => partnerKeyOf(r) === o.value));
   const partner = partnerOptions.some((o) => o.value === partnerParam) ? partnerParam : "";
   const productId = shownProducts.some((p) => p.id === productParam) ? productParam : "";
-  const statuses = combined ? [...statusOrder, "blocked" as const] : statusOrder;
+  const statuses = combined ? [...statusOrder(), "blocked" as const] : statusOrder();
   const status = statuses.some((st) => st === statusParam) ? statusParam : "";
   // Invited (not joined yet) and removed teammates can't own requests, so they aren't owner choices.
   const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
@@ -251,15 +252,15 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
     <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
       <header className={`${s.header} ${s.filtersBelow}`}>
         <div className={`${s.titleBlock} enter-title`}>
-          <h1>{combined ? "All requests" : "Ecomdy Inbox"}</h1>
+          <h1>{combined ? "All requests" : isPartner() ? "Inbox" : "Ecomdy Inbox"}</h1>
           <p className={s.subtitle}>
             {data && `${openCount} open ${openCount === 1 ? "request" : "requests"} · `}{todayLabel()}
           </p>
         </div>
         {data && (
           <div className={`${s.filters} enter-filters`}>
-            <Dropdown chip label="Partner" value={partner} onChange={(v) => setParam("partner", v)}
-              options={[{ value: "", label: "All partners" }, ...partnerOptions]} />
+            {!isPartner() && <Dropdown chip label="Partner" value={partner} onChange={(v) => setParam("partner", v)}
+              options={[{ value: "", label: "All partners" }, ...partnerOptions]} />}
             <Dropdown chip label="Product" value={productId} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...shownProducts.map((p) => ({ value: p.id, label: p.name }))]} />
             <Dropdown chip label="Status" value={status} onChange={(v) => setParam("status", v)}
@@ -323,7 +324,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
             onRowMenu={(c, at) => ra.rowMenu(c, at, { open: () => open(c.id) })}
             empty={emptyNode}
             titleDot={combined ? undefined : (r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
-            metaAfter={(r) => <>{combined && <ListTag c={r.conversation} />}<UrgencyPill urgency={r.urgency} dot /></>}
+            metaAfter={(r) => <><EscalationTag c={r.conversation} />{combined && <ListTag c={r.conversation} />}<UrgencyPill urgency={r.urgency} dot /></>}
           />
           </div>
         )}
@@ -421,6 +422,8 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, hr
   row: InboxRow; c: Conversation; ra: RequestActions; bulk: Bulk; previewed: boolean; onPreview: () => void; onGo: () => void;
   now: Date; backSearch: string; href: string; combined: boolean; partnerName?: string; onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
 }) {
+  // Escalated to Ecomdy: the label and the partner's note get a line of their own.
+  const withNote = !isPartner() && isEscalated(c);
   return (
     <tr className={["admin-table-row", s.row, row.status === "solved" && s.solvedRow].filter(Boolean).join(" ")} onClick={onOpen}
       data-on={previewed || bulk.has(c.id) ? "" : undefined} {...rowProps(c, ra, { open: onGo, preview: onPreview })}>
@@ -428,7 +431,8 @@ function Row({ row, c, ra, bulk, previewed, onPreview, onGo, now, backSearch, hr
       {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
       <td className={s.urgencyCell}><UrgencyPick c={c} row={row} ra={ra} /></td>
       {/* Short title (falls back to the customer's first message), cut to one line. */}
-      <RequestCell to={href} from={backSearch} title={row.title} meta={<span className={s.metaLine}>#{row.id}{partnerName && ` · ${partnerName}`}{combined && <ListTag c={c} />}</span>}
+      <RequestCell to={href} from={backSearch} title={row.title} meta={<span className={s.metaLine}><span className={s.metaText}>#{row.id}{partnerName && ` · ${partnerName}`}</span>{!withNote && <EscalationTag c={c} />}{combined && <ListTag c={c} />}</span>}
+        note={withNote ? <><EscalationTag c={c} /> {escalationNote(c)}</> : undefined}
         dot={combined ? undefined : <KnowledgeDot yes={hasAnswer(row.id)} focusable />} />
       {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
       <DueCell row={row} now={now} />

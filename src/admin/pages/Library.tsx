@@ -10,13 +10,13 @@ import { Dropdown } from "../components/Dropdown";
 import { Modal } from "../components/Modal";
 import { NotUsedTag } from "../components/NotUsedTag";
 import { SavedReplyModal } from "../components/SavedReplyModal";
-import { BASE_PATH, me } from "../lib/me";
+import { BASE_PATH, isPartner, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import { setUnsaved } from "../lib/settings";
 import {
   TECHNICAL_LABEL, categoryOf, isFromCommonIssues, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
-  matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, withExtraAnswers, withSampleAnswer, withSampleQuestion,
+  matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, ownAnswers, withSampleAnswer, withSampleQuestion,
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
@@ -81,13 +81,15 @@ async function load(): Promise<State> {
       api.listPartners(),
       api.listConversations(me),
     ]);
-    // Ecomdy's own products (no partner runs them), plus any product an answer here is about.
+    // This team's own products (Ecomdy's: the ones no partner runs), plus any product an answer here is about.
     const partnerProducts = new Set(partners.flatMap((p) => p.productIds));
-    const answered = new Set(answers.map((b) => b.productId));
-    const myProducts = products.filter((p) => isShownProduct(p) && (!partnerProducts.has(p.id) || answered.has(p.id)));
+    const myPartnerId = me.side === "partner" ? me.partnerId : null;
+    const own = (id: ID) => (myPartnerId ? partners.find((p) => p.id === myPartnerId)?.productIds.includes(id) : !partnerProducts.has(id));
+    const answered = new Set(ownAnswers(me, answers).map((b) => b.productId));
+    const myProducts = products.filter((p) => isShownProduct(p) && (own(p.id) || answered.has(p.id)));
     return {
       kind: "ready",
-      data: { answers: withExtraAnswers(answers).map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts, conversations },
+      data: { answers: ownAnswers(me, answers).map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts, conversations },
     };
   } catch (e) {
     return { kind: "error", message: errorText(e) };
@@ -142,9 +144,10 @@ export function Library() {
   useToast(notice, (n) => ({ kind: n.kind, content: n.text, action: n.undo ? { label: "Undo", onClick: n.undo } : undefined }));
 
   const tabParam = params.get("tab");
-  const tab: LibraryTabId = isLibraryTab(tabParam) ? tabParam : "chatbot"; // the Type dropdown
+  const types = libraryTabs.filter((t) => t.id !== "technical" || !isPartner()); // technical answers are Ecomdy's
+  const tab: LibraryTabId = isLibraryTab(tabParam) && types.some((t) => t.id === tabParam) ? tabParam : "chatbot"; // the Type dropdown
   const viewParam = params.get("view");
-  const view: View = viewParam === "rules" || viewParam === "settings" ? viewParam : "answers";
+  const view: View = !isPartner() && (viewParam === "rules" || viewParam === "settings") ? viewParam : "answers";
   const catParam = params.get("cat");
   const cat: CategoryTab = isCategoryTab(catParam) ? catParam : "all"; // the category tabs
   // Sliding underline under the page tab (Answers | Urgency rules).
@@ -310,8 +313,9 @@ export function Library() {
         ) : null}
       </header>
 
-      {/* Answers | Urgency rules 🔒 | Chatbot settings: plain underline tabs (the lock: customers never see the rules). */}
-      <div ref={tabsRef} className={`${s.tabs} motion-tabs enter-tabs`} role="tablist" aria-label="Chatbot knowledge">
+      {/* Answers | Urgency rules 🔒 | Chatbot settings: plain underline tabs (the lock: customers never see the rules).
+          Partners only have Answers (the rules and settings are Ecomdy's), so no tabs. */}
+      {!isPartner() && <div ref={tabsRef} className={`${s.tabs} motion-tabs enter-tabs`} role="tablist" aria-label="Chatbot knowledge">
         {VIEWS.map((v, i) => (
           <button key={v} type="button" role="tab" id={`library-view-${v}`} aria-selected={view === v} aria-controls="library-panel"
             tabIndex={view === v ? 0 : -1} className={s.tab}
@@ -328,7 +332,7 @@ export function Library() {
               : "Chatbot settings"}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* One filter row: category chips (with counts) on the left; search, product and type on the right. Not on Chatbot settings. */}
       {view !== "settings" && <div className={`${s.filters} enter-tabs`}>
@@ -358,7 +362,7 @@ export function Library() {
           {/* Type: what kind of item the table lists. After the product filter. */}
           {view === "answers" && (
             <Dropdown chip label="Type" value={tab} onChange={(v) => setParam("tab", v === "chatbot" ? null : v)}
-              options={libraryTabs.map((t) => ({ value: t.id, label: t.label }))} />
+              options={types.map((t) => ({ value: t.id, label: t.label }))} />
           )}
         </div>
       </div>}
@@ -682,7 +686,8 @@ function RowSwitch({ label, describedBy, checked, saving, onChange }: {
 
 /** Under the subtitle (both page tabs): the chatbot this month (lib/requestInfo, via lib/library). */
 function BotStats() {
-  const bot = chatbotStats;
+  const bot = chatbotStats(me);
+  if (!bot) return null;
   return (
     <p className={s.stats}>
       <span><b><span className={s.botStar} aria-hidden="true">★</span> {bot.avgRating === null ? "–" : bot.avgRating.toFixed(1)}</b> chatbot rating</span>

@@ -64,6 +64,7 @@
 
 /* Composer (+ an appeal's decision bar right above it): directly under the chat card, in normal flow. It never
    covers a message: the messages scroll inside the chat card instead (.chatScroll). */
+.readOnly { margin: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-text-secondary-white); }
 .composer {
   display: grid;
   gap: var(--space-2);

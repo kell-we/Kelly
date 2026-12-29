@@ -6,7 +6,7 @@ import { RecentActivity } from "../components/RecentActivity";
 import { StatCards, StatCardsLoading } from "../components/StatCards";
 import { OwnerName } from "../components/OwnerName";
 import { UrgencyPill } from "../components/UrgencyPill";
-import { BASE_PATH, me } from "../lib/me";
+import { BASE_PATH, isPartner, me } from "../lib/me";
 import { clearPrefetchedOverview, loadOverview, peekPrefetchedOverview, type OverviewData } from "../lib/overview";
 import { useEntrance } from "../lib/motion";
 import { useSession } from "../lib/session";
@@ -162,7 +162,7 @@ function YourRating({ welcome }: { welcome: BannerWelcome }) {
   const timer = useRef<number | undefined>(undefined);
   const descId = useId();
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const mine = getPersonStats(me.agentId);
+  const mine = getPersonStats(me.side === "partner" ? me.partnerId : "ecomdy", me.agentId);
   const shownRating = useCountUp(mine?.avgRating ?? 0, welcome);
   if (!mine || mine.avgRating === null) return null;
   const change = ratingChange(mine);
@@ -252,7 +252,7 @@ function BannerPattern() {
  * Urgency first (the Inbox's dot + word), then most late first in each level (lib/overview byAttention). No time column: urgency comes from rules,
  * not time. Header: "Needs attention · 3 urgent · 4 normal" (real counts of every open request "See all" opens).
  * The product sits under the title ("#c-7 · Ads account"), so the row fits the card next to the urgency column.
- * The Partner column says where a request comes from (a partner, or an Ecomdy customer).
+ * The Partner column says where a request comes from (a partner, or an Ecomdy customer). Not for partners: all theirs are their own.
  */
 function NeedsAttention({ data }: { data: OverviewData }) {
   const now = new Date();
@@ -278,7 +278,7 @@ function NeedsAttention({ data }: { data: OverviewData }) {
             <tr>
               <th scope="col">Urgency</th>
               <th scope="col">Request · product</th>
-              <th scope="col">Partner</th>
+              {!isPartner() && <th scope="col">Partner</th>}
               <th scope="col">Owner</th>
               <th scope="col">Reply due (working time)</th>
             </tr>
@@ -294,7 +294,7 @@ function NeedsAttention({ data }: { data: OverviewData }) {
                       <span className={s.attId} data-cut>#{row.id} · {row.productName}</span>
                     </span>
                   </td>
-                  <td className={s.attMuted}>{partnerName}</td>
+                  {!isPartner() && <td className={s.attMuted}>{partnerName}</td>}
                   {/* Every request has an owner from the start (auto-assign); a tag only when it was reassigned. */}
                   <td><OwnerName row={row} /></td>
                   {/* Same text and colours as the Inbox's Reply due: red bold "Late by …", grey "Due in …" / "Paused". */}

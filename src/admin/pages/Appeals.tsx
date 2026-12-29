@@ -6,8 +6,8 @@ import type { AccountBlock, Agent, Appeal, Conversation, ID, Partner, Product } 
 import { CountBadge } from "../components/CountBadge";
 import { Dropdown } from "../components/Dropdown";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
-import { BASE_PATH, me } from "../lib/me";
-import { byReplyDue, isDecided, isAppeal, isShownProduct, toRow, type InboxRow } from "../lib/requests";
+import { BASE_PATH, isPartner, me } from "../lib/me";
+import { byReplyDue, isDecided, isAppeal, isShown, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
 import { dayText, dueDateText, fullDateText, todayLabel } from "../lib/time";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
@@ -19,7 +19,8 @@ import s from "./Inbox.module.css";
 import a from "./Appeals.module.css";
 
 /**
- * A7e · Appeals. Every appeal comes here: Ecomdy's own customers and partner customers.
+ * A7e · Appeals. Whoever placed the block decides: Ecomdy sees appeals of its own blocks (its customers and partners'
+ * customers), a partner sees appeals of the blocks it placed.
  * Tabs: To decide (late first) · Decided (the appeal history, newest decision first).
  * Opening a row goes to the appeal page (/admin/ecomdy/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
  * Filters live in the address (?tab=…&partner=…&product=…), so Back from an appeal keeps them.
@@ -54,7 +55,7 @@ interface AppealRow extends InboxRow {
   partnerLabel: string;
   /** Partner id, or OWN for Ecomdy's own customers (the Partner filter). */
   partnerKey: string;
-  /** Who placed the block: the Ecomdy staff member, or "Ecomdy team" when the block doesn't name one. */
+  /** Who placed the block: the Ecomdy staff member, or the team when the block doesn't name one. */
   blockedBy: string;
   /** 1 = first appeal on this block, 2 = second… */
   appealNumber: number;
@@ -82,7 +83,7 @@ export function Appeals() {
         api.listPartners(),
         api.listProducts(),
       ]);
-      const conversations = all.filter(isAppeal);
+      const conversations = all.filter((c) => isAppeal(c) && isShown(c));
       const ids = conversations.flatMap((c) => (c.appealId ? [c.appealId] : []));
       const [appealList, blockList] = await Promise.all([
         Promise.all(ids.map((id) => api.getAppeal(id))),
@@ -150,7 +151,7 @@ export function Appeals() {
           block,
           partnerLabel: c.partnerId === null ? "Ecomdy customer" : partner?.name ?? "Partner",
           partnerKey: c.partnerId ?? OWN,
-          blockedBy: data.team.find((x) => x.id === block?.blockedByAgentId)?.firstName ?? "Ecomdy team",
+          blockedBy: data.team.find((x) => x.id === block?.blockedByAgentId)?.firstName ?? (block?.blockedBy === "partner" ? partner?.name ?? "Partner" : "Ecomdy team"),
           appealNumber: earlier + 1,
         };
       })
@@ -217,8 +218,8 @@ export function Appeals() {
         </div>
         {data && (
           <div className={`${s.filters} enter-filters`}>
-            <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
-              options={[{ value: "", label: "All partners" }, ...partnerOptions]} />
+            {!isPartner() && <Dropdown chip label="Partner" value={partnerParam} onChange={(v) => setParam("partner", v)}
+              options={[{ value: "", label: "All partners" }, ...partnerOptions]} />}
             <Dropdown chip label="Product" value={productParam} onChange={(v) => setParam("product", v)}
               options={[{ value: "", label: "All products" }, ...productOptions]} />
           </div>
@@ -288,7 +289,7 @@ export function Appeals() {
         )}
 
         <p className="admin-table-note">
-          <LockIcon /> Every appeal comes here, whoever placed the block.
+          <LockIcon /> Only appeals of blocks your team placed. Whoever placed the block decides.
         </p>
       </section>
 
@@ -311,7 +312,7 @@ function Head({ tab }: { tab: TabId }) {
         <th scope="col">Customer email</th>
         <th scope="col">Block reason</th>
         <th scope="col">Blocked by</th>
-        <th scope="col">Partner</th>
+        {!isPartner() && <th scope="col">Partner</th>}
         <th scope="col">Product</th>
         <th scope="col" className="admin-table-chevron"><span className="sr-only">Actions</span></th>
       </tr>
@@ -330,7 +331,7 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, backSearch, team, onOpe
   row: AppealRow; tab: TabId; backSearch: string; team: Agent[];
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
-  const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Ecomdy team" : null;
+  const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Your team" : null;
   return (
     <tr className={`admin-table-row ${s.row}`} onClick={onOpen}
       data-on={previewed ? "" : undefined} {...rowProps(row.conversation, ra, { open: onGo, preview: onPreview })}>
@@ -351,7 +352,7 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, backSearch, team, onOpe
       <EmailCell email={row.email} verified={row.emailVerified} />
       <td><span className={a.reason} data-cut>{row.block?.reason ?? "—"}</span></td>
       <td data-cut>{row.blockedBy}</td>
-      <td data-cut>{row.partnerLabel}</td>
+      {!isPartner() && <td data-cut>{row.partnerLabel}</td>}
       <td data-cut>{row.productName}</td>
       <RowActions c={row.conversation} ra={ra} onOpen={onGo} onPreview={onPreview} />
     </tr>
@@ -368,7 +369,7 @@ function LoadingTable() {
         <tbody aria-hidden="true">
           {Array.from({ length: 3 }, (_, i) => (
             <tr key={i}>
-              {Array.from({ length: 9 }, (_, j) => (
+              {Array.from({ length: isPartner() ? 8 : 9 }, (_, j) => (
                 <td key={j}><span className={s.bar} /></td>
               ))}
             </tr>
