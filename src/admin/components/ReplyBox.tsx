@@ -34,7 +34,7 @@ interface ReplyBoxProps {
   onReplyAndSolve?: (text: string, saved: () => Promise<void>) => Promise<void>;
   /** Text to put back in the box (an undone reply). A new `n` = put it back again. */
   draft?: { text: string; n: number } | null;
-  /** Small grey line left of the buttons, e.g. "Customer sees: Support team (your name stays hidden)". */
+  /** Small grey line left of the buttons, e.g. "The customer sees your reply, not your name.". */
   footerNote?: string;
 }
 

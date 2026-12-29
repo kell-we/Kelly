@@ -11,7 +11,7 @@
  *   when the app loads, so every time matches the request it points to.
  *
  * Privacy (decided once, when the event happens, from the request at that moment):
- * - A partner sees only its own requests' events, never an appeal Ecomdy decides, and never Ecomdy's internal
+ * - A partner sees only its own requests' events, never an appeal of a block Ecomdy placed, and never Ecomdy's internal
  *   work (assign, notes). Ecomdy's replies, solves and send-backs show as "Ecomdy".
  * - Ecomdy sees only its own requests (incl. appeals of blocks it placed) and partner requests escalated to it
  *   (from the moment they were escalated, plus the send-back itself). Nothing from before the escalation.
@@ -99,7 +99,7 @@ export function addActivity(event: NewActivity): () => void {
 }
 
 /** Ecomdy staff do these to a partner's escalated request in front of the partner (chat + status). Everything else stays internal. */
-const PARTNER_SEES_FROM_ECOMDY: ActivityType[] = ["replied", "solved", "sent_back"];
+const PARTNER_SEES_FROM_ECOMDY: ActivityType[] = ["replied", "solved", "sent_back", "unblocked", "kept_blocked"];
 
 /** Who may see an event on this request, done by this side, right now (the request as it is after the action). */
 export function audienceFor(type: ActivityType, actorSide: "partner" | "ecomdy" | "bot", c: Conversation): NewActivity["visibleTo"] {
@@ -107,7 +107,7 @@ export function audienceFor(type: ActivityType, actorSide: "partner" | "ecomdy" 
   const ecomdyAppeal = isAppeal(c) && c.handledBy === "ecomdy";
   const withEcomdy = isEscalated(c) || type === "escalated" || type === "auto_escalated" || type === "sent_back";
   return {
-    partner: partnerRequest && !ecomdyAppeal && (actorSide !== "ecomdy" || PARTNER_SEES_FROM_ECOMDY.includes(type)),
+    partner: partnerRequest && !(ecomdyAppeal && !isEscalated(c)) && (actorSide !== "ecomdy" || PARTNER_SEES_FROM_ECOMDY.includes(type)),
     ecomdy: !partnerRequest || ecomdyAppeal || withEcomdy,
   };
 }

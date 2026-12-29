@@ -40,7 +40,7 @@ import s from "./RequestDetail.module.css";
  * A3 · Request detail. Where staff solve the request without leaving the page.
  * Top bar (title, status, number, actions) · chat + reply box · right panel (next action, customer).
  * Every status change goes through lib/store, so the Inbox and the sidebar count show the same thing.
- * Owner: every request has one from the start (auto-assign, lib/owners). Only the Team leader sees Reassign.
+ * Owner: every request has one from the start (auto-assign, lib/owners). Only the team leader (Ecomdy's, or the partner company's) sees Reassign.
  *
  * Appeals (/admin/ecomdy/appeals/:id) use the same page, with the Appeal card and Unblock / Keep block.
  * A partner's customer: the page shows the partner's name, and the reply reaches them under the partner's brand (white label).
@@ -268,9 +268,10 @@ function RequestDetail({ id }: { id: ID }) {
   const row = toRow(c, { team, products, appeals: appeal ? new Map([[appeal.id, appeal]]) : undefined });
   const status = requestStatus(c);
   const mine = canAct(me, c); // this team is handling it
+  const movedAppeal = !mine && Boolean(appeal); // a partner's appeal that went to Ecomdy: read only
   const solved = status === "solved";
   const decided = isDecided(appeal);
-  // White-label hint for a partner's customer: above Unblock / Keep block and above the reply box.
+  // Hint on a partner customer's request: above Unblock / Keep block and above the reply box.
   const customerSeesHint = partnerCustomer && mine && !solved && !decided;
   // An appeal is decided only once.
   const canDecide = mine && Boolean(appeal) && !decided;
@@ -349,7 +350,7 @@ function RequestDetail({ id }: { id: ID }) {
               <section className={`${s.decisionBar} ${s.decisionInCard}`} aria-labelledby="decide-title">
                 <div className={s.decisionText}>
                   <h2 id="decide-title" className={s.decisionTitle}>Decide this appeal</h2>
-                  {customerSeesHint && <p className={s.customerSeesTop}>{customerSees()}</p>}
+                  {customerSeesHint && <p className={s.customerSeesTop}>{CUSTOMER_SEES}</p>}
                 </div>
                 <div className={s.actions}>
                   {/* Not a decision: asks the customer, sets Waiting for customer and pauses the decide-by clock. */}
@@ -425,13 +426,13 @@ function RequestDetail({ id }: { id: ID }) {
 
           {/* Right under the chat card, in normal flow (not sticky). An appeal's decide row is in the Appeal card, under the proof. */}
           <div ref={composerRef} className={s.composer}>
-            <ReplyBox
+            {movedAppeal ? <p className={s.muted}>{decided ? "Ecomdy decided this appeal." : "Ecomdy handles this appeal."} You can only read it.</p> : <ReplyBox
               canReply={mine && !solved && !decided}
               sendVariant={canDecide ? "secondary" : "primary"}
               noReplyReason={noReplyReason}
               savedReplies={saved}
               showAsk={!c.appealId}
-              footerNote={customerSeesHint && !canDecide ? customerSees() : undefined}
+              footerNote={customerSeesHint && !canDecide ? CUSTOMER_SEES : undefined}
               sendLabel="Send reply"
               replyHint={`Sends to ${to}${canSolve ? ". Send reply keeps the request open." : ""}`}
               draft={draft}
@@ -439,7 +440,7 @@ function RequestDetail({ id }: { id: ID }) {
               onReplyAndSolve={canSolve ? async (text, saved) => { await sendReply(c, text, true, to, saved); setBotOffer(true); } : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
               onNote={async (text) => { await requests.addNote(c.id, text, c); setNotice({ kind: "ok", text: "Internal note added." }); }}
-            />
+            />}
           </div>
         </div>
 
@@ -565,10 +566,7 @@ function RequestDetail({ id }: { id: ID }) {
 
 // ---------- Pieces ----------
 
-/**
- * White label: a partner's customer never sees Ecomdy's name or the staff member's.
- */
-const customerSees = () => `Customer sees: Support team (your name ${isPartner() ? "stays" : "and Ecomdy stay"} hidden)`;
+const CUSTOMER_SEES = "The customer sees your reply, not your name.";
 
 /**
  * Unblock, with an optional note for the customer (sent with "Your account is unblocked." to the customer's chat,

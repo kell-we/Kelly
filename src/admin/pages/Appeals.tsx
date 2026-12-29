@@ -9,7 +9,7 @@ import { EscalationTag } from "../components/Escalation";
 import { LateReminder } from "../components/LateReminder";
 import { EmailCell, LockIcon, RequestCell } from "../components/ListCells";
 import { BASE_PATH, isPartner, me } from "../lib/me";
-import { byReplyDue, isDecided, isAppeal, isShown, isShownProduct, toRow, type InboxRow } from "../lib/requests";
+import { ECOMDY_TEAM, byReplyDue, isDecided, isAppeal, isShown, isShownProduct, toRow, type InboxRow } from "../lib/requests";
 import { useRequestsVersion, withLocal } from "../lib/store";
 import { dayText, dueDateText, fullDateText, todayLabel } from "../lib/time";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
@@ -24,6 +24,7 @@ import a from "./Appeals.module.css";
  * A7e · Appeals. Whoever placed the block decides: Ecomdy sees appeals of its own blocks (its customers and partners'
  * customers), a partner sees appeals of the blocks it placed.
  * A partner with no active account can't decide: its appeals come to Ecomdy, with the label "No active partner account".
+ * It stays there, and the partner can only read it ("Handled by Ecomdy").
  * Tabs: To decide (late first) · Decided (the appeal history, newest decision first).
  * Opening a row goes to the appeal page (/admin/ecomdy/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
  * Filters live in the address (?tab=…&partner=…&product=…), so Back from an appeal keeps them.
@@ -40,9 +41,11 @@ interface Loaded {
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Loaded };
 
-type TabId = "to_decide" | "decided";
+type TabId = "to_decide" | "ecomdy" | "decided";
 const tabs: { id: TabId; label: string; empty: string }[] = [
   { id: "to_decide", label: "To decide", empty: "No appeals waiting. When a customer appeals a block, it shows up here." },
+  // Partners only, and only when there are some: theirs that moved to Ecomdy (read only).
+  { id: "ecomdy", label: "With Ecomdy", empty: "No appeals with Ecomdy." },
   { id: "decided", label: "Decided", empty: "No decided appeals yet. Once you Unblock or Keep block, the appeal moves here." },
 ];
 const isTabId = (v: string | null): v is TabId => tabs.some((t) => t.id === v);
@@ -133,7 +136,7 @@ export function Appeals() {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = tabs[(index + step + tabs.length) % tabs.length];
+    const next = shownTabs[(index + step + shownTabs.length) % shownTabs.length];
     setParam("tab", next.id === "to_decide" ? "" : next.id);
     tabRefs.current[next.id]?.focus();
   }
@@ -160,7 +163,9 @@ export function Appeals() {
       })
     : [];
 
-  const tab: TabId = isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "to_decide";
+  const tabOf = (r: AppealRow): TabId => (isDecided(r.appeal) ? "decided" : isPartner() && r.escalated ? "ecomdy" : "to_decide");
+  const shownTabs = tabs.filter((t) => t.id !== "ecomdy" || allRows.some((r) => tabOf(r) === "ecomdy"));
+  const tab: TabId = shownTabs.some((t) => t.id === params.get("tab")) && isTabId(params.get("tab")) ? (params.get("tab") as TabId) : "to_decide";
   // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
   const tabsRef = useTabIndicator(tab, state, params.toString());
   const currentTab = tabs.find((t) => t.id === tab)!;
@@ -186,17 +191,18 @@ export function Appeals() {
   const filtersOn = Boolean(partnerParam || productParam);
 
   const filtered = allRows.filter((r) => (!partnerParam || r.partnerKey === partnerParam) && (!productParam || r.productId === productParam));
-  const decided = (r: AppealRow) => isDecided(r.appeal);
   const counts: Record<TabId, number> = {
-    to_decide: filtered.filter((r) => !decided(r)).length,
-    decided: filtered.filter(decided).length,
+    to_decide: filtered.filter((r) => tabOf(r) === "to_decide").length,
+    ecomdy: filtered.filter((r) => tabOf(r) === "ecomdy").length,
+    decided: filtered.filter((r) => tabOf(r) === "decided").length,
   };
-  const rows = tab === "to_decide"
-    ? filtered.filter((r) => !decided(r)).sort(byReplyDue)
-    : filtered.filter(decided).sort((x, y) => (y.appeal?.decidedAt ?? "").localeCompare(x.appeal?.decidedAt ?? ""));
+  const inThisTab = filtered.filter((r) => tabOf(r) === tab);
+  const rows = tab !== "decided"
+    ? inThisTab.sort(byReplyDue)
+    : inThisTab.sort((x, y) => (y.appeal?.decidedAt ?? "").localeCompare(x.appeal?.decidedAt ?? ""));
   const backSearch = params.toString() ? `?${params}` : "";
   // Header line: every appeal still to decide (not affected by filters), like the sidebar count.
-  const allToDecide = allRows.filter((r) => !decided(r)).length;
+  const allToDecide = allRows.filter((r) => tabOf(r) === "to_decide").length;
 
   function openRow(ev: MouseEvent<HTMLTableRowElement>, id: ID) {
     if (!inControl(ev)) open(id);
@@ -232,7 +238,7 @@ export function Appeals() {
       <LateReminder rows={allRows} appeals />
 
       <div ref={tabsRef} className={`${s.tabs} motion-tabs enter-tabs`} role="tablist" aria-label="Appeals">
-        {tabs.map((t, i) => (
+        {shownTabs.map((t, i) => (
           <button
             key={t.id}
             ref={(el) => { tabRefs.current[t.id] = el; }}
@@ -275,7 +281,7 @@ export function Appeals() {
             <div className="admin-table-scroll">
             <table className={`admin-table ${s.table} ${a.table}`}>
               <caption className="sr-only">
-                {tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
+                {tab === "ecomdy" ? "Appeals with Ecomdy. Sorted by decide-by date, late first." : tab === "to_decide" ? "Appeals to decide. Sorted by decide-by date, late first." : "Decided appeals. Newest decision first."}
               </caption>
               <Head tab={tab} />
               <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
@@ -287,7 +293,7 @@ export function Appeals() {
             </table>
             </div>
             <footer className={`admin-table-footer ${s.footer}`}>
-              <span>{tab === "to_decide" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
+              <span>{tab !== "decided" ? "Sorted by decide-by date · Late first" : "Newest decision first"}</span>
               <span aria-live="polite">Showing {rows.length} of {allRows.length}</span>
             </footer>
           </div>
@@ -314,7 +320,7 @@ function Head({ tab }: { tab: TabId }) {
       <tr>
         <th scope="col">Urgency</th>
         <th scope="col">Request</th>
-        <th scope="col">{tab === "to_decide" ? <>Decide by <span className="admin-table-unit">(working time)</span></> : "Decision"}</th>
+        <th scope="col">{tab !== "decided" ? <>Decide by <span className="admin-table-unit">(working time)</span></> : "Decision"}</th>
         <th scope="col">Customer email</th>
         <th scope="col">Block reason</th>
         <th scope="col">Blocked by</th>
@@ -337,7 +343,7 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, backSearch, team, onOpe
   row: AppealRow; tab: TabId; backSearch: string; team: Agent[];
   onOpen: (ev: MouseEvent<HTMLTableRowElement>) => void;
 }) {
-  const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? "Your team" : null;
+  const decider = row.appeal?.decidedBy ? team.find((x) => x.id === row.appeal!.decidedBy)?.firstName ?? (isPartner() && row.escalated ? ECOMDY_TEAM : "Your team") : null;
   return (
     <tr className={`admin-table-row ${s.row}`} onClick={onOpen}
       data-on={previewed ? "" : undefined} {...rowProps(row.conversation, ra, { open: onGo, preview: onPreview })}>
@@ -346,7 +352,7 @@ function Row({ row, ra, previewed, onPreview, onGo, tab, backSearch, team, onOpe
       <RequestCell to={`${BASE_PATH}/appeals/${row.id}`} from={backSearch} title={row.title}
         meta={`#${row.id} · ${ordinal(row.appealNumber)} appeal`}
         note={row.escalated ? <EscalationTag c={row.conversation} /> : undefined} />
-      {tab === "to_decide" ? (
+      {tab !== "decided" ? (
         <DueCell {...decideBy(row)} />
       ) : (
         <td>

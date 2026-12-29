@@ -125,11 +125,11 @@ export function accountNote(appeal: Appeal | null | undefined): string | null {
 /**
  * May the signed-in person see it at all? On top of the api's own check:
  * - a request only exists once the chatbot couldn't help;
- * - a partner never sees an appeal Ecomdy decides: of a block Ecomdy placed, or moved to Ecomdy because the partner
- *   had nobody active.
+ * - a partner never sees an appeal of a block Ecomdy placed. One of its own that moved to Ecomdy (the partner had
+ *   nobody active) stays with Ecomdy: the partner can read it, and nothing else.
  */
 export const isShown = (c: Conversation) =>
-  c.status !== "bot_answering" && !(me.side === "partner" && c.appealId !== null && c.handledBy === "ecomdy");
+  c.status !== "bot_answering" && !(me.side === "partner" && c.appealId !== null && c.handledBy === "ecomdy" && !isEscalated(c));
 export const isAppeal = (c: Conversation) => c.appealId !== null;
 /** In the Inbox (rows, tab counts, the sidebar count). */
 export const inInbox = (c: Conversation) => isShown(c) && !isAppeal(c);
@@ -296,6 +296,7 @@ export function nextAction(viewer: Viewer, c: Conversation, team: Agent[], appea
   if (appeal?.status === "kept_blocked") return `Done. The block stays, and the customer has the reason in ${hasEmail(c) ? "the chat + email" : "the chat"}.`;
   if (appeal?.status === "unblocked") return "Done. The account is unblocked, and the customer has been told.";
   if (c.handledBy !== viewer.side) {
+    if (c.appealId) return "Ecomdy's turn: they decide this appeal. You can read it here.";
     return status === "solved" ? "Done. Ecomdy solved it. If the customer says it isn't solved, it goes back to Ecomdy."
       : "Ecomdy's turn: they reply in the customer's chat. You can read it and add internal notes.";
   }
