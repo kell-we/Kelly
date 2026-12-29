@@ -329,6 +329,13 @@ export const api = {
       db.agents.push(a);
       return a;
     }),
+  /** Accounts (Ecomdy admins): a new partner company. It has no products yet. */
+  createPartner: (input: { name: string }) =>
+    respond<Partner>(() => {
+      const p: Partner = { id: newId("pt"), name: input.name, productIds: [] };
+      db.partners.push(p);
+      return p;
+    }),
   updateAgent: (id: ID, patch: Partial<Pick<Agent, "firstName" | "role" | "status" | "lastSignInAt">>) =>
     respond<Agent>(() => Object.assign(mustFind(db.agents, id, "Account"), patch)),
 
