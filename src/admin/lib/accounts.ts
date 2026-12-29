@@ -2,10 +2,14 @@
  * Accounts: who can sign in to the admin (Ecomdy staff and partners), their role, and who the Team leader is.
  *
  * Every rule is checked here, in the action, on the person as they are right now. Hiding a button is only a courtesy.
- * - Only an active Ecomdy Admin can use any of this. Nobody can turn off, remove or change the role of themselves.
+ * - An active Ecomdy Admin manages every account. A partner's team leader manages their own company's only: create,
+ *   resend an invite, turn off, turn on and remove. Everything else (names, roles, team leaders, companies) is the Admin's.
+ * - Nobody can turn off, remove or change the role of themselves.
  * - Two types of account: Ecomdy staff, and Partner (one company, no role). The type and company never change.
- * - Two roles, for Ecomdy staff only: Admin and Agent. Team leader is an extra job one active person has (lib/owners).
- * - The Team leader can't be turned off or removed: choose a new one first.
+ * - Two roles, for Ecomdy staff only: Admin and Agent. Team leader is an extra job: one person at Ecomdy, and one in each
+ *   partner company (lib/owners). Only an Ecomdy Admin chooses them. A new company starts with its first team leader.
+ * - Ecomdy's Team leader can't be turned off or removed: choose a new one first. A partner's can (by an Ecomdy Admin):
+ *   the company then has none until the Admin picks a new one, and the Accounts page says so.
  * - There is always at least one active Admin. Two accounts never share an email.
  * - Someone who is turned off or removed owns no open requests: they're auto-assigned to the others in the same
  *   company. A partner with nobody active left: they're escalated to Ecomdy (lib/store).
@@ -13,20 +17,22 @@
  * In memory only, like the fake api: reloading the page resets it. No real emails are sent.
  */
 import { api } from "./adminApi";
-import type { Agent, Conversation, ID } from "@shared/types";
+import type { Agent, Conversation, ID, Partner } from "@shared/types";
 import { logEvent } from "./chatEvents";
 import { me } from "./me";
-import { autoAssign, hasActivePartner, isWork, leaderId, ownerOf, setLeader, setStaff, syncOwners } from "./owners";
+import { autoAssign, hasActivePartner, isTeamLeader, isWork, leaderId, ownerOf, setLeader, setStaff, syncOwners } from "./owners";
+import { ECOMDY_TEAM } from "./requests";
 import { renameSession } from "./session";
 import { isActiveMember, isRemoved, markRemoved } from "./settings";
 import { autoEscalateAndAssign, changed, everyRequest } from "./store";
 
 export type Role = "admin" | "agent";
-export type NewAccount = { firstName: string; email: string } & ({ type: "ecomdy"; role: Role } | { type: "partner"; partnerId: ID });
+export type NewAccount = { firstName: string; email: string } & ({ type: "ecomdy"; role: Role } | { type: "partner"; partnerId: ID } | { type: "partner"; /** A new company: this person is its first team leader. */ newCompany: string });
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 /** Longest name the forms and actions take. */
 export const NAME_MAX = 40;
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // ---------- Account history ----------
 
@@ -37,33 +43,72 @@ export interface AccountEvent {
   text: string;
 }
 
+interface StoredEvent {
+  id: number;
+  at: string;
+  /** First name at that moment. A partner sees "Ecomdy" for Ecomdy staff. */
+  by: string;
+  byEcomdy: boolean;
+  what: string;
+  /** Whose account it was about: a partner's id, or null for Ecomdy's. A partner only sees its own. */
+  partnerId: ID | null;
+}
+
 const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();
 let nextId = 1;
 /** Newest first. Starts with a few made-up steps that match the sample accounts. */
-let history: AccountEvent[] = [
-  { id: nextId++, at: daysAgo(6), text: "Linh created an account for Lan (Brightway Ads)" },
-  { id: nextId++, at: daysAgo(21), text: "Linh created an account for Vy (Nova Growth)" },
-  { id: nextId++, at: daysAgo(22), text: "Linh created an account for Tuan (Nova Growth)" },
+let history: StoredEvent[] = [
+  { id: nextId++, at: daysAgo(6), by: "Linh", byEcomdy: true, what: "created an account for Lan (Brightway Ads)", partnerId: "pt-bright" },
+  { id: nextId++, at: daysAgo(21), by: "Linh", byEcomdy: true, what: "created an account for Vy (Nova Growth)", partnerId: "pt-nova" },
+  { id: nextId++, at: daysAgo(22), by: "Linh", byEcomdy: true, what: "created an account for Tuan (Nova Growth)", partnerId: "pt-nova" },
 ];
 
-/** What happened to the accounts, newest first. */
-export const accountHistory = (): readonly AccountEvent[] => history;
+/** What happened to the accounts the signed-in person manages, newest first. */
+export async function accountHistory(): Promise<AccountEvent[]> {
+  const { company } = await asManager();
+  return history
+    .filter((e) => company === null || e.partnerId === company)
+    .map((e) => ({ id: e.id, at: e.at, text: `${company !== null && e.byEcomdy ? ECOMDY_TEAM : e.by} ${e.what}` }));
+}
 
-function record(by: Agent, what: string) {
-  history = [{ id: nextId++, at: new Date().toISOString(), text: `${by.firstName} ${what}` }, ...history];
+function record(by: Agent, what: string, partnerId: ID | null) {
+  history = [{ id: nextId++, at: new Date().toISOString(), by: by.firstName, byEcomdy: by.team === "ecomdy", what, partnerId }, ...history];
 }
 
 // ---------- Checks ----------
 
-/** Everyone with an account, both types (removed people are gone, turned-off ones are still here), and the signed-in Admin. Throws for anyone else. */
-async function asAdmin(): Promise<{ all: Agent[]; admin: Agent }> {
-  const all = (await api.listAgents()).filter((a) => !isRemoved(a.id));
-  const admin = all.find((a) => a.id === me.agentId);
-  if (me.side !== "ecomdy" || admin?.team !== "ecomdy" || admin.role !== "admin" || !isActiveMember(admin)) throw new Error("Only an Admin can manage accounts.");
-  return { all, admin };
+interface Manager {
+  /** The accounts they manage: everyone, or only their own company's. Turned-off people are in it, removed ones aren't. */
+  all: Agent[];
+  /** Every account, to check that an email is free. */
+  everyone: Agent[];
+  by: Agent;
+  /** null = an Ecomdy Admin. A partner's id = that company's team leader. */
+  company: ID | null;
 }
 
-export const listAccounts = async (): Promise<Agent[]> => (await asAdmin()).all;
+/** The signed-in person, if they manage accounts. Throws for anyone else. */
+async function asManager(): Promise<Manager> {
+  const everyone = (await api.listAgents()).filter((a) => !isRemoved(a.id));
+  const by = everyone.find((a) => a.id === me.agentId);
+  if (by && isActiveMember(by)) {
+    if (me.side === "ecomdy" && by.team === "ecomdy" && by.role === "admin") return { all: everyone, everyone, by, company: null };
+    if (me.side === "partner" && by.partnerId === me.partnerId && isTeamLeader(me)) {
+      return { all: everyone.filter((a) => a.partnerId === by.partnerId), everyone, by, company: by.partnerId };
+    }
+  }
+  throw new Error("Only an Admin can manage accounts.");
+}
+
+/** What a partner's team leader can't do, even in their own company. */
+async function asAdmin(): Promise<{ all: Agent[]; admin: Agent }> {
+  const { all, by, company } = await asManager();
+  if (company !== null) throw new Error("Only an Ecomdy Admin can do this.");
+  return { all, admin: by };
+}
+
+/** The accounts the signed-in person manages. */
+export const listAccounts = async (): Promise<Agent[]> => (await asManager()).all;
 
 function find(all: Agent[], id: ID): Agent {
   const a = all.find((x) => x.id === id);
@@ -88,14 +133,19 @@ function checkAdminLeft(all: Agent[], without: ID) {
 /** Why this person can't be turned off or removed, or null. `note`: next to the menu item. `text`: the full sentence. */
 export function whyNotLeave(a: Agent): { note: string; text: string } | null {
   if (a.id === me.agentId) return { note: "This is you", text: "You can't turn off or remove your own account." };
-  if (a.id === leaderId()) return { note: "Team leader", text: `${a.firstName} is the Team leader. Choose a new one first.` };
+  if (a.team === "ecomdy" && a.id === leaderId()) return { note: "Team leader", text: `${a.firstName} is the Team leader. Choose a new one first.` };
   return null;
 }
 
 function checkCanLeave(all: Agent[], a: Agent) {
   const why = whyNotLeave(a);
   if (why) throw new Error(why.text);
-  checkAdminLeft(all, a.id);
+  if (a.team === "ecomdy") checkAdminLeft(all, a.id);
+}
+
+/** A partner's team leader just left: the job is free until an Ecomdy Admin picks someone. */
+function freeLeader(a: Agent) {
+  if (a.partnerId && leaderId(a.partnerId) === a.id) setLeader(a.partnerId, "");
 }
 
 /** Auto-assign must know the new list of people at once. */
@@ -109,7 +159,7 @@ async function openRequestsOf(id: ID): Promise<Conversation[]> {
 
 /** How many open requests this person owns, and how many of them are appeals. */
 export async function countOpenRequests(id: ID): Promise<{ all: number; appeals: number }> {
-  await asAdmin();
+  find((await asManager()).all, id);
   const open = await openRequestsOf(id);
   return { all: open.length, appeals: open.filter((c) => c.appealId).length };
 }
@@ -149,50 +199,75 @@ export const isLastOfPartner = (all: Agent[], a: Agent) =>
 // ---------- Actions ----------
 
 export const accounts = {
-  /** The new person shows as Invited until their first sign-in. A partner has a company and no role; Ecomdy staff the other way round. */
+  /**
+   * The new person shows as Invited until their first sign-in. A partner has a company and no role; Ecomdy staff the
+   * other way round. An Ecomdy Admin can start a new company: this person is its first team leader.
+   */
   async create(input: NewAccount): Promise<Agent> {
-    const { all, admin } = await asAdmin();
+    const { everyone, by, company: own } = await asManager();
+    if (own !== null && !(input.type === "partner" && "partnerId" in input && input.partnerId === own)) {
+      throw new Error("You can only create accounts for your own company.");
+    }
     const firstName = checkName(input.firstName);
     const email = input.email.trim().toLowerCase();
     if (!isEmail(email)) throw new Error("Enter a full email, like name@company.com.");
-    if (all.some((a) => a.email?.toLowerCase() === email)) throw new Error("This email already has an account.");
-    const company = input.type === "partner" ? (await api.listPartners()).find((p) => p.id === input.partnerId) : null;
-    if (company === undefined) throw new Error("Choose the partner's company.");
-    if (input.type === "ecomdy" && input.role !== "admin" && input.role !== "agent") throw new Error("Choose a role.");
-    const a = await api.createAgent(input.type === "partner"
-      ? { firstName, email, partnerId: input.partnerId }
-      : { firstName, email, partnerId: null, role: input.role });
-    record(admin, `created an account for ${a.firstName}${company ? ` (${company.name})` : ""}`);
+    if (everyone.some((a) => a.email?.toLowerCase() === email)) throw new Error("This email already has an account.");
+    if (input.type === "ecomdy") {
+      if (input.role !== "admin" && input.role !== "agent") throw new Error("Choose a role.");
+      const a = await api.createAgent({ firstName, email, partnerId: null, role: input.role });
+      record(by, `created an account for ${firstName}`, null);
+      changed();
+      return a;
+    }
+    const partners = await api.listPartners();
+    let company: Partner | undefined;
+    const isNew = "newCompany" in input;
+    if (isNew) {
+      const name = input.newCompany.trim();
+      if (!name) throw new Error("Enter the company's name.");
+      if (name.length > NAME_MAX) throw new Error(`Use ${NAME_MAX} characters or fewer for the company.`);
+      if (sameText(name, ECOMDY_TEAM) || partners.some((p) => sameText(p.name, name))) throw new Error("This company already exists. Choose it from the list.");
+      company = await api.createPartner({ name });
+      record(by, `added the partner company ${name}`, company.id);
+    } else company = partners.find((p) => p.id === input.partnerId);
+    if (!company) throw new Error("Choose the partner's company.");
+    const a = await api.createAgent({ firstName, email, partnerId: company.id });
+    record(by, `created an account for ${firstName} (${company.name})`, company.id);
+    if (isNew) {
+      setLeader(company.id, a.id);
+      record(by, `made ${firstName} the team leader of ${company.name}`, company.id);
+    }
     changed();
     return a;
   },
 
-  /** Name, and for Ecomdy staff the role and the Team leader job, in one save. Type and company never change. Everything is checked before anything changes. */
+  /** Ecomdy Admins only. Name, the team leader job, and for Ecomdy staff the role, in one save. Type and company never change. Everything is checked before anything changes. */
   async edit(id: ID, next: { firstName: string; role?: Role; leader?: boolean }): Promise<Agent> {
     const { all, admin } = await asAdmin();
     const a = find(all, id);
     const firstName = checkName(next.firstName);
-    if (a.team === "partner" && (next.role || next.leader)) throw new Error("A partner can't be an Admin, an Agent or the Team leader.");
+    if (a.team === "partner" && next.role) throw new Error("A partner has no role.");
+    const company = a.partnerId ? (await api.listPartners()).find((p) => p.id === a.partnerId)?.name ?? "their company" : null;
     const role = next.role ?? a.role;
     const newRole = role !== a.role;
-    const newLeader = next.leader === true && leaderId() !== id;
+    const newLeader = next.leader === true && leaderId(a.partnerId) !== id;
     if (newRole && id === me.agentId) throw new Error("You can't change your own role. Ask another Admin.");
     if (newRole && role === "agent") checkAdminLeft(all, id);
     if (newLeader && !isActiveMember(a)) {
       throw new Error(a.status === "off" ? "Turn on this account first." : "They need to sign in once first.");
     }
-    if (next.leader === false && leaderId() === id) throw new Error("Choose a new Team leader first.");
+    if (next.leader === false && leaderId(a.partnerId) === id) throw new Error("Choose a new team leader first.");
 
     const updated = await api.updateAgent(id, a.team === "partner" ? { firstName } : { firstName, role });
     if (firstName !== a.firstName) {
-      record(admin, `changed ${id === me.agentId ? "their own name" : `${a.firstName}'s name`} to ${firstName}`);
+      record(admin, `changed ${id === me.agentId ? "their own name" : `${a.firstName}'s name`} to ${firstName}`, a.partnerId);
       if (id === me.agentId) renameSession(firstName);
     }
     const by = id === me.agentId ? updated : admin;
-    if (newRole) record(by, `made ${firstName} an ${role === "admin" ? "Admin" : "Agent"}`);
+    if (newRole) record(by, `made ${firstName} an ${role === "admin" ? "Admin" : "Agent"}`, null);
     if (newLeader) {
-      setLeader(id);
-      record(by, `made ${id === me.agentId ? "themselves" : firstName} the Team leader`);
+      setLeader(a.partnerId, id);
+      record(by, `made ${id === me.agentId ? "themselves" : firstName} the ${company ? `team leader of ${company}` : "Team leader"}`, a.partnerId);
     }
     await refreshStaff();
     changed();
@@ -201,49 +276,51 @@ export const accounts = {
 
   /** Only for people who haven't signed in yet. Prototype: nothing is really sent. */
   async resendInvite(id: ID): Promise<Agent> {
-    const { all, admin } = await asAdmin();
+    const { all, by } = await asManager();
     const a = find(all, id);
     if (a.status !== "invited") throw new Error(`${a.firstName} has already signed in.`);
-    record(admin, `sent ${a.firstName}'s invite again`);
+    record(by, `sent ${a.firstName}'s invite again`, a.partnerId);
     changed();
     return a;
   },
 
   /** They can't sign in and get no new requests. Returns where their open requests went. */
   async turnOff(id: ID): Promise<HandOver> {
-    const { all, admin } = await asAdmin();
+    const { all, by } = await asManager();
     const a = find(all, id);
     if (a.status === "off") throw new Error("This account is already off.");
     if (a.status === "invited") throw new Error(`${a.firstName} hasn't signed in yet. Remove the account instead.`);
     checkCanLeave(all, a);
     const open = await openRequestsOf(id);
     await api.updateAgent(id, { status: "off" });
+    freeLeader(a);
     const went = await handOver(open, a);
-    record(admin, `turned off ${a.firstName}'s account`);
+    record(by, `turned off ${a.firstName}'s account`, a.partnerId);
     changed();
     return went;
   },
 
   async turnOn(id: ID): Promise<Agent> {
-    const { all, admin } = await asAdmin();
+    const { all, by } = await asManager();
     const a = find(all, id);
     if (a.status !== "off") throw new Error("This account is already on.");
     const updated = await api.updateAgent(id, { status: "active" });
     await refreshStaff();
-    record(admin, `turned on ${a.firstName}'s account`);
+    record(by, `turned on ${a.firstName}'s account`, a.partnerId);
     changed();
     return updated;
   },
 
   /** Gone for good. Their old messages keep their name. Returns where their open requests went. */
   async remove(id: ID): Promise<HandOver> {
-    const { all, admin } = await asAdmin();
+    const { all, by } = await asManager();
     const a = find(all, id);
     checkCanLeave(all, a);
     const open = await openRequestsOf(id);
     markRemoved(id);
+    freeLeader(a);
     const went = await handOver(open, a);
-    record(admin, `removed ${a.firstName}`);
+    record(by, `removed ${a.firstName}`, a.partnerId);
     changed();
     return went;
   },

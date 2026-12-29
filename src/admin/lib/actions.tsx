@@ -4,8 +4,8 @@
  *
  * Rules (unchanged):
  * - Solved requests and decided appeals: nothing to do.
- * - Owner: given automatically (lib/owners). Reassign is for exceptions (a wrong match, someone on leave): Team leader only,
- *   with a reason.
+ * - Owner: given automatically (lib/owners). Reassign is for exceptions (a wrong match, someone on leave): Team leader only
+ *   (Ecomdy's, or the partner company's), within their own team, with a reason.
  * - Urgency: anyone. It changes at once, with Undo.
  * - Escalate: a partner, on its own open requests. Send back: Ecomdy, on requests a partner escalated. Both need a note.
  *   Never on appeals: whoever placed the block decides (lib/store moves them to Ecomdy when the partner has nobody active).

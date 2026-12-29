@@ -15,6 +15,7 @@ import { BASE_PATH, INBOX_PATH, me, OVERVIEW_PATH, SIGN_IN_PATH } from "../lib/m
 import { pageName, usePageTitle } from "../lib/title";
 import { isAway, setAway } from "../lib/presence";
 import { hasUnsaved, isActiveMember, setUnsaved, unsavedPage } from "../lib/settings";
+import { leaderId } from "../lib/owners";
 import { isShown, requestPath, toRow, type InboxRow } from "../lib/requests";
 import { addRecent } from "../lib/search";
 import { isRead, markRead, notificationsFor } from "../lib/notifications";
@@ -41,6 +42,8 @@ export interface NavItem {
   adminsOnly?: boolean;
   /** Hidden from partners. */
   ecomdyOnly?: boolean;
+  /** Except a partner's team leader, who does get it (Accounts). */
+  partnerLeaders?: boolean;
   /** Its section in the sidebar. None: on its own at the top (Overview). */
   group?: "Work" | "Improve" | "Team";
   /** Stays at the bottom of the sidebar (Settings). */
@@ -151,13 +154,13 @@ export function Shell({ session, nav }: ShellProps) {
     const late = mine.filter(({ row }) => row.overdue).length;
     return { n: mine.length, text: `${mine.length} ${item.count.words}${late ? ` · ${late} late` : ""}` };
   };
-  const roleOf = (role: Session["role"] | undefined) => (session.company ? "Partner" : role === "admin" ? "Admin" : "Agent");
-  const roleWord = roleOf(session.role);
+  const roleOf = (id: ID, role: Session["role"] | undefined) => (session.company ? (leaderId(session.partnerId) === id ? "Partner team leader" : "Partner") : role === "admin" ? "Admin" : "Agent");
+  const roleWord = roleOf(session.agentId, session.role);
   const notices = notificationsFor(me, conversations.map(withLocal), team);
   const self = team.find((a) => a.id === session.agentId);
   const switchable = team
     .filter((a) => a.id !== session.agentId && isActiveMember(a))
-    .map((a) => ({ id: a.id, firstName: a.firstName, roleLabel: roleOf(a.role), away: isAway(a.id) }));
+    .map((a) => ({ id: a.id, firstName: a.firstName, roleLabel: roleOf(a.id, a.role), away: isAway(a.id) }));
 
   // Ctrl+K searches the same live rows as the tables.
   const searchable = countData === "failed" ? "failed" : counted && all.filter(({ c }) => isShown(c))

@@ -251,12 +251,15 @@ function mustAct(c: Conversation) {
 
 export const requests = {
   /**
-   * Team leader only: give a request Ecomdy handles to someone else at Ecomdy, with a short reason.
+   * Team leader only (Ecomdy's, or the partner company's): give a request their team handles to someone else on it,
+   * with a short reason. A request that is with Ecomdy can't be reassigned by a partner.
    * Request detail then shows "Reassigned by Linh: reason", and the new owner gets a notification.
    */
   async reassign(c: Conversation, agentId: ID, reason: string): Promise<Undoable> {
     if (!isTeamLeader(me)) throw new NotAllowedError("Only the team leader can reassign requests.");
-    mustAct(await api.getConversationForAdmin(me, c.id));
+    const now = await api.getConversationForAdmin(me, c.id);
+    mustAct(now);
+    if (!isOpen(withLocal(now))) throw new NotAllowedError("This request is already solved.");
     if (!reason.trim()) throw new NotAllowedError("Add a short reason.");
     const people = await api.listTeam(me);
     const who = people.find((a) => a.id === agentId);

@@ -10,7 +10,7 @@ import s from "./LibraryForm.module.css";
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
 
 /**
- * Reassign (Team leader only). For exceptions: a wrong match, someone on leave. Pick a teammate and say why (required).
+ * Reassign (team leader only: Ecomdy's, or the partner company's). For exceptions: a wrong match, someone on leave. Pick a teammate and say why (required).
  * Each person shows how many open requests they have, so the leader can see who's least busy.
  * Away people can't be picked (no new requests go to them).
  */

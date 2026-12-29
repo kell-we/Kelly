@@ -28,7 +28,7 @@ export type AnsweredBy = "chatbot" | "team";
 /** 1–5 stars, or null if the customer didn't rate. */
 export type Stars = 1 | 2 | 3 | 4 | 5 | null;
 
-/** "auto" = the auto-assign rule picked the owner. "team leader" = the Team leader reassigned it (between Ecomdy staff only). */
+/** "auto" = the auto-assign rule picked the owner. "team leader" = the Team leader reassigned it (within one team). */
 export type AssignedBy = "auto" | "team leader";
 
 /** A team leader's reassignment: shown as "Reassigned by Linh: reason" on Request detail. */
@@ -342,8 +342,8 @@ export const requestInfo: Record<ID, RequestInfo> = {
   },
 };
 
-/** The Team leader when the prototype opens. An Admin can choose another one (lib/accounts); lib/owners knows who it is now. */
-export const firstTeamLeader: ID = "a-linh";
+/** The team leaders when the prototype opens, by partner id ("ecomdy" = Ecomdy's own). An Ecomdy Admin can choose others (lib/accounts); lib/owners knows who it is now. */
+export const firstTeamLeaders: Record<string, ID> = { ecomdy: "a-linh", "pt-bright": "a-hoa", "pt-nova": "a-tuan" };
 
 /** The extra fields for one request, or null if it has none (e.g. a new request made in the app). */
 export const getRequestInfo = (id: ID): RequestInfo | null => requestInfo[id] ?? null;

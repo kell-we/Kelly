@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "@shared/components";
-import type { Agent, ID, Partner } from "@shared/types";
+import type { Agent, Partner } from "@shared/types";
 import { CreateAccountModal, EditAccountModal, LeaveModal, type Leaving } from "../components/AccountModals";
 import { CountBadge } from "../components/CountBadge";
 import { Cut } from "../components/Cut";
@@ -8,25 +8,30 @@ import { icons } from "../components/icons";
 import { Menu, type MenuAt, type MenuItem } from "../components/Menu";
 import { underRight } from "../components/RequestActions";
 import { useToast } from "../components/Toasts";
-import { accountHistory, accounts, countOpenRequests, isLastOfPartner, listAccounts, whyNotLeave } from "../lib/accounts";
+import { accountHistory, type AccountEvent, accounts, countOpenRequests, isLastOfPartner, listAccounts, whyNotLeave } from "../lib/accounts";
 import { api } from "../lib/adminApi";
-import { me } from "../lib/me";
+import { isPartner, me } from "../lib/me";
 import { useEntrance, useTabIndicator } from "../lib/motion";
 import { leaderId } from "../lib/owners";
 import { useSession } from "../lib/session";
+import { isActiveMember } from "../lib/settings";
 import { useRequestsVersion } from "../lib/store";
 import { dayText, dueDateText, fullDateText } from "../lib/time";
 import list from "./Inbox.module.css";
 import s from "./Settings.module.css";
 
-/** What each can do: Partner, Agent, Team leader (extra job), Admin. */
-const CAN: [string, boolean, boolean, boolean, boolean][] = [
-  ["Reply and solve requests", true, true, true, true],
-  ["Escalate to Ecomdy", true, false, false, false],
-  ["Reassign a request (with a reason)", false, false, true, false],
-  ["Create, edit, turn off and remove accounts", false, false, false, true],
-  ["Choose the Team leader", false, false, false, true],
-  ["Change settings", false, false, false, true],
+/** What each can do. "own" = only in their own company. */
+type Can = boolean | "own";
+const WHO = ["Partner", "Partner team leader", "Agent", "Team leader", "Admin"];
+const CAN: [string, Can, Can, Can, Can, Can][] = [
+  ["Reply and solve requests", "own", "own", true, true, true],
+  ["Escalate to Ecomdy", "own", "own", false, false, false],
+  ["Reassign a request (with a reason)", false, "own", false, true, false],
+  ["Create, turn off and remove accounts", false, "own", false, false, true],
+  ["Edit names and roles", false, false, false, false, true],
+  ["Choose team leaders", false, false, false, false, true],
+  ["Add a partner company", false, false, false, false, true],
+  ["Change settings", false, false, false, false, true],
 ];
 
 type TabId = "all" | "ecomdy" | "partner";
@@ -48,12 +53,13 @@ const STATUS = {
 const HISTORY_SHORT = 5;
 
 /**
- * Accounts (Ecomdy Admins only): who can sign in (Ecomdy staff and partners), their role or company, and who the Team leader is.
+ * Accounts: who can sign in. An Ecomdy Admin sees everyone, their role or company, and who the team leaders are. A partner's
+ * team leader gets the same page for their own company only: no types, roles or companies, and no Edit.
  * The rules live in lib/accounts: this page only shows what it can and says why something can't be done.
  */
 export function Accounts() {
   const session = useSession();
-  if (session?.role !== "admin") {
+  if (!session?.partnerId && session?.role !== "admin") {
     return (
       <main className={s.page}>
         <h1>Accounts</h1>
@@ -65,10 +71,12 @@ export function Accounts() {
 }
 
 function AccountsPage() {
+  const session = useSession();
   const [people, setPeople] = useState<Agent[] | null>(null);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [tab, setTab] = useState<TabId>("all");
   const tabsRef = useTabIndicator(tab, people);
+  const [events, setEvents] = useState<AccountEvent[]>([]);
   const [failed, setFailed] = useState(false);
   const entrance = useEntrance(people !== null || failed);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -77,12 +85,13 @@ function AccountsPage() {
   const [editing, setEditing] = useState<Agent | null>(null);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const [menu, setMenu] = useState<{ agent: Agent; at: MenuAt } | null>(null);
+  const [leaderMenu, setLeaderMenu] = useState<{ partner: Partner; at: MenuAt } | null>(null);
   const [tries, setTries] = useState(0);
 
   const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
-    Promise.all([listAccounts(), api.listPartners()]).then(([t, p]) => { if (live) { setPartners(p); setPeople(t); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
+    Promise.all([listAccounts(), api.listPartners(), accountHistory()]).then(([t, p, h]) => { if (live) { setPartners(p); setEvents(h); setPeople(t); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [version, tries]);
 
@@ -97,7 +106,8 @@ function AccountsPage() {
     const isInvite = agent.status === "invited";
     const none = { all: 0, appeals: 0 };
     const lastAt = isLastOfPartner(people ?? [], agent) ? companyOf(agent) : null;
-    setLeaving({ kind, agent, lastAt, open: isInvite ? none : null });
+    const leads = agent.partnerId && leaderId(agent.partnerId) === agent.id ? companyOf(agent) : null;
+    setLeaving({ kind, agent, lastAt, leads, open: isInvite ? none : null });
     if (isInvite) return;
     const open = await countOpenRequests(agent.id).catch(() => none);
     setLeaving((l) => (l?.agent.id === agent.id && l.kind === kind ? { ...l, open } : l));
@@ -105,13 +115,14 @@ function AccountsPage() {
 
   async function confirmLeave() {
     if (!leaving) return;
-    const { kind, agent } = leaving;
+    const { kind, agent, leads } = leaving;
     const { moved, escalated: { requests, appeals } } = await (kind === "off" ? accounts.turnOff(agent.id) : accounts.remove(agent.id));
     setLeaving(null);
     const note = [
       moved ? ` ${plural(moved, "request was", "requests were")} auto-assigned to others.` : "",
       requests ? ` ${plural(requests, "request", "requests")} went to Ecomdy.` : "",
       appeals ? ` ${plural(appeals, "appeal", "appeals")} went to Ecomdy.` : "",
+      leads ? ` ${leads} needs a new team leader.` : "",
     ].join("");
     say(kind === "off" ? `${agent.firstName}'s account is off.${note}` : `${agent.firstName}'s account is removed.${note}`);
   }
@@ -134,15 +145,23 @@ function AccountsPage() {
   const companyOf = (a: Agent) => partners.find((p) => p.id === a.partnerId)?.name ?? "Partner";
   const inTab = (t: TabId) => team.filter((a) => t === "all" || a.team === t);
   const shown = inTab(tab);
-  const leader: ID = leaderId();
-  const leaderName = team.find((a) => a.id === leader)?.firstName ?? "the current one";
+  /** A partner's team leader: their own company. null = an Ecomdy Admin. */
+  const own = isPartner() ? partners.find((p) => p.id === session?.partnerId) ?? null : null;
+  const isLeader = (a: Agent) => leaderId(a.partnerId) === a.id;
+  const leaderOf = (a: Agent) => team.find((x) => x.id === leaderId(a.partnerId))?.firstName ?? null;
+  /** Companies whose team leader was turned off or removed. */
+  const noLeader = isPartner() ? [] : partners.filter((p) => !leaderId(p.id));
+
+  function pickLeader(p: Partner, button: HTMLElement) {
+    setLeaderMenu({ partner: p, at: underRight(button) });
+  }
 
   return (
     <main className={s.page} {...entrance.attrs}>
       <header className={s.header}>
         <div className="enter-title">
           <h1>Accounts</h1>
-          <p className={s.lead}>Only people on this list can sign in.</p>
+          <p className={s.lead}>{isPartner() ? `Your team${own ? ` at ${own.name}` : ""}. Only people on this list can sign in.` : "Only people on this list can sign in."}</p>
         </div>
         <Button onClick={() => { setNotice(null); setCreating(true); }}>Create account</Button>
       </header>
@@ -157,21 +176,36 @@ function AccountsPage() {
 
       {people && (
         <>
+          {noLeader.map((p) => {
+            const canLead = team.some((a) => a.partnerId === p.id && isActiveMember(a));
+            return (
+              <section key={p.id} className={s.card} role="note" aria-label={`${p.name} has no team leader`}>
+                <div className={s.cardHead}>
+                  <div>
+                    <p className={s.strong}>{p.name} has no team leader</p>
+                    <p className={s.cardNote}>{canLead ? "Nobody there can reassign requests or manage accounts until you pick one." : "Nobody there is active. Turn on an account, or create one and have them sign in first."}</p>
+                  </div>
+                  {canLead && <Button variant="secondary" className={s.small} aria-haspopup="menu" onClick={(e) => pickLeader(p, e.currentTarget)}>Pick team leader</Button>}
+                </div>
+              </section>
+            );
+          })}
           <section className={`${s.card} enter`} style={enterAt(120)} aria-labelledby="team-title">
             <h2 id="team-title" className="sr-only">People</h2>
-            <div ref={tabsRef} className={`${list.tabs} motion-tabs`} role="tablist" aria-label="Type of account">
+            {!isPartner() && <div ref={tabsRef} className={`${list.tabs} motion-tabs`} role="tablist" aria-label="Type of account">
               {TABS.map((t) => (
                 <button key={t.id} type="button" role="tab" className={list.tab} aria-selected={tab === t.id} aria-controls="people-panel" onClick={() => setTab(t.id)}>
                   {t.label}<CountBadge n={inTab(t.id).length} className={list.count} />
                 </button>
               ))}
-            </div>
-            <div id="people-panel" role="tabpanel" aria-label="People" className="admin-table-card">
+            </div>}
+            <div id="people-panel" role={isPartner() ? undefined : "tabpanel"} aria-label="People" className="admin-table-card">
               <table className={`admin-table ${s.table}`}>
                 <caption className="sr-only">Accounts</caption>
-                <colgroup><col style={{ width: "19%" }} /><col style={{ width: "24%" }} /><col style={{ width: "15%" }} /><col style={{ width: "8%" }} /><col style={{ width: "10%" }} /><col style={{ width: "11%" }} /><col style={{ width: "13%" }} /></colgroup>
+                {isPartner() ? <colgroup><col style={{ width: "28%" }} /><col style={{ width: "34%" }} /><col style={{ width: "13%" }} /><col style={{ width: "14%" }} /><col style={{ width: "11%" }} /></colgroup>
+                : <colgroup><col style={{ width: "19%" }} /><col style={{ width: "24%" }} /><col style={{ width: "15%" }} /><col style={{ width: "8%" }} /><col style={{ width: "10%" }} /><col style={{ width: "11%" }} /><col style={{ width: "13%" }} /></colgroup>}
                 <thead>
-                  <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Type</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr>
+                  <tr><th scope="col">Name</th><th scope="col">Email</th>{!isPartner() && <><th scope="col">Type</th><th scope="col">Role</th></>}<th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr>
                 </thead>
                 <tbody>
                   {shown.map((a) => {
@@ -179,15 +213,15 @@ function AccountsPage() {
                     const menuOpen = menu?.agent.id === a.id;
                     return (
                       <tr key={a.id}>
-                        <td className={s.strong}>{a.firstName}{a.id === me.agentId && <span className={s.muted}> (you)</span>}{a.id === leader && <> <span className={s.tagLeader}>Team leader</span></>}</td>
+                        <td className={s.strong}>{a.firstName}{a.id === me.agentId && <span className={s.muted}> (you)</span>}{isLeader(a) && <> <span className={s.tagLeader}>Team leader</span></>}</td>
                         <td><Cut className={s.email} tab>{a.email ?? "—"}</Cut></td>
-                        <td>{a.team === "partner" ? <>Partner<span className={`${s.muted} ${s.company}`}>{companyOf(a)}</span></> : "Ecomdy staff"}</td>
-                        <td>{a.team === "partner" ? <span className={s.muted}>—</span> : a.role === "admin" ? "Admin" : "Agent"}</td>
+                        {!isPartner() && <><td>{a.team === "partner" ? <>Partner<span className={`${s.muted} ${s.company}`}>{companyOf(a)}</span></> : "Ecomdy staff"}</td>
+                        <td>{a.team === "partner" ? <span className={s.muted}>—</span> : a.role === "admin" ? "Admin" : "Agent"}</td></>}
                         <td><span className={status.tag}>{status.label}</span></td>
                         <td>{a.lastSignInAt ? <time dateTime={a.lastSignInAt} title={fullDateText(a.lastSignInAt)}>{dayText(a.lastSignInAt)}</time> : <span className={s.muted}>Never</span>}</td>
                         <td className={s.actionCell}>
                           <span className={s.rowActions}>
-                            <Button variant="secondary" className={s.small} onClick={() => setEditing(a)} aria-label={`Edit ${a.firstName}`}>Edit</Button>
+                            {!isPartner() && <Button variant="secondary" className={s.small} onClick={() => setEditing(a)} aria-label={`Edit ${a.firstName}`}>Edit</Button>}
                             <button type="button" className={s.more} aria-label={`More actions for ${a.firstName}`} aria-haspopup="menu" aria-expanded={menuOpen}
                               onClick={(e) => setMenu(menuOpen ? null : { agent: a, at: underRight(e.currentTarget) })}>{icons.more}</button>
                           </span>
@@ -200,17 +234,21 @@ function AccountsPage() {
             </div>
           </section>
 
-          <History />
+          <History events={events} />
           <WhoCanDoWhat />
 
           {menu && <Menu at={menu.at} label={menu.agent.firstName} items={menuItems(menu.agent)} onClose={() => setMenu(null)} />}
-          <CreateAccountModal open={creating} partners={partners} onClose={() => setCreating(false)}
+          {leaderMenu && <Menu at={leaderMenu.at} label={`Team leader of ${leaderMenu.partner.name}`} onClose={() => setLeaderMenu(null)}
+            items={team.filter((a) => a.partnerId === leaderMenu.partner.id && isActiveMember(a)).map((a) => ({
+              id: a.id, label: a.firstName, onPick: () => run(async () => { await accounts.edit(a.id, { firstName: a.firstName, leader: true }); return `${a.firstName} is the team leader of ${leaderMenu.partner.name} now.`; }),
+            }))} />}
+          <CreateAccountModal open={creating} partners={partners} own={own} onClose={() => setCreating(false)}
             onCreate={async (v) => {
               const a = await accounts.create(v);
               setCreating(false);
               say(`Account created for ${a.firstName}. They show as Invited until they sign in.`);
             }} />
-          <EditAccountModal agent={editing} company={editing?.team === "partner" ? companyOf(editing) : null} isMe={editing?.id === me.agentId} isLeader={editing?.id === leader} leaderName={leaderName}
+          <EditAccountModal agent={editing} company={editing?.team === "partner" ? companyOf(editing) : null} isMe={editing?.id === me.agentId} isLeader={editing !== null && isLeader(editing)} leaderName={editing && leaderOf(editing)}
             onClose={() => setEditing(null)}
             onSave={async (v) => {
               const a = await accounts.edit(editing!.id, v);
@@ -225,9 +263,8 @@ function AccountsPage() {
 }
 
 /** Who did what and when, newest first. */
-function History() {
+function History({ events }: { events: AccountEvent[] }) {
   const [all, setAll] = useState(false);
-  const events = accountHistory();
   return (
     <section className={`${s.card} enter`} style={enterAt(140)} aria-labelledby="history-title">
       <div className={s.cardHead}>
@@ -248,23 +285,27 @@ function History() {
 /** Closed until someone asks for it. */
 function WhoCanDoWhat() {
   const [open, setOpen] = useState(false);
+  // A partner's team leader only sees the partner columns, and the rows someone there can do.
+  const cols = isPartner() ? [0, 1] : WHO.map((_, i) => i);
+  const rows = CAN.filter(([, ...who]) => cols.some((i) => who[i]));
+  const width = `${74 / cols.length}%`;
   return (
     <section className={`${s.card} enter`} style={enterAt(160)} aria-labelledby="who-title">
       <div className={s.cardHead}>
         <div>
           <h2 id="who-title">Who can do what</h2>
-          <p className={s.cardNote}>Team leader is an extra job, not a role. One Ecomdy person has it at a time. Partners only work on their own company's requests.</p>
+          <p className={s.cardNote}>{isPartner() ? "One person is the team leader. Only Ecomdy can change who it is." : "Team leader is an extra job, not a role. Ecomdy has one, and so does each partner company. Partners only work in their own company."}</p>
         </div>
         <Button variant="secondary" className={s.small} aria-expanded={open} aria-controls="who-table" aria-label={`${open ? "Hide" : "Show"} who can do what`} onClick={() => setOpen((v) => !v)}>{open ? "Hide" : "Show"}</Button>
       </div>
       <div id="who-table" className="admin-table-card" hidden={!open}>
         <table className={`admin-table ${s.table} ${s.canTable}`}>
           <caption className="sr-only">What each role can do</caption>
-          <colgroup><col style={{ width: "40%" }} /><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /></colgroup>
-          <thead><tr><th scope="col">Action</th><th scope="col">Partner</th><th scope="col">Agent</th><th scope="col">Team leader</th><th scope="col">Admin</th></tr></thead>
+          <colgroup><col style={{ width: "26%" }} />{cols.map((i) => <col key={i} style={{ width }} />)}</colgroup>
+          <thead><tr><th scope="col">Action</th>{cols.map((i) => <th key={i} scope="col">{WHO[i]}</th>)}</tr></thead>
           <tbody>
-            {CAN.map(([what, ...who]) => (
-              <tr key={what}><td className={s.strong}>{what}</td>{who.map((ok, i) => <td key={i}>{ok ? <span className={s.yes}>✓ Yes</span> : <span className={s.muted}>No</span>}</td>)}</tr>
+            {rows.map(([what, ...who]) => (
+              <tr key={what}><td className={s.strong}>{what}</td>{cols.map((i) => <td key={i}>{who[i] ? <span className={s.yes}>✓ {who[i] === "own" ? "Own company" : "Yes"}</span> : <span className={s.muted}>No</span>}</td>)}</tr>
             ))}
           </tbody>
         </table>

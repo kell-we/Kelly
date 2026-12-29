@@ -144,8 +144,9 @@ export function SignIn() {
             <p>Prototype. Try one of these:</p>
             <p><strong>linh@ecomdy.example</strong> (Ecomdy Admin, Team leader)</p>
             <p><strong>minh@ecomdy.example</strong> (Ecomdy Agent)</p>
-            <p><strong>hoa.nguyen@brightway.example</strong> (Partner, Brightway Ads)</p>
-            <p><strong>tuan.bui@novagrowth.example</strong> (Partner, Nova Growth)</p>
+            <p><strong>hoa.nguyen@brightway.example</strong> (Partner team leader, Brightway Ads)</p>
+            <p><strong>tuan.bui@novagrowth.example</strong> (Partner team leader, Nova Growth)</p>
+            <p><strong>mai.tran@brightway.example</strong> (Partner, Brightway Ads)</p>
             <p>Code: <strong>{DEMO_CODE}</strong></p>
           </>
         )}

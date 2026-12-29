@@ -8,14 +8,15 @@
  *   removed people get none. If everyone is Away, someone Away gets it.
  * - Teams never mix: a partner's request goes to that partner's people. Ecomdy's own customers and requests
  *   escalated to Ecomdy go to Ecomdy staff. A partner with nobody active: no owner ("") until lib/store escalates it.
- * - Team leader (one Ecomdy person, an Admin chooses who): the only one who can Reassign, with a reason.
+ * - Team leader: Ecomdy has one, and so does each partner company (an Ecomdy Admin chooses who). The only one who can
+ *   Reassign, with a reason, and only what their own team handles, to their own team.
  *
  * Status (src/admin only, src/shared is not changed): Open = has an owner who hasn't started;
  * In progress = someone on the team handling it has replied in the chat. See requestStatus in lib/requests.
  * In memory only, like the fake api: reloading the page resets it.
  */
 import type { Agent, Conversation, ID } from "@shared/types";
-import { firstTeamLeader, requestInfo, type AssignedBy, type Reassign } from "./requestInfo";
+import { firstTeamLeaders, requestInfo, type AssignedBy, type Reassign } from "./requestInfo";
 import { isActiveMember } from "./settings";
 import { isAway } from "./presence";
 import { urgencyOf, urgencyRank } from "./urgencyRules";
@@ -66,7 +67,7 @@ function pick(c: Conversation, except?: ID): ID {
   const team = staff.filter((a) => a.partnerId === teamOf(c) && isActiveMember(a) && a.id !== except);
   const available = team.filter((a) => !isAway(a.id));
   const people = available.length ? available : team;
-  if (!people.length) return teamOf(c) ? "" : leader;
+  if (!people.length) return teamOf(c) ? "" : leaderId();
   return people.reduce((best, p) => (openCount(p.id) < openCount(best.id) ? p : best)).id;
 }
 
@@ -101,13 +102,14 @@ export function autoAssign(c: Conversation, except?: ID): Owner {
   return owner;
 }
 
-// ---------- Team leader ----------
+// ---------- Team leaders ----------
 
-let leader: ID = firstTeamLeader;
-export const leaderId = (): ID => leader;
-/** lib/accounts only: it checks who may choose, and who can be it. */
-export const setLeader = (id: ID) => { leader = id; };
-export const isTeamLeader = (v: Viewer) => v.side === "ecomdy" && leader === v.agentId;
+const leaders = new Map<string, ID>(Object.entries(firstTeamLeaders));
+/** The team leader of a partner company, or of Ecomdy (null). "" = that company has none right now. */
+export const leaderId = (partnerId: ID | null = null): ID => leaders.get(partnerId ?? "ecomdy") ?? "";
+/** lib/accounts only: it checks who may choose, and who can be it. "" = nobody. */
+export const setLeader = (partnerId: ID | null, id: ID) => { leaders.set(partnerId ?? "ecomdy", id); };
+export const isTeamLeader = (v: Viewer) => leaderId(v.side === "partner" ? v.partnerId : null) === v.agentId;
 
 /** Has someone on the team handling it started on it (a reply in the chat)? Open vs In progress. */
 export const hasStarted = (c: Conversation): boolean => c.messages.some((m) => {

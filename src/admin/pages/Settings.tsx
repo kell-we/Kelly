@@ -205,7 +205,7 @@ function SettingsForm() {
             </div>
             <dl className={s.autoList}>
               <div><dt>Rule</dt><dd>Urgent first, to the least busy person. People who are Away get no new requests.</dd></div>
-              <div><dt>Team leader</dt><dd>{leaderName}{leader === me.agentId && <span className={s.muted}> (you)</span>} · the only one who can reassign a request, with a reason. <Link to={`${BASE_PATH}/accounts`}>Change in Accounts</Link></dd></div>
+              <div><dt>Team leader</dt><dd>{leaderName}{leader === me.agentId && <span className={s.muted}> (you)</span>} · the only one at Ecomdy who can reassign a request, with a reason. <Link to={`${BASE_PATH}/accounts`}>Change in Accounts</Link></dd></div>
             </dl>
           </section>
 

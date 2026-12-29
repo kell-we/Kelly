@@ -59,9 +59,12 @@ function RolePick({ value, onChange, disabled }: { value: Role; onChange: (r: Ro
   );
 }
 
-/** A new account: the type first, then the rest. It shows as Invited until the person's first sign-in. */
-export function CreateAccountModal({ open, partners, onClose, onCreate }: {
-  open: boolean; partners: Partner[]; onClose: () => void;
+/** The Company list's last option: a company that isn't there yet. */
+const NEW_COMPANY = "new";
+
+/** A new account: the type first, then the rest. A partner's team leader (`own`) only fills in name and email. It shows as Invited until the person's first sign-in. */
+export function CreateAccountModal({ open, partners, own, onClose, onCreate }: {
+  open: boolean; partners: Partner[]; /** The one company a partner's team leader can add people to. null = an Ecomdy Admin. */ own: Partner | null; onClose: () => void;
   onCreate: (v: NewAccount) => Promise<void>;
 }) {
   const [firstName, setName] = useState("");
@@ -69,17 +72,23 @@ export function CreateAccountModal({ open, partners, onClose, onCreate }: {
   const [role, setRole] = useState<Role>("agent");
   const [type, setType] = useState<Agent["team"]>("ecomdy");
   const [partnerId, setPartnerId] = useState<ID>("");
-  const { busy, error, save, clear } = useSave(() => onCreate(type === "partner" ? { type, firstName, email, partnerId } : { type, firstName, email, role }));
+  const [newCompany, setNewCompany] = useState("");
+  const isNew = partnerId === NEW_COMPANY;
+  const { busy, error, save, clear } = useSave(() => onCreate(
+    own ? { type: "partner", firstName, email, partnerId: own.id }
+      : type === "ecomdy" ? { type, firstName, email, role }
+      : isNew ? { type, firstName, email, newCompany }
+      : { type, firstName, email, partnerId }));
   const typeName = useId();
   const id = useId();
-  useEffect(() => { if (open) { setName(""); setEmail(""); setRole("agent"); setType("ecomdy"); setPartnerId(""); clear(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setName(""); setEmail(""); setRole("agent"); setType("ecomdy"); setPartnerId(""); setNewCompany(""); clear(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Modal open={open} title="Create account" onClose={onClose}
       actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><WorkButton loading={busy} loadingLabel="Creating…" onClick={save}>Create account</WorkButton></>}>
       <div className={s.form}>
         <p className={s.intro}>They sign in with this email and a one-time code. No password needed.</p>
-        <fieldset className={s.choices}>
+        {!own && <fieldset className={s.choices}>
           <legend className="admin-label">Account type</legend>
           <label className={s.choice}>
             <input type="radio" name={typeName} checked={type === "ecomdy"} onChange={() => { setType("ecomdy"); clear(); }} />
@@ -89,33 +98,40 @@ export function CreateAccountModal({ open, partners, onClose, onCreate }: {
             <input type="radio" name={typeName} checked={type === "partner"} onChange={() => { setType("partner"); clear(); }} />
             <span><strong>Partner</strong> <span className={s.hint}>Only their own company's requests.</span></span>
           </label>
-        </fieldset>
+        </fieldset>}
         <NameField value={firstName} onChange={(v) => { setName(v); clear(); }} />
         <div className={s.field}>
           <label htmlFor={id} className="admin-label">Work email</label>
-          <input id={id} type="email" className={s.line} value={email} placeholder={type === "partner" ? "name@company.com" : "name@ecomdy.example"} onChange={(e) => { setEmail(e.target.value); clear(); }}
+          <input id={id} type="email" className={s.line} value={email} placeholder={own || type === "partner" ? "name@company.com" : "name@ecomdy.example"} onChange={(e) => { setEmail(e.target.value); clear(); }}
             onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
         </div>
-        {type === "ecomdy" ? <RolePick value={role} onChange={setRole} /> : (
+        {own ? null : type === "ecomdy" ? <RolePick value={role} onChange={setRole} /> : (<>
           <Dropdown label="Company" value={partnerId} onChange={(v) => { setPartnerId(v); clear(); }}
-            options={[{ value: "", label: "Choose a company" }, ...partners.map((p) => ({ value: p.id, label: p.name }))]} />
-        )}
-        <p className={s.hint}>The type{type === "partner" ? " and company" : ""} can't be changed later.</p>
+            options={[{ value: "", label: "Choose a company" }, ...partners.map((p) => ({ value: p.id, label: p.name })), { value: NEW_COMPANY, label: "New company…" }]} />
+          {isNew && (
+            <div className={s.field}>
+              <label htmlFor={`${id}-c`} className="admin-label">Company name</label>
+              <input id={`${id}-c`} className={s.line} value={newCompany} maxLength={NAME_MAX} placeholder="e.g. Lotus Media" onChange={(e) => { setNewCompany(e.target.value); clear(); }} />
+              <p className={s.hint}>This person becomes its first team leader.</p>
+            </div>
+          )}
+        </>)}
+        <p className={s.hint}>{own ? `They join ${own.name} and only see its requests.` : `The type${type === "partner" ? " and company" : ""} can't be changed later.`}</p>
         <ErrorLine text={error} />
       </div>
     </Modal>
   );
 }
 
-/** Correct a name, change a role, or give someone the Team leader job. */
+/** Ecomdy Admins only: correct a name, change a role, or give someone the team leader job (Ecomdy's, or their company's). */
 export function EditAccountModal({ agent, company, isMe, isLeader, leaderName, onClose, onSave }: {
-  agent: Agent | null; /** Partners only. They have no role and can't be Team leader: only the name can change. */ company: string | null; isMe: boolean; isLeader: boolean; leaderName: string;
+  agent: Agent | null; /** Partners only. They have no role. */ company: string | null; isMe: boolean; isLeader: boolean; /** Who has the job now, on their team. null = nobody. */ leaderName: string | null;
   onClose: () => void; onSave: (v: { firstName: string; role?: Role; leader?: boolean }) => Promise<void>;
 }) {
   const [firstName, setName] = useState("");
   const [role, setRole] = useState<Role>("agent");
   const [leader, setLeader] = useState(false);
-  const { busy, error, save, clear } = useSave(() => onSave(company ? { firstName } : { firstName, role, leader }));
+  const { busy, error, save, clear } = useSave(() => onSave(company ? { firstName, leader } : { firstName, role, leader }));
   const shown = useLast(agent);
   useEffect(() => {
     if (!agent) return;
@@ -132,17 +148,17 @@ export function EditAccountModal({ agent, company, isMe, isLeader, leaderName, o
         {partner ? <p className={s.hint}>Partner{company && ` · ${company}`}. The type and company can't be changed.</p> : <>
         <RolePick value={role} onChange={(r) => { setRole(r); clear(); }} disabled={isMe} />
         {isMe && <p className={s.hint}>You can't change your own role. Ask another Admin.</p>}
+        </>}
         <label className={s.toggle}>
           <input type="checkbox" checked={leader} disabled={isLeader || !canLead} onChange={(e) => { setLeader(e.target.checked); clear(); }} />
-          <strong>Team leader</strong>
+          <strong>Team leader</strong>{company && <span className={s.hint}> of {company}</span>}
         </label>
         <p className={s.hint}>
-          {isLeader ? "To change the Team leader, edit the person who should take over."
-            : shown?.status === "invited" ? "They need to sign in once before they can be Team leader."
-            : shown?.status === "off" ? "Turn on this account before they can be Team leader."
-            : `The only person who can reassign requests. This replaces ${leaderName}.`}
+          {isLeader ? "To change the team leader, edit the person who should take over."
+            : shown?.status === "invited" ? "They need to sign in once before they can be team leader."
+            : shown?.status === "off" ? "Turn on this account before they can be team leader."
+            : `${company ? `The only person at ${company} who can reassign requests and manage its accounts.` : "The only person at Ecomdy who can reassign requests."}${leaderName ? ` This replaces ${leaderName}.` : ""}`}
         </p>
-        </>}
         <ErrorLine text={error} />
       </div>
     </Modal>
@@ -154,6 +170,8 @@ export interface Leaving {
   agent: Agent;
   /** The company, when they're its last active person. */
   lastAt: string | null;
+  /** The company whose team leader they are. An Ecomdy Admin must pick a new one. */
+  leads: string | null;
   /** The open requests they own (`all` includes the appeals). null while counting. */
   open: { all: number; appeals: number } | null;
 }
@@ -179,7 +197,7 @@ export function LeaveModal({ ask, onClose, onConfirm }: {
   else body = (
     <>
       <p className={s.intro}>
-        {off ? `${name} can't sign in and gets no new requests until an Admin turns the account on again.`
+        {off ? `${name} can't sign in and gets no new requests until the account is turned on again.`
           : `${name} can't sign in any more. This can't be undone. If they may come back, turn off the account instead.`}
       </p>
       <p className={s.intro}>
@@ -193,6 +211,7 @@ export function LeaveModal({ ask, onClose, onConfirm }: {
           ].filter(Boolean).join(" ")}
         {" "}Old messages keep their name.
       </p>
+      {shown?.leads && <p className={s.intro}><strong>{name} is the team leader of {shown.leads}.</strong> Pick a new one afterwards.</p>}
     </>
   );
 
