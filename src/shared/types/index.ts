@@ -73,8 +73,10 @@ export interface Agent {
   email?: string;
   /** Optional (admin Settings, TO CONFIRM): Admin can change Settings; Agent answers requests. */
   role?: "admin" | "agent";
-  /** Optional (admin Settings, TO CONFIRM): "invited" = hasn't joined yet, so can't be assigned. */
-  status?: "active" | "invited";
+  /** Optional (admin Accounts, TO CONFIRM): "invited" = hasn't signed in yet, "off" = turned off. Neither can be assigned. */
+  status?: "active" | "invited" | "off";
+  /** Optional (admin Accounts): when they last signed in. Missing = never. */
+  lastSignInAt?: string;
 }
 
 /**

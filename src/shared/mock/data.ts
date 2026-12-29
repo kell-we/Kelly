@@ -37,7 +37,7 @@ export const agents: Agent[] = [
   { id: "a-minh", firstName: "Minh", team: "ecomdy", partnerId: null, email: "minh@ecomdy.example", role: "agent", status: "active" },
   { id: "a-hoa", firstName: "Hoa", team: "ecomdy", partnerId: null, email: "hoa@ecomdy.example", role: "agent", status: "active" },
   { id: "a-mai", firstName: "Mai", team: "ecomdy", partnerId: null, email: "mai@ecomdy.example", role: "agent", status: "active" },
-  // Invited to Brightway's team, hasn't joined yet (A6 Settings → Team).
+  // Invited, hasn't signed in yet.
   { id: "a-lan", firstName: "Lan", team: "ecomdy", partnerId: null, email: "lan@ecomdy.example", role: "agent", status: "invited" },
   { id: "a-tuan", firstName: "Tuan", team: "ecomdy", partnerId: null, email: "tuan@ecomdy.example", role: "agent", status: "active" },
   { id: "a-vy", firstName: "Vy", team: "ecomdy", partnerId: null, email: "vy@ecomdy.example", role: "agent", status: "active" },
@@ -1468,3 +1468,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOS
 const lastUsed: Record<ID, number> = { "ba-1": 0, "ba-2": 1, "ba-3": 45, "ba-5": 0, "ba-6": 2, "ba-7": 38, "ba-8": 6, "ba-9": 3 };
 botAnswers.forEach((b) => { if (b.id in lastUsed) b.lastUsedAt = daysAgo(lastUsed[b.id]); });
 mostAsked.forEach((m) => { if (m.scope.side === "partner") m.lastAskedAt = daysAgo(m.timesThisWeek ? 0 : 6); });
+
+// Accounts: when each person last signed in (Lan never has).
+const signedInDaysAgo: Record<ID, number> = { "a-linh": 0, "a-minh": 1, "a-hoa": 0, "a-mai": 2, "a-tuan": 1, "a-vy": 5 };
+agents.forEach((a) => { if (a.id in signedInDaysAgo) a.lastSignInAt = daysAgo(signedInDaysAgo[a.id]); });

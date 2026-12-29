@@ -329,7 +329,7 @@ export const api = {
       db.agents.push(a);
       return a;
     }),
-  updateAgent: (id: ID, patch: Partial<Pick<Agent, "role" | "status">>) =>
+  updateAgent: (id: ID, patch: Partial<Pick<Agent, "firstName" | "role" | "status" | "lastSignInAt">>) =>
     respond<Agent>(() => Object.assign(mustFind(db.agents, id, "Account"), patch)),
 
   assign: (viewer: AdminViewer, conversationId: ID, agentId: ID | null) =>
