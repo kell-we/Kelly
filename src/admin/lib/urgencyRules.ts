@@ -2,13 +2,12 @@
  * Urgency rules (internal): the chatbot uses them to set each request's urgency and reply time.
  * Customers never see them. Shown in Chatbot knowledge → Urgency rules, with the same category tabs as Answers.
  *
- * - Each side has its own rules: Ecomdy's for Ecomdy's own customers, each partner's for its customers.
- *   A request uses the rules of the side it belongs to (its partner, or Ecomdy), also once escalated.
+ * - One set of rules for every customer, partners' customers included.
  * - A request is linked to the rule it matched (lib/requestInfo ruleId). Its urgency and reply deadline come
  *   from that rule, so editing a rule changes every request linked to it.
  * - "Change urgency" on Request detail overrides one request (at once, with Undo); the reply time
  *   then follows the new urgency.
- * - Reply time per urgency (Sơn: urgency, not time, is the one source): each side sets its own hours in
+ * - Reply time per urgency (Sơn: urgency, not time, is the one source): the hours are set in
  *   Settings → "Reply time per urgency" (defaults Urgent 1h, Normal 4h, Low 24h). The board, the rule form,
  *   Change urgency and every reply due read them, so saving Settings changes all of them.
  * - Reply due = when the request was created + its urgency's reply time. Working hours, like the rest of the admin
@@ -17,7 +16,7 @@
  * - Fake and in memory, like the fake api: a page refresh resets everything.
  */
 import { addBusinessHours } from "@shared/api";
-import type { AdminViewer, Conversation, ID, ReplyDue } from "@shared/types";
+import type { Conversation, ID, ReplyDue } from "@shared/types";
 import type { Category } from "./library";
 import { getRequestInfo } from "./requestInfo";
 import { changed } from "./store";
@@ -30,7 +29,7 @@ export const urgencyRank: Record<Urgency, number> = { urgent: 0, normal: 1, low:
 
 /** Reply times, in working hours. */
 export type ReplyHours = number;
-/** Default reply time per urgency, until a side changes it in Settings. */
+/** Default reply time per urgency, until an Admin changes it in Settings. */
 export const DEFAULT_URGENCY_HOURS: Record<Urgency, ReplyHours> = { urgent: 1, normal: 4, low: 24 };
 /** Settings' limits for one reply time (working hours). */
 export const REPLY_HOURS_MIN = 1;
@@ -44,7 +43,7 @@ export interface UrgencyRule {
   /** Plain text, e.g. "Payment charged twice or failed". */
   text: string;
   urgency: Urgency;
-  /** Always this side's reply time for its urgency (Settings): set by add / update / move / Settings, never typed in. */
+  /** Always the reply time for its urgency (Settings): set by add / update / move / Settings, never typed in. */
   replyHours: ReplyHours;
   /** 2–3 things a customer might write that trigger it (shown small on the card; Test a message matches them too). */
   examples?: string[];
@@ -53,12 +52,7 @@ export interface UrgencyRule {
 /** What the rule form sends. The reply time comes from the urgency. Examples are kept when a rule is edited. */
 export type RuleInput = Omit<UrgencyRule, "id" | "replyHours" | "examples">;
 
-/** Whose rules: "ecomdy" or a partner id. */
-export type RuleScope = "ecomdy" | ID;
-export const scopeOfViewer = (v: AdminViewer): RuleScope => (v.side === "ecomdy" ? "ecomdy" : v.partnerId);
-export const scopeOfRequest = (c: Conversation): RuleScope => c.partnerId ?? "ecomdy";
-
-/** The id every side's fallback rule has. A request whose rule was deleted uses it. */
+/** The fallback rule's id. A request whose rule was deleted uses it. */
 export const FALLBACK_RULE_ID = "ur-other";
 
 /**
@@ -91,55 +85,46 @@ const seed: UrgencyRule[] = [
 
 // ---------- Reply time per urgency (Settings) ----------
 
-const hoursByScope = new Map<RuleScope, Record<Urgency, ReplyHours>>();
-/** This side's reply time for each urgency. */
-export const replyHoursOf = (scope: RuleScope): Record<Urgency, ReplyHours> => ({ ...(hoursByScope.get(scope) ?? DEFAULT_URGENCY_HOURS) });
-/** This side's reply time for one urgency. */
-export const hoursFor = (scope: RuleScope, u: Urgency): ReplyHours => (hoursByScope.get(scope) ?? DEFAULT_URGENCY_HOURS)[u];
+let hours: Record<Urgency, ReplyHours> = { ...DEFAULT_URGENCY_HOURS };
+/** The reply time for each urgency. */
+export const replyHours = (): Record<Urgency, ReplyHours> => ({ ...hours });
+/** The reply time for one urgency. */
+export const hoursFor = (u: Urgency): ReplyHours => hours[u];
 
 /** Settings → Reply time per urgency → Save. Every rule, reply due and the board follow at once. */
-export function setReplyHours(scope: RuleScope, hours: Record<Urgency, ReplyHours>): void {
+export function setReplyHours(next: Record<Urgency, ReplyHours>): void {
   for (const u of urgencyOrder) {
-    const h = hours[u];
+    const h = next[u];
     if (!Number.isInteger(h) || h < REPLY_HOURS_MIN || h > REPLY_HOURS_MAX) throw new Error(`Reply times must be whole hours from ${REPLY_HOURS_MIN} to ${REPLY_HOURS_MAX}.`);
   }
-  hoursByScope.set(scope, { ...hours });
-  rulesOf(scope).forEach((r) => { r.replyHours = hours[r.urgency]; });
+  hours = { ...next };
+  rules.forEach((r) => { r.replyHours = hours[r.urgency]; });
   changed();
 }
 
-/** Each side starts with its own copy. Changing one side's rules never touches another side's. */
-const rulesByScope = new Map<RuleScope, UrgencyRule[]>();
-function rulesOf(scope: RuleScope): UrgencyRule[] {
-  let list = rulesByScope.get(scope);
-  if (!list) {
-    list = seed.map((r) => ({ ...r, replyHours: hoursFor(scope, r.urgency), examples: r.examples && [...r.examples] }));
-    rulesByScope.set(scope, list);
-  }
-  return list;
-}
+const rules: UrgencyRule[] = seed.map((r) => ({ ...r }));
 
-/** This side's rules: Urgent first, then by category, then A–Z. */
-export function listRules(scope: RuleScope): UrgencyRule[] {
-  return [...rulesOf(scope)].sort((a, b) =>
+/** The rules: Urgent first, then by category, then A–Z. */
+export function listRules(): UrgencyRule[] {
+  return [...rules].sort((a, b) =>
     urgencyRank[a.urgency] - urgencyRank[b.urgency] || a.category.localeCompare(b.category) || a.text.localeCompare(b.text));
 }
 
-/** How many requests on this side are linked to the rule (for the delete confirm). */
-export function linkedCount(rule: UrgencyRule, conversations: Conversation[], scope: RuleScope): number {
-  return conversations.filter((c) => scopeOfRequest(c) === scope && getRequestInfo(c.id)?.ruleId === rule.id).length;
+/** How many requests are linked to the rule (for the delete confirm). */
+export function linkedCount(rule: UrgencyRule, conversations: Conversation[]): number {
+  return conversations.filter((c) => getRequestInfo(c.id)?.ruleId === rule.id).length;
 }
 
 /**
- * How many of this side's requests matched the rule "this week": created in the last 7 days (a rolling week, so
+ * How many requests matched the rule "this week": created in the last 7 days (a rolling week, so
  * the count doesn't drop to 0 every Monday morning). Only requests the chatbot handed over (not still with the bot)
  * and linked to the rule (lib/requestInfo ruleId) count. Note: the Overview chart's week starts on Monday instead.
  */
-export function matchedThisWeek(rule: UrgencyRule, conversations: Conversation[], scope: RuleScope, now: Date = new Date()): number {
+export function matchedThisWeek(rule: UrgencyRule, conversations: Conversation[], now: Date = new Date()): number {
   const from = now.getTime() - 7 * 86400_000;
   return conversations.filter((c) => {
     const at = new Date(c.createdAt).getTime();
-    return c.status !== "bot_answering" && scopeOfRequest(c) === scope && getRequestInfo(c.id)?.ruleId === rule.id
+    return c.status !== "bot_answering" && getRequestInfo(c.id)?.ruleId === rule.id
       && at >= from && at <= now.getTime();
   }).length;
 }
@@ -159,53 +144,51 @@ const sameWord = (a: string, b: string) => (a.length < 5 || b.length < 5 ? a ===
  * No shared word → "Other" (its examples are only shown, never matched: it's what's left over).
  * (The real chatbot reads the whole chat.)
  */
-export function previewMatch(scope: RuleScope, message: string): UrgencyRule {
+export function previewMatch(message: string): UrgencyRule {
   const said = words(message);
   let best: { rule: UrgencyRule; score: number } | null = null;
-  for (const rule of listRules(scope)) { // Urgent first, so the first of a tie is the most urgent
+  for (const rule of listRules()) { // Urgent first, so the first of a tie is the most urgent
     if (rule.id === FALLBACK_RULE_ID) continue;
     const shared = (text: string) => words(text).filter((w) => said.some((m) => sameWord(w, m))).length;
     const score = Math.max(shared(rule.text), ...(rule.examples ?? []).map(shared));
     if (score > 0 && (!best || score > best.score)) best = { rule, score };
   }
-  const list = rulesOf(scope);
-  return best?.rule ?? list.find((r) => r.id === FALLBACK_RULE_ID) ?? NO_RULE;
+  return best?.rule ?? rules.find((r) => r.id === FALLBACK_RULE_ID) ?? NO_RULE;
 }
 
 let nextId = 1;
 export const urgencyRules = {
-  add(scope: RuleScope, input: RuleInput): UrgencyRule {
-    const rule = { ...input, replyHours: hoursFor(scope, input.urgency), id: `ur-new-${nextId++}` };
-    rulesOf(scope).push(rule);
+  add(input: RuleInput): UrgencyRule {
+    const rule = { ...input, replyHours: hoursFor(input.urgency), id: `ur-new-${nextId++}` };
+    rules.push(rule);
     changed(); // lists and deadlines re-read
     return rule;
   },
-  update(scope: RuleScope, id: ID, input: RuleInput): void {
-    const rule = rulesOf(scope).find((r) => r.id === id);
+  update(id: ID, input: RuleInput): void {
+    const rule = rules.find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
-    Object.assign(rule, input, { replyHours: hoursFor(scope, input.urgency) });
+    Object.assign(rule, input, { replyHours: hoursFor(input.urgency) });
     changed();
   },
   /** Board: drag to a column, or "Move to". The reply time follows the new urgency. */
-  move(scope: RuleScope, id: ID, urgency: Urgency): void {
-    const rule = rulesOf(scope).find((r) => r.id === id);
+  move(id: ID, urgency: Urgency): void {
+    const rule = rules.find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
     rule.urgency = urgency;
-    rule.replyHours = hoursFor(scope, urgency);
+    rule.replyHours = hoursFor(urgency);
     changed();
   },
   /** Requests linked to it fall back to "Other" (or Normal 4h if that's gone too). */
-  remove(scope: RuleScope, id: ID): void {
-    const list = rulesOf(scope);
-    const i = list.findIndex((r) => r.id === id);
-    if (i >= 0) list.splice(i, 1);
+  remove(id: ID): void {
+    const i = rules.findIndex((r) => r.id === id);
+    if (i >= 0) rules.splice(i, 1);
     changed();
   },
 };
 
 // ---------- One request's urgency ----------
 
-/** Used when a request's rule and the side's "Other" rule are both deleted. */
+/** Used when a request's rule and the "Other" rule are both deleted. */
 const NO_RULE: UrgencyRule = { id: "none", category: "other", text: "No rule matched", urgency: "normal", replyHours: 4 };
 
 export interface UrgencyChange { from: Urgency; to: Urgency; byAgentId: ID; at: string }
@@ -214,30 +197,29 @@ const changes = new Map<ID, UrgencyChange>();
 export interface RequestUrgency {
   urgency: Urgency;
   replyHours: ReplyHours;
-  /** The rule it matched (its own side's). */
+  /** The rule it matched. */
   rule: UrgencyRule;
   /** Set when someone changed the urgency by hand. */
   change: UrgencyChange | null;
 }
 
-/** The rule a request matched: its ruleId on its own side, else that side's "Other". */
+/** The rule a request matched: its ruleId, else "Other". */
 export function ruleFor(c: Conversation): UrgencyRule {
-  const list = rulesOf(scopeOfRequest(c));
   const id = getRequestInfo(c.id)?.ruleId;
-  return list.find((r) => r.id === id) ?? list.find((r) => r.id === FALLBACK_RULE_ID) ?? NO_RULE;
+  return rules.find((r) => r.id === id) ?? rules.find((r) => r.id === FALLBACK_RULE_ID) ?? NO_RULE;
 }
 
 export function urgencyOf(c: Conversation): RequestUrgency {
   const rule = ruleFor(c);
   const change = changes.get(c.id) ?? null;
   const urgency = change ? change.to : rule.urgency;
-  return { urgency, replyHours: hoursFor(scopeOfRequest(c), urgency), rule, change };
+  return { urgency, replyHours: hoursFor(urgency), rule, change };
 }
 
 /**
  * When a reply is due (Sơn: urgency, not time): created time + the reply time of the request's urgency
- * (this side's Settings), in working hours. One rule for every request that needs a reply (Needs reply and
- * In progress, escalated ones too). Waiting for customer: paused (no due). Solved, closed or still with the chatbot: none.
+ * (Settings), in working hours. One rule for every request that needs a reply (Needs reply and
+ * In progress). Waiting for customer: paused (no due). Solved, closed or still with the chatbot: none.
  * Appeals use their own "Decide by" instead (lib/requests appealDecideBy).
  */
 export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue {

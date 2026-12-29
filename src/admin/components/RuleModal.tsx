@@ -4,9 +4,8 @@ import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
 import { categoryTabs, type Category } from "../lib/library";
 import {
-  hoursFor, hoursLabel, scopeOfViewer, urgencyLabel, urgencyOrder, type RuleInput, type Urgency, type UrgencyRule,
+  hoursFor, hoursLabel, urgencyLabel, urgencyOrder, type RuleInput, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
-import { me } from "../lib/me";
 import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
@@ -81,7 +80,7 @@ export function RuleModal({ open, rule, startCategory, startUrgency = "normal", 
         </div>
         <div className={s.field}>
           <Dropdown label="Urgency" value={urgency} onChange={(v) => setUrgency(v as Urgency)}
-            options={urgencyOrder.map((u) => ({ value: u, label: `${urgencyLabel[u]} · reply in ${hoursLabel(hoursFor(scopeOfViewer(me), u))}` }))} />
+            options={urgencyOrder.map((u) => ({ value: u, label: `${urgencyLabel[u]} · reply in ${hoursLabel(hoursFor(u))}` }))} />
         </div>
         {error && <p className={s.error} role="alert">⚠ {error}</p>}
       </div>

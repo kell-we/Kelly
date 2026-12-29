@@ -3,17 +3,16 @@ import type { ID } from "@shared/types";
 import { categoryTabs } from "../lib/library";
 import { Button } from "@shared/components";
 import {
-  FALLBACK_RULE_ID, hoursFor, hoursLabel, scopeOfViewer, urgencyLabel, urgencyOrder, type Urgency, type UrgencyRule,
+  FALLBACK_RULE_ID, hoursFor, hoursLabel, urgencyLabel, urgencyOrder, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
-import { me } from "../lib/me";
 import s from "./RulesBoard.module.css";
 import { NOT_USED_TEXT } from "./NotUsedTag";
 
-/** "reply in 1h": the reply time comes from the column (this side's Settings → Reply time per urgency), so cards don't repeat it. */
-const replyIn = (u: Urgency) => `reply in ${hoursLabel(hoursFor(scopeOfViewer(me), u))}`;
+/** "reply in 1h": the reply time comes from the column (Settings → Reply time per urgency), so cards don't repeat it. */
+const replyIn = (u: Urgency) => `reply in ${hoursLabel(hoursFor(u))}`;
 /** After a move: "Moved to Urgent · requests matching this rule now reply in 1h". */
 export const movedLine = (u: Urgency) =>
-  `Moved to ${urgencyLabel[u]} · requests matching this rule now reply in ${hoursLabel(hoursFor(scopeOfViewer(me), u))}`;
+  `Moved to ${urgencyLabel[u]} · requests matching this rule now reply in ${hoursLabel(hoursFor(u))}`;
 
 /** Example phrases shown on a card; the rest become "+N more". */
 const MAX_EXAMPLES = 2;
@@ -27,7 +26,7 @@ const categoryName = (r: UrgencyRule) => categoryTabs.find((c) => c.id === r.cat
  * The default rule ("Other") always sits at the bottom of its column.
  */
 export function RulesBoard({ rules, matchedThisWeek, isAdmin, searching, flashId, onEdit, onMove, onDelete, onAdd }: {
-  /** This side's rules, with the category tab and search applied. */
+  /** The rules, with the category tab and search applied. */
   rules: UrgencyRule[];
   matchedThisWeek: (r: UrgencyRule) => number;
   isAdmin: boolean;
@@ -143,7 +142,7 @@ function RuleCard({ rule, matched, isAdmin, flashing, dragging, onDragStart, onD
       </div>
       {/* Up to 2 things a customer might write that trigger it, as small grey chips on one line; the rest as "+1 more". */}
       {rule.examples && rule.examples.length > 0 && <ExampleChips examples={rule.examples} />}
-      {/* Category (the same one its tab counts it under) · real matches from this side's requests this week. */}
+      {/* Category (the same one its tab counts it under) · real matches from the requests this week. */}
       <p className={s.meta}>
         {categoryName(rule)}{isDefault && <span title="Used when nothing else matches"> · Default</span>} ·{" "}
         <span title="Requests that matched this rule in the last 7 days">

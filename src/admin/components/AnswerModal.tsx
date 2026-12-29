@@ -13,10 +13,8 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
 /**
  * Add or edit one chatbot answer (A5). With `answer` it edits (and can turn the answer off);
  * without, it adds a new one, pre-filled from `start` (e.g. a question from Most asked).
- * kind "technical" (A7c, Ecomdy): the same form for a technical answer every partner sees read-only
- * ("From the dev team"). It's saved for all products, so there's no Product field.
- * kind "common" (A7c Common issues, Ecomdy): "Add to Chatbot knowledge", an answer for Ecomdy's OWN chatbot
- * (partners never see it). Bold sentence-case labels like the Chatbot settings tab. All products, so no Product field.
+ * kind "technical": the same form for a technical answer ("From the dev team"). It's saved for all products, so there's no Product field.
+ * kind "common" (A7c Common issues): "Add to Chatbot knowledge". Bold sentence-case labels like the Chatbot settings tab. All products, so no Product field.
  */
 export function AnswerModal({ open, answer, start, products, kind = "chatbot", onClose, onSave }: {
   open: boolean;
@@ -91,7 +89,7 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
       <div className={s.form}>
         {!editing && kind === "chatbot" && <p className={s.intro}>When a customer asks this, the chatbot gives your answer straight away.</p>}
         {common && <p className={s.intro}>This answer goes into Ecomdy's Chatbot knowledge. You can edit it there later.</p>}
-        {technical && <p className={s.intro}>Partners see this as a read-only product fact. They still write their own chatbot answers.</p>}
+        {technical && <p className={s.intro}>A product fact from the dev team. The chatbot uses it in its answers.</p>}
         {answer?.fromConversationId && <span className={s.source}>From request #{answer.fromConversationId}</span>}
 
         <div className={s.field}>
@@ -124,9 +122,7 @@ export function AnswerModal({ open, answer, start, products, kind = "chatbot", o
         {editing && (
           <label className={s.toggle}>
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-            {technical
-              ? "Partners see this answer (untick to turn it off: partners and the chatbot stop using it)"
-              : "Chatbot uses this answer (untick to turn it off without deleting it)"}
+            Chatbot uses this answer (untick to turn it off without deleting it)
           </label>
         )}
 

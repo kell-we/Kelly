@@ -1,6 +1,5 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@shared/components";
-import type { AdminViewer } from "@shared/types";
 import { Dropdown } from "./Dropdown";
 import { LockIcon } from "./ListCells";
 import {
@@ -16,15 +15,15 @@ import s from "./ChatbotSettings.module.css";
  * Conversation · Handing over to your team · Policy · After the chat.
  * Every setting is a row: bold label (+ grey help) on the left, the control on the right. Text areas are the
  * exception (label on top, full width under it); the topic chips sit under their label with "+ Add topic".
- * The values live in lib/settings, one set per partner and one for Ecomdy.
+ * The values live in lib/settings.
  *
  * The page keeps the form state (useChatbotSettingsForm) so it can ask "Discard your changes?" before another tab.
  * Changes are tracked against the saved values: while they differ, a save bar sticks to the bottom of the screen
  * (Discard · Save changes). Admins change it; Agents see it read only, like the Urgency rules.
  */
-export function useChatbotSettingsForm(viewer: AdminViewer) {
-  const [saved, setSaved] = useState(() => getChatbotSettings(viewer));
-  const [draft, setDraft] = useState(() => getChatbotSettings(viewer));
+export function useChatbotSettingsForm() {
+  const [saved, setSaved] = useState(() => getChatbotSettings());
+  const [draft, setDraft] = useState(() => getChatbotSettings());
   // The limit is typed as text so "" or "2" can show an error instead of jumping back.
   const [limitText, setLimitText] = useState(() => String(saved.questionLimit));
   const [showErrors, setShowErrors] = useState(false);
@@ -54,8 +53,8 @@ export function useChatbotSettingsForm(viewer: AdminViewer) {
       setShowErrors(true);
       return;
     }
-    saveChatbotSettings(viewer, current);
-    const next = getChatbotSettings(viewer);
+    saveChatbotSettings(current);
+    const next = getChatbotSettings();
     setSaved(next);
     setDraft(next);
     setLimitText(String(next.questionLimit));

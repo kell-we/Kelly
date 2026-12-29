@@ -218,7 +218,6 @@
 .view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .view p { margin: 0; }
 .view .tag { justify-self: start; }
-.quote { padding: var(--space-3) var(--space-4); background: var(--color-page); border-radius: var(--radius); --color-text-secondary: var(--color-text-secondary-tint); }
 
 /* ---------- States ---------- */
 .bar { animation: shimmer 1.2s ease-in-out infinite; display: block; height: 12px; border-radius: 4px; background: var(--color-border); --color-text-secondary: var(--color-text-secondary-tint); }

@@ -10,19 +10,19 @@ import { Dropdown } from "../components/Dropdown";
 import { Modal } from "../components/Modal";
 import { NotUsedTag } from "../components/NotUsedTag";
 import { SavedReplyModal } from "../components/SavedReplyModal";
-import { basePath, me } from "../lib/me";
+import { BASE_PATH, me } from "../lib/me";
 import { isShownProduct } from "../lib/requests";
 import { useRequestsVersion } from "../lib/store";
 import { setUnsaved } from "../lib/settings";
 import {
-  TECHNICAL_LABEL, canEditTechnical, categoryOf, isFromCommonIssues, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
+  TECHNICAL_LABEL, categoryOf, isFromCommonIssues, categoryTabs, chatbotStats, isCategoryTab, isLibraryTab, isTechnical, issueLabel, library, libraryTabs,
   matchesProduct, matchesSearch, notUsedThisWeek, productLabel, shortDate, withExtraAnswers, withSampleAnswer, withSampleQuestion,
   type AnswerInput, type CategoryTab, type LibraryTabId,
 } from "../lib/library";
 import { useEntrance, useSwapFade, useTabIndicator } from "../lib/motion";
 import { useSession } from "../lib/session";
 import {
-  FALLBACK_RULE_ID, hoursLabel, linkedCount, listRules, matchedThisWeek, previewMatch, scopeOfViewer, urgencyLabel, urgencyRules,
+  FALLBACK_RULE_ID, hoursLabel, linkedCount, listRules, matchedThisWeek, previewMatch, urgencyLabel, urgencyRules,
   type RuleInput, type Urgency, type UrgencyRule,
 } from "../lib/urgencyRules";
 import { RuleModal } from "../components/RuleModal";
@@ -41,12 +41,9 @@ import s from "./Library.module.css";
  * Category, type, product and search live in the address (?cat=balance&tab=most-asked&product=…&q=…), so Back keeps them.
  *
  * Two views (?view=rules): Answers (what the bot tells customers) and Urgency rules (internal: how the bot sets
- * each request's urgency and reply time; lib/urgencyRules). Both use the same category tabs. Each side sees only
- * its own rules. Admins add, edit and delete rules; Agents can read them.
+ * each request's urgency and reply time; lib/urgencyRules). Both use the same category tabs. Admins add, edit and delete rules; Agents can read them.
  *
- * Ecomdy's Chatbot knowledge (/admin/ecomdy/library): the same page with Ecomdy's data. Chatbot answers = Ecomdy's own
- * (its products + website). Technical answers are EDITABLE here (Ecomdy writes them; Common issues adds them too):
- * editing or turning one off changes what every partner sees.
+ * Technical answers = product facts from the dev team that the chatbot uses. The team edits them here too.
  */
 
 type View = "answers" | "rules" | "settings";
@@ -59,9 +56,9 @@ interface Loaded {
   mostAsked: MostAskedItem[];
   /** All products, for names. */
   products: Product[];
-  /** Products this team runs (filter and form options). */
+  /** Filter and form options. */
   myProducts: Product[];
-  /** This side's requests, to say how many use a rule before it's deleted. */
+  /** To say how many use a rule before it's deleted. */
   conversations: Conversation[];
 }
 
@@ -84,16 +81,13 @@ async function load(): Promise<State> {
       api.listPartners(),
       api.listConversations(me),
     ]);
-    // Partner: the products it runs. Ecomdy: the products no partner runs (Ads Manager, Ecomdy Media…).
+    // Ecomdy's own products (no partner runs them), plus any product an answer here is about.
     const partnerProducts = new Set(partners.flatMap((p) => p.productIds));
-    const viewer = me;
-    const mine = viewer.side === "partner"
-      ? partners.find((p) => p.id === viewer.partnerId)?.productIds ?? []
-      : products.map((p) => p.id).filter((id) => !partnerProducts.has(id));
-    const myProducts = products.filter((p) => mine.includes(p.id) && isShownProduct(p));
+    const answered = new Set(answers.map((b) => b.productId));
+    const myProducts = products.filter((p) => isShownProduct(p) && (!partnerProducts.has(p.id) || answered.has(p.id)));
     return {
       kind: "ready",
-      data: { answers: withExtraAnswers(viewer, answers).map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts, conversations },
+      data: { answers: withExtraAnswers(answers).map(withSampleAnswer), replies, mostAsked: mostAsked.map(withSampleQuestion), products, myProducts, conversations },
     };
   } catch (e) {
     return { kind: "error", message: errorText(e) };
@@ -108,7 +102,6 @@ export function Library() {
   const listFade = useSwapFade(params.toString());
   const [answerForm, setAnswerForm] = useState<AnswerForm | null>(null);
   const [replyForm, setReplyForm] = useState<{ reply: SavedReply | null } | null>(null);
-  const [viewing, setViewing] = useState<BotAnswer | null>(null);
   const [ruleForm, setRuleForm] = useState<{ rule: UrgencyRule | null; urgency?: Urgency } | null>(null);
   // Test a message: what's typed, and what was last tested (Enter or Test). The match is worked out on every
   // render, so the result stays right after a rule is edited, moved or deleted.
@@ -128,7 +121,7 @@ export function Library() {
   const isAdmin = session?.role === "admin";
   // Chatbot settings: kept here so leaving the tab can ask first. Unsaved changes also make the sidebar
   // links ask (lib/settings → the layout's "Discard your changes?").
-  const botForm = useChatbotSettingsForm(me);
+  const botForm = useChatbotSettingsForm();
   const [pendingView, setPendingView] = useState<View | null>(null);
   useEffect(() => { setUnsaved(botForm.changed, "chatbot"); }, [botForm.changed]);
   useEffect(() => () => setUnsaved(false), []);
@@ -207,7 +200,7 @@ export function Library() {
       setNotice({
         kind: "ok",
         text: isTechnical(answerForm.answer)
-          ? values.active ? "Technical answer saved. Partners see the new version." : "Technical answer saved and turned off. Partners don't see it any more."
+          ? values.active ? "Technical answer saved. The chatbot uses the new version." : "Technical answer saved and turned off. The chatbot won't use it."
           : values.active ? "Answer saved. The chatbot uses it from now on." : "Answer saved and turned off. The chatbot won't use it.",
       });
     } else {
@@ -225,9 +218,7 @@ export function Library() {
       await library.setActive(me, b.id, !b.active);
       setNotice({
         kind: "ok",
-        text: isTechnical(b)
-          ? b.active ? `Turned off: “${b.question}”. Partners don't see it any more.` : `Turned on: “${b.question}”. Partners see it again.`
-          : b.active ? `Turned off: “${b.question}”. The chatbot won't use it.` : `Turned on: “${b.question}”.`,
+        text: b.active ? `Turned off: “${b.question}”. The chatbot won't use it.` : `Turned on: “${b.question}”.`,
       });
     } catch (e) {
       setNotice({ kind: "error", text: errorText(e) });
@@ -259,7 +250,6 @@ export function Library() {
 
   const own = data ? data.answers.filter((b) => !isTechnical(b)) : [];
   const technical = data ? data.answers.filter((b) => isTechnical(b)) : [];
-  const editTechnical = canEditTechnical(me);
   const byUse = (a: BotAnswer, b: BotAnswer) => Number(b.active) - Number(a.active) || b.timesUsed - a.timesUsed;
   const answerMatch = (b: BotAnswer, p: string) => matchesProduct(b.productId, p) && matchesSearch(query, b.question, b.answer, ...b.alsoMatches);
   // Category of each item (sample data map, else guessed from its topic: lib/library).
@@ -275,23 +265,22 @@ export function Library() {
     "most-asked": data ? data.mostAsked.filter((m) => (!productId || m.productId === productId) && matchesSearch(query, m.question) && inCat(askedCat(m), want)) : [],
   });
   const lists = listsFor(cat);
-  // Urgency rules: this side's own, with the category tab and search applied.
-  const scope = scopeOfViewer(me);
-  const rulesFor = (want: CategoryTab) => listRules(scope).filter((r) => inCat(r.category, want) && matchesSearch(query, r.text));
+  // Urgency rules, with the category tab and search applied.
+  const rulesFor = (want: CategoryTab) => listRules().filter((r) => inCat(r.category, want) && matchesSearch(query, r.text));
   const rules = rulesFor(cat);
-  const preview = tested ? previewMatch(scope, tested) : null;
+  const preview = tested ? previewMatch(tested) : null;
   // "Other" now: requests of a deleted rule use it (its urgency can be moved, so never a fixed "Normal · 4h").
-  const fallback = listRules(scope).find((r) => r.id === FALLBACK_RULE_ID) ?? null;
+  const fallback = listRules().find((r) => r.id === FALLBACK_RULE_ID) ?? null;
 
   function moveRule(r: UrgencyRule, to: Urgency) {
     try {
       const from = r.urgency;
-      urgencyRules.move(scope, r.id, to);
+      urgencyRules.move(r.id, to);
       setNotice({
         kind: "ok",
         text: movedLine(to),
         undo: () => {
-          try { urgencyRules.move(scope, r.id, from); setNotice(null); }
+          try { urgencyRules.move(r.id, from); setNotice(null); }
           catch (e) { setNotice({ kind: "error", text: errorText(e) }); }
         },
       });
@@ -386,7 +375,7 @@ export function Library() {
             const text = testInput.trim();
             setTested(text);
             setPreviewNo((n) => n + 1);
-            setFlash({ id: previewMatch(scope, text).id, at: Date.now() });
+            setFlash({ id: previewMatch(text).id, at: Date.now() });
           }}
           result={preview ? { key: previewNo, rule: preview, hidden: !rules.some((r) => r.id === preview.id) } : null}
         />
@@ -404,9 +393,7 @@ export function Library() {
         )}
         {tab === "technical" && data && (
           <p className={s.panelNote}>
-            {editTechnical
-              ? "Product facts every partner sees read-only, labelled “From the dev team”. Turn one off and partners stop seeing it."
-              : "Facts from the dev team that the chatbot uses. You can read them, not change them."}
+            Product facts from the dev team that the chatbot uses. Turn one off and the chatbot stops using it.
           </p>
         )}
         {tab === "most-asked" && data && (
@@ -440,7 +427,7 @@ export function Library() {
             ) : (
               <RulesBoard
                 rules={rules}
-                matchedThisWeek={(r) => matchedThisWeek(r, data.conversations, scope, now)}
+                matchedThisWeek={(r) => matchedThisWeek(r, data.conversations, now)}
                 isAdmin={isAdmin}
                 searching={Boolean(query)}
                 flashId={flash?.id ?? null}
@@ -458,7 +445,7 @@ export function Library() {
             <p>
               {query || product ? "Nothing matches your search."
                 : cat !== "all" ? `No ${currentTab.label.toLowerCase()} in ${catLabel} yet.`
-                : tab === "technical" && editTechnical ? "No technical answers yet. Write one from Common issues." : currentTab.empty}
+                : tab === "technical" ? "No technical answers yet. Write one from Common issues." : currentTab.empty}
             </p>
             {filtersOn && (
               <Button variant="link" onClick={() => { const n = new URLSearchParams(params); n.delete("q"); n.delete("product"); n.delete("cat"); setParams(n, { replace: true }); }}>
@@ -482,7 +469,7 @@ export function Library() {
                         {!b.active && <span className={s.tag}>Off</span>}
                         {b.active && notUsedThisWeek(b, now) && <NotUsedTag />}
                         {isFromCommonIssues(b) && <span className={s.tag}>From Common issues</span>}
-                        {b.fromConversationId && <Link to={`${basePath()}/requests/${b.fromConversationId}`} className={s.tagLink} title={`From request #${b.fromConversationId}`}>From request #{b.fromConversationId}</Link>}
+                        {b.fromConversationId && <Link to={`${BASE_PATH}/requests/${b.fromConversationId}`} className={s.tagLink} title={`From request #${b.fromConversationId}`}>From request #{b.fromConversationId}</Link>}
                       </Tags>
                       </span>
                     </td>
@@ -501,24 +488,22 @@ export function Library() {
 
             {tab === "technical" && (
               <Table
-                head={editTechnical ? ["Question", "Answer", "Product", "Used", "Updated", "Partners", OPEN_HEAD] : ["Question", "Answer", "Product", "Used", "Updated"]}
+                head={["Question", "Answer", "Product", "Used", "Updated", "Live", OPEN_HEAD]}
                 numeric={[3]}
-                widths={editTechnical ? WIDTHS_SWITCH : ["32%", "36%", "12%", "9%", "11%"]}
-                caption={editTechnical ? "Technical answers. Partners see them read only. Click a row or press Enter to edit it." : "Technical answers from the dev team. Read only."}
+                widths={WIDTHS_SWITCH}
+                caption="Technical answers. Click a row or press Enter to edit it."
               >
                 {lists.technical.map((b) => {
-                  // Ecomdy edits its technical answers; partners only view them.
-                  const open = () => (editTechnical ? setAnswerForm({ mode: "edit", answer: b }) : setViewing(b));
+                  const open = () => setAnswerForm({ mode: "edit", answer: b });
                   return (
-                    // Partners: read only, so no hover, no toggle, no "›" (the question still opens the details).
-                    <tr key={b.id} {...(editTechnical ? rowProps(open) : {})}>
+                    <tr key={b.id} {...rowProps(open)}>
                       <td>
                         <span className={s.qLine}>
-                        <button type="button" id={`q-${b.id}`} tabIndex={editTechnical ? -1 : undefined} className={s.rowTitle} data-cut onClick={open}>{b.question}</button>
+                        <button type="button" id={`q-${b.id}`} tabIndex={-1} className={s.rowTitle} data-cut onClick={open}>{b.question}</button>
                         <Tags>
                           <span className={s.tag}>{TECHNICAL_LABEL}</span>
-                          {/* Off: text stays dark, a small grey "Off" tag (Ecomdy also has the switch). */}
-                          {!b.active && <span className={s.tag}>{editTechnical ? "Off" : "Off · partners don't see it"}</span>}
+                          {/* Off: the text stays dark, with a small grey "Off" tag. */}
+                          {!b.active && <span className={s.tag}>Off</span>}
                           {b.active && notUsedThisWeek(b, now) && <NotUsedTag />}
                         </Tags>
                         </span>
@@ -527,12 +512,10 @@ export function Library() {
                       <td className={s.muted} data-cut>{productLabel(data.products, b.productId)}</td>
                       <td className={s.num}>{b.timesUsed}×</td>
                       <td className={s.muted}>{shortDate(b.updatedAt)}</td>
-                      {editTechnical && (
-                        <td className={s.switchCell}>
-                          <RowSwitch label="Partners see this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
-                        </td>
-                      )}
-                      {editTechnical && <Chevron />}
+                      <td className={s.switchCell}>
+                        <RowSwitch label="Live: the chatbot uses this answer" describedBy={`q-${b.id}`} checked={b.active} saving={toggling === b.id} onChange={() => toggle(b)} />
+                      </td>
+                      <Chevron />
                     </tr>
                   );
                 })}
@@ -596,8 +579,8 @@ export function Library() {
             startUrgency={ruleForm?.urgency}
             onClose={() => setRuleForm(null)}
             onSave={async (input: RuleInput) => {
-              if (ruleForm?.rule) urgencyRules.update(scope, ruleForm.rule.id, input);
-              else urgencyRules.add(scope, input);
+              if (ruleForm?.rule) urgencyRules.update(ruleForm.rule.id, input);
+              else urgencyRules.add(input);
               setNotice({ kind: "ok", text: ruleForm?.rule ? "Rule saved. Requests that match it use the new urgency." : "Rule added. The chatbot uses it from now on." });
               setRuleForm(null);
             }}
@@ -611,7 +594,7 @@ export function Library() {
                 <Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>
                 <WorkButton variant="secondary" main className="admin-danger" onClick={() => {
                   if (!deleting) return;
-                  urgencyRules.remove(scope, deleting.id);
+                  urgencyRules.remove(deleting.id);
                   setNotice({ kind: "ok", text: `Rule deleted: “${deleting.text}”.` });
                   setDeleting(null);
                 }}>Delete rule</WorkButton>
@@ -619,7 +602,7 @@ export function Library() {
             }
           >
             {deleting && (() => {
-              const n = linkedCount(deleting, data.conversations, scope);
+              const n = linkedCount(deleting, data.conversations);
               return (
                 <div className={s.view}>
                   <p>“{deleting.text}” · {categoryTabs.find((c) => c.id === deleting.category)?.label}</p>
@@ -631,24 +614,6 @@ export function Library() {
             })()}
           </Modal>
           <SavedReplyModal open={replyForm !== null} reply={replyForm?.reply} onClose={() => setReplyForm(null)} onSave={saveReply} />
-          <Modal
-            open={viewing !== null}
-            title="Technical answer"
-            onClose={() => setViewing(null)}
-            actions={<Button variant="secondary" onClick={() => setViewing(null)}>Close</Button>}
-          >
-            {viewing && (
-              <div className={s.view}>
-                <span className={s.tag}>{TECHNICAL_LABEL}</span>
-                <span className="admin-label">Customer asks</span>
-                <p>{viewing.question}</p>
-                {viewing.alsoMatches.length > 0 && <p className={s.muted}>Also: {viewing.alsoMatches.join(", ")}</p>}
-                <span className="admin-label">Chatbot answers</span>
-                <p className={s.quote}>{viewing.answer}</p>
-                <p className={s.muted}>Used {viewing.timesUsed}× · Updated {shortDate(viewing.updatedAt)}. Only the dev team can change it.</p>
-              </div>
-            )}
-          </Modal>
         </>
       )}
       <Modal
@@ -715,10 +680,9 @@ function RowSwitch({ label, describedBy, checked, saving, onChange }: {
   );
 }
 
-/** Under the subtitle (both page tabs): this side's chatbot this month (lib/requestInfo, via lib/library). */
+/** Under the subtitle (both page tabs): the chatbot this month (lib/requestInfo, via lib/library). */
 function BotStats() {
-  const bot = chatbotStats(me);
-  if (!bot) return null;
+  const bot = chatbotStats;
   return (
     <p className={s.stats}>
       <span><b><span className={s.botStar} aria-hidden="true">★</span> {bot.avgRating === null ? "–" : bot.avgRating.toFixed(1)}</b> chatbot rating</span>
