@@ -2,19 +2,6 @@
 
 .inbox { display: grid; gap: var(--space-4); }
 
-/* Ecomdy Inbox: where partner requests are (grey note, not a warning). */
-.sideNote {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  color: var(--color-text-secondary);
-  --color-text-secondary: var(--color-text-secondary-white);
-}
-.sideNoteLink { color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.sideNoteLink:hover { text-decoration: underline; }
-
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -176,7 +163,6 @@
 /* Status pills: see components/StatusPill. */
 
 .ownerCell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.lock { font-size: var(--admin-small); }
 
 /* Small button (Previous / Next): keeps rows short. Scoped to beat the shared 40px. */
 .card .small {
@@ -190,7 +176,7 @@
 /* Wraps only between words (never mid-word); the column fits "Replied 10:59 AM" on one line. */
 .due { color: var(--color-text-secondary); overflow-wrap: normal; }
 .listPage .table td.due { overflow-wrap: normal; }
-/* "Very late" badge above the due text (Inbox, Escalated, Appeals). */
+/* "Very late" badge above the due text (Inbox, Appeals). */
 .dueStack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 
 /* ---------- Footer: the shared .admin-table-footer (../table.css) ---------- */
@@ -221,7 +207,7 @@
 
 
 /* =====================================================================
- * List pages, dashboard style (Inbox, Ecomdy Inbox, Escalated, Appeals).
+ * List pages, dashboard style (Inbox, Appeals).
  * Scoped to .listPage so Common issues (which borrows this file) keeps its look.
  * Colours: main colour + its tint, white, greys, status pills, red for late only.
  * Spacing: header → 24 → stat tiles → 24 → tabs → 16 → table.
@@ -237,9 +223,6 @@
 .listPage .header h1 { font: 700 32px / 1.2 var(--font-heading); color: var(--color-text); }
 .subtitle { margin: 0; color: var(--color-text-secondary-tint); font-size: 15px; line-height: 1.4; }
 .lockIcon { flex: none; }
-.privacyLink { margin-left: 6px; color: var(--color-main); font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 4px; }
-.privacyLink:hover { text-decoration: underline; }
-.privacyLink:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Chips sit level with the title (38px line vs 36px chip). */
 /* If the chips don't fit next to the title (a long product name), they wrap onto a new row; nothing spills. */
 .listPage .titleBlock { flex: 1 1 auto; min-width: 220px; }
@@ -248,6 +231,9 @@
   .listPage .header { flex-direction: column; }
   .listPage .filters { justify-content: flex-start; margin-top: 0; }
 }
+/* Inbox: five filters don't fit next to the title, so they get their own row under it. */
+.listPage .header.filtersBelow { display: flex; flex-direction: column; }
+.listPage .filtersBelow .filters { justify-content: flex-start; margin-top: 0; }
 
 /* ---------- Tabs: the base .tabs / .tab / .count above (same look as Chatbot knowledge). Only a keyboard ring added. ---------- */
 .listPage .tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -270,7 +256,6 @@
 .footerRight { display: flex; align-items: center; gap: var(--space-2); }
 
 /* Line lock icon (not the emoji, which brings its own colours). */
-.listPage .lock .lockIcon,
 .listPage .lockIcon { vertical-align: -2px; color: var(--color-text-secondary-tint); }
 
 /* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
@@ -280,7 +265,7 @@
 .tabsRow { display: flex; align-items: center; gap: var(--space-4); }
 .tabsRow > .tabs { flex: 1; min-width: 0; }
 .listPage .tabsRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
-/* Escalated has no tabs: the switch sits alone on the right. */
+/* No tabs: the switch sits alone on the right. */
 .viewRow { display: flex; justify-content: flex-end; }
 .listPage .viewRow + .panel { margin-top: calc(var(--space-4) - var(--space-6)); }
 
@@ -330,9 +315,9 @@
 
 .kLegendItem { display: inline-flex; align-items: center; gap: 6px; }
 
-/* #id (Inbox), then the urgency pill (Escalated). */
+/* #id (Inbox). */
 .metaLine { display: inline-flex; align-items: center; gap: 6px; }
-/* All requests: "Inbox" / "Escalated" / "Appeal" after the number. */
+/* All requests: "Inbox" / "Appeal" after the number. */
 .listTag { padding: 0 6px; border-radius: 4px; background: #f3f4f6; color: #4b5563; font-size: 11px; font-weight: 500; line-height: 16px; white-space: nowrap; }
 
 /* "⚠ not found" under the email: a 20px line of its own (no extra top gap), so the row stays 56px like the rest. */
