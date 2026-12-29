@@ -26,7 +26,7 @@ import a from "./Appeals.module.css";
  * A partner with no active account can't decide: its appeals come to Ecomdy, with the label "No active partner account".
  * It stays there, and the partner can only read it ("Handled by Ecomdy").
  * Tabs: To decide (late first) · Decided (the appeal history, newest decision first).
- * Opening a row goes to the appeal page (/admin/ecomdy/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
+ * Opening a row goes to the appeal page (/admin/app/appeals/:id): block, appeal + proof, history, Unblock / Keep block.
  * Filters live in the address (?tab=…&partner=…&product=…), so Back from an appeal keeps them.
  */
 

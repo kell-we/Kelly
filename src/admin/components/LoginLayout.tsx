@@ -11,7 +11,7 @@ import s from "../pages/Login.module.css";
  * its gentle float animation runs and reduced motion stops it. Below 900px the panel hides and only the form shows.
  * Right: `sideMark`, a small neutral mark at the top, on the same left edge as the form; the form block (400px wide)
  * is centred vertically in the space below it.
- * `welcome`: after a real sign-in (timings: lib/welcome) the card fades out, then Ecomdy's logo, the WelcomeAnimation
+ * `welcome`: after a real sign-in (timings: lib/welcome) the card fades out, then their company's logo (lib/brand), the WelcomeAnimation
  * (dots orbit, become a typing bubble), "Welcome back, <name>" and "Getting your requests ready…" show while the
  * Overview loads; then it fades out. Screen readers hear "Signed in" from lib/welcome instead (no double reading).
  */

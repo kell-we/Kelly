@@ -26,7 +26,8 @@ import { readSidebarCollapsed, saveSidebarCollapsed, SMALL_SCREEN } from "../lib
 import { chevronsIcon, navIcons, type NavIcon } from "./navIcons";
 import { appealsFor, assignOwners, useRequestsVersion, withLocal } from "../lib/store";
 import { WorkButton } from "../components/WorkButton";
-import ecomdyMark from "../assets/ecomdy-logo.png";
+import { BrandMark } from "../components/BrandLogo";
+import { brandOf } from "../lib/brand";
 import "../theme.css";
 import "../table.css";
 import s from "./AdminLayout.module.css";
@@ -71,6 +72,7 @@ const SWITCH = "switch:"; // + the person's id
 export function Shell({ session, nav }: ShellProps) {
   const { pathname } = useLocation();
   usePageTitle(pageName(pathname));
+  const brand = brandOf(session);
   const navigate = useNavigate();
   /** null = still loading (grey placeholders), "failed" = no counts. */
   const [countData, setCountData] = useState<CountData | null | "failed">(null);
@@ -230,13 +232,13 @@ export function Shell({ session, nav }: ShellProps) {
           onMouseOver={(e) => { if ((e.target as HTMLElement).closest("li, [data-tip]")) setTipsOff(false); }}
           onMouseLeave={() => setTipsOff(true)}>
           {/*
-            Logo row: the logo, and the collapse button on its right (same height). Collapsed: only the logo's mark,
+            Logo row: the company's logo and name (Ecomdy's for its staff), and the collapse button on its right (same height). Collapsed: only the logo's mark,
             with the button under it.
           */}
           <div className={s.logoRow}>
-            <Link to={OVERVIEW_PATH} className={s.brand} aria-label="Ecomdy" onClick={(e) => onNavClick(e, OVERVIEW_PATH)}>
-              <img className={s.brandMark} src={ecomdyMark} alt="" />
-              <span className={`${s.brandName} ${s.fade}`} aria-hidden="true" data-sidebar-clip>Ecomdy</span>
+            <Link to={OVERVIEW_PATH} className={s.brand} aria-label={`${brand.name}: Overview`} onClick={(e) => onNavClick(e, OVERVIEW_PATH)}>
+              <BrandMark brand={brand} />
+              <span className={`${s.brandName} ${brand.kind === "partner" ? s.partnerName : ""} ${s.fade}`} aria-hidden="true" data-sidebar-clip>{brand.name}</span>
             </Link>
             {/* The only collapse button. Chevrons point left when open, right when collapsed. Tooltip on hover / focus. */}
             <div className={s.collapseWrap} data-tip>

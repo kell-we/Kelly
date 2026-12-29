@@ -73,7 +73,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
 const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
 
 /**
- * `combined` (/admin/ecomdy/requests): "All requests", the Inbox and Appeals in one list, opened from the
+ * `combined` (/admin/app/requests): "All requests", the Inbox and Appeals in one list, opened from the
  * Overview, whose numbers count both. Each row says which list it's in and opens there.
  */
 export function Inbox({ combined = false }: { combined?: boolean }) {
@@ -294,7 +294,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
             onKeyDown={(e) => onTabKey(e, i)}
           >
             {t.label}
-            {data && <CountBadge n={counts[t.id]} className={s.count} />}
+            {data && <CountBadge n={counts[t.id]} className={`${s.count} ${t.id === "escalated" && !isPartner() ? s.escalatedCount : ""}`} />}
           </button>
         ))}
       </div>

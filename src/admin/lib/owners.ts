@@ -41,6 +41,7 @@ const known = new Map<ID, Conversation>();
 /** All staff, from the api (lib/store loads it). Empty until then: owners from requestInfo are trusted meanwhile. */
 let staff: Agent[] = [];
 export const setStaff = (agents: Agent[]) => { staff = agents; };
+export const getStaff = () => staff;
 
 /** Counts as open work: not solved, and a real request (the chatbot handed it over). */
 export const isWork = (c: Conversation) => c.status !== "solved" && c.status !== "closed" && c.status !== "bot_answering";

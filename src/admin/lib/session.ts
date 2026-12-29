@@ -2,49 +2,20 @@
  * Who is signed in to the admin.
  *
  * Clickable prototype: no real accounts and no real emails. Someone on the Accounts page signs in with their email
- * and the demo code. Everyone uses the same sign-in page: the email decides if they're Ecomdy staff or a partner. The session is kept in this browser tab (sessionStorage), so a refresh keeps you signed in.
+ * and the demo code. Everyone uses the same sign-in page: the email decides if they're Ecomdy staff or a partner. The session itself is kept by lib/sessionStore.
  * The accounts themselves reset on refresh, so a kept session is checked against them once (`checkSession`).
  */
-import { useSyncExternalStore } from "react";
 import { api } from "@shared/api";
 import type { Agent, ID } from "@shared/types";
-import { BASE_PATH, OVERVIEW_PATH, setMe, SIGN_IN_PATH } from "./me";
+import { BASE_PATH, OLD_BASE_PATH, OVERVIEW_PATH, SIGN_IN_PATH } from "./me";
+import { getSession, storeSession, type Session } from "./sessionStore";
 import { isActiveMember, isRemoved } from "./settings";
 import { changed, flushHeld } from "./store";
 
-export interface Session {
-  agentId: ID;
-  firstName: string;
-  /** null for a partner: partners have no role, so they never pass an Admin check. */
-  role: "admin" | "agent" | null;
-  /** Partners only: their company, whose data is all they see. */
-  partnerId: ID | null;
-  company: string | null;
-}
-
-const KEY = "admin-session";
-const listeners = new Set<() => void>();
-
-function read(): Session | null {
-  try {
-    const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Session | null;
-    return s?.agentId && s.partnerId !== undefined ? s : null;
-  } catch {
-    return null;
-  }
-}
-
-let session: Session | null = read();
-if (session) setMe(session.agentId, session.partnerId);
+export { useSession, type Session } from "./sessionStore";
 
 function set(next: Session | null) {
-  session = next;
-  try {
-    if (next) sessionStorage.setItem(KEY, JSON.stringify(next));
-    else sessionStorage.removeItem(KEY);
-  } catch { /* private mode: the session just won't survive a refresh */ }
-  if (next) setMe(next.agentId, next.partnerId);
-  listeners.forEach((fn) => fn());
+  storeSession(next);
   changed(); // every screen re-reads its data as the new person
 }
 
@@ -64,17 +35,13 @@ async function sessionOf(a: Agent): Promise<Session> {
   };
 }
 
-export function useSession(): Session | null {
-  return useSyncExternalStore((fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => session);
-}
-
 /** After a refresh: the kept session's account may be gone, off or changed, because the sample data starts over. */
 async function checkSession() {
-  const kept = session;
+  const kept = getSession();
   if (!kept) return;
   const a = (await api.listAgents()).find((x) => x.id === kept.agentId);
   const fresh = a && isActiveMember(a) ? await sessionOf(a) : null;
-  if (session !== kept) return; // someone else signed in meanwhile
+  if (getSession() !== kept) return; // someone else signed in meanwhile
   if (!fresh) change(null);
   else if (JSON.stringify(fresh) !== JSON.stringify(kept)) set(fresh);
 }
@@ -82,6 +49,7 @@ checkSession().catch(() => {});
 
 /** An Admin corrected their own name (lib/accounts). */
 export function renameSession(firstName: string) {
+  const session = getSession();
   if (session) set({ ...session, firstName });
 }
 
@@ -95,6 +63,7 @@ export function signInPathFor(pathname: string, search = ""): string {
 
 /** Where to go after signing in: the remembered admin page, otherwise the Overview. Never another site. */
 export function afterSignInPath(next: string | null): string {
+  if (next?.startsWith(OLD_BASE_PATH)) return afterSignInPath(next.replace(OLD_BASE_PATH, BASE_PATH));
   const path = next?.split(/[?#]/)[0];
   return next && (path === BASE_PATH || path?.startsWith(`${BASE_PATH}/`)) ? next : OVERVIEW_PATH;
 }
@@ -125,6 +94,7 @@ export async function signInAs(id: ID): Promise<void> {
 
 /** Prototype only ("Switch user" in the user menu): become another active person on your own team, without a code. Not a sign-in. */
 export async function switchUser(person: Agent) {
+  const session = getSession();
   if (!session) throw new Error("Sign in first.");
   if (!isActiveMember(person)) throw new Error("You can only switch to someone who can sign in.");
   if (person.partnerId !== session.partnerId) throw new Error("You can only switch to someone on your own team.");

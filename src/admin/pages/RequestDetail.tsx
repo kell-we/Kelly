@@ -42,7 +42,7 @@ import s from "./RequestDetail.module.css";
  * Every status change goes through lib/store, so the Inbox and the sidebar count show the same thing.
  * Owner: every request has one from the start (auto-assign, lib/owners). Only the team leader (Ecomdy's, or the partner company's) sees Reassign.
  *
- * Appeals (/admin/ecomdy/appeals/:id) use the same page, with the Appeal card and Unblock / Keep block.
+ * Appeals (/admin/app/appeals/:id) use the same page, with the Appeal card and Unblock / Keep block.
  * A partner's customer: the page shows the partner's name, and the reply reaches them under the partner's brand (white label).
  *
  * The chat card is a scrollable panel with a fixed height (useChatPanel); the composer (reply box) sits right under it,

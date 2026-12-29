@@ -41,14 +41,14 @@ export interface AccountEvent {
   at: string;
   /** "Linh made Minh an Admin": the names as they were at that moment. */
   text: string;
-  /** Who did it, for the avatar. For a partner, Ecomdy staff are only "Ecomdy". */
+  /** Who did it, for the avatar. For a partner, Ecomdy staff are only "Support Center". */
   by: { id: ID; name: string };
 }
 
 interface StoredEvent {
   id: number;
   at: string;
-  /** First name at that moment. A partner sees "Ecomdy" for Ecomdy staff. */
+  /** First name at that moment. A partner sees "Support Center" for Ecomdy staff. */
   by: string;
   byId: ID;
   byEcomdy: boolean;
@@ -72,7 +72,7 @@ export async function accountHistory(): Promise<AccountEvent[]> {
   return history
     .filter((e) => company === null || e.partnerId === company)
     .map((e) => {
-      const by = company !== null && e.byEcomdy ? { id: "ecomdy", name: ECOMDY_TEAM } : { id: e.byId, name: e.by };
+      const by = company !== null && e.byEcomdy ? { id: "support", name: "Support Center" } : { id: e.byId, name: e.by };
       return { id: e.id, at: e.at, text: `${by.name} ${e.what}`, by };
     });
 }

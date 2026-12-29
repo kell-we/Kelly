@@ -23,10 +23,11 @@ import type { AdminViewer, Agent, Appeal, Conversation, ID, InternalNote, Messag
 import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from "./activity";
 import { logEvent } from "./chatEvents";
 import { me, type Viewer } from "./me";
-import { autoAssign, hasActivePartner, isTeamLeader, ownerOf, setOwner, setStaff, syncOwners } from "./owners";
+import { autoAssign, getStaff, hasActivePartner, isTeamLeader, ownerOf, setOwner, setStaff, syncOwners } from "./owners";
 import { awayMessage, isAway } from "./presence";
 import { getRules, isActiveMember } from "./settings";
 import { isQuestion, markQuestion } from "./questions";
+import { whyNotSend } from "./whiteLabel";
 import { AUTO_LATE_NOTE, NO_PARTNER_NOTE, isAutoEscalated, isEscalated } from "./requests";
 import { businessHoursBetween } from "./time";
 import { ruleReplyDue } from "./urgencyRules";
@@ -249,6 +250,12 @@ function mustAct(c: Conversation) {
   if (!canAct(me, c)) throw new NotAllowedError("Another team is handling this request now.");
 }
 
+/** Nothing that goes to a partner's customer names Ecomdy or its staff (lib/whiteLabel). */
+function mustBeNeutral(c: Conversation, text: string | undefined) {
+  const why = whyNotSend(c, text, getStaff());
+  if (why) throw new NotAllowedError(why);
+}
+
 export const requests = {
   /**
    * Team leader only (Ecomdy's, or the partner company's): give a request their team handles to someone else on it,
@@ -280,6 +287,7 @@ export const requests = {
    * stays. It's put on hold first (see "Replies on hold"): the caller calls `send` when the Undo time is up.
    */
   async reply(c: Conversation, text: string, solve = false): Promise<HeldReply> {
+    mustBeNeutral(c, text);
     await settle(c);
     const h: Held = {
       message: { id: `held-${nextHeld++}`, conversationId: c.id, from: "team", agentId: me.agentId, text, sentAt: new Date().toISOString() },
@@ -312,6 +320,7 @@ export const requests = {
 
   /** Sends the question to the customer's chat; status → Waiting for customer. */
   async askForMoreInfo(c: Conversation, question: string): Promise<Conversation> {
+    mustBeNeutral(c, question);
     await settle(c);
     const updated = await api.askForMoreInfo(me, c.id, question);
     const asked = [...updated.messages].reverse().find((m) => m.from === "team");
@@ -374,6 +383,7 @@ export const requests = {
    */
   async unblock(c: Conversation, note?: string): Promise<Conversation> {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
+    mustBeNeutral(c, note);
     await settle(c);
     await api.decideAppeal(me, c.appealId, { unblock: true, note: note?.trim() || undefined });
     solvedNow(c);
@@ -385,6 +395,7 @@ export const requests = {
   /** Keep block: the customer gets the reason in the chat (+ email when they gave one); it stays Blocked and counts as done. */
   async keepBlock(c: Conversation, reason: string): Promise<Conversation> {
     if (!c.appealId) throw new NotAllowedError("This request isn't an appeal.");
+    mustBeNeutral(c, reason);
     await settle(c);
     await api.decideAppeal(me, c.appealId, { unblock: false, reason });
     const updated = await api.getConversationForAdmin(me, c.id);

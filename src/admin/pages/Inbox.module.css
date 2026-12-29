@@ -48,6 +48,8 @@
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
   --color-text-secondary: var(--color-text-secondary-tint);
 }
+/* Ecomdy: partners are waiting for these, so their count stands out (the Escalated colours). */
+.tab .escalatedCount { background: var(--status-escalated-bg); color: var(--status-escalated-text); }
 .tab[aria-selected="true"] .count { background: var(--color-main); color: #ffffff; }
 
 .panel { display: grid; gap: var(--space-3); }

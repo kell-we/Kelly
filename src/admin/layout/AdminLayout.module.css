@@ -43,7 +43,7 @@
 /* Fades with the labels: visible when open (fades in after the width grows), gone when collapsed (fades first). */
 .fade { opacity: 1; transition: opacity 150ms var(--ease-out) 250ms; }
 .collapsed .fade { opacity: 0; transition: opacity 120ms var(--ease-in) 0ms; }
-/* Ecomdy's logo mark + name, 48px high. The mark's centre lines up with the icons'. */
+/* The company's mark + name (components/BrandLogo), 48px high. The mark's centre lines up with the icons'. */
 .brand {
   display: flex;
   align-items: center;
@@ -56,8 +56,9 @@
   text-decoration: none;
 }
 .brand:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.brandMark { display: block; flex: none; width: 28px; height: 28px; }
 .brandName { font: 700 20px / 1 var(--font-heading); white-space: nowrap; }
+/* A partner's name can be long: smaller, at most 2 lines, then "…". Fixed width, so it never re-wraps while the sidebar moves. */
+.partnerName { display: -webkit-box; flex: none; width: 112px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; line-height: 19px; white-space: normal; overflow-wrap: anywhere; }
 
 /* Groups: Overview · Work · Improve, then Settings pinned at the bottom. Short screens scroll. */
 .nav { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-width: 0; min-height: 0; margin: 0 -4px; padding: 0 4px; overflow: hidden auto; scrollbar-width: thin; }

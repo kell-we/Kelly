@@ -110,11 +110,6 @@
 .side { display: grid; place-items: center; padding: var(--space-6) var(--space-4); }
 .content { display: grid; gap: var(--space-6); width: min(424px, 100%); }
 
-/* The "e" mark (32px) + "Ecomdy", 8px apart, centred where the placeholder box was. */
-.brand { display: flex; align-items: center; justify-content: center; gap: var(--space-2); height: 40px; }
-.brandMark { display: block; width: auto; height: 32px; }
-.brandWord { color: #1f2937; font: 700 22px / 1 var(--font-heading); }
-
 .heading { display: grid; gap: var(--space-2); text-align: center; }
 .lead { margin: 0; color: var(--color-text-secondary); }
 
@@ -144,10 +139,8 @@
 .welcome { display: grid; justify-items: center; gap: var(--space-2); }
 .welcomeOut { animation: login-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards; }
 @keyframes welcome-fade-in { from { opacity: 0; } to { opacity: 1; } }
-/* Org logo: at most 40px tall. */
-.welcomeLogo { display: flex; justify-content: center; max-height: 40px; animation: welcome-fade-in 250ms var(--ease-out, ease-out) backwards; }
-.welcomeLogo > * { margin: 0; }
-.welcomeLogo img, .welcomeLogo svg { max-height: 40px; }
+/* Org logo. A long company name may use 2 lines. */
+.welcomeLogo { display: flex; justify-content: center; max-width: min(480px, 100%); text-align: center; animation: welcome-fade-in 250ms var(--ease-out, ease-out) backwards; }
 .welcomeArt { display: block; width: 200px; height: 130px; }
 /* The bubble pops open at 1.3s: scale 0 → 1 with a small overshoot (ease-out-back), from its own centre. */
 .welcomeBubble {
@@ -195,8 +188,9 @@
 .sideWithMark > .sideMark, .sideWithMark > .content { width: min(400px, 100%); }
 .sideWithMark > .content { flex: 1; align-content: center; text-align: left; }
 .sideMark { display: flex; }
-.supportMark { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text); font: 600 16px / 1 var(--font-heading); }
-.supportMark svg { display: block; flex: none; }
+/* "Support Center": smaller here than in the welcome, on the form's left edge. */
+.sideMark svg { width: 24px; height: 24px; }
+.sideMark span { font: 600 16px / 1 var(--font-heading); }
 
 /* Left-aligned: title, subtitle. */
 .sideWithMark .heading { text-align: left; }
@@ -213,3 +207,8 @@
 /* One-time code */
 .code input { font-size: 22px; font-weight: 600; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; }
 .resend { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; color: var(--color-text-secondary); }
+
+/* ---------- While the admin loads (components/LoadingPage) ---------- */
+/* Hidden for the first 300ms, so a fast load shows nothing. */
+.loading { animation: login-fade-in 250ms var(--login-ease) 300ms backwards; }
+.loadingLine { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-body); }

@@ -18,8 +18,10 @@ export function setMe(agentId: ID, partnerId: ID | null) {
 
 export const isPartner = () => me.side === "partner";
 
-/** Where the admin pages live, for both types of account. The Inbox is this address itself. */
-export const BASE_PATH = "/admin/ecomdy";
+/** Where the admin pages live, for both types of account (so no company name in it). The Inbox is this address itself. */
+export const BASE_PATH = "/admin/app";
+/** Before partners could see it. Old links still work (AdminApp). */
+export const OLD_BASE_PATH = "/admin/ecomdy";
 export const INBOX_PATH = BASE_PATH;
 export const OVERVIEW_PATH = `${BASE_PATH}/overview`;
 /** The sign-in page. */

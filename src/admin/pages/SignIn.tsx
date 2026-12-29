@@ -11,7 +11,8 @@ import { prefetchOverview } from "../lib/overview";
 import { prefetchActivity } from "../lib/activity";
 import { assignOwners } from "../lib/store";
 import { RECENT_ACTIVITY_SHORT } from "../components/RecentActivity";
-import logoMark from "../assets/ecomdy-logo.png";
+import { BrandLogo } from "../components/BrandLogo";
+import { brandOf } from "../lib/brand";
 import illustration from "../assets/login-illustration.svg?raw";
 import { WorkButton } from "../components/WorkButton";
 import { usePageTitle } from "../lib/title";
@@ -24,8 +25,8 @@ const MAX_TRIES = 5;
 
 /** Sign in for everyone, Ecomdy staff and partners: work email, then a 6-digit code. The email decides the account type. */
 export function SignIn() {
-  usePageTitle("Sign in");
   const session = useSession();
+  usePageTitle(session ? "Welcome" : "Sign in");
   const [params] = useSearchParams();
   const next = params.get("next");
   const { phase, still, play } = useSignInWelcome();
@@ -102,10 +103,10 @@ export function SignIn() {
   return (
     <LoginLayout
       panelTitle="Every customer request, in one place."
-      panelLine="For the Ecomdy team and our partners."
+      panelLine="For our team and our partners."
       panelArt={illustration}
-      sideMark={<SupportMark />}
-      welcome={session ? { phase, name: session.firstName, logo: <EcomdyBrand />, still } : undefined}
+      sideMark={<BrandLogo brand={brandOf(null)} />}
+      welcome={session ? { phase, name: session.firstName, logo: <BrandLogo brand={brandOf(session)} />, still } : undefined}
     >
       <div key={person ? "code" : "email"} className={s.stepIn}>
         <div className={s.heading}>
@@ -152,30 +153,5 @@ export function SignIn() {
         )}
       </div>
     </LoginLayout>
-  );
-}
-
-/** Neutral mark, top left of the form side: a chat icon + "Support Center". */
-function SupportMark() {
-  return (
-    <div className={s.supportMark}>
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16h0A2.5 2.5 0 0 1 4 13.5z" fill="#2f2bc6" />
-        <circle cx="8.5" cy="9.5" r="1.25" fill="#fff" />
-        <circle cx="12" cy="9.5" r="1.25" fill="#fff" />
-        <circle cx="15.5" cy="9.5" r="1.25" fill="#fff" />
-      </svg>
-      <span>Support Center</span>
-    </div>
-  );
-}
-
-/** Ecomdy's logo, only in the welcome after signing in. */
-function EcomdyBrand() {
-  return (
-    <div className={s.brand}>
-      <img className={s.brandMark} src={logoMark} alt="" />
-      <span className={s.brandWord}>Ecomdy</span>
-    </div>
   );
 }
