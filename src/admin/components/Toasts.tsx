@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import s from "./Toasts.module.css";
 
 /**
- * Admin toasts: one stack at the top right, under the header, newest on top, at most 3.
+ * Admin toasts: one stack at the top right, under the header, newest on top, at most 3. A page whose <main> has
+ * data-toasts="bottom" (Accounts) gets it at the bottom right.
  * - Success: slides + fades in (200ms), stays 4 seconds, fades out (300ms). The timer pauses while the mouse is
  *   over it and starts again (a full 4s) when the mouse leaves.
  * - With an action (Undo, lib/actions): stays 5 seconds, the same rules. `onGone` runs when it goes without the action
@@ -76,7 +77,7 @@ export function ToastHost() {
   // Another person signs in (or out): their toasts, and their Undo buttons, don't carry over.
   useEffect(() => () => { const old = toasts; toasts = []; old.forEach(gone); }, []);
   return (
-    <div className={s.stack}>
+    <div className={s.stack} data-toast-stack>
       {list.map((t) => <ToastItem key={t.id} toast={t} />)}
     </div>
   );

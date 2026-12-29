@@ -33,22 +33,8 @@
 .cardHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .cardNote { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
 
-/* ---------- Team table: the shared admin table (../table.css) ---------- */
-.email { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.actionCell { text-align: right; }
 .strong { font-weight: 600; }
 .muted { color: var(--color-text-secondary); font-weight: 400; }
-
-/* Active = green tag, Invited = grey outline, Off = grey (not status pills). */
-.tagActive, .tagInvited, .tagOff {
-  display: inline-block;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-round);
-  font: 500 var(--admin-small) / 20px var(--font-body);
-}
-.tagActive { background: var(--tag-verified-bg); color: var(--tag-verified-text); }
-.tagInvited { background: var(--color-card); color: var(--color-text-secondary); box-shadow: inset 0 0 0 1px var(--color-border); --color-text-secondary: var(--color-text-secondary-white); }
-.tagOff { background: #e5e7eb; color: #4b5563; }
 
 /* Small button: keeps rows short. Scoped to beat the shared 40px. */
 .page .small { height: 28px; padding: 0 var(--space-3); font-size: var(--admin-small); white-space: nowrap; }
@@ -185,15 +171,3 @@
 
 /* Auto-assign: read-only state, plain grey text with a lock (not a control). */
 .alwaysOn { display: inline-flex; flex: none; align-items: center; gap: 6px; color: #6b7280; font-size: var(--admin-body); font-weight: 600; white-space: nowrap; }
-
-/* Accounts */
-.rowActions { display: inline-flex; align-items: center; gap: var(--space-2); }
-/* "⋯": the same look as in the request lists (ListTools .iconBtn). */
-.more { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: #4b5563; cursor: pointer; }
-.more:hover, .more[aria-expanded="true"] { background: rgb(17 24 39 / 0.08); color: var(--color-main); }
-.more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.history { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.tagLeader { display: inline-block; margin-left: 4px; padding: 0 var(--space-2); border-radius: var(--radius-round); background: var(--color-main-light, #eeeefc); color: var(--color-main); font: 500 var(--admin-small) / 20px var(--font-body); white-space: nowrap; }
-.yes { white-space: nowrap; color: var(--tag-verified-text); font-weight: 600; }
-.company { display: block; font-size: var(--admin-small); }
-.canTable tbody tr { cursor: default; }

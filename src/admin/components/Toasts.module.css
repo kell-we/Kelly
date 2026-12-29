@@ -14,6 +14,9 @@
 /* The preview panel is open: beside it, so its buttons and the toast's Undo are both free. */
 :global(.admin-theme:has([data-preview-panel])) .stack { right: calc(480px + var(--space-6)); width: min(420px, calc(100vw - 480px - 2 * var(--space-6))); }
 
+/* Accounts: bottom right, so a message never sits on the page title, its button or the first rows. */
+:global(.admin-theme:has([data-toasts="bottom"])) .stack { top: auto; bottom: var(--space-4); }
+
 .toast {
   display: flex;
   align-items: flex-start;

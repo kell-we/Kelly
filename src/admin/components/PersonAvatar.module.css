@@ -1,0 +1,8 @@
+/* Round initials (Accounts). Colours: the soft pairs in ../theme.css. */
+.avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; font: 600 var(--admin-body) / 1 var(--font-body); }
+.small { width: 24px; height: 24px; font-size: var(--admin-small); }
+.main { background: var(--color-main-light); color: var(--color-main); }
+.blue { background: var(--status-progress-bg); color: var(--status-progress-text); }
+.purple { background: var(--status-waiting-bg); color: var(--status-waiting-text); }
+.green { background: var(--status-solved-bg); color: var(--status-solved-text); }
+.off { background: var(--color-disabled-bg); color: #4b5563; }

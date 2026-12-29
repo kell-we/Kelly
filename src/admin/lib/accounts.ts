@@ -41,6 +41,8 @@ export interface AccountEvent {
   at: string;
   /** "Linh made Minh an Admin": the names as they were at that moment. */
   text: string;
+  /** Who did it, for the avatar. For a partner, Ecomdy staff are only "Ecomdy". */
+  by: { id: ID; name: string };
 }
 
 interface StoredEvent {
@@ -48,6 +50,7 @@ interface StoredEvent {
   at: string;
   /** First name at that moment. A partner sees "Ecomdy" for Ecomdy staff. */
   by: string;
+  byId: ID;
   byEcomdy: boolean;
   what: string;
   /** Whose account it was about: a partner's id, or null for Ecomdy's. A partner only sees its own. */
@@ -58,9 +61,9 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOS
 let nextId = 1;
 /** Newest first. Starts with a few made-up steps that match the sample accounts. */
 let history: StoredEvent[] = [
-  { id: nextId++, at: daysAgo(6), by: "Linh", byEcomdy: true, what: "created an account for Lan (Brightway Ads)", partnerId: "pt-bright" },
-  { id: nextId++, at: daysAgo(21), by: "Linh", byEcomdy: true, what: "created an account for Vy (Nova Growth)", partnerId: "pt-nova" },
-  { id: nextId++, at: daysAgo(22), by: "Linh", byEcomdy: true, what: "created an account for Tuan (Nova Growth)", partnerId: "pt-nova" },
+  { id: nextId++, at: daysAgo(6), by: "Linh", byId: "a-linh", byEcomdy: true, what: "created an account for Lan (Brightway Ads)", partnerId: "pt-bright" },
+  { id: nextId++, at: daysAgo(21), by: "Linh", byId: "a-linh", byEcomdy: true, what: "created an account for Vy (Nova Growth)", partnerId: "pt-nova" },
+  { id: nextId++, at: daysAgo(22), by: "Linh", byId: "a-linh", byEcomdy: true, what: "created an account for Tuan (Nova Growth)", partnerId: "pt-nova" },
 ];
 
 /** What happened to the accounts the signed-in person manages, newest first. */
@@ -68,11 +71,14 @@ export async function accountHistory(): Promise<AccountEvent[]> {
   const { company } = await asManager();
   return history
     .filter((e) => company === null || e.partnerId === company)
-    .map((e) => ({ id: e.id, at: e.at, text: `${company !== null && e.byEcomdy ? ECOMDY_TEAM : e.by} ${e.what}` }));
+    .map((e) => {
+      const by = company !== null && e.byEcomdy ? { id: "ecomdy", name: ECOMDY_TEAM } : { id: e.byId, name: e.by };
+      return { id: e.id, at: e.at, text: `${by.name} ${e.what}`, by };
+    });
 }
 
 function record(by: Agent, what: string, partnerId: ID | null) {
-  history = [{ id: nextId++, at: new Date().toISOString(), by: by.firstName, byEcomdy: by.team === "ecomdy", what, partnerId }, ...history];
+  history = [{ id: nextId++, at: new Date().toISOString(), by: by.firstName, byId: by.id, byEcomdy: by.team === "ecomdy", what, partnerId }, ...history];
 }
 
 // ---------- Checks ----------
