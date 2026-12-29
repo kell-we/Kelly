@@ -1,21 +1,19 @@
 import type { AdminViewer } from "@shared/types";
 
+/** Staff of the one team that uses the admin: Ecomdy. */
+export type Viewer = Extract<AdminViewer, { side: "ecomdy" }>;
+
 /**
- * Who is using the admin: a partner person or Ecomdy staff. Every admin api call takes this.
+ * Who is using the admin. Every admin api call takes this.
  *
  * It's one shared object: signing in (lib/session) changes it in place, so every screen that
- * imported it follows the signed-in person, on either side, without being rewritten.
- * Starts as Hoa at Brightway Ads (fake data) until someone signs in.
+ * imported it follows the signed-in person. Starts as Linh (fake data) until someone signs in.
  */
-export const me = { side: "ecomdy", agentId: "a-linh" } as AdminViewer;
+export const me: Viewer = { side: "ecomdy", agentId: "a-linh" };
 
-/** Point `me` at someone else (used by lib/session only). */
-export function setMe(next: AdminViewer) {
-  for (const key of Object.keys(me)) delete (me as Record<string, unknown>)[key];
-  Object.assign(me, next);
-}
-
-/** Where this side's pages live (a prefix): "/admin" for partners, "/admin/ecomdy" for Ecomdy staff. Not the Inbox: see inboxPath. */
-export const basePath = () => (me.side === "ecomdy" ? "/admin/ecomdy" : "/admin");
-/** This side's Inbox: "/admin/inbox" for partners (/admin is the sign-in page), "/admin/ecomdy" for Ecomdy staff. */
-export const inboxPath = () => (me.side === "ecomdy" ? "/admin/ecomdy" : "/admin/inbox");
+/** Where the admin pages live. The Inbox is this address itself. */
+export const BASE_PATH = "/admin/ecomdy";
+export const INBOX_PATH = BASE_PATH;
+export const OVERVIEW_PATH = `${BASE_PATH}/overview`;
+/** The sign-in page. */
+export const SIGN_IN_PATH = "/admin";

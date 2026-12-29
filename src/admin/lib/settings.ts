@@ -1,102 +1,42 @@
 /**
- * A6 Settings: this team's own rules. Each partner runs its own team, so the rules are theirs.
+ * A6 Settings: the team's own rules.
  *
  * Reply time per urgency lives in lib/urgencyRules (the one source for reply due: Sơn, urgency not time).
- * Kelly's api has nothing yet for invites, removals, pings or escalation rules, so those live here, in memory (they reset on refresh, like all fake data). lib/store reads the escalation rules.
- *
- * Ecomdy Settings (A7) uses the same page with its own set of rules: saving Ecomdy's pings never changes
- * a partner's. Ecomdy has no escalation rules (it can't escalate to itself). Invites stay on the inviter's team.
+ * Kelly's api has nothing yet for removed accounts, pings or chatbot settings, so those live here, in memory
+ * (they reset on refresh, like all fake data).
  */
-import type { AdminViewer, Agent, ID } from "@shared/types";
+import type { Agent, ID } from "@shared/types";
 
-// ---------- Pings and escalation ----------
+// ---------- Pings ----------
 
 /** No "late" / "almost late" pings: urgency comes from the urgency rules, not from time. */
-export type PingKey = "newRequest" | "customerReplied" | "sentBack" | "escalatedIn";
-type Side = AdminViewer["side"];
+export type PingKey = "newRequest" | "customerReplied";
 
-const commonPings: { key: PingKey; label: string; hint: string }[] = [
+export const pingLabels: { key: PingKey; label: string; hint: string }[] = [
   { key: "newRequest", label: "New request", hint: "The chatbot passed a request to the team." },
   { key: "customerReplied", label: "Customer replied", hint: "The customer wrote again on a request." },
-];
-
-/** Partners hear when Ecomdy sends a request back; Ecomdy hears when a partner request arrives. */
-export const pingLabelsFor = (_side: Side): { key: PingKey; label: string; hint: string }[] => [
-  ...commonPings,
 ];
 
 export interface Rules {
   pings: Record<PingKey, boolean>;
   pingWho: "owner" | "team";
-  /** Auto-escalate to Ecomdy when a request is this many working hours late. */
-  autoEscalate: boolean;
-  autoEscalateHours: number;
-  whoCanEscalate: "admins" | "everyone";
 }
 
-const allPingsOn: Record<PingKey, boolean> = { newRequest: true, customerReplied: true, sentBack: true, escalatedIn: true };
-
-/** The partner set. The prototype has one for every partner; lib/store's auto-escalation reads it. */
-let rules: Rules = {
-  pings: { ...allPingsOn },
-  pingWho: "owner",
-  autoEscalate: false,
-  autoEscalateHours: 8, // 1 working day
-  whoCanEscalate: "admins", // Agents (like Mai) don't see Escalate until an admin changes it
-};
-
-/** Ecomdy's own set: only the pings are used (the escalation fields stay at their defaults). */
-let ecomdyRules: Rules = { ...rules, pings: { ...allPingsOn } };
-
-/** This side's rules. Without a side: the partner set (auto-escalation, Escalate button). */
-export const getRules = (side: Side = "partner"): Rules => (side === "ecomdy" ? ecomdyRules : rules);
-export function saveRules(next: Rules, side: Side = "partner") {
-  const copy = { ...next, pings: { ...next.pings } };
-  if (side === "ecomdy") ecomdyRules = copy; else rules = copy;
+let rules: Rules = { pings: { newRequest: true, customerReplied: true }, pingWho: "owner" };
+export const getRules = (): Rules => rules;
+export function saveRules(next: Rules) {
+  rules = { ...next, pings: { ...next.pings } };
 }
 
-/** "1 working day" for 8, else "N working hours". */
-export const lateLimitText = (hours: number) => (hours === 8 ? "1 working day" : hours === 1 ? "1 working hour" : `${hours} working hours`);
+// ---------- Removed accounts (until the api has it) ----------
 
-/** Escalate to Ecomdy: everyone, or only Admins (the rule from Settings). */
-export const mayEscalate = (role: Agent["role"]) => rules.whoCanEscalate === "everyone" || role === "admin";
-
-// ---------- Team (invites and removals until the api has them) ----------
-
-const invited: Agent[] = [];
+/** The person stays in the api's list, so their old messages keep their name. */
 const removed = new Set<ID>();
-
-/** The team as Settings shows it: the api's team, plus this team's local invites, minus removed people. */
-export function teamWithLocal(team: Agent[], viewer: AdminViewer): Agent[] {
-  const ours = invited.filter((a) => (viewer.side === "ecomdy" ? a.team === "ecomdy" : a.partnerId === viewer.partnerId));
-  return [...team, ...ours].filter((a) => !removed.has(a.id));
-}
-
-/** Can own requests: joined and not removed. Invited people can't be assigned yet. */
-export const isActiveMember = (a: Agent) => a.status !== "invited" && !removed.has(a.id);
-
-/** Invites join the inviter's own team: a partner's, or Ecomdy's. */
-export function addInvite(input: { email: string; role: "admin" | "agent" }, viewer: AdminViewer): Agent {
-  const name = input.email.split("@")[0].split(/[._-]/)[0];
-  const a: Agent = {
-    id: `a-local-${invited.length + 1}`,
-    firstName: name.charAt(0).toUpperCase() + name.slice(1),
-    team: viewer.side === "ecomdy" ? "ecomdy" : "partner",
-    partnerId: viewer.side === "partner" ? viewer.partnerId : null,
-    email: input.email,
-    role: input.role,
-    status: "invited",
-  };
-  invited.push(a);
-  return a;
-}
-
-/** Removed in Settings: can't sign in any more. */
 export const isRemoved = (id: ID) => removed.has(id);
+export const markRemoved = (id: ID) => { removed.add(id); };
 
-export function markRemoved(id: ID) {
-  removed.add(id);
-}
+/** Can sign in and own requests: not invited, not turned off, not removed. */
+export const isActiveMember = (a: Agent) => (a.status ?? "active") === "active" && !removed.has(a.id);
 
 // ---------- Unsaved changes (the layout asks before leaving) ----------
 
@@ -162,12 +102,8 @@ export const defaultChatbotSettings = (): ChatbotSettings => ({
 const copyChatbot = (c: ChatbotSettings): ChatbotSettings =>
   ({ ...c, handOverWhen: { ...c.handOverWhen }, alwaysHandOverTopics: [...c.alwaysHandOverTopics] });
 
-/** One set per partner and one for Ecomdy: saving Brightway's never changes Nova's or Ecomdy's. */
-const chatbotBySide = new Map<string, ChatbotSettings>();
-const chatbotKey = (viewer: AdminViewer) => (viewer.side === "ecomdy" ? "ecomdy" : `partner:${viewer.partnerId}`);
-
-export const getChatbotSettings = (viewer: AdminViewer): ChatbotSettings =>
-  copyChatbot(chatbotBySide.get(chatbotKey(viewer)) ?? defaultChatbotSettings());
+let chatbot = defaultChatbotSettings();
+export const getChatbotSettings = (): ChatbotSettings => copyChatbot(chatbot);
 
 /** Field problems the form shows next to each field; empty when the settings can be saved. */
 export function chatbotSettingsErrors(c: ChatbotSettings): Partial<Record<"greeting" | "questionLimit" | "outsideHoursMessage", string>> {
@@ -182,12 +118,8 @@ export function chatbotSettingsErrors(c: ChatbotSettings): Partial<Record<"greet
 }
 
 /** Throws if a field is wrong (the form checks first, so this is a safety net). */
-export function saveChatbotSettings(viewer: AdminViewer, next: ChatbotSettings): void {
+export function saveChatbotSettings(next: ChatbotSettings): void {
   const first = Object.values(chatbotSettingsErrors(next))[0];
   if (first) throw new Error(first);
-  chatbotBySide.set(chatbotKey(viewer), copyChatbot({
-    ...next,
-    greeting: next.greeting.trim(),
-    outsideHoursMessage: next.outsideHoursMessage.trim(),
-  }));
+  chatbot = copyChatbot({ ...next, greeting: next.greeting.trim(), outsideHoursMessage: next.outsideHoursMessage.trim() });
 }

@@ -3,12 +3,13 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { Button, Input } from "@shared/components";
 import type { Agent } from "@shared/types";
 import { LoginLayout } from "../components/LoginLayout";
-import { afterSignInPath, clearSignedOut, ECOMDY_OVERVIEW_PATH, findAccount, signInAs, useSession } from "../lib/session";
+import { afterSignInPath, clearSignedOut, findAccount, signInAs, SignInError, useSession } from "../lib/session";
 import { useSignInWelcome } from "../lib/welcome";
-import { me } from "../lib/me";
+import { me, OVERVIEW_PATH } from "../lib/me";
+import { isEmail } from "../lib/accounts";
 import { prefetchOverview } from "../lib/overview";
 import { prefetchActivity } from "../lib/activity";
-import { runAutoEscalation } from "../lib/store";
+import { assignOwners } from "../lib/store";
 import { RECENT_ACTIVITY_SHORT } from "../components/RecentActivity";
 import logoMark from "../assets/ecomdy-logo.png";
 import illustration from "../assets/login-illustration.svg?raw";
@@ -40,7 +41,7 @@ export function SignIn() {
   const tries = useRef(0);
   const codeRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { clearSignedOut(); runAutoEscalation().catch(() => {}); }, []);
+  useEffect(() => { clearSignedOut(); assignOwners(); }, []);
   useEffect(() => { if (person) codeRef.current?.focus(); }, [person]);
   useEffect(() => {
     if (wait <= 0) return;
@@ -48,7 +49,7 @@ export function SignIn() {
     return () => window.clearTimeout(t);
   }, [wait]);
 
-  if (!signing && session) return <Navigate to={afterSignInPath(session, next)} replace />;
+  if (!signing && session) return <Navigate to={afterSignInPath(next)} replace />;
 
   function sendCode() {
     sentAt.current = Date.now();
@@ -60,15 +61,16 @@ export function SignIn() {
 
   async function onEmail(e: FormEvent) {
     e.preventDefault();
+    if (!isEmail(email)) { setError("Enter your work email."); return; }
     setError(undefined);
     setBusy(true);
     try {
       const found = await findAccount(email);
-      if (found === "invalid") setError("Enter your work email.");
-      else if (!found) setError("This email has no account. Ask an Admin to create one.");
-      else { sendCode(); setResent(false); setPerson(found); }
-    } catch {
-      setError("We couldn't check this email just now. Try again.");
+      sendCode();
+      setResent(false);
+      setPerson(found);
+    } catch (e) {
+      setError(e instanceof SignInError ? e.message : "We couldn't check this email just now. Try again.");
     } finally {
       setBusy(false);
     }
@@ -88,10 +90,11 @@ export function SignIn() {
     }
     setSigning(true);
     try {
-      const to = afterSignInPath(await signInAs(person), next);
-      play(to, to === ECOMDY_OVERVIEW_PATH ? Promise.all([prefetchOverview(me), prefetchActivity(me, RECENT_ACTIVITY_SHORT)]) : undefined);
-    } catch {
-      setError("We couldn't sign you in just now. Try again.");
+      await signInAs(person.id);
+      const to = afterSignInPath(next);
+      play(to, to === OVERVIEW_PATH ? Promise.all([prefetchOverview(me), prefetchActivity(me, RECENT_ACTIVITY_SHORT)]) : undefined);
+    } catch (e) {
+      setError(e instanceof SignInError ? e.message : "We couldn't sign you in just now. Try again.");
       setSigning(false);
     }
   }
@@ -148,7 +151,7 @@ export function SignIn() {
   );
 }
 
-/** Neutral mark, top left of the form side: a chat icon + "Support Center". No Ecomdy name, no partner logo. */
+/** Neutral mark, top left of the form side: a chat icon + "Support Center". */
 function SupportMark() {
   return (
     <div className={s.supportMark}>
@@ -163,7 +166,7 @@ function SupportMark() {
   );
 }
 
-/** Ecomdy's logo, only in the welcome after an Ecomdy staff member signs in (never before). */
+/** Ecomdy's logo, only in the welcome after signing in. */
 function EcomdyBrand() {
   return (
     <div className={s.brand}>

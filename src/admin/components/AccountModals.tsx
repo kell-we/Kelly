@@ -1,13 +1,45 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button } from "@shared/components";
 import type { Agent } from "@shared/types";
+import { NAME_MAX, type Role } from "../lib/accounts";
+import { isActiveMember } from "../lib/settings";
 import { Modal } from "./Modal";
 import { WorkButton } from "./WorkButton";
 import s from "./LibraryForm.module.css";
 
-type Role = "admin" | "agent";
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
+
+/** Busy + error around one save. The rules are checked in lib/accounts: what it throws is shown in the dialog. */
+function useSave(run: () => Promise<void>) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function save() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try { await run(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+  return { busy, error, save, clear: () => setError(null) };
+}
+
+/** Keeps the last person while the dialog fades out, so its text doesn't blink away. */
+function useLast<T>(value: T | null): T | null {
+  const [last, setLast] = useState(value);
+  if (value !== null && value !== last) setLast(value);
+  return value ?? last;
+}
+
+const ErrorLine = ({ text }: { text: string | null }) => (text ? <p className={s.error} role="alert">⚠ {text}</p> : null);
+
+function NameField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <div className={s.field}>
+      <label htmlFor={id} className="admin-label">Name</label>
+      <input id={id} className={s.line} value={value} maxLength={NAME_MAX} placeholder="e.g. Trang" onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
 
 function RolePick({ value, onChange, disabled }: { value: Role; onChange: (r: Role) => void; disabled?: boolean }) {
   const name = useId();
@@ -26,82 +58,121 @@ function RolePick({ value, onChange, disabled }: { value: Role; onChange: (r: Ro
   );
 }
 
-/** Admins only: a new staff account. It shows as Invited until the person's first sign-in. */
-export function CreateAccountModal({ open, takenEmails, onClose, onCreate }: {
-  open: boolean; takenEmails: string[]; onClose: () => void;
+/** A new staff account. It shows as Invited until the person's first sign-in. */
+export function CreateAccountModal({ open, onClose, onCreate }: {
+  open: boolean; onClose: () => void;
   onCreate: (v: { firstName: string; email: string; role: Role }) => Promise<void>;
 }) {
   const [firstName, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("agent");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, save, clear } = useSave(() => onCreate({ firstName, email, role }));
   const id = useId();
-  useEffect(() => { if (open) { setName(""); setEmail(""); setRole("agent"); setError(null); } }, [open]);
-
-  async function save() {
-    const value = email.trim().toLowerCase();
-    if (!firstName.trim()) { setError("Enter their name."); return; }
-    if (!EMAIL.test(value)) { setError("Enter an email like name@ecomdy.example."); return; }
-    if (takenEmails.includes(value)) { setError("This email already has an account."); return; }
-    setBusy(true);
-    try { await onCreate({ firstName: firstName.trim(), email: value, role }); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
-  }
+  useEffect(() => { if (open) { setName(""); setEmail(""); setRole("agent"); clear(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Modal open={open} title="Create account" onClose={onClose}
       actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><WorkButton loading={busy} loadingLabel="Creating…" onClick={save}>Create account</WorkButton></>}>
       <div className={s.form}>
         <p className={s.intro}>They sign in with this email and a one-time code. No password needed.</p>
+        <NameField value={firstName} onChange={(v) => { setName(v); clear(); }} />
         <div className={s.field}>
-          <label htmlFor={`${id}-n`} className="admin-label">Name</label>
-          <input id={`${id}-n`} className={s.line} value={firstName} maxLength={40} placeholder="e.g. Trang" onChange={(e) => { setName(e.target.value); setError(null); }} />
-        </div>
-        <div className={s.field}>
-          <label htmlFor={`${id}-e`} className="admin-label">Work email</label>
-          <input id={`${id}-e`} type="email" className={s.line} value={email} placeholder="name@ecomdy.example" onChange={(e) => { setEmail(e.target.value); setError(null); }}
+          <label htmlFor={id} className="admin-label">Work email</label>
+          <input id={id} type="email" className={s.line} value={email} placeholder="name@ecomdy.example" onChange={(e) => { setEmail(e.target.value); clear(); }}
             onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
         </div>
         <RolePick value={role} onChange={setRole} />
-        {error && <p className={s.error} role="alert">⚠ {error}</p>}
+        <ErrorLine text={error} />
       </div>
     </Modal>
   );
 }
 
-/** Admins only: change a role, or give someone the Team leader job. */
+/** Correct a name, change a role, or give someone the Team leader job. */
 export function EditAccountModal({ agent, isMe, isLeader, leaderName, onClose, onSave }: {
   agent: Agent | null; isMe: boolean; isLeader: boolean; leaderName: string;
-  onClose: () => void; onSave: (role: Role, lead: boolean) => Promise<void>;
+  onClose: () => void; onSave: (v: { firstName: string; role: Role; leader: boolean }) => Promise<void>;
 }) {
+  const [firstName, setName] = useState("");
   const [role, setRole] = useState<Role>("agent");
-  const [lead, setLead] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { if (agent) { setRole(agent.role ?? "agent"); setLead(isLeader); setError(null); } }, [agent]); // eslint-disable-line
-  const invited = agent?.status === "invited";
-
-  async function save() {
-    setBusy(true);
-    try { await onSave(role, lead); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
-  }
+  const [leader, setLeader] = useState(false);
+  const { busy, error, save, clear } = useSave(() => onSave({ firstName, role, leader }));
+  const shown = useLast(agent);
+  useEffect(() => {
+    if (!agent) return;
+    setName(agent.firstName); setRole(agent.role ?? "agent"); setLeader(isLeader); clear();
+  }, [agent]); // eslint-disable-line react-hooks/exhaustive-deps -- fill the form once, when it opens
+  const canLead = !!shown && isActiveMember(shown);
 
   return (
-    <Modal open={agent !== null} title={`Edit ${agent?.firstName ?? "account"}`} onClose={onClose}
+    <Modal open={agent !== null} title={`Edit ${shown?.firstName ?? "account"}`} onClose={onClose}
       actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>Save</WorkButton></>}>
       <div className={s.form}>
-        <RolePick value={role} onChange={setRole} disabled={isMe} />
+        <NameField value={firstName} onChange={(v) => { setName(v); clear(); }} />
+        <RolePick value={role} onChange={(r) => { setRole(r); clear(); }} disabled={isMe} />
         {isMe && <p className={s.hint}>You can't change your own role. Ask another Admin.</p>}
         <label className={s.toggle}>
-          <input type="checkbox" checked={lead} disabled={isLeader || invited} onChange={(e) => setLead(e.target.checked)} />
+          <input type="checkbox" checked={leader} disabled={isLeader || !canLead} onChange={(e) => { setLeader(e.target.checked); clear(); }} />
           <strong>Team leader</strong>
         </label>
         <p className={s.hint}>
-          {isLeader ? "To change the team leader, edit the person who should take over."
-            : invited ? "They need to sign in once before they can be team leader."
+          {isLeader ? "To change the Team leader, edit the person who should take over."
+            : shown?.status === "invited" ? "They need to sign in once before they can be Team leader."
+            : shown?.status === "off" ? "Turn on this account before they can be Team leader."
             : `The only person who can reassign requests. This replaces ${leaderName}.`}
         </p>
-        {error && <p className={s.error} role="alert">⚠ {error}</p>}
+        <ErrorLine text={error} />
+      </div>
+    </Modal>
+  );
+}
+
+/** "Turn off" and "Remove" ask first, and say what happens to the person's open requests. */
+export function LeaveModal({ ask, onClose, onConfirm }: {
+  /** `openCount`: how many open requests they own. null while counting. */
+  ask: { kind: "off" | "remove"; agent: Agent; openCount: number | null } | null;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const { busy, error, save, clear } = useSave(onConfirm);
+  const shown = useLast(ask);
+  useEffect(() => { if (ask) clear(); }, [ask?.agent.id, ask?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const name = shown?.agent.firstName ?? "";
+  const n = shown?.openCount ?? null;
+  const off = shown?.kind === "off";
+  const invited = shown?.agent.status === "invited";
+
+  let body: ReactNode;
+  if (invited) body = <p className={s.intro}>{name} hasn't signed in yet. The invite to {shown?.agent.email} stops working.</p>;
+  else body = (
+    <>
+      <p className={s.intro}>
+        {off ? `${name} can't sign in and gets no new requests until an Admin turns the account on again.`
+          : `${name} can't sign in any more. This can't be undone. If they may come back, turn off the account instead.`}
+      </p>
+      <p className={s.intro}>
+        {n === null ? "Checking their requests…"
+          : n === 0 ? `${name} owns no open requests.`
+          : `${name}'s ${n} open ${n === 1 ? "request goes" : "requests go"} to the least busy teammates (auto-assign).`}
+        {" "}Old messages keep their name.
+      </p>
+    </>
+  );
+
+  return (
+    <Modal open={ask !== null} title={off ? `Turn off ${name}'s account?` : `Remove ${name}'s account?`} onClose={onClose}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          {/* Danger style from the style guide (red border + text), like Keep block. */}
+          <WorkButton variant="secondary" main className="admin-danger" loading={busy} loadingLabel={off ? "Turning off…" : "Removing…"} disabled={n === null} onClick={save}>
+            {off ? "Turn off" : "Remove"}
+          </WorkButton>
+        </>
+      }>
+      <div className={s.form}>
+        {body}
+        <ErrorLine text={error} />
       </div>
     </Modal>
   );
