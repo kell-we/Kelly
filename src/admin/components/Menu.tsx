@@ -26,13 +26,32 @@ export interface MenuItem {
   /** Can't be picked: why. */
   off?: string;
   line?: boolean;
+  /** Can't be undone (Remove): red. */
+  danger?: boolean;
   onPick: () => void;
+}
+
+/** The bar at the top of every page: a button behind it is out of view. */
+const HEADER = 64;
+
+/** Under the button (or at the mouse), over it when there's no room, and always whole on the screen. */
+function place(el: HTMLElement, at: MenuAt): { left: number; top: number } {
+  const { offsetWidth: w, offsetHeight: h } = el;
+  const pad = 8;
+  const left = !("rect" in at) ? at.x : at.button ? at.rect.right - w : at.rect.left;
+  const below = "rect" in at ? at.rect.bottom + 4 : at.y;
+  const above = "rect" in at ? at.rect.top - 4 - h : at.y - h;
+  return {
+    left: Math.max(pad, Math.min(left, Math.min(window.innerWidth, document.body.getBoundingClientRect().right) - w - pad)), // body: without the scrollbar
+    top: below + h <= window.innerHeight - pad ? below : Math.max(pad, above),
+  };
 }
 
 /**
  * The one small floating menu: pickers (urgency, owner, remind me) and the row menu (right-click or ⋯).
  * Mouse: click to pick, click outside to close. Keyboard: ↑ ↓ Home End, Enter / Space, Esc, an item's own key (U, S…), first letter.
- * Focus goes in when it opens and back when it closes. Closes when the page scrolls.
+ * Focus goes in when it opens and back when it closes. When the page scrolls, it stays with the button that opened it (a
+ * trackpad still gliding must not close it) and closes once that button is out of view. Opened at the mouse, it closes.
  */
 export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -40,18 +59,7 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
   const close = useRef(onClose);
   close.current = onClose;
 
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    const { offsetWidth: w, offsetHeight: h } = el;
-    const pad = 8;
-    const left = !("rect" in at) ? at.x : at.button ? at.rect.right - w : at.rect.left;
-    const below = "rect" in at ? at.rect.bottom + 4 : at.y;
-    const above = "rect" in at ? at.rect.top - 4 - h : at.y - h;
-    setPos({
-      left: Math.max(pad, Math.min(left, Math.min(window.innerWidth, document.body.getBoundingClientRect().right) - w - pad)), // body: without the scrollbar
-      top: below + h <= window.innerHeight - pad ? below : Math.max(pad, above),
-    });
-  }, [at]);
+  useLayoutEffect(() => setPos(place(ref.current!, at)), [at]);
 
   useEffect(() => {
     const button = "rect" in at ? at.button : undefined;
@@ -61,13 +69,20 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
       const to = e.target as Node;
       if (!el.contains(to) && !(e.type === "pointerdown" && button?.contains(to))) close.current();
     };
+    const scrolled = (e: Event) => {
+      if (!button) { out(e); return; }
+      if (el.contains(e.target as Node)) return;
+      const rect = button.getBoundingClientRect();
+      if (rect.bottom < HEADER || rect.top > window.innerHeight) close.current();
+      else setPos(place(el, { rect, button }));
+    };
     const away = () => close.current();
     document.addEventListener("pointerdown", out);
-    window.addEventListener("scroll", out, true);
+    window.addEventListener("scroll", scrolled, true);
     window.addEventListener("resize", away);
     return () => {
       document.removeEventListener("pointerdown", out);
-      window.removeEventListener("scroll", out, true);
+      window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", away);
       if (before?.isConnected && (el.contains(document.activeElement) || document.activeElement === document.body)) before.focus({ preventScroll: true });
     };
@@ -110,7 +125,7 @@ export function Menu({ at, label, items, onClose }: { at: MenuAt; label: string;
         <button key={it.id} type="button" data-item={it.label} tabIndex={-1}
           role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
           aria-disabled={it.off ? true : undefined} title={it.off}
-          className={`${s.item} ${it.line ? s.line : ""}`}
+          className={`${s.item} ${it.line ? s.line : ""} ${it.danger ? s.danger : ""}`}
           onMouseMove={(e) => { if (document.activeElement !== e.currentTarget) e.currentTarget.focus({ preventScroll: true }); }}
           onClick={() => { if (it.off) return; onClose(); it.onPick(); }}>
           {it.icon && <span className={s.icon}>{it.icon}</span>}

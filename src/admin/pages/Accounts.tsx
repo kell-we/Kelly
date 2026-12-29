@@ -6,6 +6,7 @@ import { CountBadge } from "../components/CountBadge";
 import { Cut } from "../components/Cut";
 import { PersonAvatar } from "../components/PersonAvatar";
 import { icons } from "../components/icons";
+import { SidePanel } from "../components/SidePanel";
 import { Menu, type MenuAt, type MenuItem } from "../components/Menu";
 import { underRight } from "../components/RequestActions";
 import { inControl } from "../components/ListTools";
@@ -87,7 +88,7 @@ function AccountsPage() {
   const [partners, setPartners] = useState<Partner[]>([]);
   const [tab, setTab] = useState<TabId>("all");
   const [query, setQuery] = useState("");
-  const [whoOpen, setWhoOpen] = useState(false);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const tabsRef = useTabIndicator(tab, people, query);
   const [events, setEvents] = useState<AccountEvent[]>([]);
   const [failed, setFailed] = useState(false);
@@ -97,6 +98,7 @@ function AccountsPage() {
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const [menu, setMenu] = useState<{ agent: Agent; at: MenuAt } | null>(null);
   const [leaderMenu, setLeaderMenu] = useState<{ partner: Partner; at: MenuAt } | null>(null);
+  const closedMenu = useRef(false);
   const [tries, setTries] = useState(0);
 
   const version = useRequestsVersion();
@@ -157,13 +159,13 @@ function AccountsPage() {
     if (whyNotLeave(a)) return [];
     const list: MenuItem[] = [];
     if (a.status === "invited") {
-      list.push({ id: "resend", label: "Resend invite", onPick: () => run(async () => { await accounts.resendInvite(a.id); return `Invite sent again to ${a.email}. (Prototype: no email is really sent.)`; }) });
+      list.push({ id: "resend", label: "Resend invite", icon: icons.mail, onPick: () => run(async () => { await accounts.resendInvite(a.id); return `Invite sent again to ${a.email}. (Prototype: no email is really sent.)`; }) });
     } else if (a.status === "off") {
-      list.push({ id: "on", label: "Turn on account", onPick: () => run(() => turnOn(a)) });
+      list.push({ id: "on", label: "Turn on account", icon: icons.turnOn, onPick: () => run(() => turnOn(a)) });
     } else {
-      list.push({ id: "off", label: "Turn off account", onPick: () => askLeave("off", a) });
+      list.push({ id: "off", label: "Turn off account", icon: icons.turnOff, onPick: () => askLeave("off", a) });
     }
-    list.push({ id: "remove", label: "Remove account", line: true, onPick: () => askLeave("remove", a) });
+    list.push({ id: "remove", label: "Remove account", icon: icons.remove, line: true, danger: true, onPick: () => askLeave("remove", a) });
     return list;
   }
 
@@ -206,14 +208,16 @@ function AccountsPage() {
     const off = x.status === "off";
     const menuOpen = menu?.agent.id === x.id;
     // The whole row opens Edit, also with Enter or Space. Its buttons do their own thing, and selecting an email isn't a click.
-    const onClick = (e: MouseEvent) => { if (!inControl(e) && !window.getSelection()?.toString()) setEditing(x); };
+    const onClick = (e: MouseEvent) => { if (!closedMenu.current && !inControl(e) && !window.getSelection()?.toString()) setEditing(x); };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
       e.preventDefault();
       setEditing(x);
     };
     return (
-      <tr key={x.id} className={`admin-table-row ${a.row} ${off ? a.offRow : ""}`} tabIndex={0} onClick={onClick} onKeyDown={onKeyDown}>
+      <tr key={x.id} className={`admin-table-row ${a.row} ${off ? a.offRow : ""}`} tabIndex={0}
+        // A click outside an open menu only closes the menu.
+        onPointerDown={() => { closedMenu.current = menu !== null || leaderMenu !== null; }} onClick={onClick} onKeyDown={onKeyDown}>
         <td className={a.personCell}>
           <span className={a.person}>
             <PersonAvatar id={x.id} name={x.firstName} off={off} />
@@ -223,13 +227,13 @@ function AccountsPage() {
             </span>
           </span>
         </td>
-        <td className={a.roleCell}><span className={a.role}>{x.team === "partner" ? "Partner staff" : x.role === "admin" ? "Admin" : "Agent"}{isLeader(x) && <span className={a.tagLeader}>Team leader</span>}</span></td>
+        <td className={a.roleCell}><span className={a.role}>{x.team === "partner" ? (isPartner() ? "Staff" : "Partner staff") : x.role === "admin" ? "Admin" : "Agent"}{isLeader(x) && <span className={a.tagLeader}>Team leader</span>}</span></td>
         <td className={a.statusCell}><span className={status.tag}>{status.label}</span></td>
         <td className={a.lastCell}><span className={a.lastLabel}>Last sign-in: </span>{x.lastSignInAt ? <time dateTime={x.lastSignInAt} title={fullDateText(x.lastSignInAt)}>{dayText(x.lastSignInAt)}</time> : <span className={a.muted}>Never</span>}</td>
         <td className={a.actionCell}>
           <span className={a.actions}>
-            <button type="button" className={a.edit} onClick={() => setEditing(x)} aria-label={`Edit ${x.firstName}`}>Edit</button>
-            {whyNotLeave(x) ? <span className={a.noMore} /> : <button type="button" className={a.more} aria-label={`More actions for ${x.firstName}`} aria-haspopup="menu" aria-expanded={menuOpen}
+            <button type="button" className={a.edit} onClick={() => setEditing(x)} aria-label={`Edit ${x.firstName}`}>{icons.edit}Edit</button>
+            {whyNotLeave(x) ? <span className={a.noMore} /> : <button type="button" className={a.more} aria-label={`More actions for ${x.firstName}`} aria-haspopup="menu" aria-expanded={menuOpen} data-hint={menuOpen ? undefined : "More actions"}
               onClick={(e) => setMenu(menuOpen ? null : { agent: x, at: underRight(e.currentTarget) })}>{icons.more}</button>}
           </span>
         </td>
@@ -245,9 +249,11 @@ function AccountsPage() {
           <p className={a.lead}>
             {isPartner() ? `Your team${own ? ` at ${own.name}` : ""}. Only people on this list can sign in.` : "Only people on this list can sign in."}
           </p>
-            {people && <Button variant="secondary" className={`${s.small} ${a.whoBtn}`} aria-expanded={whoOpen} aria-controls="who-card" onClick={() => setWhoOpen((v) => !v)}>{whoOpen ? "Hide who can do what" : "See who can do what"}</Button>}
         </div>
-        <Button onClick={() => setCreating(true)}>Create account</Button>
+        <div className={a.headButtons}>
+          <Button variant="secondary" aria-haspopup="dialog" onClick={() => setRolesOpen(true)}>{icons.shield}Roles and permissions</Button>
+          <Button onClick={() => setCreating(true)}>Create account</Button>
+        </div>
       </header>
 
       {failed && !people && (
@@ -260,7 +266,6 @@ function AccountsPage() {
 
       {people && (
         <>
-          {whoOpen && <WhoCanDoWhat />}
           <section className={`${s.card} ${a.peopleCard} enter`} style={enterAt(120)} aria-labelledby="team-title">
             <h2 id="team-title" className="sr-only">People</h2>
             <div className={a.bar}>
@@ -284,7 +289,7 @@ function AccountsPage() {
               ) : (
               <table className={`admin-table ${a.table}`}>
                 <caption className="sr-only">Accounts{isPartner() ? "" : ", grouped by company"}</caption>
-                <colgroup><col style={{ width: "36%" }} /><col style={{ width: "24%" }} /><col style={{ width: "12%" }} /><col style={{ width: "13%" }} /><col style={{ width: "15%" }} /></colgroup>
+                <colgroup><col style={{ width: "34%" }} /><col style={{ width: "23%" }} /><col style={{ width: "12%" }} /><col style={{ width: "13%" }} /><col style={{ width: "18%" }} /></colgroup>
                 <thead>
                   <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr>
                 </thead>
@@ -337,6 +342,7 @@ function AccountsPage() {
                 v.leader && !wasLeader && `${a.firstName} is now the team leader of ${companyOf(a)}.`,
               ].filter(Boolean).join(" ") || "Saved. Nothing was changed.");
             }} />
+          <RolesPanel open={rolesOpen} onClose={() => setRolesOpen(false)} />
           <LeaveModal ask={leaving} onClose={() => setLeaving(null)} onConfirm={confirmLeave} />
         </>
       )}
@@ -367,18 +373,14 @@ function History({ events }: { events: AccountEvent[] }) {
   );
 }
 
-/** Closed until someone asks for it, with the button under the page title. */
-function WhoCanDoWhat() {
+/** "Roles and permissions": opened with the button next to Create account. */
+function RolesPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   // A partner's team leader only sees the partner columns, and the rows someone there can do.
   const cols = isPartner() ? [0, 1] : WHO.map((_, i) => i);
   const rows = CAN.filter(([, ...who]) => cols.some((i) => who[i]));
   return (
-    <section id="who-card" className={`${s.card} motion-new`} aria-labelledby="who-title">
-        <div>
-          <h2 id="who-title">Who can do what</h2>
-          <p className={s.cardNote}>{isPartner() ? "One person is the team leader. Only Ecomdy can change who it is." : "Team leader is an extra job, not a role. Ecomdy has one, and so does each partner company. Partners only work in their own company."}</p>
-        </div>
-      <div className="admin-table-card"><div className="admin-table-scroll" tabIndex={0} role="group" aria-label="Who can do what, scrollable">
+    <SidePanel open={open} wide={!isPartner()} title="Roles and permissions" lead="What each role can see and do." onClose={onClose}>
+      <div className="admin-table-card"><div className="admin-table-scroll" tabIndex={0} role="group" aria-label="Roles and permissions, scrollable">
         <table className={`admin-table ${a.canTable} ${isPartner() ? a.canTableOwn : ""}`}>
           <caption className="sr-only">What each role can do</caption>
           <colgroup><col />{cols.map((i) => <col key={i} />)}</colgroup>
@@ -390,7 +392,8 @@ function WhoCanDoWhat() {
           </tbody>
         </table>
       </div></div>
-    </section>
+      <p className={s.cardNote}>{isPartner() ? "One person is the team leader. Only Ecomdy can change who it is." : "Team leader is an extra job, not a role. Ecomdy has one, and so does each partner company. Partners only work in their own company."}</p>
+    </SidePanel>
   );
 }
 

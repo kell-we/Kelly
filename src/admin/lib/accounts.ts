@@ -69,11 +69,14 @@ let history: StoredEvent[] = [
 /** What happened to the accounts the signed-in person manages, newest first. */
 export async function accountHistory(): Promise<AccountEvent[]> {
   const { company } = await asManager();
+  const name = company && (await api.listPartners()).find((p) => p.id === company)?.name;
+  // Their history is only about their own company, so its name isn't repeated.
+  const short = (what: string) => (name ? what.replace(`the partner company ${name}`, "your company").replace(` (${name})`, "").replace(` of ${name}`, "") : what);
   return history
     .filter((e) => company === null || e.partnerId === company)
     .map((e) => {
       const by = company !== null && e.byEcomdy ? { id: "support", name: "Support Center" } : { id: e.byId, name: e.by };
-      return { id: e.id, at: e.at, text: `${by.name} ${e.what}`, by };
+      return { id: e.id, at: e.at, text: `${by.name} ${short(e.what)}`, by };
     });
 }
 

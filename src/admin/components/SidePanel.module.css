@@ -1,0 +1,57 @@
+/* Side panel. Colours and sizes from ../theme.css. Opens and closes with a CSS transition, so closing never waits:
+ * the page works again at once while the panel slides out. A browser that can't do that just shows and hides it. */
+.panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: min(560px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--color-card);
+  color: var(--color-text);
+  box-shadow: -12px 0 32px rgb(17 24 39 / 0.12);
+  transform: translateX(100%);
+  transition:
+    transform var(--motion-slow) var(--ease-out),
+    overlay var(--motion-slow) allow-discrete,
+    display var(--motion-slow) allow-discrete;
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.wide { width: min(880px, 100vw); }
+.panel[open] { transform: none; }
+.panel:not([open]) { pointer-events: none; box-shadow: none; }
+.panel::backdrop {
+  background: rgb(17 24 39 / 0.4);
+  opacity: 0;
+  transition: opacity var(--motion-slow, 250ms) ease-out, overlay var(--motion-slow, 250ms) allow-discrete, display var(--motion-slow, 250ms) allow-discrete;
+}
+.panel[open]::backdrop { opacity: 1; }
+@starting-style {
+  .panel[open] { transform: translateX(100%); }
+  .panel[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .panel::backdrop { transition: none; }
+}
+/* The page behind doesn't scroll. Its scrollbar's room is kept (theme.css), so nothing shifts. */
+:root:has(.panel[open]) { overflow: hidden; }
+
+.box { display: flex; flex-direction: column; height: 100%; min-width: 0; }
+.head { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-6) var(--space-6) var(--space-4); }
+.title.title { margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); }
+.lead { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.close { display: grid; flex: none; place-items: center; width: 36px; height: 36px; margin: -4px -8px 0 0; padding: 0; border: 0; border-radius: var(--radius); background: none; color: #4b5563; cursor: pointer; }
+.close:hover { background: var(--color-option-hover); color: var(--color-text); }
+.close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.body { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4); min-height: 0; padding: 0 var(--space-6) var(--space-6); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 719px) {
+  .panel { width: 100vw; }
+  .head { padding: var(--space-4) var(--space-4) var(--space-3); }
+  .close { width: 40px; height: 40px; }
+  .body { padding: 0 var(--space-4) var(--space-4); }
+}

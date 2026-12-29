@@ -38,6 +38,8 @@
 .line { position: relative; margin-top: 9px; }
 .line::before { content: ""; position: absolute; top: -5px; right: 8px; left: 8px; border-top: 1px solid #e5e7eb; }
 .icon { display: grid; flex: none; place-items: center; width: 16px; color: #4b5563; }
+.danger, .danger .icon { color: var(--color-danger); }
+@media (any-pointer: coarse) { .item { min-height: 40px; } }
 .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .note { flex: none; color: #6b7280; font-size: 12px; font-weight: 400; }
 .item:focus .note { color: #4b5563; }
