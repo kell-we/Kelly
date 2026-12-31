@@ -1,0 +1,182 @@
+/* Ask eDev. Colours, sizes and motion from ../theme.css (which also turns all of this motion off for reduced motion). */
+
+.panel {
+  position: sticky;
+  top: 80px; /* under the 64px top bar */
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  animation: edev-in var(--motion-slow) var(--ease-out) backwards;
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+@keyframes edev-in { from { opacity: 0; transform: translateX(12px); } }
+
+.head { display: flex; flex: none; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
+.headIcon { display: grid; flex: none; color: var(--color-main); }
+.title.title { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
+.demo { padding: 0 var(--space-2); border-radius: var(--radius-round); background: var(--color-main-light); color: var(--color-main); font: 600 var(--admin-small) / 20px var(--font-body); }
+.close { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: var(--radius); background: none; color: #4b5563; cursor: pointer; }
+.close:hover { background: var(--color-option-hover); color: var(--color-text); }
+
+.close:focus-visible, .question:focus-visible, .send:focus-visible, .stop:focus-visible, .quoteRemove:focus-visible, .highlight:focus-visible, .body:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.body:focus-visible { box-shadow: inset var(--focus-ring); }
+.inner { display: flex; flex-direction: column; padding: var(--space-4); }
+
+/* ---------- "This is a demo" ---------- */
+/* The row opens from 0 to its height, so what's under it slides down with it. */
+.notice { display: grid; grid-template-rows: 1fr; animation: edev-notice 300ms var(--ease-out) backwards; transition: grid-template-rows 200ms var(--ease-out), opacity 150ms ease-out; }
+@keyframes edev-notice { from { grid-template-rows: 0fr; opacity: 0; transform: translateY(-8px); } }
+.noticeLeaving { grid-template-rows: 0fr; opacity: 0; }
+.noticeIn { min-height: 0; overflow: hidden; }
+.noticeCard {
+  display: flex;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-main-light);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.noticeIcon { display: grid; flex: none; margin-top: 2px; color: var(--color-main); }
+.noticeTitle.noticeTitle { margin: 0; font: 600 var(--admin-body) / 22px var(--font-body); }
+.noticeText { margin: 0; line-height: 20px; }
+.gotIt.gotIt { height: 32px; margin-top: var(--space-3); padding: 0 var(--space-3); }
+
+/* ---------- Questions as buttons ---------- */
+.hello { margin: 0 0 var(--space-3); font-weight: 600; }
+.questions { display: grid; gap: var(--space-2); justify-items: start; margin: 0; padding: 0; list-style: none; }
+.question {
+  padding: 7px var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: 500 var(--admin-body) / 20px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.question:hover { border-color: var(--color-main); background: var(--color-main-light); color: var(--color-main); }
+
+/* ---------- The chat ---------- */
+.turn { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.turn + .turn { margin-top: var(--space-6); }
+.asked {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px var(--space-3);
+  border-radius: 12px;
+  background: var(--color-main-light);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  animation: edev-up var(--motion-base) var(--ease-out) backwards;
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.asked p { margin: 0; white-space: pre-wrap; }
+.asked .askedQuote { display: -webkit-box; margin-bottom: 6px; padding-left: var(--space-2); overflow: hidden; border-left: 2px solid var(--color-main); color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 18px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+@keyframes edev-up { from { opacity: 0; transform: translateY(8px); } }
+
+.text { margin: 0; line-height: 22px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fresh { animation: edev-fade 180ms ease-out; }
+@keyframes edev-fade { from { opacity: 0.15; } }
+.stopped { margin: 0; color: var(--color-text-secondary); font-size: var(--admin-small); }
+
+/* Step cards: one place, the newest in front. */
+.steps { position: relative; height: 40px; margin-top: 14px; }
+/* First the tick, 120ms later the finished card tucks back and the next one slides up over it. */
+.stepIn { position: absolute; inset: 0; animation: edev-step 300ms var(--ease-out) backwards; }
+.stepIn + .stepIn { animation-delay: 120ms; }
+@keyframes edev-step { from { opacity: 0; transform: translateY(34px); } 35% { opacity: 1; } }
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgb(17 24 39 / 0.06);
+  transform-origin: 50% 0;
+  transition: transform 300ms var(--ease-out) 120ms, background-color 300ms var(--ease-out) 120ms, color 150ms ease-out 120ms;
+}
+.stepDone { background: var(--color-page); color: transparent; } /* its text goes, so it never shows through the next card */
+.stepIcon { display: grid; flex: none; place-items: center; width: 18px; color: var(--color-main); }
+.tick { stroke-dasharray: 24; animation: edev-tick 220ms var(--ease-out) backwards; }
+@keyframes edev-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.dots { display: flex; gap: 3px; }
+.dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: edev-dot 1s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: 140ms; }
+.dots i:nth-child(3) { animation-delay: 280ms; }
+@keyframes edev-dot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+.done { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--color-text-secondary); font: 500 var(--admin-small) / 18px var(--font-body); animation: edev-done 220ms var(--ease-out) backwards; }
+@keyframes edev-done { from { opacity: 0; transform: translateY(10px); } }
+
+/* "Reply you can send" */
+.reply { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-page); animation: edev-up var(--motion-base) var(--ease-out) backwards; --color-text-secondary: var(--color-text-secondary-tint); }
+.replyTitle.replyTitle { margin: 0; color: var(--color-text-secondary); font: 600 var(--admin-small) / 18px var(--font-body); }
+.replyText { margin: 0; line-height: 21px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.replyActions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); animation: edev-fade 180ms ease-out; }
+.small.small { height: 32px; padding: 0 var(--space-3); }
+
+/* ---------- The question box ---------- */
+.foot { flex: none; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
+.ask { border: 1px solid var(--color-control-border); border-radius: var(--radius-card); background: var(--color-card); }
+.ask:focus-within { border-color: var(--color-main); box-shadow: var(--focus-ring); }
+.askRow { display: flex; align-items: flex-end; gap: var(--space-2); padding: 5px; }
+.input { flex: 1; min-width: 0; box-sizing: border-box; max-height: 112px; padding: 6px var(--space-2); border: 0; outline: none; background: none; color: var(--color-text); font: 400 var(--admin-body) / 20px var(--font-body); resize: none; }
+.input::placeholder { color: var(--color-text-secondary); }
+.send, .stop { display: inline-flex; flex: none; align-items: center; justify-content: center; height: 32px; padding: 0; border: 0; border-radius: var(--radius); cursor: pointer; }
+.send { width: 32px; background: var(--color-main); color: var(--color-on-primary); }
+.send:hover { background: var(--color-main-hover); }
+.send:disabled { background: var(--color-disabled-bg); color: var(--color-text-secondary); cursor: default; }
+.stop { gap: 6px; padding: 0 var(--space-3); background: var(--color-main-light); color: var(--color-main); font: 600 var(--admin-body) / 1 var(--font-body); }
+.stop:hover { background: #e2e2fb; }
+.stopSquare { width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+.quote { display: flex; align-items: flex-start; gap: var(--space-2); margin: 6px 6px 0; padding: 6px 4px 6px 10px; border-left: 2px solid var(--color-main); border-radius: 0 var(--radius) var(--radius) 0; background: var(--color-main-light); animation: edev-up var(--motion-base) var(--ease-out) backwards; }
+.quoteText { display: -webkit-box; flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--admin-small); line-height: 18px; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.quoteRemove { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin-top: -3px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--color-text-secondary-tint); cursor: pointer; }
+.quoteRemove:hover { color: var(--color-text); }
+.check { margin: var(--space-2) 0 0; color: var(--color-text-secondary); font-size: var(--admin-small); line-height: 16px; text-align: center; }
+
+/* ---------- "Ask eDev" above highlighted text ---------- */
+.highlight {
+  position: fixed;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  color: var(--color-main);
+  font: 600 13px / 1 var(--font-body);
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(17 24 39 / 0.16);
+  cursor: pointer;
+  translate: -50% -100%;
+  animation: edev-fade var(--motion-fast) ease-out;
+}
+.highlightBelow { translate: -50% 0; }
+.highlight:hover { background: var(--color-main-light); }
+
+/* ---------- Narrow screens: over the page, from the right. Phones: from the bottom ---------- */
+@media (max-width: 999px) {
+  .panel { position: fixed; z-index: 45; inset: 80px 16px 16px auto; width: min(380px, calc(100vw - 32px)); box-shadow: 0 12px 40px rgb(17 24 39 / 0.2); }
+}
+@media (max-width: 599px) {
+  .panel { inset: auto 0 0; width: 100%; height: min(78dvh, 640px); border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation-name: edev-sheet; }
+  .input { font-size: 16px; } /* smaller text makes iPhones zoom in */
+  .close { width: 40px; height: 40px; }
+}
+@keyframes edev-sheet { from { opacity: 0; transform: translateY(24px); } }

@@ -26,6 +26,11 @@ import { chatEvents, type ChatEvent } from "../lib/chatEvents";
 import { library } from "../lib/library";
 import { solvedAt } from "../lib/stats";
 import { BASE_PATH, INBOX_PATH, isPartner, me } from "../lib/me";
+import { useSession } from "../lib/sessionStore";
+import { EdevIcon } from "../edev/EdevIcon";
+import { EdevPanel } from "../edev/EdevPanel";
+import { HighlightButton } from "../edev/HighlightButton";
+import { edevRequest } from "../edev/request";
 import {
   ECOMDY_TEAM, accountNote, emailState, isAutoEscalated, isEscalated, sameCustomer, sectionOf, sendsTo, firstCustomerMessage, isDecided, isShown, nextAction, requestPath, requestStatus,
   requestTitle, staffName, toRow,
@@ -53,6 +58,7 @@ import s from "./RequestDetail.module.css";
  * it sets Waiting for customer and pauses the decide-by clock.
  * "Send reply" (stays open) and "Send & solve": no question first, a toast with Undo instead (lib/actions).
  * Right column: Properties on top (urgency, owner, reply due or solved on, Remind me while waiting).
+ * Ecomdy staff only: "Ask eDev" (src/admin/edev, a demo) opens in place of the right column.
  */
 
 interface Loaded {
@@ -141,6 +147,12 @@ function RequestDetail({ id }: { id: ID }) {
   const [askOpen, setAskOpen] = useState(false);
   /** An undone reply's text, on its way back to the reply box. */
   const [draft, setDraft] = useState<{ text: string; n: number } | null>(null);
+  /** Ask eDev: open or not, the highlighted text, and the message on its way to the reply box. */
+  const [edevOpen, setEdevOpen] = useState(false);
+  const [quote, setQuote] = useState<{ text: string; n: number } | null>(null);
+  const [addToReply, setAddToReply] = useState<{ text: string; n: number } | null>(null);
+  const [, refit] = useState(0); // the reply box grew: useChatPanel measures again
+  const canAskEdev = useSession()?.partnerId === null; // never partners
   const ra = useRequestActions(state.kind === "ready" ? state.data.team : [], { onSolved: () => setBotOffer(true), onEscalated: (c) => show(c), onSentBack: () => navigate(backTo) });
   // The chat scrolls inside its card; the composer sits right under it, in normal flow (see useChatPanel).
   const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -219,7 +231,7 @@ function RequestDetail({ id }: { id: ID }) {
 
   // Ctrl+K and single keys: the same actions as the buttons (lib/keys). Esc goes back, unless a reply is half written.
   const rights = shown ? can(shown) : null;
-  const urgencyValue = () => under(document.querySelector('[data-properties] [data-pick="urgency"]') ?? document.body);
+  const urgencyValue = () => under(document.querySelector('[data-properties] [data-pick="urgency"]') ?? document.querySelector("[data-edev-button]") ?? document.body);
   const commands: Command[] = [];
   if (shown && rights?.urgency) commands.push({ id: "urgency", label: "Change urgency", key: KEYS.urgency, icon: icons.urgency, run: () => ra.pickUrgency([shown], urgencyValue()) });
   if (shown && rights?.solve) commands.push({ id: "solve", label: "Solve", key: KEYS.solve, icon: icons.solve, off: rights.solveOff, run: () => ra.solve([shown]) });
@@ -304,6 +316,17 @@ function RequestDetail({ id }: { id: ID }) {
   // Suggested chatbot answer after Solve: the customer's question + the latest real reply (never a question).
   const lastStaffReply = lastRealReply(c);
 
+  const canReply = mine && !solved && !decided;
+  const showEdev = canAskEdev && edevOpen;
+  function closeEdev() {
+    setEdevOpen(false);
+    document.querySelector<HTMLElement>("[data-edev-button]")?.focus({ preventScroll: true });
+  }
+  function putInReply(text: string) {
+    if (window.innerWidth < 1000) setEdevOpen(false); // there the panel lies over the reply box
+    setAddToReply((a) => ({ text, n: (a?.n ?? 0) + 1 }));
+  }
+
   return (
     <main className={s.page} {...entrance.attrs}>
       {/* ---------- 1. Top bar ---------- */}
@@ -321,11 +344,16 @@ function RequestDetail({ id }: { id: ID }) {
           </dl>
         </div>
 
-        {mine && (
+        {(mine || canAskEdev) && (
           <div className={`${s.actionsWrap} enter-filters`}>
           <div className={s.actions}>
-            {can(c).escalate && <Button variant="secondary" onClick={() => ra.handOff("escalate", c)}>Escalate to Ecomdy</Button>}
-            {can(c).sendBack && <Button variant="secondary" onClick={() => ra.handOff("sendBack", c)}>Send back to partner</Button>}
+            {canAskEdev && (
+              <Button variant="secondary" className={edevOpen ? s.edevOn : undefined} data-edev-button aria-expanded={edevOpen} onClick={() => (edevOpen ? closeEdev() : setEdevOpen(true))}>
+                <EdevIcon /> Ask eDev
+              </Button>
+            )}
+            {mine && can(c).escalate && <Button variant="secondary" onClick={() => ra.handOff("escalate", c)}>Escalate to Ecomdy</Button>}
+            {mine && can(c).sendBack && <Button variant="secondary" onClick={() => ra.handOff("sendBack", c)}>Send back to partner</Button>}
             {canSolve && (
               <SolveButton
                 id={c.id}
@@ -339,9 +367,9 @@ function RequestDetail({ id }: { id: ID }) {
         )}
       </header>
 
-      <div className={s.columns}>
+      <div className={`${s.columns} ${showEdev ? s.withEdev : ""}`}>
         {/* ---------- 2. Middle ---------- */}
-        <div className={`${s.main} enter-rows`}>
+        <div className={`${s.main} enter-rows`} data-edev-text>
           <LateReminder rows={[row]} appeals={row.isAppeal} one />
 
           {appeal && (
@@ -425,9 +453,9 @@ function RequestDetail({ id }: { id: ID }) {
           </section>
 
           {/* Right under the chat card, in normal flow (not sticky). An appeal's decide row is in the Appeal card, under the proof. */}
-          <div ref={composerRef} className={s.composer}>
+          <div ref={composerRef} className={s.composer} data-edev-off>
             {movedAppeal ? <p className={s.muted}>{decided ? "Ecomdy decided this appeal." : "Ecomdy handles this appeal."} You can only read it.</p> : <ReplyBox
-              canReply={mine && !solved && !decided}
+              canReply={canReply}
               sendVariant={canDecide ? "secondary" : "primary"}
               noReplyReason={noReplyReason}
               savedReplies={saved}
@@ -436,6 +464,8 @@ function RequestDetail({ id }: { id: ID }) {
               sendLabel="Send reply"
               replyHint={`Sends to ${to}${canSolve ? ". Send reply keeps the request open." : ""}`}
               draft={draft}
+              add={addToReply}
+              onGrow={() => refit((n) => n + 1)}
               onReply={(text, saved) => sendReply(c, text, false, to, saved)}
               onReplyAndSolve={canSolve ? async (text, saved) => { await sendReply(c, text, true, to, saved); setBotOffer(true); } : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
@@ -446,11 +476,11 @@ function RequestDetail({ id }: { id: ID }) {
 
         {/* ---------- 3. Right panel ---------- */}
         <aside className={`${s.side} enter-rows`}>
-          <Properties c={c} row={row} ra={ra} mine={mine}
+          {!showEdev && <Properties c={c} row={row} ra={ra} mine={mine}
             urgencyReason={urgencyReason} solvedAt={solvedAt(c, appeal)}
             due={!c.appealId || (row.overdue && row.dueAt) ? { row }
               : row.dueAt ? { text: dueDateText(row.dueAt), full: `Decide by ${fullDateText(row.dueAt)}` }
-              : { text: status === "waiting" ? "Paused" : "—", full: status === "waiting" ? "Paused while waiting for the customer's answer" : undefined }} />
+              : { text: status === "waiting" ? "Paused" : "—", full: status === "waiting" ? "Paused while waiting for the customer's answer" : undefined }} />}
 
           {/* After Solve. A card, not a dialog that opens by itself, so the toast's Undo stays in reach. */}
           {botOffer && solved && !c.appealId && (
@@ -464,12 +494,21 @@ function RequestDetail({ id }: { id: ID }) {
             </section>
           )}
 
+          {showEdev ? (
+            <EdevPanel
+              request={edevRequest({ c, row, notes, agents, partners, appeal, block, urgencyReason })}
+              quote={quote}
+              onQuoteGone={() => setQuote(null)}
+              onClose={closeEdev}
+              onUseInReply={canReply ? putInReply : undefined}
+            />
+          ) : <>
           <section className={s.nextAction} aria-labelledby="next-title">
             <h2 id="next-title" className="admin-label">Next action</h2>
             <p>{nextAction(me, c, team, appeal)}</p>
           </section>
 
-          <section className="admin-card" aria-labelledby="customer-title">
+          <section className="admin-card" aria-labelledby="customer-title" data-edev-text>
             <div className={s.card}>
               <h2 id="customer-title" className={s.cardTitle}>Customer</h2>
               <dl className={s.facts}>
@@ -505,9 +544,11 @@ function RequestDetail({ id }: { id: ID }) {
               )}
             </div>
           </section>
-
+          </>}
         </aside>
       </div>
+
+      {canAskEdev && <HighlightButton onAsk={(text) => { setQuote((q) => ({ text, n: (q?.n ?? 0) + 1 })); setEdevOpen(true); }} />}
 
       {ra.ui}
       <UnblockModal

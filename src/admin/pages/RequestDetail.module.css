@@ -58,6 +58,12 @@
 /* Properties stay next to the chat down to 1000px; the right column just gets narrower first. */
 @media (max-width: 1199px) { .columns { grid-template-columns: minmax(0, 1fr) 288px; gap: var(--space-4); } }
 @media (max-width: 999px) { .columns { grid-template-columns: 1fr; } }
+/* Ask eDev is open: a wider right column, as tall as the chat's, so the panel can follow the scroll (sticky). */
+.withEdev { grid-template-columns: minmax(0, 1fr) 384px; }
+.withEdev .side { align-self: stretch; grid-template-columns: minmax(0, 1fr); align-content: start; }
+@media (max-width: 1199px) { .withEdev { grid-template-columns: minmax(0, 1fr) 336px; } }
+@media (max-width: 999px) { .withEdev { grid-template-columns: 1fr; } }
+.actions .edevOn { border-color: var(--color-main); background: var(--color-main-light); color: var(--color-main); }
 /* Middle: (Appeal card) → summary → chat card → composer, top to bottom, all in normal flow. */
 .main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .side { display: grid; gap: var(--space-4); min-width: 0; }

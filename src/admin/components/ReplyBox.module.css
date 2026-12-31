@@ -7,8 +7,12 @@
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  scroll-margin-bottom: var(--space-6);
+  transition: border-color 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
   --color-text-secondary: var(--color-text-secondary-white);
 }
+/* About 1 second, after "Use in reply" (Ask eDev). */
+.glow { border-color: var(--color-main); box-shadow: 0 0 0 4px rgb(47 43 198 / 0.18), 0 0 24px rgb(47 43 198 / 0.25); }
 
 /* Top row: the Reply / Internal note toggle, then where it goes ("Sends to…" / "🔒 Internal note…"). */
 .topRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }

@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedReply } from "@shared/types";
+import { scrollIntoViewGently } from "../lib/motion";
 import { useWork } from "../lib/work";
 import { WorkButton } from "./WorkButton";
 import s from "./ReplyBox.module.css";
@@ -34,6 +35,10 @@ interface ReplyBoxProps {
   onReplyAndSolve?: (text: string, saved: () => Promise<void>) => Promise<void>;
   /** Text to put back in the box (an undone reply). A new `n` = put it back again. */
   draft?: { text: string; n: number } | null;
+  /** "Use in reply" (Ask eDev): added below any text already there, and never sent by itself. A new `n` = add again. */
+  add?: { text: string; n: number } | null;
+  /** The box got taller or smaller to fit an added text. */
+  onGrow?: () => void;
   /** Small grey line left of the buttons, e.g. "The customer sees your reply, not your name.". */
   footerNote?: string;
 }
@@ -51,7 +56,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
  */
 export function ReplyBox({
   canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send reply",
-  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, draft, footerNote,
+  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, draft, add, onGrow, footerNote,
 }: ReplyBoxProps) {
   const id = useId();
   const [chosenMode, setMode] = useState<Mode>("reply");
@@ -78,6 +83,61 @@ export function ReplyBox({
     setMode("reply");
     setText((now) => (now.trim() ? `${draft.text}\n\n${now}` : draft.text)); // never drops something typed since
   }, [draft]);
+
+  // Text from Ask eDev. A half-written internal note never ends up in the reply: it waits under Internal note.
+  const [aside, setAside] = useState<{ mode: Mode; text: string } | null>(null);
+  const [glow, setGlow] = useState(false);
+  const grown = useRef(false);
+  const added = useRef(add?.n ?? 0);
+  const newText = useRef(false);
+  useEffect(() => {
+    if (!add || added.current === add.n || !canReply) return;
+    added.current = add.n;
+    const note = mode === "note";
+    const now = note ? (aside?.mode === "reply" ? aside.text : "") : slash !== null ? "" : text; // a half-typed "/…" goes
+    if (note) setAside(text.trim() ? { mode: "note", text } : null);
+    newText.current = true;
+    setMode("reply");
+    setError(null);
+    setText(now.trim() ? `${now.trimEnd()}\n\n${add.text}` : add.text);
+    setGlow(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [add]);
+  useEffect(() => {
+    if (!glow) return;
+    const t = window.setTimeout(() => setGlow(false), 1000);
+    return () => window.clearTimeout(t);
+  }, [glow, add]);
+  // The box grows to show an added text, and goes back to 2 lines once it's empty again.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    if (newText.current) {
+      newText.current = false;
+      grown.current = true;
+      box.style.height = "";
+      box.style.height = `${box.scrollHeight + 2}px`;
+      box.focus({ preventScroll: true });
+      box.setSelectionRange(box.value.length, box.value.length);
+      box.scrollTop = box.scrollHeight;
+      onGrow?.();
+      requestAnimationFrame(() => scrollIntoViewGently(box.closest("section")));
+    } else if (grown.current && !text) {
+      grown.current = false;
+      box.style.height = "";
+      onGrow?.();
+    }
+  }, [text, onGrow]);
+
+  /** Reply / Internal note. A text set aside for that side comes back; the other one waits. */
+  function switchTo(next: Mode) {
+    if (aside && aside.mode === next && next !== mode) {
+      setAside(text.trim() ? { mode, text } : null);
+      setText(aside.text);
+    }
+    setMode(next);
+    setError(null);
+  }
 
   function change(value: string) {
     setText(value);
@@ -139,15 +199,15 @@ export function ReplyBox({
   const errorId = `${id}-error`;
 
   return (
-    <section className={s.box} aria-label="Reply">
+    <section className={`${s.box} ${glow ? s.glow : ""}`} aria-label="Reply">
       {/* One row: Reply / Internal note, then where it goes. One line in both modes, so nothing moves when switching. */}
       <div className={s.topRow}>
       {canReply ? (
         <div className={s.toggle} role="group" aria-label="Write a">
-          <button type="button" className={s.toggleButton} aria-pressed={mode === "reply"} onClick={() => { setMode("reply"); setError(null); }}>
+          <button type="button" className={s.toggleButton} aria-pressed={mode === "reply"} onClick={() => switchTo("reply")}>
             Reply
           </button>
-          <button type="button" className={`${s.toggleButton} ${s.noteToggle}`} aria-pressed={mode === "note"} onClick={() => { setMode("note"); setError(null); }}>
+          <button type="button" className={`${s.toggleButton} ${s.noteToggle}`} aria-pressed={mode === "note"} onClick={() => switchTo("note")}>
             Internal note
           </button>
         </div>
