@@ -49,8 +49,10 @@ export const under = (el: Element): MenuAt => ({ rect: el.getBoundingClientRect(
 /** Under the button that opened it, right edges lined up (⋯). */
 export const underRight = (button: HTMLElement): MenuAt => ({ rect: button.getBoundingClientRect(), button });
 
-export function useRequestActions(team: Agent[], { onSolved, onChanged, onSentBack }: {
+export function useRequestActions(team: Agent[], { onSolved, onChanged, onEscalated, onSentBack }: {
   onSolved?: (ids: ID[]) => void; onChanged?: () => void;
+  /** The request as it is now: with Ecomdy, so the partner can only read it. */
+  onEscalated?: (c: Conversation) => void;
   /** Ecomdy can't see the request any more. */
   onSentBack?: () => void;
 } = {}): RequestActions {
@@ -122,7 +124,7 @@ export function useRequestActions(team: Agent[], { onSolved, onChanged, onSentBa
       {h && (
         <HandOffModal kind={h.kind} open={hand !== null} onClose={() => setHand(null)}
           onSend={async (note) => {
-            if (h.kind === "escalate") await requests.escalate(h.c, note); else await requests.sendBack(h.c, note);
+            if (h.kind === "escalate") onEscalated?.(await requests.escalate(h.c, note)); else await requests.sendBack(h.c, note);
             setHand(null);
             showToast({ kind: "ok", content: h.kind === "escalate" ? `#${h.c.id} is with Ecomdy now. You can still read it.` : `#${h.c.id} is back with the partner.` });
             onChanged?.();

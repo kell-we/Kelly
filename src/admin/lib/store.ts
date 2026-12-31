@@ -330,7 +330,7 @@ export const requests = {
   },
 
   /** Partner → Ecomdy, with a note. Ecomdy's auto-assign picks the owner. The partner can still read it. */
-  async escalate(c: Conversation, note: string): Promise<void> {
+  async escalate(c: Conversation, note: string): Promise<Conversation> {
     if (me.side !== "partner") throw new NotAllowedError("Only a partner can escalate to Ecomdy.");
     if (c.appealId) throw new NotAllowedError("Appeals can't be escalated: the team that placed the block decides.");
     if (!note.trim()) throw new NotAllowedError("Add a short note, so Ecomdy knows what to check.");
@@ -340,7 +340,7 @@ export const requests = {
     autoAssign(up);
     logEvent(c.id, { kind: "escalated", at: up.escalation!.at });
     track("escalated", up);
-    statusFromApi(up);
+    return statusFromApi(up);
   },
 
   /**

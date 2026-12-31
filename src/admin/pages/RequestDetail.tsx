@@ -141,7 +141,7 @@ function RequestDetail({ id }: { id: ID }) {
   const [askOpen, setAskOpen] = useState(false);
   /** An undone reply's text, on its way back to the reply box. */
   const [draft, setDraft] = useState<{ text: string; n: number } | null>(null);
-  const ra = useRequestActions(state.kind === "ready" ? state.data.team : [], { onSolved: () => setBotOffer(true), onSentBack: () => navigate(backTo) });
+  const ra = useRequestActions(state.kind === "ready" ? state.data.team : [], { onSolved: () => setBotOffer(true), onEscalated: (c) => show(c), onSentBack: () => navigate(backTo) });
   // The chat scrolls inside its card; the composer sits right under it, in normal flow (see useChatPanel).
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
