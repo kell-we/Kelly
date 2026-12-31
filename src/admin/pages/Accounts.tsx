@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@shared/components";
 import type { Agent, Partner } from "@shared/types";
 import { CreateAccountModal, EditAccountModal, LeaveModal, type Leaving } from "../components/AccountModals";
@@ -13,7 +14,7 @@ import { inControl } from "../components/ListTools";
 import { closeToast, showToast } from "../components/Toasts";
 import { accountHistory, type AccountEvent, accounts, countOpenRequests, isLastOfPartner, listAccounts, whyNotLeave } from "../lib/accounts";
 import { api } from "../lib/adminApi";
-import { isPartner, me } from "../lib/me";
+import { INBOX_PATH, isPartner, me } from "../lib/me";
 import { useEntrance, useTabIndicator } from "../lib/motion";
 import { leaderId } from "../lib/owners";
 import { useSession } from "../lib/session";
@@ -34,7 +35,7 @@ const CAN: [string, Can, Can, Can, Can, Can][] = [
   ["Create, turn off and remove accounts", false, "own", false, false, true],
   ["Edit names", false, "own", false, false, true],
   ["Change roles", false, false, false, false, true],
-  ["Choose team leaders", false, false, false, false, true],
+  ["Choose team leaders", false, "own", false, false, true],
   ["Add a partner company", false, false, false, false, true],
   ["Change settings", false, false, false, false, true],
 ];
@@ -66,7 +67,7 @@ const HISTORY_SHORT = 3;
 /**
  * Accounts: who can sign in. An Ecomdy Admin sees everyone, grouped by company (Ecomdy first), with a company's missing team
  * leader in its header. A partner's team leader gets the same page for their own company only: no groups or tabs, and Edit
- * only changes the name. Clicking a row opens Edit; "⋯" has the rest, and only what works for that person.
+ * changes the name or hands on their own job (then they leave this page). Clicking a row opens Edit; "⋯" has the rest, and only what works for that person.
  * The rules live in lib/accounts: this page only shows what it can and says why something can't be done.
  */
 export function Accounts() {
@@ -84,6 +85,7 @@ export function Accounts() {
 
 function AccountsPage() {
   const session = useSession();
+  const navigate = useNavigate();
   const [people, setPeople] = useState<Agent[] | null>(null);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [tab, setTab] = useState<TabId>("all");
@@ -329,13 +331,19 @@ function AccountsPage() {
               setQuery("");
               say(`Account created. Invite sent to ${a.email}. ${a.firstName} shows as Invited until they sign in. (Prototype: no email is really sent.)`);
             }} />
-          <EditAccountModal nameOnly={isPartner()} agent={editing} company={editing?.team === "partner" ? companyOf(editing) : null} isMe={editing?.id === me.agentId} isLeader={editing !== null && isLeader(editing)} leaderName={editing && leaderOf(editing)}
+          <EditAccountModal ownCompany={isPartner()} agent={editing} company={editing?.team === "partner" ? companyOf(editing) : null} isMe={editing?.id === me.agentId} isLeader={editing !== null && isLeader(editing)} leaderName={editing && leaderOf(editing)}
             onClose={() => setEditing(null)}
             onSave={async (v) => {
               const before = editing!;
               const wasLeader = isLeader(before);
               const a = await accounts.edit(before.id, v);
               setEditing(null);
+              if (isPartner() && v.leader && !wasLeader) {
+                // Not their page any more.
+                navigate(INBOX_PATH, { replace: true });
+                say(`${a.firstName} is the team leader now. You no longer manage accounts or reassign requests.`);
+                return;
+              }
               say([
                 a.firstName !== before.firstName && `${before.firstName}'s name is now ${a.firstName}.`,
                 a.role !== before.role && `${a.firstName} is now an ${a.role === "admin" ? "Admin" : "Agent"}.`,
@@ -392,7 +400,7 @@ function RolesPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
           </tbody>
         </table>
       </div></div>
-      <p className={s.cardNote}>{isPartner() ? "One person is the team leader. Only Ecomdy can change who it is." : "Team leader is an extra job, not a role. Ecomdy has one, and so does each partner company. Partners only work in their own company."}</p>
+      <p className={s.cardNote}>{isPartner() ? "One person is the team leader. They can give the job to another active person here. Ecomdy can change it too." : "Team leader is an extra job, not a role. Ecomdy has one, and so does each partner company. A partner's team leader can give the job to someone else there. Partners only work in their own company."}</p>
     </SidePanel>
   );
 }

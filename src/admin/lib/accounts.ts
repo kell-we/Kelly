@@ -3,11 +3,13 @@
  *
  * Every rule is checked here, in the action, on the person as they are right now. Hiding a button is only a courtesy.
  * - An active Ecomdy Admin manages every account. A partner's team leader manages their own company's only: create,
- *   edit a name, resend an invite, turn off, turn on and remove. Everything else (roles, team leaders, companies) is the Admin's.
+ *   edit a name, resend an invite, turn off, turn on, remove, and give their own job to another active person there.
+ *   Everything else (roles, companies) is the Admin's.
  * - Nobody can turn off, remove or change the role of themselves.
  * - Two types of account: Ecomdy staff, and Partner (one company, no role). The type and company never change.
  * - Two roles, for Ecomdy staff only: Admin and Agent. Team leader is an extra job: one person at Ecomdy, and one in each
- *   partner company (lib/owners). Only an Ecomdy Admin chooses them. A new company starts with its first team leader.
+ *   partner company (lib/owners). An Ecomdy Admin chooses them; a partner's team leader can also hand on their own job, and
+ *   stops being one at once. A new company starts with its first team leader, chosen by the Admin.
  * - Ecomdy's Team leader can't be turned off or removed: choose a new one first. A partner's can (by an Ecomdy Admin):
  *   the company then has none until the Admin picks a new one, and the Accounts page says so.
  * - There is always at least one active Admin. Two accounts never share an email.
@@ -243,11 +245,11 @@ export const accounts = {
     return a;
   },
 
-  /** Name, the team leader job, and for Ecomdy staff the role, in one save. A partner's team leader: names only. Type, email and company never change. Everything is checked before anything changes. */
+  /** Name, the team leader job, and for Ecomdy staff the role, in one save. A partner's team leader: names, and giving their job to someone else there. Type, email and company never change. Everything is checked before anything changes. */
   async edit(id: ID, next: { firstName: string; role?: Role; leader?: boolean }): Promise<Agent> {
     const { all, by: manager, company: own } = await asManager();
-    if (own !== null && (next.role !== undefined || next.leader !== undefined)) throw new Error("You can only change names. Ask Ecomdy for the rest.");
-    const a = find(all, id);
+    if (own !== null && next.role !== undefined) throw new Error("You can't change roles.");
+    const a = find(all, id); // a partner's team leader only finds their own company's people
     const firstName = checkName(next.firstName);
     if (a.team === "partner" && next.role) throw new Error("A partner has no role.");
     const company = a.partnerId ? (await api.listPartners()).find((p) => p.id === a.partnerId)?.name ?? "their company" : null;

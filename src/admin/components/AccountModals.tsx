@@ -123,30 +123,36 @@ export function CreateAccountModal({ open, partners, own, onClose, onCreate }: {
   );
 }
 
-/** Correct a name, change a role, or give someone the team leader job (Ecomdy's, or their company's). A partner's team leader (`nameOnly`): just the name. */
-export function EditAccountModal({ nameOnly, agent, company, isMe, isLeader, leaderName, onClose, onSave }: {
-  nameOnly: boolean; agent: Agent | null; /** Partners only. They have no role. */ company: string | null; isMe: boolean; isLeader: boolean; /** Who has the job now, on their team. null = nobody. */ leaderName: string | null;
+/**
+ * Correct a name, change a role, or give someone the team leader job (Ecomdy's, or their company's).
+ * A partner's team leader (`ownCompany`): the name, and handing on their own job. That asks first, on top of this window.
+ */
+export function EditAccountModal({ ownCompany, agent, company, isMe, isLeader, leaderName, onClose, onSave }: {
+  ownCompany: boolean; agent: Agent | null; /** Partners only. They have no role. */ company: string | null; isMe: boolean; isLeader: boolean; /** Who has the job now, on their team. null = nobody. */ leaderName: string | null;
   onClose: () => void; onSave: (v: { firstName: string; role?: Role; leader?: boolean }) => Promise<void>;
 }) {
   const [firstName, setName] = useState("");
   const [role, setRole] = useState<Role>("agent");
   const [leader, setLeader] = useState(false);
-  const { busy, error, save, clear } = useSave(() => onSave(nameOnly ? { firstName } : company ? { firstName, leader } : { firstName, role, leader }));
+  const { busy, error, save, clear } = useSave(() => onSave(company ? { firstName, leader } : { firstName, role, leader }));
+  const [asking, setAsking] = useState(false);
   const shown = useLast(agent);
   useEffect(() => {
+    setAsking(false);
     if (!agent) return;
     setName(agent.firstName); setRole(agent.role ?? "agent"); setLeader(isLeader); clear();
   }, [agent]); // eslint-disable-line react-hooks/exhaustive-deps -- fill the form once, when it opens
   const partner = shown?.team === "partner";
   const canLead = !!shown && isActiveMember(shown);
+  /** They'd give up their own job. An empty name is refused before asking. */
+  const handsOver = ownCompany && leader && !isLeader && firstName.trim() !== "";
 
-  return (
+  return (<>
     <Modal open={agent !== null} title={`Edit ${shown?.firstName ?? "account"}`} onClose={onClose}
-      actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>Save</WorkButton></>}>
+      actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><WorkButton loading={busy} loadingLabel="Saving…" onClick={handsOver ? () => setAsking(true) : save}>Save</WorkButton></>}>
       <div className={s.form}>
         <NameField value={firstName} onChange={(v) => { setName(v); clear(); }} />
-        <p className={s.hint}>{shown?.email}{company && !nameOnly && ` · ${company}`}. {company && !nameOnly ? "The email and company" : "The email"} can't be changed.</p>
-        {!nameOnly && <>
+        <p className={s.hint}>{shown?.email}{company && !ownCompany && ` · ${company}`}. {company && !ownCompany ? "The email and company" : "The email"} can't be changed.</p>
         {!partner && <>
         <RolePick value={role} onChange={(r) => { setRole(r); clear(); }} disabled={isMe} />
         {isMe && <p className={s.hint}>You can't change your own role. Ask another Admin.</p>}
@@ -159,15 +165,23 @@ export function EditAccountModal({ nameOnly, agent, company, isMe, isLeader, lea
           {isLeader ? "To change the team leader, edit the person who should take over."
             : shown?.status === "invited" ? "They need to sign in once before they can be team leader."
             : shown?.status === "off" ? "Turn on this account before they can be team leader."
-            : `${company ? `The only person at ${company} who can reassign requests and manage its accounts.` : "The only person at Ecomdy who can reassign requests."}${leaderName ? ` This replaces ${leaderName}.` : ""}`}
+            : `${company ? `The only person at ${company} who can reassign requests and manage its accounts.` : "The only person at Ecomdy who can reassign requests."}${leaderName ? ` This replaces ${ownCompany ? "you" : leaderName}.` : ""}`}
         </p>
-        </>}
+        {/* Not while the company has no team leader: then nobody there can. */}
+        {company && !ownCompany && leaderName && canLead && <p className={s.hint}>{company} can also change this themselves.</p>}
         {/* No "⋯" menu for them: say why. */}
         {shown && whyNotLeave(shown) && <p className={s.hint}>{whyNotLeave(shown)}</p>}
         <ErrorLine text={error} />
       </div>
     </Modal>
-  );
+    <Modal open={asking && agent !== null} title={`Make ${firstName.trim()} the team leader?`} onClose={() => { if (!busy) setAsking(false); }}
+      actions={<><Button variant="secondary" onClick={() => setAsking(false)} disabled={busy}>Cancel</Button><WorkButton loading={busy} loadingLabel="Saving…" onClick={save}>Make team leader</WorkButton></>}>
+      <div className={s.form}>
+        <p className={s.intro}>You will no longer manage accounts or reassign requests.</p>
+        <ErrorLine text={error} />
+      </div>
+    </Modal>
+  </>);
 }
 
 export interface Leaving {
