@@ -13,23 +13,39 @@ interface EdevPanelProps {
   /** Highlighted text, shown above the question box. A new `n` = highlighted again. */
   quote: { text: string; n: number } | null;
   onQuoteGone: () => void;
+  /** Asked by "Explain" or "Write with eDev". It waits here until the demo card is closed and the last answer is done. */
+  pending: { question: string; quote: string | null } | null;
+  onPendingGone: () => void;
   onClose: () => void;
   /** Puts a message in the reply box. Not given when nobody can reply (solved, or only notes): then there's only Copy. */
   onUseInReply?: (text: string) => void;
 }
 
 /** The "Ask eDev" panel, in place of the right column. Answers come from askEdev.ts (through chats.ts). */
-export function EdevPanel({ request, quote, onQuoteGone, onClose, onUseInReply }: EdevPanelProps) {
+export function EdevPanel({ request, quote, onQuoteGone, pending, onPendingGone, onClose, onUseInReply }: EdevPanelProps) {
   const turns = useChat(request.id);
   const answering = isAnswering(turns);
+  const noticeSeen = useNoticeSeen();
   const [question, setQuestion] = useState("");
   const panelRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const body = useStickToBottom();
   useFitScreen(panelRef);
 
-  // Ready to type when it opens, and after highlighting text.
-  useEffect(() => { boxRef.current?.focus({ preventScroll: true }); }, [quote?.n]);
+  // Ready to type when it opens, and after highlighting text. If a question waits for the demo card: on "Got it".
+  useEffect(() => {
+    const gotIt = pending && !noticeSeen ? panelRef.current?.querySelector<HTMLElement>("[data-got-it]") : null;
+    (gotIt ?? boxRef.current)?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quote?.n, pending]);
+  useEffect(() => {
+    if (!pending) return;
+    body.stick();
+    if (!noticeSeen || answering) return;
+    void ask(request.id, request, pending.question, pending.quote);
+    onPendingGone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, noticeSeen, answering]);
 
   // Esc closes it, unless something on top of the page (a dialog, a menu) uses Esc first.
   const close = useRef(onClose);
@@ -55,11 +71,12 @@ export function EdevPanel({ request, quote, onQuoteGone, onClose, onUseInReply }
   function send(text: string, about: string | null) {
     if (answering || (!text.trim() && !about)) return;
     body.stick();
+    if (pending) onPendingGone(); // their own question comes first
     void ask(request.id, request, text.trim(), about);
   }
   function submit() {
     if (answering || (!question.trim() && !quote)) return;
-    send(question, quote?.text ?? null);
+    send(question, quote?.text ?? pending?.quote ?? null);
     setQuestion("");
     if (quote) onQuoteGone();
   }
@@ -83,8 +100,8 @@ export function EdevPanel({ request, quote, onQuoteGone, onClose, onUseInReply }
 
       <div ref={body.scrollRef} className={s.body} tabIndex={0} role="region" aria-label="Chat with eDev, scrollable">
         <div ref={body.innerRef} className={s.inner}>
-          <Notice />
-          {turns.length === 0 && (
+          <Notice onGotIt={focusBox} />
+          {turns.length === 0 && !pending && (
             <div className={s.empty}>
               <p className={s.hello}>What would you like to know about this request?</p>
               <Questions items={suggestions(request)} onPick={(q) => { send(q, null); focusBox(); }} />
@@ -93,6 +110,7 @@ export function EdevPanel({ request, quote, onQuoteGone, onClose, onUseInReply }
           {turns.map((t) => (
             <Answer key={t.id} turn={t} isLast={t === last} onAsk={(q) => { send(q, null); focusBox(); }} onUseInReply={onUseInReply} />
           ))}
+          {pending && <div className={s.turn}><Asked question={pending.question} quote={pending.quote} /></div>}
         </div>
       </div>
       <p className="sr-only" role="status">
@@ -127,7 +145,7 @@ export function EdevPanel({ request, quote, onQuoteGone, onClose, onUseInReply }
 }
 
 /** "This is a demo": part of the panel, not a pop-up. Once per sign-in (chats.ts). */
-function Notice() {
+function Notice({ onGotIt }: { onGotIt: () => void }) {
   const seen = useNoticeSeen();
   const { item, leaving } = usePresent(!seen, 200);
   if (!item) return null;
@@ -139,7 +157,7 @@ function Notice() {
           <div>
             <h3 id="edev-notice" className={s.noticeTitle}>This is a demo</h3>
             <p className={s.noticeText}>Answers are samples. The real eDev would use Claude and know all our products.</p>
-            <Button variant="secondary" className={s.gotIt} onClick={closeNotice}>Got it</Button>
+            <Button variant="secondary" className={s.gotIt} data-got-it onClick={() => { closeNotice(); onGotIt(); }}>Got it</Button>
           </div>
         </div>
       </div>
@@ -155,15 +173,21 @@ function Questions({ items, onPick }: { items: string[]; onPick: (q: string) => 
   );
 }
 
+function Asked({ question, quote }: { question: string; quote: string | null }) {
+  return (
+    <div className={s.asked}>
+      {quote && <p className={s.askedQuote}>{quote}</p>}
+      <p><span className="sr-only">You asked: </span>{question || "Explain this"}</p>
+    </div>
+  );
+}
+
 function Answer({ turn: t, isLast, onAsk, onUseInReply }: { turn: Turn; isLast: boolean; onAsk: (q: string) => void; onUseInReply?: (text: string) => void }) {
   const typing = t.state === "typing";
   const vi = t.memory?.lang === "vi" ? "vi" : undefined;
   return (
     <article className={s.turn}>
-      <div className={s.asked}>
-        {t.quote && <p className={s.askedQuote}>{t.quote}</p>}
-        <p><span className="sr-only">You asked: </span>{t.question || "Explain this"}</p>
-      </div>
+      <Asked question={t.question} quote={t.quote} />
       <Steps turn={t} />
       {t.text && <p className={s.text} lang={vi}><Typed text={t.text} from={t.textFrom} on={typing && !t.reply} /></p>}
       {t.reply && (
@@ -172,7 +196,7 @@ function Answer({ turn: t, isLast, onAsk, onUseInReply }: { turn: Turn; isLast: 
           <p className={s.replyText} lang={vi}><Typed text={t.reply} from={t.replyFrom} on={typing} /></p>
           {t.state === "done" && (
             <div className={s.replyActions}>
-              {onUseInReply && <Button variant="secondary" className={s.small} onClick={() => onUseInReply(t.reply)}>Use in reply</Button>}
+              {onUseInReply && <UseButton onUse={() => onUseInReply(t.reply)} />}
               <CopyButton text={t.reply} />
             </div>
           )}
@@ -181,6 +205,11 @@ function Answer({ turn: t, isLast, onAsk, onUseInReply }: { turn: Turn; isLast: 
       {t.state === "stopped" && <p className={s.stopped}>Stopped</p>}
       {t.state === "failed" && <p className={s.text}>Sorry, I couldn't finish that. Please ask again.</p>}
       {isLast && t.state === "done" && t.buttons.length > 0 && <Questions items={t.buttons} onPick={onAsk} />}
+      {isLast && t.state === "done" && t.followUps.length > 0 && (
+        <div className={s.followUps} role="group" aria-label="Follow-up questions">
+          {t.followUps.map((q) => <button key={q} type="button" className={s.followUp} onClick={() => onAsk(q)}>{q}</button>)}
+        </div>
+      )}
     </article>
   );
 }
@@ -214,6 +243,21 @@ function Steps({ turn: t }: { turn: Turn }) {
 const Tick = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path className={s.tick} d="m5 12.5 4.5 4.5L19 7.5" /></svg>
 );
+
+/** The main button. "Added" for 2 seconds after a click, and then a second click doesn't add it twice. */
+function UseButton({ onUse }: { onUse: () => void }) {
+  const [added, setAdded] = useState(false);
+  useEffect(() => {
+    if (!added) return;
+    const t = window.setTimeout(() => setAdded(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [added]);
+  return (
+    <Button className={`${s.small} ${s.use}`} onClick={() => { if (!added) { setAdded(true); onUse(); } }}>
+      <span className={s.useLabel} aria-live="polite">{added ? <><Tick />Added</> : "Use in reply"}</span>
+    </Button>
+  );
+}
 
 function CopyButton({ text }: { text: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");

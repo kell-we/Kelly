@@ -30,6 +30,7 @@ import { useSession } from "../lib/sessionStore";
 import { EdevIcon } from "../edev/EdevIcon";
 import { EdevPanel } from "../edev/EdevPanel";
 import { HighlightButton } from "../edev/HighlightButton";
+import { tellQuestion } from "../edev/answers";
 import { edevRequest } from "../edev/request";
 import {
   ECOMDY_TEAM, accountNote, emailState, isAutoEscalated, isEscalated, sameCustomer, sectionOf, sendsTo, firstCustomerMessage, isDecided, isShown, nextAction, requestPath, requestStatus,
@@ -150,6 +151,8 @@ function RequestDetail({ id }: { id: ID }) {
   /** Ask eDev: open or not, the highlighted text, and the message on its way to the reply box. */
   const [edevOpen, setEdevOpen] = useState(false);
   const [quote, setQuote] = useState<{ text: string; n: number } | null>(null);
+  /** Asked by "Explain" or "Write with eDev", until the panel sends it. */
+  const [askNow, setAskNow] = useState<{ question: string; quote: string | null } | null>(null);
   const [addToReply, setAddToReply] = useState<{ text: string; n: number } | null>(null);
   const [, refit] = useState(0); // the reply box grew: useChatPanel measures again
   const canAskEdev = useSession()?.partnerId === null; // never partners
@@ -318,8 +321,15 @@ function RequestDetail({ id }: { id: ID }) {
 
   const canReply = mine && !solved && !decided;
   const showEdev = canAskEdev && edevOpen;
+  const forEdev = canAskEdev ? edevRequest({ c, row, notes, agents, partners, appeal, block, urgencyReason }) : null;
+  /** Opens the panel and asks straight away. */
+  function askEdevNow(question: string, about: string | null) {
+    setAskNow({ question, quote: about });
+    setEdevOpen(true);
+  }
   function closeEdev() {
     setEdevOpen(false);
+    setAskNow(null);
     document.querySelector<HTMLElement>("[data-edev-button]")?.focus({ preventScroll: true });
   }
   function putInReply(text: string) {
@@ -466,6 +476,7 @@ function RequestDetail({ id }: { id: ID }) {
               draft={draft}
               add={addToReply}
               onGrow={() => refit((n) => n + 1)}
+              onWriteWithEdev={forEdev ? () => askEdevNow(tellQuestion(forEdev), null) : undefined}
               onReply={(text, saved) => sendReply(c, text, false, to, saved)}
               onReplyAndSolve={canSolve ? async (text, saved) => { await sendReply(c, text, true, to, saved); setBotOffer(true); } : undefined}
               onAskForInfo={async (text) => { show(await requests.askForMoreInfo(c, text)); setNotice({ kind: "ok", text: `Question sent to ${to}. Status: Waiting for customer.` }); }}
@@ -494,11 +505,13 @@ function RequestDetail({ id }: { id: ID }) {
             </section>
           )}
 
-          {showEdev ? (
+          {showEdev && forEdev ? (
             <EdevPanel
-              request={edevRequest({ c, row, notes, agents, partners, appeal, block, urgencyReason })}
+              request={forEdev}
               quote={quote}
               onQuoteGone={() => setQuote(null)}
+              pending={askNow}
+              onPendingGone={() => setAskNow(null)}
               onClose={closeEdev}
               onUseInReply={canReply ? putInReply : undefined}
             />
@@ -548,7 +561,7 @@ function RequestDetail({ id }: { id: ID }) {
         </aside>
       </div>
 
-      {canAskEdev && <HighlightButton onAsk={(text) => { setQuote((q) => ({ text, n: (q?.n ?? 0) + 1 })); setEdevOpen(true); }} />}
+      {canAskEdev && <HighlightButton onExplain={(text) => askEdevNow("", text)} onAsk={(text) => { setQuote((q) => ({ text, n: (q?.n ?? 0) + 1 })); setEdevOpen(true); }} />}
 
       {ra.ui}
       <UnblockModal

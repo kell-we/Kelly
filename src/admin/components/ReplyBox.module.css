@@ -62,6 +62,27 @@
 .textarea::placeholder { color: var(--color-text-secondary); }
 .textarea:focus { outline: none; border-color: var(--color-main); box-shadow: var(--focus-ring); }
 .textarea[aria-invalid="true"] { border-color: var(--color-text); }
+/* "Write with eDev": inside the empty box, right of the placeholder, clear of the resize corner. */
+.write {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--color-main-light);
+  color: var(--color-main);
+  font: 600 13px / 1 var(--font-body);
+  cursor: pointer;
+}
+/* Narrow: on the line under the placeholder, so it never covers it. */
+@media (max-width: 719px) { .write { top: 33px; right: 20px; height: 26px; } }
+.write:hover { background: #e2e2fb; }
+.write:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Note mode: a 3px yellow left edge on the box (the padding drops 2px, so the text doesn't move). */
 .noteText { border-left: 3px solid var(--color-note-edge); padding-left: calc(var(--space-3) - 2px); }
 .noteText:focus { border-left-color: var(--color-note-edge); }

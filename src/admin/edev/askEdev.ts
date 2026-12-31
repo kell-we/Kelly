@@ -2,7 +2,7 @@
  * THE PART TO SWAP for the real Claude API (see README.md). The panel only knows this function and its events.
  * Today it's a simulation: the answer comes from answers.ts, and this file only adds the waiting and the typing.
  */
-import { findAnswer, type Memory, type Past } from "./answers";
+import { findAnswer, followUps, type Memory, type Past } from "./answers";
 import type { EdevRequest } from "./request";
 
 export interface EdevQuestion {
@@ -28,6 +28,8 @@ export type EdevEvent =
   | { type: "reply"; text: string }
   /** Questions to show as buttons under the answer. */
   | { type: "buttons"; questions: string[] }
+  /** Small follow-up buttons ("Shorter"), asked as they are. Only the newest answer shows them. */
+  | { type: "followUps"; questions: string[] }
   /** Simulation only: lets "shorter" or "in Vietnamese" change the last answer. */
   | { type: "memory"; memory: Memory };
 
@@ -50,6 +52,7 @@ export async function* askEdev({ request, question, quote, history, signal, inst
     yield* type("reply", answer.reply, signal, instant);
   }
   if (answer.buttons) yield { type: "buttons", questions: answer.buttons };
+  yield { type: "followUps", questions: followUps(request, question, answer, history) };
 }
 
 /** A few words at a time, with a small breath after a comma and a longer one after a sentence. */

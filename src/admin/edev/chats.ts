@@ -25,6 +25,7 @@ export interface Turn {
   textFrom: number;
   replyFrom: number;
   buttons: string[];
+  followUps: string[];
   memory?: Memory;
 }
 
@@ -67,7 +68,7 @@ export async function ask(id: ID, request: EdevRequest, question: string, quote:
   closeNotice();
   const stop = new AbortController();
   running.set(id, stop);
-  let turn: Turn = { id: nextId++, question, quote, steps: [], state: "steps", seconds: null, text: "", reply: "", textFrom: 0, replyFrom: 0, buttons: [] };
+  let turn: Turn = { id: nextId++, question, quote, steps: [], state: "steps", seconds: null, text: "", reply: "", textFrom: 0, replyFrom: 0, buttons: [], followUps: [] };
   const update = (patch: Partial<Turn>) => {
     if (stop.signal.aborted && running.get(id) !== stop) return; // signed out meanwhile
     turn = { ...turn, ...patch };
@@ -85,6 +86,7 @@ export async function ask(id: ID, request: EdevRequest, question: string, quote:
       else if (e.type === "text") update({ ...startTyping(), text: turn.text + e.text, textFrom: turn.text.length });
       else if (e.type === "reply") update({ ...startTyping(), reply: turn.reply + e.text, replyFrom: turn.reply.length });
       else if (e.type === "buttons") update({ buttons: e.questions });
+      else if (e.type === "followUps") update({ followUps: e.questions });
       else update({ memory: e.memory });
     }
     update({ state: stop.signal.aborted ? "stopped" : "done" });

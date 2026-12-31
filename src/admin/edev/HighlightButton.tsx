@@ -24,11 +24,12 @@ function highlighted(): { text: string; box: DOMRect } | null {
 }
 
 /**
- * Highlight text inside [data-edev-text] and a small "Ask eDev" pops up above it. Never in the reply box
+ * Highlight text inside [data-edev-text] and "Explain" and "Ask eDev" pop up above it. Tab goes to them. Never in the reply box
  * ([data-edev-off], and a text box's own selection isn't part of the page's).
  */
-export function HighlightButton({ onAsk }: { onAsk: (text: string) => void }) {
+export function HighlightButton({ onExplain, onAsk }: { onExplain: (text: string) => void; onAsk: (text: string) => void }) {
   const [at, setAt] = useState<{ text: string; x: number; y: number; below: boolean } | null>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const shown = useRef(false);
   shown.current = at !== null;
 
@@ -39,7 +40,7 @@ export function HighlightButton({ onAsk }: { onAsk: (text: string) => void }) {
       const h = highlighted();
       if (!h || h.box.bottom < 64 || h.box.top > window.innerHeight) { setAt(null); return; }
       const below = h.box.top < 64 + 48; // no room under the top bar
-      const x = Math.min(window.innerWidth - 70, Math.max(70, h.box.left + Math.min(h.box.width, 240) / 2));
+      const x = Math.min(window.innerWidth - 110, Math.max(110, h.box.left + Math.min(h.box.width, 240) / 2));
       setAt({ text: h.text, x, y: below ? h.box.bottom + 8 : h.box.top - 8, below });
     };
     const later = (ms: number) => { window.clearTimeout(timer); timer = window.setTimeout(look, ms); };
@@ -48,7 +49,14 @@ export function HighlightButton({ onAsk }: { onAsk: (text: string) => void }) {
     // Keyboard and touch highlighting: once it stands still.
     const change = () => { if (window.getSelection()?.isCollapsed) { window.clearTimeout(timer); setAt(null); } else if (!mouseDown) later(250); };
     const scroll = () => setAt(null);
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && shown.current && !e.defaultPrevented) { e.preventDefault(); setAt(null); } };
+    const key = (e: KeyboardEvent) => {
+      // It's drawn at the end of the page, so Tab from the highlighted text goes straight to it.
+      if (e.key === "Tab" && !e.shiftKey && shown.current && !popup.current?.contains(document.activeElement)) {
+        e.preventDefault();
+        popup.current?.querySelector("button")?.focus({ preventScroll: true });
+      }
+      if (e.key === "Escape" && shown.current && !e.defaultPrevented) { e.preventDefault(); setAt(null); }
+    };
     document.addEventListener("pointerdown", down);
     document.addEventListener("pointerup", up);
     document.addEventListener("pointercancel", up);
@@ -67,11 +75,12 @@ export function HighlightButton({ onAsk }: { onAsk: (text: string) => void }) {
   }, []);
 
   if (!at) return null;
+  const pick = (then: (text: string) => void) => { setAt(null); window.getSelection()?.removeAllRanges(); then(at.text); };
   return (
-    <button type="button" data-edev-highlight className={`${s.highlight} ${at.below ? s.highlightBelow : ""}`} style={{ left: at.x, top: at.y }}
-      onMouseDown={(e) => e.preventDefault()} // keeps the text highlighted until the click
-      onClick={() => { setAt(null); window.getSelection()?.removeAllRanges(); onAsk(at.text); }}>
-      <EdevIcon size={14} /> Ask eDev
-    </button>
+    <div ref={popup} data-edev-highlight role="group" aria-label="Highlighted text" className={`${s.highlight} ${at.below ? s.highlightBelow : ""}`} style={{ left: at.x, top: at.y }}
+      onMouseDown={(e) => e.preventDefault()}> {/* keeps the text highlighted until the click */}
+      <button type="button" className={s.highlightButton} onClick={() => pick(onExplain)}>Explain</button>
+      <button type="button" className={s.highlightButton} onClick={() => pick(onAsk)}><EdevIcon size={14} /> Ask eDev</button>
+    </div>
   );
 }

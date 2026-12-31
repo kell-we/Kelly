@@ -1331,6 +1331,9 @@ const LINES: Record<string, { has: string; say: [string, string, string]; simple
   ],
 };
 
+/** "Write with eDev" in the empty reply box asks this. */
+export const tellQuestion = (r: R): string => button(r, "tell");
+
 /** The 3 questions on an empty panel. Every one must have an answer above. */
 export function suggestions(r: R): string[] {
   if (r.id === "c-25" && !r.solved) return [button(r, "why"), "What does “authorised” mean?", button(r, "tell")];
@@ -1419,6 +1422,8 @@ const CHANGES: { ask: string[]; change: Partial<Pick<Memory, "tone" | "size" | "
   { ask: ["longer|details|detail|elaborate|expand", "tell|say more", "are you sure|certain|right", "really sure", "how do you know", "says who"], change: { size: "because" } },
   { ask: ["another|other|different version|one|way|wording", "try|say again", "rephrase|reword|rewrite", "one more"], change: "again" },
 ];
+/** The small buttons under the newest answer. Each one is asked as it is, so it has to match a line above (or a topic). */
+const FOLLOW_UPS = { reply: ["Friendlier", "Shorter", "In Vietnamese"], explanation: ["Simpler", "What do I tell them?"] };
 /** The whole message is just this: "why?", "but why", "how come". */
 const ONLY_WHY = ["why", "but", "how", "come", "so", "and", "ok", "not", "really", "is", "that", "tai", "sao", "vi"];
 
@@ -1445,6 +1450,8 @@ export interface Memory {
   tone: Tone; size: Size; lang: Lang;
   /** The words it explained, or the highlighted text. */
   about?: string;
+  /** Follow-up buttons already used on this answer, so they don't come back on its next version. */
+  used?: string[];
 }
 export interface Past { question: string; text: string; reply?: string; memory?: Memory }
 export interface Found {
@@ -1598,7 +1605,7 @@ function write(r: R, mem: Memory, changed = false): Found {
   if (tone !== "plain") return done(vi ? lead : `${lead} It's a message for ${who(r)}, based on what we know.`, pickMessage(topicOf(r, "tell").message!(r), mem));
   if (explains) return done(explain(r, mem));
   const text = vi ? (brief ? first(t.vi(r)) : t.vi(r)) : size === "full" ? t.say[take](r) : t[size](r);
-  return done(text, t.message && size === "full" ? pickMessage(t.message(r), mem) : undefined);
+  return done(text, t.message && (size === "full" || size === "short") ? pickMessage(t.message(r), mem) : undefined);
 }
 const tidy = (t: string) => t.replace(/[ \t]+/g, " ").replace(/ +([.,!?])(?=\s|$)/g, "$1").trim();
 
@@ -1685,6 +1692,7 @@ export function findAnswer(r: R, question: string, quote: string | null, past: P
         : again ? { ...before, size: "full", take: ((before.take + 1) % 3) as 0 | 1 | 2, ...change }
         // A new size drops the old tone; a tone or a language is added to what was there. "Because" isn't a version to keep.
         : { ...before, size: before.size === "because" ? "full" : before.size, ...(change.size ? { tone: "plain" as const } : {}), ...change };
+      next.used = [...(before.used ?? []), ...FOLLOW_UPS.reply.concat(FOLLOW_UPS.explanation).filter((label) => CHANGES.some((c) => changes.includes(c) && score(words(label), c.ask) > 0))];
       const found = write(r, next, true);
       const shown = [...past].reverse().find((p) => p.memory && p.text !== ALREADY(r)) ?? last;
       const repeats = found.reply ? found.reply === shown.reply : found.text === shown.text;
@@ -1719,4 +1727,19 @@ export function findAnswer(r: R, question: string, quote: string | null, past: P
   // Nothing fits. Real words = a real question; otherwise it's just keys.
   if (!vi && !typed.some((w) => KNOWN.has(w) && w.length > 1)) return { text: freshLine(r, past, NONSENSE) };
   return { text: vi ? UNKNOWN_VI : freshLine(r, past, offTopic ? NOT_WORK : UNKNOWN), buttons: related(r, past) };
+}
+
+/** The follow-up buttons for an answer: at most 3, only ones not used on it yet, and only if they'd really change it. */
+export function followUps(r: R, question: string, answer: Found, past: Past[]): string[] {
+  if (!answer.memory || answer.buttons) return []; // small talk, or it already has its own buttons
+  const used = answer.memory.used ?? [];
+  const chat = [...past, { question, ...answer }];
+  return FOLLOW_UPS[answer.reply ? "reply" : "explanation"].filter((label) => {
+    if (used.includes(label)) return false;
+    const next = findAnswer(r, label, null, chat);
+    if (next.buttons) return false; // "I can't do much better than that"
+    if (label === "Simpler") return !next.reply;
+    if (label === "Shorter") return Boolean(next.reply && next.reply.length < answer.reply!.length);
+    return Boolean(next.reply);
+  });
 }

@@ -3,6 +3,7 @@ import type { SavedReply } from "@shared/types";
 import { scrollIntoViewGently } from "../lib/motion";
 import { useWork } from "../lib/work";
 import { WorkButton } from "./WorkButton";
+import { EdevIcon } from "../edev/EdevIcon";
 import s from "./ReplyBox.module.css";
 
 type Mode = "reply" | "note";
@@ -39,6 +40,8 @@ interface ReplyBoxProps {
   add?: { text: string; n: number } | null;
   /** The box got taller or smaller to fit an added text. */
   onGrow?: () => void;
+  /** "Write with eDev", inside the empty box in Reply mode. Ecomdy staff only: partners' pages don't pass it. */
+  onWriteWithEdev?: () => void;
   /** Small grey line left of the buttons, e.g. "The customer sees your reply, not your name.". */
   footerNote?: string;
 }
@@ -56,7 +59,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
  */
 export function ReplyBox({
   canReply, noReplyReason, savedReplies, onReply, onAskForInfo, onNote, sendVariant = "primary", sendLabel = "Send reply",
-  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, draft, add, onGrow, footerNote,
+  replyHint = "Sends to the customer's chat", showAsk = true, onReplyAndSolve, draft, add, onGrow, onWriteWithEdev, footerNote,
 }: ReplyBoxProps) {
   const id = useId();
   const [chosenMode, setMode] = useState<Mode>("reply");
@@ -235,6 +238,9 @@ export function ReplyBox({
           aria-controls={menuOpen ? menuId : undefined}
           aria-activedescendant={menuOpen && matches.length > 0 ? optionId(Math.min(active, matches.length - 1)) : undefined}
         />
+        {onWriteWithEdev && canReply && mode === "reply" && !text && busy === null && (
+          <button type="button" className={s.write} onClick={onWriteWithEdev}><EdevIcon size={14} /> Write with eDev</button>
+        )}
 
         {menuOpen && (
           <div className={s.menu}>
